@@ -213,16 +213,11 @@ static uint8_t TestCommand_RequireSensorProtocol(const uint8_t *command,
         return 1U;
     }
 
-    /* DM4 uses one persisted type for V4 and Safe; the session selects the protocol. */
+    /* DM4普通协议诊断只校验持久化设备类型；SensorSafe报文格式0x02由独立服务管理。 */
     if (g_deviceParams.sensorType != DM4_SENSOR) {
         printf("ERR cmd=%s reason=NOT_V4_SENSOR type=%lu\r\n",
                (const char *)command,
                (unsigned long)g_deviceParams.sensorType);
-        return 0U;
-    }
-    if (SensorRuntime_GetDm4ProtocolMode() != SENSOR_DM4_PROTOCOL_V4) {
-        printf("ERR cmd=%s reason=SAFE_SESSION_ACTIVE\r\n",
-               (const char *)command);
         return 0U;
     }
     return 1U;

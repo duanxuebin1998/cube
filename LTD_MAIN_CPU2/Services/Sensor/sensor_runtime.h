@@ -1,7 +1,7 @@
 /*
  * 模块职责：声明本次上电识别结果、当前驱动和DM4协议状态的运行态访问接口。
  * 数据边界：运行态识别结果与FRAM持久化物理类型分开，调用者不能相互替代。
- * DM4约束：Safe会话只改变协议分派，不产生第二种物理传感器类型。
+ * DM4约束：普通业务驱动固定使用V4；独立安全通信报文格式0x02（V2）由独立服务管理。
  */
 #ifndef SENSOR_RUNTIME_H_
 /* 本头文件的包含保护标记。 */
@@ -50,15 +50,15 @@ uint32_t SensorRuntime_GetDetectionResult(void);
 /*
  * 函数用途：解析当前应使用的传感器驱动操作表。
  * 调用场景：SensorService分派业务操作之前。
- * 关键约束：DM4物理类型固定为14，Safe只由运行会话选择。
+ * 关键约束：DM4物理类型固定为14；独立报文格式0x02不经普通业务驱动分派。
  */
 const SensorDriverOps *SensorRuntime_GetDriver(void);
 
 
 /*
- * 函数用途：查询DM4当前V4或Safe协议模式。
- * 调用场景：串口状态和未来Safe调试入口。
- * 关键约束：非DM4返回NOT_APPLICABLE。
+ * 函数用途：查询DM4普通业务当前使用的协议模式。
+ * 调用场景：串口状态和DM4普通协议诊断入口。
+ * 关键约束：DM4只返回V4，非DM4返回NOT_APPLICABLE；不表示独立报文格式0x02状态。
  */
 SensorDm4ProtocolMode SensorRuntime_GetDm4ProtocolMode(void);
 

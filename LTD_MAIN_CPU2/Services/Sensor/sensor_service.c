@@ -39,9 +39,9 @@ uint32_t SensorService_GetDetectionResult(void)
 }
 
 /*
- * 函数用途：查询DM4当前使用V4协议还是预留Safe会话协议。
- * 调用场景：维护诊断和协议状态展示。
- * 关键约束：非DM4返回NOT_APPLICABLE，不触发任何协议切换。
+ * 函数用途：查询DM4普通业务当前使用的协议模式。
+ * 调用场景：维护诊断和DM4普通协议状态展示。
+ * 关键约束：DM4只返回V4，非DM4返回NOT_APPLICABLE；不查询独立报文格式0x02状态。
  */
 SensorDm4ProtocolMode SensorService_GetDm4ProtocolMode(void)
 {
@@ -64,7 +64,7 @@ int SensorService_SupportsWaterCapChannel(void)
 /*
  * 函数用途：判断当前已识别驱动是否提供双轴姿态能力。
  * 调用场景：罐高、回零和部件诊断开始读取姿态角之前。
- * 关键约束：只查询能力位，不隐式建立Safe会话或发送传感器命令。
+ * 关键约束：只查询普通业务能力位，不隐式建立独立报文格式0x02会话或发送命令。
  */
 int SensorService_SupportsGyroChannel(void)
 {

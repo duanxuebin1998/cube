@@ -6,14 +6,20 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `sensor_safe_protocol_v1.json` | 线缆常量、字段偏移、命令/模式/标志/状态/诊断/能力/错误码，以及控制帧、快报帧、CRC-32C 与非法帧的固定向量 |
-| `sensor_safe_param_digest_v1.json` | 安全参数规范化字节流和摘要 CRC 向量 |
+| `sensor_safe_protocol.json` | 当前 wire format 0x02 公共线格式、控制帧、A2 运行帧、CRC32C、退役格式拒绝和异常帧固定向量 |
+| `sensor_safe_profiles.json` | SensorSafe Profile 注册、规范化摘要、DM4 字段和生产准入状态；当前生产目录为空 |
+| `sensor_safe_dm4_params.json` | DM4 参数 0～12 运行映射，以及尚未冻结的安全参数摘要候选清单 |
+| `sensor_safe_protocol_v1.json` | 已退役 V1 的历史线格式和固定向量，只用于追溯与负向测试 |
+| `sensor_safe_param_digest_v1.json` | 已退役 V1 的历史参数摘要向量 |
 
 ## 生成与校验
 
 ```powershell
-py tools\sensor_safe_protocol_vectors.py --write docs\01_协议与寄存器\传感器通信协议\golden_frames\sensor_safe_protocol_v1.json --write-param-digest docs\01_协议与寄存器\传感器通信协议\golden_frames\sensor_safe_param_digest_v1.json
-py tools\check_sensor_safe_protocol_contract.py
+py -B tools\sensor_safe_contract.py
+py -B tools\check_sensor_safe_contract.py
+py -B tools\check_sensor_safe_host_tests.py
 ```
 
-向量生成必须保持确定性；需要修改协议字段或 CRC 覆盖范围时，应先更新正式协议说明和生成器，再重新生成并通过契约检查，禁止手工只改 JSON 结果。契约检查器还会解析 CPU2 `sensor_safe_types.h`，要求 C 侧帧常量、字段偏移、枚举和位掩码与本 JSON 完全一致。
+向量生成必须保持确定性；需要修改协议字段或 CRC 覆盖范围时，应先更新正式协议说明和生成器，再重新生成并通过契约检查，禁止手工只改 JSON 结果。SensorSafe 契约检查器还会解析 CPU2 SensorSafe 头文件，要求 C 侧帧常量、字段偏移、枚举、位掩码和 DM4 布局与 JSON 完全一致。
+
+`production_admitted=false`、空生产目录和 `null` 正式摘要是当前失败关闭状态，不得用示例摘要填充后绕过。报文格式0x01仅保留历史 JSON 向量用于追溯和当前实现的负向拒绝测试；其专用生成器、检查器和产品代码均已删除，不属于当前产品发布门禁。

@@ -1,0 +1,686 @@
+{
+  "schema_version": 1,
+  "contract": "sensor_safe_dm4_params",
+  "wire_format_version": 2,
+  "generation_source": "tools/sensor_safe_contract.py",
+  "runtime_mapping_frozen_for_cpu2_implementation": true,
+  "safety_parameter_manifest_frozen": false,
+  "production_admitted": false,
+  "runtime_profile_mapping": {
+    "source_parameter_range": {
+      "first": 0,
+      "last": 12,
+      "count": 13
+    },
+    "parameters": [
+      {
+        "dm4_parameter_id": 0,
+        "profile_field": "software_version_x100",
+        "payload_offset": 4,
+        "width": 2,
+        "wire_type": "u16",
+        "unit": "version",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 0,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 1,
+        "profile_field": "storage_version_x100",
+        "payload_offset": 6,
+        "width": 2,
+        "wire_type": "u16",
+        "unit": "version",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 1,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 2,
+        "profile_field": "dm4_status_raw",
+        "payload_offset": 8,
+        "width": 4,
+        "wire_type": "u32",
+        "unit": "bitmask",
+        "engineering_scale": null,
+        "field_valid_bit": 2,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 3,
+        "profile_field": "magnetic_zero_mv",
+        "payload_offset": 12,
+        "width": 4,
+        "wire_type": "i32",
+        "unit": "mV",
+        "engineering_scale": "1",
+        "field_valid_bit": 3,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 4,
+        "profile_field": "level_frequency_hz_x1000",
+        "payload_offset": 16,
+        "width": 4,
+        "wire_type": "u32",
+        "unit": "Hz",
+        "engineering_scale": "0.001",
+        "field_valid_bit": 4,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 5,
+        "profile_field": "water_capacitance_pf_x1000",
+        "payload_offset": 20,
+        "width": 4,
+        "wire_type": "u32",
+        "unit": "pF",
+        "engineering_scale": "0.001",
+        "field_valid_bit": 5,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 6,
+        "profile_field": "temperature_c_x100",
+        "payload_offset": 24,
+        "width": 2,
+        "wire_type": "i16",
+        "unit": "degC",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 6,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 7,
+        "profile_field": "density_kg_m3_x100",
+        "payload_offset": 26,
+        "width": 4,
+        "wire_type": "i32",
+        "unit": "kg/m3",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 7,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 8,
+        "profile_field": "dynamic_viscosity_cp_x100",
+        "payload_offset": 30,
+        "width": 4,
+        "wire_type": "i32",
+        "unit": "cP",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 8,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 9,
+        "profile_field": "kinematic_viscosity_cst_x100",
+        "payload_offset": 34,
+        "width": 4,
+        "wire_type": "i32",
+        "unit": "cSt",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 9,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 10,
+        "profile_field": "supply_voltage_mv",
+        "payload_offset": 38,
+        "width": 2,
+        "wire_type": "u16",
+        "unit": "mV",
+        "engineering_scale": "1",
+        "field_valid_bit": 10,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 11,
+        "profile_field": "angle_x_deg_x100",
+        "payload_offset": 40,
+        "width": 2,
+        "wire_type": "i16",
+        "unit": "degree",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 11,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      },
+      {
+        "dm4_parameter_id": 12,
+        "profile_field": "angle_y_deg_x100",
+        "payload_offset": 42,
+        "width": 2,
+        "wire_type": "i16",
+        "unit": "degree",
+        "engineering_scale": "0.01",
+        "field_valid_bit": 12,
+        "production_range": null,
+        "production_rate_limit": null,
+        "production_rounding_rule": null,
+        "status": "runtime_mapping_defined_limits_open"
+      }
+    ],
+    "note": "Parameters 0..12 are runtime field semantics, not the safety parameter digest list."
+  },
+  "safety_parameter_digest": {
+    "status": "open",
+    "production_admitted": false,
+    "candidate_source_range": {
+      "first": 68,
+      "last": 159,
+      "count": 92
+    },
+    "candidate_parameters": [
+      {
+        "dm4_parameter_id": 68,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 69,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 70,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 71,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 72,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 73,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 74,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 75,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 76,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 77,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 78,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 79,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 80,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 81,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 82,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 83,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 84,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 85,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 86,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 87,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 88,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 89,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 90,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 91,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 92,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 93,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 94,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 95,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 96,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 97,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 98,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 99,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 100,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 101,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 102,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 103,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 104,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 105,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 106,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 107,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 108,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 109,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 110,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 111,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 112,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 113,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 114,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 115,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 116,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 117,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 118,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 119,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 120,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 121,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 122,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 123,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 124,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 125,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 126,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 127,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 128,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 129,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 130,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 131,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 132,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 133,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 134,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 135,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 136,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 137,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 138,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 139,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 140,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 141,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 142,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 143,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 144,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 145,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 146,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 147,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 148,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 149,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 150,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 151,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 152,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 153,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 154,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 155,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 156,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 157,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 158,
+        "included": null,
+        "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 159,
+        "included": null,
+        "status": "unassessed_candidate"
+      }
+    ],
+    "selected_parameter_ids": null,
+    "parameter_list_version": null,
+    "normalization_encoding": null,
+    "safety_param_crc32": null,
+    "must_not_assume_all_candidates_are_included": true,
+    "selection_rule": "Trace the actual DM4 safety calculation chain; do not hash the entire 68..159 range by default.",
+    "maintenance_boundary": "Values are maintained outside a running SensorSafe session by a separate maintenance protocol.",
+    "blocking_open_items": [
+      "actual_used_parameter_ids",
+      "stable_parameter_types_and_scales",
+      "canonical_byte_encoding_and_order",
+      "list_version",
+      "normal_change_missing_duplicate_vectors"
+    ]
+  }
+}

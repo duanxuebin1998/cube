@@ -1,0 +1,460 @@
+{
+  "schema_version": 1,
+  "contract": "sensor_safe_profiles",
+  "wire_format_version": 2,
+  "generation_source": "tools/sensor_safe_contract.py",
+  "wire_layout_and_timing_frozen_for_cpu2_implementation": true,
+  "production_safety_admission_complete": false,
+  "catalog": {
+    "catalog_version": 1,
+    "catalog_schema_frozen_for_cpu2_implementation": true,
+    "production_catalog_released": false,
+    "production_entries": [],
+    "production_entry_count": 0,
+    "profile_catalog_crc32": null,
+    "rule": "Candidate profiles do not participate in the production catalog digest."
+  },
+  "profile_config_normalization": {
+    "size": 28,
+    "byte_order": "little_endian",
+    "fields": [
+      [
+        "wire_format_version",
+        "u8"
+      ],
+      [
+        "sensor_type",
+        "u8"
+      ],
+      [
+        "profile_id",
+        "u8"
+      ],
+      [
+        "profile_version",
+        "u8"
+      ],
+      [
+        "safety_function_id",
+        "u8"
+      ],
+      [
+        "payload_len",
+        "u8"
+      ],
+      [
+        "required_field_mask",
+        "u16"
+      ],
+      [
+        "report_period_ms",
+        "u16"
+      ],
+      [
+        "min_inter_report_ms",
+        "u16"
+      ],
+      [
+        "max_inter_report_ms",
+        "u16"
+      ],
+      [
+        "first_report_timeout_ms",
+        "u16"
+      ],
+      [
+        "stop_window_ms",
+        "u16"
+      ],
+      [
+        "bus_idle_guard_ms",
+        "u16"
+      ],
+      [
+        "silence_confirm_ms",
+        "u16"
+      ],
+      [
+        "max_data_age_ms",
+        "u16"
+      ],
+      [
+        "profile_contract_crc32",
+        "u32"
+      ]
+    ]
+  },
+  "catalog_entry_normalization": {
+    "prefix_fields": [
+      [
+        "catalog_version",
+        "u16"
+      ],
+      [
+        "entry_count",
+        "u16"
+      ]
+    ],
+    "entry_size": 12,
+    "sort_key": [
+      "sensor_type",
+      "profile_id",
+      "profile_version",
+      "safety_function_id"
+    ],
+    "entry_fields": [
+      [
+        "sensor_type",
+        "u8"
+      ],
+      [
+        "profile_id",
+        "u8"
+      ],
+      [
+        "profile_version",
+        "u8"
+      ],
+      [
+        "payload_len",
+        "u8"
+      ],
+      [
+        "safety_function_id",
+        "u8"
+      ],
+      [
+        "reserved0",
+        "u8=0"
+      ],
+      [
+        "required_field_mask",
+        "u16"
+      ],
+      [
+        "profile_config_crc32",
+        "u32"
+      ]
+    ]
+  },
+  "common_safety_status_bits": {
+    "SNAPSHOT_COHERENT": 0,
+    "DATA_VALID": 1,
+    "MODE_MATCH": 2,
+    "STREAM_ACTIVE": 3,
+    "CONFIG_MATCH": 4,
+    "SELF_TEST_OK": 5,
+    "MEASURE_STABLE": 6
+  },
+  "common_safety_diagnostic_bits": {
+    "SAMPLE_STALE": 0,
+    "SAMPLE_FROZEN": 1,
+    "LOCAL_TIMING_ERROR": 2,
+    "UNAUTHORIZED_TX_ERROR": 3,
+    "LOW_SIGNAL_QUALITY": 4,
+    "CONFIG_OR_CALIBRATION_INVALID": 5,
+    "SELF_TEST_ERROR": 6,
+    "ACQUISITION_CHAIN_ERROR": 7,
+    "POWER_INVALID": 8,
+    "INTERNAL_COMM_ERROR": 9,
+    "VALUE_OR_RATE_ERROR": 10,
+    "STREAM_BUFFER_ERROR": 11,
+    "PROFILE_DATA_INVALID": 12,
+    "MODE_OR_STATE_INVALID": 13
+  },
+  "profiles": [
+    {
+      "name": "DM4_RUNTIME",
+      "sensor_type": 1,
+      "profile_id": 1,
+      "profile_version": 1,
+      "payload_len": 44,
+      "frame_len": 92,
+      "wire_layout_and_timing_frozen_for_cpu2_implementation": true,
+      "production_admitted": false,
+      "admission_status": "blocked_open_items",
+      "profile_contract_crc32": null,
+      "profile_config_crc32": null,
+      "blocking_open_items": [
+        "formal_profile_contract_crc32",
+        "safety_parameter_id_list_and_normalization",
+        "signal_quality_thresholds_and_algorithm",
+        "physical_ranges_and_rate_limits",
+        "whole_frame_reject_diagnostic_mask",
+        "diagnostic_to_field_validity_matrix",
+        "sample_counter_maximum_delta",
+        "crc32c_quantitative_sufficiency",
+        "system_ftti_and_safe_state_allocation",
+        "system_threat_model"
+      ],
+      "safety_functions": [
+        {
+          "safety_function_id": 1,
+          "name": "density_viscosity",
+          "required_field_mask_implementation_baseline": "0x1FC4",
+          "production_admitted": false
+        },
+        {
+          "safety_function_id": 2,
+          "name": "level_water",
+          "required_field_mask_implementation_baseline": "0x1C7C",
+          "production_admitted": false
+        }
+      ],
+      "timing_implementation_baseline": {
+        "report_period_ms": 500,
+        "min_inter_report_ms": 450,
+        "max_inter_report_ms": 550,
+        "first_report_timeout_ms": 150,
+        "stop_window_ms": 150,
+        "bus_idle_guard_ms": 5,
+        "silence_confirm_ms": 700,
+        "max_data_age_ms": 750,
+        "frozen_for_cpu2_implementation": true,
+        "production_admitted": false
+      },
+      "payload_fields": [
+        {
+          "name": "field_valid_mask",
+          "payload_offset": 0,
+          "frame_offset": 44,
+          "width": 2,
+          "wire_type": "u16",
+          "rule": "bits 0..12 map to DM4 parameters 0..12"
+        },
+        {
+          "name": "signal_quality",
+          "payload_offset": 2,
+          "frame_offset": 46,
+          "width": 1,
+          "wire_type": "u8",
+          "wire_range": [
+            0,
+            100
+          ],
+          "production_threshold": null,
+          "status": "threshold_open"
+        },
+        {
+          "name": "reserved0",
+          "payload_offset": 3,
+          "frame_offset": 47,
+          "width": 1,
+          "wire_type": "u8",
+          "required_value": 0
+        },
+        {
+          "name": "software_version_x100",
+          "payload_offset": 4,
+          "frame_offset": 48,
+          "width": 2,
+          "wire_type": "u16",
+          "dm4_parameter_id": 0,
+          "field_valid_bit": 0,
+          "unit": "version",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "storage_version_x100",
+          "payload_offset": 6,
+          "frame_offset": 50,
+          "width": 2,
+          "wire_type": "u16",
+          "dm4_parameter_id": 1,
+          "field_valid_bit": 1,
+          "unit": "version",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "dm4_status_raw",
+          "payload_offset": 8,
+          "frame_offset": 52,
+          "width": 4,
+          "wire_type": "u32",
+          "dm4_parameter_id": 2,
+          "field_valid_bit": 2,
+          "unit": "bitmask",
+          "engineering_scale": null,
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "magnetic_zero_mv",
+          "payload_offset": 12,
+          "frame_offset": 56,
+          "width": 4,
+          "wire_type": "i32",
+          "dm4_parameter_id": 3,
+          "field_valid_bit": 3,
+          "unit": "mV",
+          "engineering_scale": "1",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "level_frequency_hz_x1000",
+          "payload_offset": 16,
+          "frame_offset": 60,
+          "width": 4,
+          "wire_type": "u32",
+          "dm4_parameter_id": 4,
+          "field_valid_bit": 4,
+          "unit": "Hz",
+          "engineering_scale": "0.001",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "water_capacitance_pf_x1000",
+          "payload_offset": 20,
+          "frame_offset": 64,
+          "width": 4,
+          "wire_type": "u32",
+          "dm4_parameter_id": 5,
+          "field_valid_bit": 5,
+          "unit": "pF",
+          "engineering_scale": "0.001",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "temperature_c_x100",
+          "payload_offset": 24,
+          "frame_offset": 68,
+          "width": 2,
+          "wire_type": "i16",
+          "dm4_parameter_id": 6,
+          "field_valid_bit": 6,
+          "unit": "degC",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "density_kg_m3_x100",
+          "payload_offset": 26,
+          "frame_offset": 70,
+          "width": 4,
+          "wire_type": "i32",
+          "dm4_parameter_id": 7,
+          "field_valid_bit": 7,
+          "unit": "kg/m3",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "dynamic_viscosity_cp_x100",
+          "payload_offset": 30,
+          "frame_offset": 74,
+          "width": 4,
+          "wire_type": "i32",
+          "dm4_parameter_id": 8,
+          "field_valid_bit": 8,
+          "unit": "cP",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "kinematic_viscosity_cst_x100",
+          "payload_offset": 34,
+          "frame_offset": 78,
+          "width": 4,
+          "wire_type": "i32",
+          "dm4_parameter_id": 9,
+          "field_valid_bit": 9,
+          "unit": "cSt",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "supply_voltage_mv",
+          "payload_offset": 38,
+          "frame_offset": 82,
+          "width": 2,
+          "wire_type": "u16",
+          "dm4_parameter_id": 10,
+          "field_valid_bit": 10,
+          "unit": "mV",
+          "engineering_scale": "1",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "angle_x_deg_x100",
+          "payload_offset": 40,
+          "frame_offset": 84,
+          "width": 2,
+          "wire_type": "i16",
+          "dm4_parameter_id": 11,
+          "field_valid_bit": 11,
+          "unit": "degree",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        },
+        {
+          "name": "angle_y_deg_x100",
+          "payload_offset": 42,
+          "frame_offset": 86,
+          "width": 2,
+          "wire_type": "i16",
+          "dm4_parameter_id": 12,
+          "field_valid_bit": 12,
+          "unit": "degree",
+          "engineering_scale": "0.01",
+          "physical_range": null,
+          "rate_limit": null,
+          "rounding_rule": null,
+          "production_limits_status": "open"
+        }
+      ],
+      "reserved_rules": {
+        "runtime_report_header_flags": 0,
+        "runtime_report_header_reserved0": 0,
+        "dm4_payload_reserved0": 0,
+        "safety_status_reserved_mask": "0xFF80",
+        "safety_diag_reserved_mask": "0xC000"
+      },
+      "non_production_example": {
+        "profile_contract_crc32": "0x89ABCDEF",
+        "profile_config_crc32": "0xB41AB6B0",
+        "safety_param_crc32": "0x11223344",
+        "profile_catalog_crc32": "0x59FAC335",
+        "profile_config_normalized_hex": "02010101012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
+        "profile_catalog_normalized_hex": "010001000101012C0100C41FB0B61AB4",
+        "warning": "These values only reproduce the protocol example and are not production constants."
+      }
+    }
+  ]
+}

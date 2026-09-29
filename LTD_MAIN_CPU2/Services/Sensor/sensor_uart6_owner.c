@@ -1,5 +1,5 @@
 /*
- * 模块职责：为UART6的V4主动接收、V4交互事务、Safe事务和CH9141 AT操作提供互斥所有权。
+ * 模块职责：为UART6的V4主动接收、V4交互事务、DSM、V3和CH9141 AT操作提供互斥所有权。
  * 并发约束：接口只修改短小的内存状态，临界区内不得启动DMA、等待外设或打印日志。
  * 嵌套约束：同一所有者允许计数式重入，不同所有者必须等待现有所有者完整释放。
  */
@@ -14,7 +14,7 @@ static volatile uint16_t s_uart6_owner_depth = 0U;
 
 /*
  * 函数用途：以不可抢占方式申请一次UART6所有权。
- * 调用场景：V4主动流、V4交互、Safe、DSM、V3或CH9141开始操作UART6之前。
+ * 调用场景：V4主动流、V4交互、DSM、V3或CH9141开始操作UART6之前。
  * 关键约束：临界区内只改内存；同一所有者可嵌套，不同所有者冲突立即失败且不阻塞。
  */
 uint8_t SensorUart6Owner_Acquire(SensorUart6Owner owner)

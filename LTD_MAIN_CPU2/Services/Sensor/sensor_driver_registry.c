@@ -1,7 +1,7 @@
 /*
- * 模块职责：把上层统一传感器操作映射到DSM、V3、DM4-V4及预留Safe实现。
+ * 模块职责：把上层统一传感器操作映射到DSM、V3和DM4-V4实现。
  * 流程边界：本文件只做能力分派和协议适配，不负责上电识别、错误锁存或测量状态机。
- * DM4约束：类型14代表唯一物理身份，是否进入Safe驱动由运行态会话决定。
+ * DM4约束：类型14代表唯一物理身份，独立安全通信报文格式0x02（V2）由独立服务负责。
  */
 #include "sensor_driver_registry.h"
 
@@ -10,7 +10,6 @@
 #include "Protocols/MultiparamV3/multiparam_v3_communication.h"
 #include "Protocols/Dm4/V4/multiparam_v4_communication.h"
 #include "Protocols/Dm4/V4/multiparam_v4_measurement.h"
-#include "Protocols/Dm4/Safe/sensor_safe_legacy_adapter.h"
 #include "system_parameter.h"
 
 /*
@@ -323,27 +322,6 @@ static uint32_t SensorDriverV4_ReadDensity(float *frequency_hz,
     return result;
 }
 
-/*
- * 函数用途：根据已建立的Safe会话动态汇总可用能力。
- * 调用场景：统一服务层查询DM4-Safe预留驱动能力时。
- * 关键约束：水位和姿态能力必须由HELLO后的适配器确认，未确认时不得发布。
- */
-
-static uint32_t SensorDriverSafe_GetCapabilities(void)
-{
-    uint32_t capabilities = SENSOR_CAP_DENSITY |
-                            SENSOR_CAP_LEVEL |
-                            SENSOR_CAP_SAFE_SESSION;
-
-    if (SensorSafeAdapter_SupportsWaterCap() != 0U) {
-        capabilities |= SENSOR_CAP_WATER;
-    }
-    if (SensorSafeAdapter_SupportsGyro() != 0U) {
-        capabilities |= SENSOR_CAP_GYRO;
-    }
-    return capabilities;
-}
-
 /* 未识别状态的空驱动；所有能力关闭且没有协议回调。 */
 static const SensorDriverOps s_none_driver = {
     .kind = SENSOR_DRIVER_NONE,
@@ -391,19 +369,6 @@ static const SensorDriverOps s_v4_driver = {
     .read_magnetic_zero_voltage = SensorDriverV4_ReadMagneticZeroVoltage
 };
 
-/* DM4预留Safe会话驱动表；仅在显式Safe会话激活后选择。 */
-static const SensorDriverOps s_safe_driver = {
-    .kind = SENSOR_DRIVER_DM4,
-    .capabilities = SENSOR_CAP_DENSITY | SENSOR_CAP_LEVEL | SENSOR_CAP_SAFE_SESSION,
-    .get_capabilities = SensorDriverSafe_GetCapabilities,
-    .enable_density_mode = SensorSafeAdapter_EnableDensityMode,
-    .enable_level_mode = SensorSafeAdapter_EnableLevelMode,
-    .read_density = SensorSafeAdapter_ReadDensity,
-    .read_level_frequency = SensorSafeAdapter_ReadLevelFrequency,
-    .read_water_capacitance = SensorSafeAdapter_ReadWaterCapacitance,
-    .read_gyro = SensorSafeAdapter_ReadGyroAngle
-};
-
 /*
  * 函数用途：读取驱动的固定能力或运行时动态能力。
  * 调用场景：SensorService和部件诊断调用可选操作之前。
@@ -411,7 +376,7 @@ static const SensorDriverOps s_safe_driver = {
  */
 uint32_t SensorDriver_GetCapabilities(const SensorDriverOps *driver)
 {
-    /* Safe能力可由会话适配器动态给出，其余驱动使用注册表中的固定能力位。 */
+    /* 驱动使用注册表中的固定能力位；独立报文格式0x02不经普通业务表分派。 */
     if (driver == NULL) {
         return SENSOR_CAP_NONE;
     }
@@ -431,12 +396,11 @@ uint8_t SensorDriver_HasCapability(const SensorDriverOps *driver, uint32_t capab
 }
 
 /*
- * 函数用途：根据物理传感器类型和DM4会话状态返回唯一驱动操作表。
+ * 函数用途：根据物理传感器类型返回唯一普通业务驱动操作表。
  * 调用场景：SensorRuntime每次分派业务操作或查询驱动类别时。
- * 关键约束：DM4物理类型固定为14；只有已激活Safe会话才选择预留Safe驱动。
+ * 关键约束：DM4物理类型固定为14；独立报文格式0x02不复用普通DM4驱动表。
  */
-const SensorDriverOps *SensorDriverRegistry_Resolve(uint32_t sensor_type,
-                                                    uint8_t dm4_safe_session_active)
+const SensorDriverOps *SensorDriverRegistry_Resolve(uint32_t sensor_type)
 {
     /* 未识别或保留类型统一返回空驱动，调用方通过能力位和空操作指针拒绝业务调用。 */
     switch ((SENSOR_TYPE)sensor_type) {
@@ -445,7 +409,7 @@ const SensorDriverOps *SensorDriverRegistry_Resolve(uint32_t sensor_type,
     case LTD_SENSOR:
         return &s_v3_driver;
     case DM4_SENSOR:
-        return (dm4_safe_session_active != 0U) ? &s_safe_driver : &s_v4_driver;
+        return &s_v4_driver;
     default:
         return &s_none_driver;
     }

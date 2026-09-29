@@ -14,7 +14,7 @@
 /*
  * 函数用途：通过无线滑环自动识别当前物理传感器。
  * 调用场景：CPU2上电初始化和维护诊断重新探测。
- * 关键约束：DM4按V4识别为物理类型14，不在普通探测中发送Safe HELLO。
+ * 关键约束：DM4按V4识别为物理类型14，不在普通探测中发送独立报文格式0x02的HELLO。
  */
 uint32_t SensorService_Detect(void);
 
@@ -33,9 +33,9 @@ uint8_t SensorService_IsDetectionValid(void);
 uint32_t SensorService_GetDetectionResult(void);
 
 /*
- * 函数用途：获取DM4当前协议运行模式。
- * 调用场景：维护诊断和未来Safe模式切换状态查询。
- * 关键约束：非DM4返回NOT_APPLICABLE，Safe模式尚无公开切换入口。
+ * 函数用途：获取DM4普通业务当前使用的协议运行模式。
+ * 调用场景：维护诊断和DM4普通协议状态查询。
+ * 关键约束：DM4只返回V4，非DM4返回NOT_APPLICABLE；不查询独立报文格式0x02状态。
  */
 SensorDm4ProtocolMode SensorService_GetDm4ProtocolMode(void);
 
@@ -76,7 +76,7 @@ int SensorService_SupportsWaterCapChannel(void);
 /*
  * 函数用途：判断当前活动驱动是否提供姿态角通道。
  * 调用场景：罐高、回零和部件参数读取前检查。
- * 关键约束：只查询能力，不隐式建立Safe会话。
+ * 关键约束：只查询普通业务能力，不隐式建立独立报文格式0x02会话。
  */
 int SensorService_SupportsGyroChannel(void);
 

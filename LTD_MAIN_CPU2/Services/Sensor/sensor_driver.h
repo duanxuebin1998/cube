@@ -10,18 +10,18 @@
 #include <stdint.h>
 
 /*
- * 驱动类别表示当前唯一存在的物理传感器，不表示DM4当前使用V4还是Safe协议。
+ * 驱动类别表示当前唯一存在的普通业务物理传感器。
  * 上层业务只能通过SensorRuntime取得当前驱动，不能自行按持久化数值拼接协议分支。
  */
 typedef enum {
     SENSOR_DRIVER_NONE = 0, /* 没有识别到可用物理传感器。 */
     SENSOR_DRIVER_DSM, /* DSM一代文本协议物理传感器。 */
     SENSOR_DRIVER_MULTIPARAM_V3, /* 多参数V3固定帧物理传感器。 */
-    SENSOR_DRIVER_DM4 /* DM4物理传感器，运行时可处于V4或Safe协议状态。 */
+    SENSOR_DRIVER_DM4 /* DM4普通业务使用V4；独立安全通信报文格式0x02（V2）由独立服务管理。 */
 } SensorDriverKind;
 
 /*
- * 能力位描述业务可用功能。静态能力来自驱动表，Safe等运行时能力由get_capabilities补充。
+ * 能力位描述普通业务可用功能；静态能力来自驱动表，动态能力由get_capabilities补充。
  * 调用可选操作前必须先检查对应能力，避免把“不支持”误记为传感器通信故障。
  */
 typedef enum {
@@ -32,7 +32,6 @@ typedef enum {
     SENSOR_CAP_GYRO = (1UL << 3), /* 支持双轴姿态角读取。 */
     SENSOR_CAP_MAGNETIC_ZERO = (1UL << 4), /* 支持零点霍尔功能和电压读取。 */
     SENSOR_CAP_ACTIVE_REPORT = (1UL << 5), /* 支持周期主动上报数据流。 */
-    SENSOR_CAP_SAFE_SESSION = (1UL << 6), /* 支持DM4 Safe会话协议。 */
     SENSOR_CAP_SUPPLY_VOLTAGE = (1UL << 7), /* 支持读取传感器供电电压。 */
     SENSOR_CAP_DENSITY_ANALYSIS = (1UL << 8) /* 支持密度分析扩展参数读取。 */
 } SensorCapability;
@@ -71,7 +70,7 @@ typedef struct {
 /*
  * 函数用途：读取驱动的静态能力与运行时能力并集。
  * 调用场景：SensorService和维护诊断在调用可选操作前统一判断。
- * 关键约束：Safe能力只有会话激活并完成HELLO后才允许发布。
+ * 关键约束：动态能力只能由当前驱动的受控状态发布。
  */
 uint32_t SensorDriver_GetCapabilities(const SensorDriverOps *driver);
 

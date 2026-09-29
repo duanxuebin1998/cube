@@ -5,7 +5,6 @@
  */
 
 #include "ch9141_at.h"
-#include "Protocols/Dm4/Safe/sensor_safe_transport_uart6.h"
 #include "sensor_uart6_owner.h"
 
 #include "sensor_transport_config.h"
@@ -695,15 +694,14 @@ static uint32_t CH9141_AT_RecoverRssiQueryOwned(void)
 }
 
 /**
- * @brief 中止 UART6 上的安全协议和 DMA 收发，清场到连续空闲后再进入 AT 操作。
+ * @brief 中止 UART6 DMA 收发，清场到连续空闲后再进入 AT 操作。
  *
  * @param idle_ms 清场结束前 UART6 必须连续保持无数据的时间，单位 ms。
  * @return 返回清场结果码；NO_ERROR 表示 UART6 已达到连续空闲，其他值表示超时或通信错误。
  */
 static uint32_t CH9141_AT_PrepareUart6Internal(uint32_t idle_ms, uint8_t check_command_switch)
 {
-    /* 切换到 CH9141 AT 前先清除安全协议同步传输状态，避免共享 UART6 保留忙标志。 */
-    SensorSafeTransportUart6_Abort();
+    /* 切换到 CH9141 AT 前先停止共享 UART6 DMA 并重新确认线路空闲。 */
     uint32_t ret;
 
     s_ch9141_uart6_link_state = CH9141_UART6_RECOVERING;

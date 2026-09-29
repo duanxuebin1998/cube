@@ -1,6 +1,6 @@
 # DSM 传感器协议
 
-更新日期：2026-08-17
+更新日期：2026-09-29
 
 本目录维护 CUBE CPU2 与 DSM CPU1 传感器之间的传统 UART 文本协议资料。该链路由 CPU2 UART6 使用，当前串口参数为 9600 bit/s、8 数据位、无校验、1 停止位。
 
@@ -51,14 +51,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sync_dsm_sensor_prot
 
 ## CUBE 当前实现
 
-当前程序基线：CPU2 `V1.40.0.0`／CPU3 `V1.40.0.0`，`DEVICE_PROTOCOL_VERSION=34`。DSM命令级定长事务和严格帧校验自CPU2 V1.36.4.0起发布，`Cv/CV` RAM版本上下文、CK供电电压和CM密度分析参数自CPU2 V1.38.0.0起进入生产路径；后续协议33/34未改变DSM UART6帧形和业务语义。
+当前程序基线：CPU2 `V1.46.0.0`／CPU3 `V1.45.0.0`，`DEVICE_PROTOCOL_VERSION=38`。DSM命令级定长事务和严格帧校验自CPU2 V1.36.4.0起发布，`Cv/CV` RAM版本上下文、CK供电电压和CM密度分析参数自CPU2 V1.38.0.0起进入生产路径；后续共享协议版本未改变DSM UART6帧形和业务语义。
 
 实现入口：
 
 - `LTD_MAIN_CPU2/Core/Src/usart.c`：UART6 9600-8-N-1。
 - `LTD_MAIN_CPU2/Services/Sensor/dsm_sensor_communication.h`：DSM 命令常量和公开接口。
 - `LTD_MAIN_CPU2/Services/Sensor/dsm_sensor_communication.c`：发送、DMA 接收、重试、BCC、错误映射和业务字段解析。
-- `LTD_MAIN_CPU2/Services/Sensor/sensor.c`：多传感器识别和 DSM/V2/安全协议分发。
+- `LTD_MAIN_CPU2/Services/Sensor/sensor_runtime.c`：传感器运行时编排、识别结果提交和 UART6 所有权切换。
+- `LTD_MAIN_CPU2/Services/Sensor/sensor_driver_registry.c`：按传感器类型选择普通生产驱动；DSM 事务仍由 `dsm_sensor_communication.c` 实现。
 
 ### 已有业务调用
 

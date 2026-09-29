@@ -1,7 +1,7 @@
 /*
  * 模块职责：按固定顺序通过无线滑环识别DSM、多参数V3或DM4唯一物理传感器。
  * 识别顺序：监听V4主动帧、检查蓝牙链路、广播读取V4 R01，再尝试V3和DSM协议。
- * DM4约束：Safe不作为独立设备参与上电识别；DM4识别成功后持久化物理类型14。
+ * DM4约束：独立报文格式0x02不作为独立设备参与上电识别；DM4成功后持久化物理类型14。
  */
 #include "sensor_service.h"
 
@@ -439,7 +439,7 @@ static uint32_t Sensor_CompleteV4Detection(const char *communication,
 /*
  * 函数用途：按固定顺序自动识别DM4-V4、多参数V3和DSM物理传感器。
  * 调用场景：CPU2上电初始化和维护综合通信测试重新识别。
- * 关键约束：顺序固定为V4主动前、蓝牙、V4主动后、R01分流、V3 R22、DSM CN；Safe不参与上电识别。
+ * 关键约束：顺序固定为V4主动前、蓝牙、V4主动后、R01分流、V3 R22、DSM CN；独立报文格式0x02不参与上电识别。
  */
 uint32_t SensorService_Detect(void) {
     uint32_t ret;

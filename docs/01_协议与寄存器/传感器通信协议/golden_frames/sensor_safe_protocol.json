@@ -1,0 +1,787 @@
+{
+  "schema_version": 1,
+  "contract": "sensor_safe_protocol",
+  "wire_format_version": 2,
+  "source_documents": [
+    "docs/01_协议与寄存器/传感器通信协议/传感器安全协议SIL/01_现行协议/传感器安全通信协议.md",
+    "docs/01_协议与寄存器/传感器通信协议/传感器安全协议SIL/01_现行协议/连接与测量通信示例.md"
+  ],
+  "generation_source": "tools/sensor_safe_contract.py",
+  "frozen_for_cpu2_implementation": true,
+  "production_safety_admission_complete": false,
+  "compatibility": {
+    "accepts_retired_wire_format_0x01": false,
+    "negotiates_retired_wire_format_0x01": false,
+    "falls_back_to_retired_wire_format_0x01": false,
+    "retired_wire_format_0x01_rejected": 1,
+    "legacy_runtime_report_frame_type_0xa1_rejected": 161
+  },
+  "wire": {
+    "sof_hex": "A55A",
+    "byte_order": "little_endian",
+    "crc": {
+      "name": "CRC32C_CASTAGNOLI",
+      "reflected_polynomial": "0x82F63B78",
+      "initial": "0xFFFFFFFF",
+      "xor_out": "0xFFFFFFFF",
+      "coverage": "frame_type_at_offset_2_through_last_payload_byte",
+      "wire_order": "little_endian"
+    },
+    "frame_types": {
+      "CTRL_REQ": 193,
+      "CTRL_RSP": 194,
+      "SAFE_RUNTIME_REPORT": 162
+    },
+    "legacy_frame_types_rejected": {
+      "RUNTIME_REPORT": 161
+    },
+    "commands": {
+      "HELLO": 1,
+      "START_STREAM": 32,
+      "STOP_STREAM": 33
+    },
+    "result_codes": {
+      "OK": 0,
+      "UNSUPPORTED_FORMAT_VERSION": 1,
+      "UNKNOWN_COMMAND": 2,
+      "INVALID_LENGTH": 3,
+      "INVALID_STATE": 4,
+      "SESSION_MISMATCH": 5,
+      "PROFILE_MISMATCH": 6,
+      "CONFIG_MISMATCH": 7,
+      "IDENTITY_MISMATCH": 8,
+      "BUSY": 9,
+      "INTERNAL_FAULT": 10,
+      "RESERVED_NONZERO": 11
+    },
+    "control": {
+      "header_len": 20,
+      "crc_len": 4,
+      "min_frame_len": 24,
+      "max_frame_len": 64,
+      "offsets": {
+        "sof0": 0,
+        "sof1": 1,
+        "frame_type": 2,
+        "frame_len": 3,
+        "src_id": 4,
+        "dst_id": 5,
+        "wire_format_version": 6,
+        "command": 7,
+        "transaction_seq": 8,
+        "result_code": 10,
+        "reserved0": 11,
+        "session_id": 12,
+        "payload": 20
+      },
+      "fields": [
+        [
+          "sof0",
+          0,
+          1,
+          "u8",
+          "0xA5"
+        ],
+        [
+          "sof1",
+          1,
+          1,
+          "u8",
+          "0x5A"
+        ],
+        [
+          "frame_type",
+          2,
+          1,
+          "u8",
+          "0xC1_request_or_0xC2_response"
+        ],
+        [
+          "frame_len",
+          3,
+          1,
+          "u8",
+          "20_plus_payload_len_plus_4"
+        ],
+        [
+          "src_id",
+          4,
+          1,
+          "u8",
+          "configured_sender"
+        ],
+        [
+          "dst_id",
+          5,
+          1,
+          "u8",
+          "configured_receiver"
+        ],
+        [
+          "wire_format_version",
+          6,
+          1,
+          "u8",
+          "0x02"
+        ],
+        [
+          "command",
+          7,
+          1,
+          "u8",
+          "known_command_only"
+        ],
+        [
+          "transaction_seq",
+          8,
+          2,
+          "u16",
+          "request_nonzero_response_echo"
+        ],
+        [
+          "result_code",
+          10,
+          1,
+          "u8",
+          "request_zero_response_defined_code"
+        ],
+        [
+          "reserved0",
+          11,
+          1,
+          "u8",
+          "zero"
+        ],
+        [
+          "session_id",
+          12,
+          8,
+          "u64",
+          "hello_request_zero_otherwise_current"
+        ],
+        [
+          "payload",
+          20,
+          null,
+          "bytes",
+          "fixed_by_command_and_direction"
+        ]
+      ],
+      "payload_lengths": {
+        "HELLO_REQUEST": 8,
+        "HELLO_SUCCESS_RESPONSE": 16,
+        "START_STREAM_REQUEST": 12,
+        "START_STREAM_SUCCESS_RESPONSE": 12,
+        "STOP_STREAM_REQUEST": 0,
+        "STOP_STREAM_SUCCESS_RESPONSE": 0,
+        "ERROR_RESPONSE": 0
+      },
+      "payload_layouts": {
+        "HELLO_REQUEST": [
+          [
+            "payload_version",
+            0,
+            1,
+            "u8",
+            "1"
+          ],
+          [
+            "expected_sensor_type",
+            1,
+            1,
+            "u8",
+            "configured_nonzero_type"
+          ],
+          [
+            "reserved0",
+            2,
+            2,
+            "u16",
+            "zero"
+          ],
+          [
+            "host_nonce",
+            4,
+            4,
+            "u32",
+            "persisted_nonzero_nonrepeating"
+          ]
+        ],
+        "HELLO_SUCCESS_RESPONSE": [
+          [
+            "payload_version",
+            0,
+            1,
+            "u8",
+            "1"
+          ],
+          [
+            "sensor_type",
+            1,
+            1,
+            "u8",
+            "configured_type"
+          ],
+          [
+            "sensor_state",
+            2,
+            1,
+            "u8",
+            "CONTROL_READY_0x01"
+          ],
+          [
+            "reserved0",
+            3,
+            1,
+            "u8",
+            "zero"
+          ],
+          [
+            "device_id",
+            4,
+            8,
+            "u64",
+            "production_unique_nonzero"
+          ],
+          [
+            "profile_catalog_crc32",
+            12,
+            4,
+            "u32",
+            "production_catalog_digest"
+          ]
+        ],
+        "START_STREAM_REQUEST_AND_SUCCESS_RESPONSE": [
+          [
+            "payload_version",
+            0,
+            1,
+            "u8",
+            "1"
+          ],
+          [
+            "profile_id",
+            1,
+            1,
+            "u8",
+            "nonzero"
+          ],
+          [
+            "profile_version",
+            2,
+            1,
+            "u8",
+            "exact_match"
+          ],
+          [
+            "safety_function_id",
+            3,
+            1,
+            "u8",
+            "nonzero_exact_match"
+          ],
+          [
+            "profile_config_crc32",
+            4,
+            4,
+            "u32",
+            "exact_match"
+          ],
+          [
+            "safety_param_crc32",
+            8,
+            4,
+            "u32",
+            "exact_match"
+          ]
+        ],
+        "STOP_STREAM_REQUEST_AND_SUCCESS_RESPONSE": [],
+        "ERROR_RESPONSE": []
+      }
+    },
+    "runtime_report": {
+      "header_len": 44,
+      "crc_len": 4,
+      "min_frame_len": 48,
+      "max_frame_len": 120,
+      "max_payload_len": 72,
+      "offsets": {
+        "sof0": 0,
+        "sof1": 1,
+        "frame_type": 2,
+        "frame_len": 3,
+        "src_id": 4,
+        "dst_id": 5,
+        "wire_format_version": 6,
+        "sensor_type": 7,
+        "profile_id": 8,
+        "profile_version": 9,
+        "safety_function_id": 10,
+        "header_flags": 11,
+        "session_id": 12,
+        "stream_seq": 20,
+        "sample_counter": 24,
+        "data_age_ms": 28,
+        "reserved0": 30,
+        "profile_config_crc32": 32,
+        "safety_param_crc32": 36,
+        "safety_status": 40,
+        "safety_diag": 42,
+        "profile_payload": 44
+      },
+      "fields": [
+        [
+          "sof0",
+          0,
+          1,
+          "u8",
+          "0xA5"
+        ],
+        [
+          "sof1",
+          1,
+          1,
+          "u8",
+          "0x5A"
+        ],
+        [
+          "frame_type",
+          2,
+          1,
+          "u8",
+          "0xA2"
+        ],
+        [
+          "frame_len",
+          3,
+          1,
+          "u8",
+          "44_plus_profile_payload_len_plus_4"
+        ],
+        [
+          "src_id",
+          4,
+          1,
+          "u8",
+          "active_endpoint_only"
+        ],
+        [
+          "dst_id",
+          5,
+          1,
+          "u8",
+          "CPU2_0x01"
+        ],
+        [
+          "wire_format_version",
+          6,
+          1,
+          "u8",
+          "0x02"
+        ],
+        [
+          "sensor_type",
+          7,
+          1,
+          "u8",
+          "hello_and_endpoint_match"
+        ],
+        [
+          "profile_id",
+          8,
+          1,
+          "u8",
+          "start_match"
+        ],
+        [
+          "profile_version",
+          9,
+          1,
+          "u8",
+          "start_match"
+        ],
+        [
+          "safety_function_id",
+          10,
+          1,
+          "u8",
+          "start_match"
+        ],
+        [
+          "header_flags",
+          11,
+          1,
+          "u8",
+          "zero"
+        ],
+        [
+          "session_id",
+          12,
+          8,
+          "u64",
+          "current_session"
+        ],
+        [
+          "stream_seq",
+          20,
+          4,
+          "u32",
+          "first_one_then_strict_increment"
+        ],
+        [
+          "sample_counter",
+          24,
+          4,
+          "u32",
+          "strict_forward"
+        ],
+        [
+          "data_age_ms",
+          28,
+          2,
+          "u16",
+          "profile_limit"
+        ],
+        [
+          "reserved0",
+          30,
+          2,
+          "u16",
+          "zero"
+        ],
+        [
+          "profile_config_crc32",
+          32,
+          4,
+          "u32",
+          "start_match"
+        ],
+        [
+          "safety_param_crc32",
+          36,
+          4,
+          "u32",
+          "start_match"
+        ],
+        [
+          "safety_status",
+          40,
+          2,
+          "u16",
+          "reserved_bits_zero"
+        ],
+        [
+          "safety_diag",
+          42,
+          2,
+          "u16",
+          "reserved_bits_zero"
+        ],
+        [
+          "profile_payload",
+          44,
+          null,
+          "bytes",
+          "fixed_by_profile"
+        ]
+      ],
+      "allowed_header_flags": 0,
+      "allowed_safety_status_mask": 127,
+      "allowed_safety_diag_mask": 16383
+    }
+  },
+  "non_production_example": {
+    "purpose": "Self-consistent SensorSafe wire-format 0x02 vectors; digest values are placeholders, not release constants.",
+    "production_admitted": false,
+    "values": {
+      "host_nonce": 16909060,
+      "sensor_nonce": 2712847316,
+      "session_id": 72623862418949076,
+      "device_id": 4921647142390464513,
+      "sensor_type": 1,
+      "profile_id": 1,
+      "profile_version": 1,
+      "safety_function_id": 1,
+      "required_field_mask": 8132,
+      "profile_contract_crc32": "0x89ABCDEF",
+      "profile_config_crc32": "0xB41AB6B0",
+      "safety_param_crc32": "0x11223344",
+      "profile_catalog_crc32": "0x59FAC335"
+    },
+    "profile_config_normalized_hex": "02010101012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
+    "profile_catalog_normalized_hex": "010001000101012C0100C41FB0B61AB4"
+  },
+  "control_frames": [
+    {
+      "name": "hello_request",
+      "valid": true,
+      "expected": "OK",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0xEF6C3782",
+      "calculated_crc32c": "0xEF6C3782",
+      "frame_hex": "A55AC12001100201010000000000000000000000010100000403020182376CEF",
+      "payload_len": 8
+    },
+    {
+      "name": "hello_response",
+      "valid": true,
+      "expected": "OK",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 40,
+      "wire_frame_len": 40,
+      "wire_crc32c": "0x00B3BB66",
+      "calculated_crc32c": "0x00B3BB66",
+      "frame_hex": "A55AC2281001020101000000D4C3B2A104030201010101000100000000344D4435C3FA5966BBB300",
+      "payload_len": 16
+    },
+    {
+      "name": "start_stream_request",
+      "valid": true,
+      "expected": "OK",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 36,
+      "wire_frame_len": 36,
+      "wire_crc32c": "0x58B9E25D",
+      "calculated_crc32c": "0x58B9E25D",
+      "frame_hex": "A55AC1240110022002000000D4C3B2A10403020101010101B0B61AB4443322115DE2B958",
+      "payload_len": 12
+    },
+    {
+      "name": "start_stream_response",
+      "valid": true,
+      "expected": "OK",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 36,
+      "wire_frame_len": 36,
+      "wire_crc32c": "0x6E0856CD",
+      "calculated_crc32c": "0x6E0856CD",
+      "frame_hex": "A55AC2241001022002000000D4C3B2A10403020101010101B0B61AB444332211CD56086E",
+      "payload_len": 12
+    },
+    {
+      "name": "stop_stream_request",
+      "valid": true,
+      "expected": "OK",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 24,
+      "wire_frame_len": 24,
+      "wire_crc32c": "0xCBCB0596",
+      "calculated_crc32c": "0xCBCB0596",
+      "frame_hex": "A55AC1180110022103000000D4C3B2A1040302019605CBCB",
+      "payload_len": 0
+    },
+    {
+      "name": "stop_stream_response",
+      "valid": true,
+      "expected": "OK",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 24,
+      "wire_frame_len": 24,
+      "wire_crc32c": "0x3D523D9D",
+      "calculated_crc32c": "0x3D523D9D",
+      "frame_hex": "A55AC2181001022103000000D4C3B2A1040302019D3D523D",
+      "payload_len": 0
+    }
+  ],
+  "runtime_report_frames": [
+    {
+      "name": "dm4_runtime_report_first",
+      "valid": true,
+      "expected": "OK",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x2F7A81D2",
+      "calculated_crc32c": "0x2F7A81D2",
+      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFD2817A2F",
+      "payload_len": 44,
+      "notes": "Non-production self-consistent example using placeholder profile and parameter digests."
+    }
+  ],
+  "error_frames": [
+    {
+      "name": "invalid_control_crc",
+      "valid": false,
+      "expected": "BAD_CRC",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0xEE6C3782",
+      "calculated_crc32c": "0xEF6C3782",
+      "frame_hex": "A55AC12001100201010000000000000000000000010100000403020182376CEE",
+      "payload_len": 8,
+      "notes": "CRC is intentionally corrupt."
+    },
+    {
+      "name": "invalid_control_retired_wire_format_0x01",
+      "valid": false,
+      "expected": "BAD_WIRE_FORMAT_VERSION",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0x0B52045E",
+      "calculated_crc32c": "0x0B52045E",
+      "frame_hex": "A55AC1200110010101000000000000000000000001010000040302015E04520B",
+      "payload_len": 8,
+      "notes": "A CRC-valid control frame using retired wire format 0x01 must be rejected."
+    },
+    {
+      "name": "invalid_control_wire_length",
+      "valid": false,
+      "expected": "BAD_LENGTH",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 31,
+      "wire_crc32c": "0x6DF8E5EF",
+      "calculated_crc32c": "0x6DF8E5EF",
+      "frame_hex": "A55AC11F011002010100000000000000000000000101000004030201EFE5F86D",
+      "payload_len": 8,
+      "notes": "Wire length is shorter than the received byte count."
+    },
+    {
+      "name": "invalid_control_reserved",
+      "valid": false,
+      "expected": "BAD_RESERVED",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0xB088EBDD",
+      "calculated_crc32c": "0xB088EBDD",
+      "frame_hex": "A55AC120011002010100000100000000000000000101000004030201DDEB88B0",
+      "payload_len": 8,
+      "notes": "Control reserved0 is nonzero."
+    },
+    {
+      "name": "invalid_control_wrong_source",
+      "valid": false,
+      "expected": "BAD_SOURCE",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0x6AC733F9",
+      "calculated_crc32c": "0x6AC733F9",
+      "frame_hex": "A55AC120111002010100000000000000000000000101000004030201F933C76A",
+      "payload_len": 8,
+      "notes": "HELLO request does not originate from the configured CPU2 address."
+    },
+    {
+      "name": "invalid_runtime_report_crc",
+      "valid": false,
+      "expected": "BAD_CRC",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x2E7A81D2",
+      "calculated_crc32c": "0x2F7A81D2",
+      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFD2817A2E",
+      "payload_len": 44,
+      "notes": "CRC is intentionally corrupt."
+    },
+    {
+      "name": "invalid_runtime_report_retired_wire_format_0x01",
+      "valid": false,
+      "expected": "BAD_WIRE_FORMAT_VERSION",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x80FB6BFE",
+      "calculated_crc32c": "0x80FB6BFE",
+      "frame_hex": "A55AA25C1001010101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFFE6BFB80",
+      "payload_len": 44,
+      "notes": "A CRC-valid runtime report using retired wire format 0x01 must be rejected."
+    },
+    {
+      "name": "invalid_runtime_report_wire_length",
+      "valid": false,
+      "expected": "BAD_LENGTH",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 91,
+      "wire_crc32c": "0x9410B0DD",
+      "calculated_crc32c": "0x9410B0DD",
+      "frame_hex": "A55AA25B1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFDDB01094",
+      "payload_len": 44,
+      "notes": "Wire length is shorter than the received byte count."
+    },
+    {
+      "name": "invalid_runtime_report_header_flags",
+      "valid": false,
+      "expected": "BAD_RESERVED",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x952D1892",
+      "calculated_crc32c": "0x952D1892",
+      "frame_hex": "A55AA25C1001020101010101D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF92182D95",
+      "payload_len": 44,
+      "notes": "header_flags is nonzero."
+    },
+    {
+      "name": "invalid_runtime_report_reserved_common",
+      "valid": false,
+      "expected": "BAD_RESERVED",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x9A0F5F26",
+      "calculated_crc32c": "0x9A0F5F26",
+      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000100B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF265F0F9A",
+      "payload_len": 44,
+      "notes": "The common-header reserved word is nonzero."
+    },
+    {
+      "name": "invalid_runtime_report_reserved_profile",
+      "valid": false,
+      "expected": "BAD_RESERVED",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x96936422",
+      "calculated_crc32c": "0x96936422",
+      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F01A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF22649396",
+      "payload_len": 44,
+      "notes": "The DM4 payload reserved byte is nonzero."
+    },
+    {
+      "name": "invalid_runtime_report_wrong_source",
+      "valid": false,
+      "expected": "BAD_SOURCE",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x33385B91",
+      "calculated_crc32c": "0x33385B91",
+      "frame_hex": "A55AA25C1101020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF915B3833",
+      "payload_len": 44,
+      "notes": "A non-active endpoint must never update the active snapshot."
+    },
+    {
+      "name": "invalid_runtime_report_wrong_destination",
+      "valid": false,
+      "expected": "BAD_DESTINATION",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x685669F0",
+      "calculated_crc32c": "0x685669F0",
+      "frame_hex": "A55AA25C1011020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFF0695668",
+      "payload_len": 44,
+      "notes": "The destination is not CPU2."
+    },
+    {
+      "name": "invalid_legacy_runtime_report_frame_type_0xa1",
+      "valid": false,
+      "expected": "BAD_FRAME_TYPE",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0xBB384C06",
+      "calculated_crc32c": "0xBB384C06",
+      "frame_hex": "A55AA15C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF064C38BB",
+      "payload_len": 44,
+      "notes": "Legacy runtime frame_type 0xA1 is not a SensorSafe input even when the rest is CRC-valid."
+    }
+  ]
+}

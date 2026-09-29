@@ -1,5 +1,5 @@
 /*
- * 模块职责：声明UART6在无线AT、DSM、V3、DM4-V4和DM4-Safe之间的互斥所有权。
+ * 模块职责：声明UART6在无线AT、DSM、V3和DM4-V4之间的互斥所有权。
  * 并发边界：同一所有者可计数式重入，不同所有者不能抢占当前传输。
  * 接口约束：所有权只保护软件访问资格，不替代DMA停止、线路空闲和协议收尾检查。
  */
@@ -15,8 +15,7 @@ typedef enum {
     SENSOR_UART6_OWNER_DSM, /* DSM文本协议事务占用UART6。 */
     SENSOR_UART6_OWNER_MULTIPARAM_V3, /* 多参数V3固定帧事务占用UART6。 */
     SENSOR_UART6_OWNER_DM4_V4_ACTIVE, /* DM4-V4主动上报DMA占用UART6。 */
-    SENSOR_UART6_OWNER_DM4_V4_INTERACTIVE, /* DM4-V4交互事务占用UART6。 */
-    SENSOR_UART6_OWNER_DM4_SAFE /* DM4-Safe控制或快报事务占用UART6。 */
+    SENSOR_UART6_OWNER_DM4_V4_INTERACTIVE /* DM4-V4交互事务占用UART6。 */
 } SensorUart6Owner;
 
 /*
