@@ -372,42 +372,54 @@ bool DeviceCommand_TakePending(CommandType *command)
 }
 
 /**
- * @brief 在自动恢复重试与最后时刻到达的正式命令之间做一次原子仲裁。
+ * @brief 在调用方已关闭中断的最终仲裁区内准备正式命令或恢复重试候选。
  *
- * 调用场景：FaultRecovery_Poll 决定重试后、主循环真正执行命令前。
+ * 调用场景：FaultRecovery_Poll 产生重试候选后，由主循环与恢复重试提交接口连续调用。
  *
- * @param retry_command 命令。
- * @param selected_command 用于返回恢复流程最终选择执行的设备命令。
- * @return true 表示选中了新的 pending 命令，false 表示继续自动重试。
- * @note 关键约束：有 pending 时保持正式命令优先；否则复用原 active 参数，并在同一临界区发布 current_command。
+ * @param retry_command FaultRecovery_Poll 返回的原恢复命令候选。
+ * @param selected_command 返回最终选择；等待原始帧时为 CMD_NONE，正式命令或恢复候选返回对应命令。
+ * @return true 表示选中了新的 pending 命令；false 时由 selected_command 区分继续自动重试或等待原始串口帧。
+ * @note 关键约束：调用前必须关闭中断；pending 命令在此消费并发布，恢复候选只准备参数，最终 current_command 和重试计数由 CommitRetryDispatchLocked 同临界区提交。
  */
-bool DeviceCommand_PrepareRecoveryExecution(CommandType retry_command,
-                                            CommandType *selected_command)
+bool DeviceCommand_PrepareRecoveryExecutionLocked(CommandType retry_command,
+                                                  CommandType *selected_command)
 {
     CommandType pending_command;
-    uint32_t primask;
     bool pending_selected = false;
 
     if (selected_command == NULL) {
         return false;
     }
-    primask = __get_PRIMASK();
-    __disable_irq();
+    *selected_command = CMD_NONE;
+    /*
+     * 本接口只允许在主循环统一仲裁临界区内使用。若以后出现误调用，
+     * 保持 CMD_NONE 返回，不能在未受保护的时序下消费 pending 命令。
+     */
+    if (__get_PRIMASK() == 0U) {
+        return false;
+    }
+    if (new_command_ready != 0U) {
+        return false;
+    }
     pending_command = g_deviceParams.command;
     if (pending_command != CMD_NONE) {
+        /* 正式命令优先：在当前临界区内同时消费命令、提升参数并发布执行状态。 */
         g_deviceParams.command = CMD_NONE;
         DeviceCommandArguments_ActivatePendingLocked(pending_command);
         *selected_command = pending_command;
+        g_measurement.device_status.current_command = pending_command;
         pending_selected = true;
     } else {
+        /*
+         * 恢复重试复用原命令参数；这里只完成参数准备，不提前发布
+         * current_command，避免后续提交被拒绝时留下“命令正在执行”的假状态。
+         */
         if ((g_active_command_arguments.valid == 0U) ||
             (g_active_command_arguments.command != retry_command)) {
             DeviceCommandArguments_ActivatePendingLocked(retry_command);
         }
         *selected_command = retry_command;
     }
-    g_measurement.device_status.current_command = *selected_command;
-    __set_PRIMASK(primask);
     return pending_selected;
 }
 

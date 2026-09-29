@@ -10,6 +10,7 @@
 #include "AS5145.h"
 #include "encoder.h"
 #include "error_log.h"
+#include "fault_recovery.h"
 #include "power_monitor.h"
 #include "serial_command_parser.h"
 #include "system_parameter.h"
@@ -17,6 +18,24 @@
 
 #include <stdio.h>
 #include <string.h>
+
+static uint8_t SerialCommand_IsReadOnlyTest(const uint8_t *command)
+{
+    const char *text = (const char *)command;
+
+    if (text == NULL) {
+        return 0U;
+    }
+    if ((strcmp(text, "LF?") == 0) ||
+        (strcmp(text, "V3?") == 0) ||
+        (strcmp(text, "V4?") == 0) ||
+        (strcmp(text, "SPC") == 0) ||
+        (strncmp(text, "V3R=", 4U) == 0) ||
+        (strncmp(text, "V4R=", 4U) == 0)) {
+        return 1U;
+    }
+    return 0U;
+}
 
 /* 调试串口逐字节命令接收状态。 */
 static SerialCommandRxState s_serial_command_rx;
@@ -378,12 +397,17 @@ void SerialCommand_Process(const uint8_t *command)
             printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
             return;
         }
+        FaultRecovery_Cancel("formal command");
         DeviceCommand_Queue(formal_command);
         return;
     case SERIAL_COMMAND_KIND_TEST:
+        if (SerialCommand_IsReadOnlyTest(command) == 0U) {
+            FaultRecovery_Cancel("test command");
+        }
         (void)ServiceDebug_ProcessSerialCommand((uint8_t *)command);
         return;
     case SERIAL_COMMAND_KIND_STOP:
+        FaultRecovery_Cancel("stop command");
         DeviceCommand_Queue(CMD_CANCEL_MEASUREMENT);
         return;
     case SERIAL_COMMAND_KIND_HELP:
@@ -405,6 +429,7 @@ void SerialCommand_Process(const uint8_t *command)
         SerialCommand_PrintEncoderStatus();
         return;
     case SERIAL_COMMAND_KIND_POWER_TEST:
+        FaultRecovery_Cancel("power test command");
         SerialCommand_RunPowerTest();
         return;
     default:

@@ -6,6 +6,7 @@
 
 #define ERROR_LOG_RECENT_REPORT_WINDOW_MS 200U /* ´íÎóÈÕÖ¾ÖØ¸´ÉÏ±¨ÒÖÖÆ´°¿Ú£¬µ¥Î» ms¡£ */
 #define ERROR_LOG_RETRY_VERBOSE_LIMIT 3U /* ÖØÊÔÈÕÖ¾ÏêÏ¸´òÓ¡´ÎÊıÉÏÏŞ¡£ */
+#define ERROR_LOG_RETRY_PERIODIC_INTERVAL 60U /* ³ÖĞøÖØÊÔÈÕÖ¾Ã¿ 60 ´Î±£ÁôÒ»Ìõ¡£ */
 
 static uint8_t s_error_log_recent_report_valid = 0U; /* ×î½üÒ»´Î×îÖÕ±¨´íÒÖÖÆ¼ÇÂ¼ÊÇ·ñÓĞĞ§£»½öÔÚÒÑµÇ¼ÇÕæÊµ¹ÊÕÏÂëºÍÊ±¼ä´ÁºóÖÃÎ»¡£ */
 static uint32_t s_error_log_recent_report_code = 0U; /* ×î½üÒ»´ÎÒÑ¾­Êä³ö×îÖÕ±¨´íµÄ´íÎóÂë£¬ÓÃÓÚÔÚ¶Ì´°¿ÚÄÚÊ¶±ğÉÏÏÂ²ãÖØ¸´ÉÏ±¨¡£ */
@@ -20,6 +21,11 @@ static uint32_t s_error_log_recent_report_tick = 0U; /* ×î½üÒ»´Î×îÖÕ±¨´íµÄ HAL º
  */
 static uint8_t ErrorLog_ShouldPrintRetry(uint32_t attempt, uint32_t max)
 {
+    if (max == ERROR_LOG_RETRY_UNLIMITED) {
+        return ((attempt <= 1U) ||
+                ((attempt % ERROR_LOG_RETRY_PERIODIC_INTERVAL) == 0U)) ? 1U : 0U;
+    }
+
     /* ¶ÌÖØÊÔ´òÓ¡Ã¿Ò»´Î£»³¤ÖØÊÔÖ»±£ÁôÊ×ÂÖºÍÄ©ÂÖ£¬ÔÚ±£Áô»Ö¸´Ê±¼äÏßµÄÍ¬Ê±ÏŞÖÆ´®¿ÚÈÕÖ¾Á¿¡£ */
     if ((max <= ERROR_LOG_RETRY_VERBOSE_LIMIT) || (attempt <= 1U) || (attempt >= max)) {
         return 1U;
@@ -747,7 +753,7 @@ const char *ErrorLog_GetCodeName(uint32_t code)
     case WEIGHT_UNDER_RANGE:
         return "ÂúÔØ±ê¶¨Å¤Á¦µÍÓÚÏÂÏŞ";
     case WEIGHT_COLLISION_DETECTED:
-        return "Å¤Á¦±ä»¯³¬¹ı±£»¤Öµ";
+        return "Å¤Á¦Åö×²ÓëÏŞÎ»±£»¤";
     case WEIGHT_DRIFT_ERROR:
         return "¿ÕÔØ±ê¶¨Å¤Á¦Æ«ÀëÁãµã";
     case WEIGHT_SENSOR_SATURATION:
@@ -823,6 +829,28 @@ void ErrorLog_RetryDetail(const char *module,
 
     /* µ±Ç°³¢ÊÔ²»ÔÚÈÕÖ¾±£ÁôµãÊ±Ö±½Ó·µ»Ø£¬ÖØÊÔ¶¯×÷±¾ÉíÈÔÓÉµ÷ÓÃ·½¼ÌĞøÖ´ĞĞ¡£ */
     if (ErrorLog_ShouldPrintRetry(attempt, max) == 0U) {
+        return;
+    }
+
+    if (max == ERROR_LOG_RETRY_UNLIMITED) {
+        if (detail != NULL) {
+            printf("´íÎó\t½×¶Î£º´íÎóÖØÊÔ\tÄ£¿é£º%s\t²Ù×÷£º%s\tÔ­Òò£º%s\t³¢ÊÔ£º%lu/³ÖĞø\t´íÎóÂë£º0x%08lX\t´íÎóÃû£º%s\tÏêÇé£º%s\r\n",
+                   ErrorLog_ModuleText(module),
+                   ErrorLog_NonNull(op),
+                   ErrorLog_ReasonText(reason),
+                   (unsigned long)attempt,
+                   (unsigned long)code,
+                   ErrorLog_GetCodeName(code),
+                   detail);
+        } else {
+            printf("´íÎó\t½×¶Î£º´íÎóÖØÊÔ\tÄ£¿é£º%s\t²Ù×÷£º%s\tÔ­Òò£º%s\t³¢ÊÔ£º%lu/³ÖĞø\t´íÎóÂë£º0x%08lX\t´íÎóÃû£º%s\r\n",
+                   ErrorLog_ModuleText(module),
+                   ErrorLog_NonNull(op),
+                   ErrorLog_ReasonText(reason),
+                   (unsigned long)attempt,
+                   (unsigned long)code,
+                   ErrorLog_GetCodeName(code));
+        }
         return;
     }
 

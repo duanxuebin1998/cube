@@ -127,6 +127,7 @@ void ProcessMeasureCmd(CommandType command)
      * 产品边界规定“收到新的正式命令”即允许清编码器锁存，因此先清编码器，
      * 再现场复核电源门禁；即使电源拒绝启动，也不恢复上一流程的编码器锁存。
      */
+    FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_STARTUP);
     Encoder_BeginNewProcess();
     uint32_t power_start_ret = PowerMonitor_BeginNewProcess();
     if (power_start_ret != NO_ERROR) {

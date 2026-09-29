@@ -53,6 +53,19 @@ typedef struct {
 	FaultRecoveryAction action;  /* 恢复动作 */
 } FaultRecoveryPolicy;
 
+/*
+ * 异步故障来源。
+ * 枚举值只作为独立槽位下标，不代表发布优先级；实际优先级固定为
+ * POWER > ENCODER > STARTUP > V4_QUALITY。
+ */
+typedef enum {
+    FAULT_ASYNC_SOURCE_STARTUP = 0, /* 上电初始化阶段汇总的硬件故障。 */
+    FAULT_ASYNC_SOURCE_POWER,       /* 电源监控及掉电位置保存故障。 */
+    FAULT_ASYNC_SOURCE_ENCODER,     /* 编码器连续异常或位置可信度故障。 */
+    FAULT_ASYNC_SOURCE_V4_QUALITY,  /* V4 主动帧连续异常或超时故障。 */
+    FAULT_ASYNC_SOURCE_COUNT        /* 异步槽位数量，不是有效来源。 */
+} FaultAsyncSource;
+
 /**
   * @brief 记录故障现场并进入统一错误退出路径。
  *
@@ -132,12 +145,38 @@ void FaultManager_SetGlobalErrorState(uint32_t error_code,
                                       const char *func);
 
 /**
- * @brief 由异步采集链路锁存并发布稳定故障快照。
+ * @brief 首次锁存指定来源的异步故障并发布最高优先级故障快照。
  *
- * @details 调用场景：PendSV 确认编码器连续第 3 帧异常。
- * @note 关键约束：先发布再硬禁止驱动；不打印、不调用 ErrorLog、不执行阻塞慢停。
+ * @details 调用场景：启动、电源、编码器或 V4 质量链路确认一个新的异步故障。
+ * @note 关键约束：同一来源活动期间保留首次错误；可从中断上下文调用；不打印、不调用 ErrorLog、不执行阻塞慢停；发布快照后立即硬禁止驱动。
+ * @param source 异步故障来源；必须小于 FAULT_ASYNC_SOURCE_COUNT。
+ * @param error_code 待锁存的真实错误码；NO_ERROR 和 STATE_SWITCH 会被忽略。
  */
-void FaultManager_LatchAsyncError(uint32_t error_code);
+void FaultManager_LatchAsyncError(FaultAsyncSource source, uint32_t error_code);
+
+/**
+ * @brief 更新已由来源模块完成内部优先级仲裁的异步故障码。
+ *
+ * @details 当前由电源监控使用，使位置保存失败或恢复失败可以升级已发布的普通欠压故障，同时继续由 PowerMonitor 保存首次原因。
+ * @note 关键约束：调用方必须先完成本来源内部优先级判断；本接口会替换同一来源槽位，但不会改动其他来源；可从中断上下文调用且不打印、不阻塞。
+ * @param source 已完成内部仲裁的异步故障来源。
+ * @param error_code 该来源当前应公开的有效错误码；NO_ERROR 和 STATE_SWITCH 会被忽略。
+ */
+void FaultManager_UpdateAsyncError(FaultAsyncSource source, uint32_t error_code);
+
+/**
+ * @brief 清除指定来源的异步故障锁存。
+ * @note 只能由对应来源确认恢复后调用；可从中断上下文调用；若仍有其他来源则重新发布最高优先级故障，无来源时也不越权清除本流程已经公开的全局错误码。
+ * @param source 已确认恢复、需要清除独立槽位的异步故障来源。
+ */
+void FaultManager_ClearAsyncError(FaultAsyncSource source);
+
+/**
+ * @brief 返回当前最高优先级的异步故障锁存。
+ * @note 线程和中断上下文均可调用；函数只在短临界区读取，不清除任何来源槽位。
+ * @return 有活动异步故障时返回对应错误码，否则返回 NO_ERROR。
+ */
+uint32_t FaultManager_GetLatchedAsyncError(void);
 
 /* 统一错误检查宏，发现错误后进入故障处理出口。 */
 #define CHECK_ERROR(errorcode)                                                   \
@@ -217,7 +256,8 @@ void FaultManager_LatchAsyncError(uint32_t error_code);
     } while (0)
 
 /**
- * @brief 初始化故障处理中的 fault_info_init 逻辑。
+ * @brief 在测量或内部子流程初始化时停止电机并尝试清除同步错误状态。
+ * @note 任一异步来源槽位仍活动时不得清除公开错误，也不得在本函数中越权清除来源槽位。
  */
 void fault_info_init(void);
 /**

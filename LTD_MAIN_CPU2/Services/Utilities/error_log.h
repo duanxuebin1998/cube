@@ -105,6 +105,8 @@
 #define ERROR_LOG_ACTION_RETRY_MEASURE "重新执行测量" /* 错误日志处理动作文本：重试 测量。 */
 #define ERROR_LOG_ACTION_USE_DEFAULT_PARAM "使用默认参数" /* 错误日志处理动作文本：使用 默认值 参数。 */
 
+#define ERROR_LOG_RETRY_UNLIMITED 0xFFFFFFFFUL /* 持续重试没有次数上限；日志按固定间隔保留现场。 */
+
 /**
  * @brief 根据错误码返回中文错误名称。
  *

@@ -3,6 +3,7 @@
 #include "adc.h"
 #include "encoder.h"
 #include "error_log.h"
+#include "fault_manager.h"
 #include "mb85rs2m.h"
 #include "system_parameter.h"
 
@@ -474,7 +475,7 @@ void PowerMonitor_TickFromISR(void)
  * @brief 发布待报告故障并执行一次ADC/DMA局部恢复。
  *
  * @details 调用场景：App_MainLoop每轮最先调用。
- * @note 关键约束：恢复成功不清故障码，三次失败后保持禁止且不自动重启CPU2。
+ * @note 关键约束：恢复成功不清故障码，三次失败后保持禁止且不自动重启CPU2；待报告故障在读取权威码的同一临界区提交 POWER 来源槽位，禁止调用方用过期返回值二次覆盖。
  *
  * @return NO_ERROR 表示本轮无待报告故障或 ADC/DMA 局部恢复成功；存在待发布电源故障或恢复失败时返回对应锁存错误码。
  */
@@ -519,6 +520,11 @@ uint32_t PowerMonitor_ProcessDeferred(void)
     __disable_irq();
     if (s_fault_report_pending != 0U) {
         report_code = s_latched_fault_code;
+        /*
+         * s_latched_fault_code 可能由 ISR 按来源内优先级升级。
+         * 必须在本临界区直接提交，不能返回 App 后再用旧快照覆盖 POWER 槽位。
+         */
+        FaultManager_UpdateAsyncError(FAULT_ASYNC_SOURCE_POWER, report_code);
         s_fault_report_pending = 0U;
     }
     if (primask == 0U) {
@@ -646,6 +652,7 @@ uint32_t PowerMonitor_BeginNewProcess(void)
         s_fault_report_pending = 0U;
         s_motor_power_inhibited = 0U;
         FRAM_SetNormalWriteInhibitedFromISR(false);
+        FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_POWER);
         __DMB();
         error_code = NO_ERROR;
     } else {

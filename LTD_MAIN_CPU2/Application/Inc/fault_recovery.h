@@ -14,8 +14,8 @@
 
 typedef struct {
     uint8_t handled;              /* 本轮主循环是否已被恢复模块接管，用于阻止空闲错误兜底抢先处理。 */
-    uint8_t should_retry_command; /* 设备恢复成功后置 1，主循环据此重跑原始命令。 */
-    CommandType retry_command;    /* 需要重跑的原始命令；恢复模块只返回命令，不直接调用测量入口。 */
+    uint8_t should_retry_command; /* 恢复检查通过后置 1，仅表示产生重试候选，不代表已经提交或计数。 */
+    CommandType retry_command;    /* 待仲裁的原始命令候选；恢复模块不直接调用测量入口。 */
 } FaultRecoveryResult;
 
 /**
@@ -26,14 +26,30 @@ typedef struct {
  */
 void FaultRecovery_UpdateAfterCommand(CommandType command);
 
-/* Clear the active recovery command retry history after liquid follow starts. */
-void FaultRecovery_ResetRetryCountOnLiquidFollow(void);
+/**
+ * @brief 确认自动重跑的长运行命令已经完成首个完整有效控制周期。
+ *
+ * @details 调用场景：液位/水位跟随、频率/密度闭环及固定点监测完成采样、发布、动作、保护检查和可中止等待后调用。
+ * @note 关键约束：函数入口或单次采样成功不代表恢复；只有活动事务、等待结果和命令均匹配，且异步槽位及全局错误均为空时，才原子结束事务并在线程态记录恢复成功。
+ * @param command 当前正在运行的长驻业务命令。
+ */
+void FaultRecovery_ConfirmCommandRunning(CommandType command);
+
+/**
+ * @brief 在调用方已经关闭中断的最终仲裁区内提交一次恢复重试。
+ *
+ * @details 调用场景：主循环把命令准备和本接口包在同一个短临界区内；成功时同时发布 current_command、增加业务重试次数并设置等待结果标志。
+ * @note 关键约束：调用前必须关闭中断；只允许短 RAM 读写，不打印、不调用 ErrorLog、不执行 HAL 或电机动作；原始帧、待执行正式命令、异步故障或恢复上下文变化都会拒绝提交且不留下 current_command。
+ * @param command DeviceCommand_PrepareRecoveryExecutionLocked() 返回的恢复命令候选。
+ * @return true 表示重试已在当前临界区完成提交；false 表示候选失效，调用方不得执行该命令。
+ */
+bool FaultRecovery_CommitRetryDispatchLocked(CommandType command);
 
 /**
  * @brief 因新命令或命令切换取消当前自动恢复。
  *
  * 取消恢复是用户主动切换流程，不写错误日志，只清理恢复上下文并打印普通提示。
- * @param reason 调用侧语义说明，当前仅保留给调试阅读。
+ * @param reason 调用侧语义说明；写入普通取消诊断，不作为错误原因。
  */
 void FaultRecovery_Cancel(const char *reason);
 

@@ -115,7 +115,7 @@ static uint8_t App_HandleIdleGlobalError(void) {
 void App_Init(void) {
     /*
      * 各子系统返回值保留到其初始化边界；startup_init_error汇总需要在
-     * fault_info_init之后重新发布的启动故障，避免初始化函数清掉诊断证据。
+     * fault_info_init之后重新发布的启动故障，避免普通同步错误初始化丢掉诊断证据。
      */
     uint32_t motor_init_ret;
     uint32_t encoder_init_ret;
@@ -189,11 +189,11 @@ void App_Init(void) {
 	}
 	fault_info_init(); /* 初始化故障信息 */
 	/*
-	 * fault_info_init 会清故障码，启动阶段初始化错误需要恢复，
-	 * 避免只出现一次的硬件诊断丢失。
+	 * fault_info_init 只会在没有异步锁存时清普通同步错误；启动阶段汇总错误仍需
+	 * 进入 STARTUP 来源槽位，既保留一次性硬件诊断，也参与统一来源优先级仲裁。
 	 */
 	if (startup_init_error != NO_ERROR) {
-		FaultManager_LatchAsyncError(startup_init_error);
+		FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_STARTUP, startup_init_error);
 	}
 	CH9141_AT_NotifySensorPowerOn();
 	sensor_detect_ret = SensorService_Detect(); /* 检测传感器类型 */
@@ -234,13 +234,12 @@ void App_Init(void) {
  * 3. 测量命令失败后的自动恢复检查。
  * 4. 系统完全空闲时的错误兜底。
  * 5. 本轮尾声的参数延迟保存和统一节拍延时。
- * 最新串口原始命令和正式设备命令都会取消等待中的自动恢复，防止旧恢复动作抢在用户新命令前执行；恢复模块只决定本轮是否已处理以及是否需要重跑命令，实际命令选择与执行仍由主循环统一完成。
+ * 串口原始帧先解析分类，只有正式控制、停止和有副作用的测试命令才取消自动恢复；只读查询和非法帧不改变恢复事务。正式设备命令始终高于旧恢复候选，实际选择与执行由主循环统一完成。
  * 这样设计的目的，是避免“错误态”或“后台任务”抢在新命令前面执行，从而把恢复动作、重试动作、强制运动动作卡死。
  * 恢复分支、错误兜底和普通循环尾声都会推进参数延迟保存并保留 50 ms 主循环节拍；前两类分支完成后立即返回，不再执行本轮后续业务。
  */
 void App_MainLoop(void) {
     CommandType pending_command = CMD_NONE;
-    uint32_t power_fault_code;
 
 	/* 测试指令 */
 	/* Test_FRAM_ReadWrite(); */
@@ -249,11 +248,8 @@ void App_MainLoop(void) {
 	/* HAL_GPIO_WritePin(HART_RTS_GPIO_Port, HART_RTS_Pin, GPIO_PIN_RESET); */
 	/* DSM_EnableDensityMode(); */
 
-	/* 电源监控故障先在线程态发布；恢复服务每轮最多执行一次局部ADC/DMA重启。 */
-    power_fault_code = PowerMonitor_ProcessDeferred();
-    if (power_fault_code != NO_ERROR) {
-        FaultManager_LatchAsyncError(power_fault_code);
-    }
+	/* 电源监控在内部原子发布权威 POWER 槽位；恢复服务每轮最多执行一次局部ADC/DMA重启。 */
+    (void)PowerMonitor_ProcessDeferred();
 	/* V4主动流解析、超时确认和质量故障锁存均由定时节拍/PendSV处理，不依赖阻塞主循环。 */
 	/* 先输出PendSV已完成的紧急保存快照，确保所有printf仍在线程态。 */
 	SerialCommand_ProcessDeferredReports();
@@ -266,8 +262,7 @@ void App_MainLoop(void) {
 	 * 这一层通常来自调试口/串口缓存，process_command() 会把字符命令翻译成具体动作，
 	 * 必要时再写入 g_deviceParams.command。 */
 	if (new_command_ready) {
-		/* 新串口帧优先级最高，先取消等待中的自动恢复，再复制并处理完整帧。 */
-		FaultRecovery_Cancel("serial command");
+		/* 先解析完整帧；只有解析确认的控制命令才会取消自动恢复。 */
 		SerialCommand_ProcessReady();
 	}
 	/* 第二优先级：执行已经挂起的正式命令。
@@ -285,17 +280,38 @@ void App_MainLoop(void) {
             /* 恢复模块只返回是否需要重跑命令，真正命令分发仍由主循环统一执行。 */
             if (recovery.should_retry_command) {
                 CommandType selected_command = CMD_NONE;
-                bool pending_selected =
-                    DeviceCommand_PrepareRecoveryExecution(
-                        recovery.retry_command, &selected_command);
+                uint32_t primask;
+                bool pending_selected;
+                bool retry_committed = false;
+
+                /*
+                 * 参数准备、正式命令让位和恢复计数提交必须位于同一个短临界区。
+                 * 该区间只做 RAM 仲裁；日志、HAL 和实际测量均在恢复中断后执行。
+                 */
+                primask = __get_PRIMASK();
+                __disable_irq();
+                pending_selected = DeviceCommand_PrepareRecoveryExecutionLocked(
+                    recovery.retry_command, &selected_command);
+                if ((!pending_selected) && (selected_command != CMD_NONE)) {
+                    retry_committed =
+                        FaultRecovery_CommitRetryDispatchLocked(selected_command);
+                    if (!retry_committed) {
+                        selected_command = CMD_NONE;
+                    }
+                }
+                __set_PRIMASK(primask);
 
                 if (pending_selected) {
+                    /* 临界区内已消费并发布正式命令；退出后再做取消日志和业务执行。 */
                     FaultRecovery_Cancel("formal command");
+                    App_ExecuteMeasureCommand(selected_command);
+                } else if (retry_committed) {
+                    /* 提交点之后到达的异步事件或新命令属于后续事件，由运行流程继续处理。 */
+                    App_ExecuteMeasureCommand(selected_command);
                 }
-                App_ExecuteMeasureCommand(selected_command);
             }
             process_device_params_deferred_tasks();
-            /* 新命令分派完成后仍维持 50 ms 主循环节拍，避免连续命令长期占用前台并挤压后台任务。 */
+            /* 恢复分支处理完成后仍维持 50 ms 主循环节拍，避免连续检查挤压后台任务。 */
             HAL_Delay(50);
             return;
         }

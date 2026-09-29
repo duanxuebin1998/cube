@@ -13,6 +13,7 @@
 
 #include "abortable_delay.h"
 #include "fault_manager.h"
+#include "fault_recovery.h"
 #include "motor_ctrl.h"
 #include "sensor_service.h"
 #include "system_parameter.h"
@@ -255,9 +256,13 @@ static uint32_t SinglePointMonitoringPrototype_Run(void)
         }
 
         g_measurement.device_status.device_state = STATE_SPTESTING;
-        g_measurement.device_status.error_code = NO_ERROR;
         if (SinglePointMonitoringPrototype_WriteSample(sample_index) == 0U) {
             return STATE_SWITCH;
+        }
+        /* 样机完整样本已经原子发布，才允许关闭对应的自动恢复事务。 */
+        FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+        if (g_measurement.device_status.error_code != NO_ERROR) {
+            return g_measurement.device_status.error_code;
         }
         sample_index++;
 
@@ -371,6 +376,12 @@ void CMD_SinglePointMonitoring(void)
                                             &candidate,
                                             &g_measurement.monitoring_sample_counter) == 0U) {
             return;
+        }
+        /* 真实固定点六字段已原子发布，完整有效样本才可作为自动重跑成功证据。 */
+        FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+        if (g_measurement.device_status.error_code != NO_ERROR) {
+            /* 异步保护接管时仍走固定点命令统一错误出口，完成最终报错和安全停机。 */
+            SET_ERROR(g_measurement.device_status.error_code);
         }
     }
 #endif

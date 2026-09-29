@@ -14,8 +14,6 @@
 #include "motor_ctrl.h"
 #include "TMC5130.h"
 #include "error_log.h"
-#include "encoder.h"
-#include "power_monitor.h"
 
 /** 故障发生位置和错误码的私有快照。 */
 typedef struct {
@@ -25,8 +23,33 @@ typedef struct {
     uint32_t error_code; /* 需要发布或返回的整机错误码。 */
 } ErrorInfo;
 
-static ErrorInfo s_error_context; /* 仅由故障管理入口更新的当前错误现场。 */
+static ErrorInfo s_error_context; /* 仅由统一故障入口更新的当前错误现场。 */
+static volatile uint32_t s_async_error_codes[FAULT_ASYNC_SOURCE_COUNT]; /* 各来源独立槽位；数组下标不表示发布优先级。 */
 static uint8_t s_handle_error_skip_logged = 0U; /* 驱动未初始化时 HandleError 的“跳过慢停”提示锁存；同一连续故障只打印一次，驱动恢复有效后清零。 */
+
+/**
+ * @brief 在调用方已关闭中断时选择最高优先级的异步故障。
+ * @note 关键约束：本函数只读取槽位，不清除或改写任何来源；调用方必须已经关闭中断。
+ * @return 按电源、编码器、启动、V4质量顺序返回首个活动错误码；没有活动故障时返回 NO_ERROR。
+ */
+static uint32_t FaultManager_SelectAsyncErrorLocked(void)
+{
+    static const FaultAsyncSource priority[] = {
+        FAULT_ASYNC_SOURCE_POWER,
+        FAULT_ASYNC_SOURCE_ENCODER,
+        FAULT_ASYNC_SOURCE_STARTUP,
+        FAULT_ASYNC_SOURCE_V4_QUALITY
+    };
+    uint32_t index;
+
+    for (index = 0U; index < (uint32_t)(sizeof(priority) / sizeof(priority[0])); index++) {
+        uint32_t error_code = s_async_error_codes[priority[index]];
+        if (error_code != NO_ERROR) {
+            return error_code;
+        }
+    }
+    return NO_ERROR;
+}
 
 /**
  * @brief 在短临界区发布一致的故障快照。
@@ -50,22 +73,101 @@ static void FaultManager_PublishErrorSnapshot(uint32_t error_code)
     }
 }
 
-/**
- * @brief 锁存异步故障，供主循环统一停止设备并发布错误状态。
- *
- * @param error_code 待记录、转换或判断的错误码。该值使用整机分模块错误码编码，并由故障出口发布、锁存或附加 TMC5130 现场。
+/*
+ * 函数用途：写入一个异步来源槽位并重新发布当前最高优先级故障。
+ * 调用场景：首次锁存使用 preserve_first=1；来源模块已完成内部仲裁后的升级使用 preserve_first=0。
+ * 关键约束：短临界区内完成槽位写入和公开快照发布；退出临界区后只做硬禁止驱动，不打印、不阻塞。
  */
-void FaultManager_LatchAsyncError(uint32_t error_code)
+static void FaultManager_StoreAsyncError(FaultAsyncSource source,
+                                         uint32_t error_code,
+                                         uint8_t preserve_first)
 {
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
+    uint32_t primask;
+    uint32_t selected_error;
+
+    if ((source >= FAULT_ASYNC_SOURCE_COUNT) ||
+        (error_code == NO_ERROR) ||
+        (error_code == STATE_SWITCH)) {
         return;
     }
-    FaultManager_PublishErrorSnapshot(error_code);
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((preserve_first == 0U) ||
+        (s_async_error_codes[source] == NO_ERROR)) {
+        s_async_error_codes[source] = error_code;
+    }
+    selected_error = FaultManager_SelectAsyncErrorLocked();
+    __DMB();
+    FaultManager_PublishErrorSnapshot(selected_error);
+    __set_PRIMASK(primask);
     /*
      * 异步入口不能执行慢停，但必须在快照发布后立即拉高ENN，
      * 避免测量流程下一次CHECK_ERROR之前电机继续运动。
      */
     stpr_disableDriver(&stepper);
+}
+
+/**
+ * @brief 首次锁存异步故障，供主循环统一停止设备并发布错误状态。
+ * @param source 异步故障来源；同一来源已锁存时保留首次错误码。
+ * @param error_code 待锁存的真实错误码。
+ */
+void FaultManager_LatchAsyncError(FaultAsyncSource source, uint32_t error_code)
+{
+    FaultManager_StoreAsyncError(source, error_code, 1U);
+}
+
+/**
+ * @brief 更新已由来源模块完成内部优先级仲裁的异步故障码。
+ * @param source 已完成内部仲裁的异步故障来源。
+ * @param error_code 该来源当前应公开的有效错误码。
+ */
+void FaultManager_UpdateAsyncError(FaultAsyncSource source, uint32_t error_code)
+{
+    FaultManager_StoreAsyncError(source, error_code, 0U);
+}
+
+/**
+ * @brief 清除指定来源的异步故障锁存。
+ * @note 只能由来源所有者确认恢复后调用；若仍有其他来源故障则重新发布最高优先级故障，无来源时保留当前流程已经公开的错误码。
+ * @param source 已确认恢复的异步故障来源。
+ */
+void FaultManager_ClearAsyncError(FaultAsyncSource source)
+{
+    uint32_t primask;
+    uint32_t selected_error;
+
+    if (source >= FAULT_ASYNC_SOURCE_COUNT) {
+        return;
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    s_async_error_codes[source] = NO_ERROR;
+    selected_error = FaultManager_SelectAsyncErrorLocked();
+    __DMB();
+    if (selected_error != NO_ERROR) {
+        FaultManager_PublishErrorSnapshot(selected_error);
+    }
+    __set_PRIMASK(primask);
+}
+
+/**
+ * @brief 返回当前最高优先级的异步故障锁存。
+ * @note 只在短临界区读取并返回，不消费或清除任何来源槽位。
+ * @return 有活动异步故障时返回对应错误码，否则返回 NO_ERROR。
+ */
+uint32_t FaultManager_GetLatchedAsyncError(void)
+{
+    uint32_t primask;
+    uint32_t error_code;
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    error_code = FaultManager_SelectAsyncErrorLocked();
+    __set_PRIMASK(primask);
+    return error_code;
 }
 
 /**
@@ -441,17 +543,23 @@ const char* GetShortFilename(const char* fullpath) {
 /* 全局故障信息结构体 */
 
 /**
- * @brief 故障信息初始化函数（系统启动时调用）
+ * @brief 在测量或内部子流程初始化时停止电机并尝试清除同步错误状态。
+ * @note 任一异步来源仍活动时保留公开故障；异步槽位只能由各自来源的恢复边界清除。
  */
 void fault_info_init(void)
 {
+    uint32_t primask;
+
     MotorCtrl_SlowStop(); /* 初始化时确保电机停止 */
     /*
-     * 编码器异步故障只能由新的顶层正式过程先解除锁存。
-     * 粗找、精找和回零内部重试即使调用本函数，也不能越权清除。
+     * 异步故障只能由对应来源在满足恢复条件后解除锁存。
+     * 内部重试即使调用本函数，也不能越权清除任何异步来源。
      */
-    if ((!Encoder_HasLatchedFault()) &&
-        (!PowerMonitor_HasLatchedFault())) {
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (FaultManager_SelectAsyncErrorLocked() == NO_ERROR) {
         g_measurement.device_status.error_code = NO_ERROR;
+        __DMB();
     }
+    __set_PRIMASK(primask);
 }

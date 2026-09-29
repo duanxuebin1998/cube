@@ -31,7 +31,6 @@ static uint32_t FollowOilLevelConfigured(void) {
 	uint32_t ret;
 	/* 切换到跟随状态 */
 	g_measurement.device_status.device_state = STATE_FLOWOIL;
-	FaultRecovery_ResetRetryCountOnLiquidFollow();
 
 	    OilLevelStrategySelection selection;
 
@@ -93,6 +92,12 @@ static uint32_t FollowOilLevelConfigured(void) {
 					CHECK_ERROR(ret);
 				}
 			}
+		}
+		FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+		if (g_measurement.device_status.error_code != NO_ERROR) {
+			/* 异步保护已经接管错误码，仍需统一停机并使本轮 AO 样本失效。 */
+			return OilLevel_StopBeforeReturn(g_measurement.device_status.error_code,
+			                                 "异步故障接管");
 		}
 	}
 }

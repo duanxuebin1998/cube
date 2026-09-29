@@ -404,11 +404,13 @@ void PendSV_Handler(void)
   if (MULTIPARAM_V4_ProcessDeferredPendSV() != 0U) {
     (void)MULTIPARAM_V4_MeasurementProcessDeferred();
   }
-  /* 三连异常和主动流超时在PendSV立即锁存，不能等待阻塞主循环再次获得执行权。 */
+  /*
+   * Take 会原子消费一次待处理质量故障；非零结果必须无条件交给 FaultManager。
+   * 当前公开错误可能属于同步业务或其它异步来源，来源优先级只能由故障管理器统一仲裁。
+   */
   v4_quality_error = MULTIPARAM_V4_TakeQualityError();
-  if ((v4_quality_error != NO_ERROR) &&
-      (g_measurement.device_status.error_code == NO_ERROR)) {
-    FaultManager_LatchAsyncError(v4_quality_error);
+  if (v4_quality_error != NO_ERROR) {
+    FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_V4_QUALITY, v4_quality_error);
   }
   (void)AoOutput_ProcessPendingTimerRefresh();
   CPU2_ProcessDeferredUartFrames();

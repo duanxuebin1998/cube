@@ -6,6 +6,7 @@
 #include "oil_level_internal.h"
 #include "oil_level_reference_refresh.h"
 #include "abortable_delay.h"
+#include "fault_recovery.h"
 #include "motor_ctrl.h"
 #include "sensor_service.h"
 #include "stm32f4xx_hal.h"
@@ -270,6 +271,15 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
             if (ret != NO_ERROR) {
                 return DensityLevel_StopAndReturn(ret, "命令切换");
             }
+            if (follow_mode != 0U) {
+                FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+                if (g_measurement.device_status.error_code != NO_ERROR) {
+                    /* 异步保护已经接管错误码，仍需统一停机并使密度闭环 AO 样本失效。 */
+                    return DensityLevel_StopAndReturn(
+                            g_measurement.device_status.error_code,
+                            "异步故障接管");
+                }
+            }
             continue;
         }
 
@@ -304,7 +314,6 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         if (ret != NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "丢步检测失败");
         }
-
         if ((follow_mode == 0U) &&
             ((HAL_GetTick() - start_tick) > DENSITY_LEVEL_SEARCH_TIMEOUT_MS)) {
             return DensityLevel_StopAndReturn(MEASUREMENT_DENSITY_LEVEL_TIMEOUT, "密度闭环超时");
@@ -313,6 +322,15 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         ret = AbortableDelay_CommandSwitch(DENSITY_LEVEL_SAMPLE_DELAY_MS, 50U);
         if (ret != NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "命令切换");
+        }
+        if (follow_mode != 0U) {
+            FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+            if (g_measurement.device_status.error_code != NO_ERROR) {
+                /* 异步保护已经接管错误码，仍需统一停机并使密度闭环 AO 样本失效。 */
+                return DensityLevel_StopAndReturn(
+                        g_measurement.device_status.error_code,
+                        "异步故障接管");
+            }
         }
     }
 }

@@ -360,7 +360,7 @@ typedef enum {
     /* ==================== 18 扭力检测故障 (0x00120000 - 0x0012FFFF) ==================== */
     WEIGHT_OUT_OF_RANGE = 0x00120001,             /*满载标定扭力超过上限*/
     WEIGHT_UNDER_RANGE = 0x00120002,              /*满载标定扭力低于下限*/
-    WEIGHT_COLLISION_DETECTED = 0x00120003,       /*扭力变化超过保护值*/
+    WEIGHT_COLLISION_DETECTED = 0x00120003,       /*扭力碰撞与限位保护*/
     WEIGHT_DRIFT_ERROR = 0x00120004,              /*空载标定扭力偏离零点*/
     WEIGHT_SENSOR_SATURATION = 0x00120005,        /* 扭力传感器饱和，保留 */
     WEIGHT_COMM_TIMEOUT = 0x00120006,             /* 扭力通信超时 */
@@ -1073,17 +1073,17 @@ void DeviceCommand_Queue(CommandType command);
  */
 bool DeviceCommand_TakePending(CommandType *command);
 /**
- * @brief 在自动恢复重试与最后时刻到达的正式命令之间做一次原子仲裁。
+ * @brief 在调用方已关闭中断的最终仲裁区内准备正式命令或恢复重试候选。
  *
- * 调用场景：FaultRecovery_Poll 决定重试后、主循环真正执行命令前。
+ * @details 调用场景：FaultRecovery_Poll 产生重试候选后，由主循环与 FaultRecovery_CommitRetryDispatchLocked() 在同一个短临界区内调用。
  *
- * @param retry_command 命令。
- * @param selected_command 用于返回恢复流程最终选择执行的设备命令。
- * @return true 表示选中了新的 pending 命令，false 表示继续自动重试。
- * @note 关键约束：有 pending 时保持正式命令优先；否则复用原 active 参数，并在同一临界区发布 current_command。
+ * @param retry_command FaultRecovery_Poll() 返回的原恢复命令候选。
+ * @param selected_command 返回最终选择；原始帧待解析或前置条件不满足时为 CMD_NONE，正式 pending 命令和恢复候选分别返回对应命令。
+ * @return true 表示选中了新的 pending 命令；false 时由 selected_command 区分继续自动重试或等待原始串口帧。
+ * @note 关键约束：调用前必须关闭中断；原始串口帧最高优先；pending 命令在本函数内消费并发布 current_command；恢复候选只准备参数，不发布 current_command、不增加计数，必须由 CommitRetryDispatchLocked 成功后才可执行。
  */
-bool DeviceCommand_PrepareRecoveryExecution(CommandType retry_command,
-                                            CommandType *selected_command);
+bool DeviceCommand_PrepareRecoveryExecutionLocked(CommandType retry_command,
+                                                  CommandType *selected_command);
 /**
  * @brief 返回当前命令绑定的参数值；非命令上下文返回最新全局值。
  *

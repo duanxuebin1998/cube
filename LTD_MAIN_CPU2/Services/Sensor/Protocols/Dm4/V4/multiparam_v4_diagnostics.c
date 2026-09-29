@@ -7,6 +7,7 @@
 #include "multiparam_v4_internal.h"
 
 #include "error_log.h"
+#include "fault_manager.h"
 #include "main.h"
 #include "my_crc.h"
 #include "sensor_transport_config.h"
@@ -146,16 +147,24 @@ void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
     }
 }
 
-/* 有效且序号连续的新帧结束当前连续异常段，但不撤销已经待上报的故障。 */
 /*
- * 函数用途：记录一次成功主动帧并清零连续异常计数。
- * 调用场景：主动帧通过完整校验且快照成功发布后。
- * 关键约束：只更新诊断内存，不清累计异常、不打印，也不撤销已经挂起的质量错误。
+ * 函数用途：记录一次完整有效的V4主动帧，结束当前连续异常段并解除V4来源锁存。
+ * 调用场景：主动帧完成长度、校验、序号和业务字段验证，且运行快照已经成功发布后。
+ * 关键约束：单个完整有效帧就是V4来源的恢复边界；同时清除尚未消费的旧质量错误、来源槽位和连续异常状态，不清累计诊断计数，也不覆盖当前流程仍持有的同步或更高优先级故障。
+ * 中断约束：只做有界RAM更新和故障槽位清理，不打印、不阻塞、不调用HAL。
  */
 void MULTIPARAM_V4_RecordQualitySuccess(void)
 {
+    uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
     s_diagnostics.consecutive_abnormal_frames = 0U;
     s_quality_alarm_latched = 0U;
+    /* 避免同一 PendSV 前半段产生、尚未 Take 的旧错误在有效帧后重新锁存。 */
+    s_pending_quality_error = NO_ERROR;
+    __DMB();
+    FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_V4_QUALITY);
+    __set_PRIMASK(primask);
 }
 
 /*

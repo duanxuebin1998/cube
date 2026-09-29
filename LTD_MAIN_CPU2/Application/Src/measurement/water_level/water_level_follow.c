@@ -4,6 +4,7 @@
  */
 #include "water_level_internal.h"
 #include "fault_manager.h"
+#include "fault_recovery.h"
 #include "system_parameter.h"
 #include "motor_ctrl.h"
 #include "measure_zero.h"
@@ -106,6 +107,12 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
         {
             printf("水位跟随\t检测到水位变化，返回闭环跟随\r\n");
             return NO_ERROR;
+        }
+
+        /* 稳定监测可能长期驻留；完成有效采样和状态判定后才结算自动重跑。 */
+        FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+        if (g_measurement.device_status.error_code != NO_ERROR) {
+            return g_measurement.device_status.error_code;
         }
 
         /* 监测期间电机不动作，只打印进入监测时锁定的水位显示值。 */
@@ -253,6 +260,11 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
                 continue;
             }
 
+            /* 有效电容已经完成稳定保持判定，本轮具备恢复成功确认资格。 */
+            FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+            if (g_measurement.device_status.error_code != NO_ERROR) {
+                return g_measurement.device_status.error_code;
+            }
             HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
             CHECK_COMMAND_SWITCH(NO_ERROR);
             continue;
@@ -343,7 +355,12 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
             printf("水位跟随\t重新找水位完成，恢复跟随\r\n");
         }
 
-        /* ---------- 7. 采样周期延时 + 命令切换检测 ---------- */
+        /* ---------- 7. 完整周期确认 + 采样延时 + 命令切换检测 ---------- */
+        /* 运动、丢失保护和恢复动作均检查完成后，才关闭对应恢复事务。 */
+        FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
+        if (g_measurement.device_status.error_code != NO_ERROR) {
+            return g_measurement.device_status.error_code;
+        }
         HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
         CHECK_COMMAND_SWITCH(NO_ERROR);
     }

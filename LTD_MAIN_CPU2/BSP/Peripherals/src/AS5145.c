@@ -332,7 +332,7 @@ static void SSI_ProcessError(uint32_t error_code)
     }
 
     if (ssi_fault_latched) {
-        FaultManager_LatchAsyncError(ssi_latched_error_code);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_ENCODER, ssi_latched_error_code);
         return;
     }
 
@@ -341,7 +341,7 @@ static void SSI_ProcessError(uint32_t error_code)
         /* 上电跳变和已确认的连续性丢失不能由后续好帧补回，编码轮记步时立即停机。 */
         ssi_fault_latched = true;
         ssi_latched_error_code = error_code;
-        FaultManager_LatchAsyncError(error_code);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_ENCODER, error_code);
         return;
     }
 
@@ -354,7 +354,7 @@ static void SSI_ProcessError(uint32_t error_code)
     if (ssi_consecutive_bad_count >= SSI_FAULT_CONFIRM_FRAMES) {
         ssi_fault_latched = true;
         ssi_latched_error_code = error_code;
-        FaultManager_LatchAsyncError(error_code);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_ENCODER, error_code);
     }
 }
 
@@ -402,7 +402,7 @@ static void SSI_ProcessFrame(const SSI_Event *event)
         if (ssi_recovery_good_count < UINT8_MAX) {
             ssi_recovery_good_count++;
         }
-        FaultManager_LatchAsyncError(ssi_latched_error_code);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_ENCODER, ssi_latched_error_code);
         return;
     }
 
@@ -668,6 +668,7 @@ void AS5145_ClearLatchedFaultForNewProcess(void)
     ssi_recovery_good_count = 0U;
     ssi_process_start_sequence = ssi_event_sequence;
     ssi_processed_overrun_count = ssi_queue_overrun_count;
+    FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_ENCODER);
     if (primask == 0U) {
         __enable_irq();
     }
