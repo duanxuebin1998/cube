@@ -1007,7 +1007,7 @@ static const char *Display_GetErrorReasonByCode(uint32_t code)
     case WEIGHT_UNDER_RANGE:
         return "满载标定扭力低于下限";
     case WEIGHT_COLLISION_DETECTED:
-        return "扭力变化超过保护值";
+        return "扭力碰撞与限位保护";
     case WEIGHT_DRIFT_ERROR:
         return "空载标定扭力偏离零点";
     case WEIGHT_SENSOR_SATURATION:

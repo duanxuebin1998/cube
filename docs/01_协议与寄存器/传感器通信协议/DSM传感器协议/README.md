@@ -51,7 +51,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sync_dsm_sensor_prot
 
 ## CUBE 当前实现
 
-当前程序基线：CPU2 `V1.46.0.0`／CPU3 `V1.45.0.0`，`DEVICE_PROTOCOL_VERSION=38`。DSM命令级定长事务和严格帧校验自CPU2 V1.36.4.0起发布，`Cv/CV` RAM版本上下文、CK供电电压和CM密度分析参数自CPU2 V1.38.0.0起进入生产路径；后续共享协议版本未改变DSM UART6帧形和业务语义。
+当前程序基线：CPU2 `V1.46.1.0`／CPU3 `V1.45.1.0`，`DEVICE_PROTOCOL_VERSION=38`。DSM命令级定长事务和严格帧校验自CPU2 V1.36.4.0起发布，`Cv/CV` RAM版本上下文、CK供电电压和CM密度分析参数自CPU2 V1.38.0.0起进入生产路径；后续共享协议版本未改变DSM UART6帧形和业务语义。
 
 实现入口：
 

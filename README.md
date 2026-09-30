@@ -159,7 +159,7 @@ cmake --build build/LTD_DISPLAY_CPU3 --clean-first
 | 目标 | CPU2 | CPU3 |
 | --- | --- | --- |
 | 启动与硬件初始化 | `LTD_MAIN_CPU2/Core/Src/main.c` | `LTD_DISPLAY_CPU3/Core/Src/main.c` |
-| 应用初始化与主循环 | `LTD_MAIN_CPU2/Application/Src/app_main.c` | `LTD_DISPLAY_CPU3/Application/app_main.c` |
+| 应用初始化与主循环 | `LTD_MAIN_CPU2/Application/Src/app/app_main.c` | `LTD_DISPLAY_CPU3/Application/app_main.c` |
 | 核心业务 | `LTD_MAIN_CPU2/Services/` | `LTD_DISPLAY_CPU3/Application/` |
 | 通信实现 | `LTD_MAIN_CPU2/Services/Modbus/` | `LTD_DISPLAY_CPU3/Communication/` |
 

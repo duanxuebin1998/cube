@@ -388,7 +388,7 @@ typedef enum {
     /* ==================== 18 扭力检测故障 (0x00120000 - 0x0012FFFF) ==================== */
     WEIGHT_OUT_OF_RANGE = 0x00120001,             /*满载标定扭力超过上限*/
     WEIGHT_UNDER_RANGE = 0x00120002,              /*满载标定扭力低于下限*/
-    WEIGHT_COLLISION_DETECTED = 0x00120003,       /*扭力变化超过保护值*/
+    WEIGHT_COLLISION_DETECTED = 0x00120003,       /*扭力碰撞与限位保护*/
     WEIGHT_DRIFT_ERROR = 0x00120004,              /*空载标定扭力偏离零点*/
     WEIGHT_SENSOR_SATURATION = 0x00120005,        /* 扭力传感器饱和，保留 */
     WEIGHT_COMM_TIMEOUT = 0x00120006,             /* 扭力通信超时 */

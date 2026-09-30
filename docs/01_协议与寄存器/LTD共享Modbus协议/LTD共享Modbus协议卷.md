@@ -1,6 +1,6 @@
 # LTD 共享 Modbus 协议卷
 
-> 当前共享契约：`DEVICE_PROTOCOL_VERSION = 38`；当前源码组合为CPU2 `V1.45.1.0` / CPU3 `V1.45.0.0`，现场联调尚未执行；CPU2/CPU3仍按协议版本严格相等判断<br>
+> 当前共享契约：`DEVICE_PROTOCOL_VERSION = 38`；当前源码组合为CPU2 `V1.46.1.0` / CPU3 `V1.45.1.0`，现场联调尚未执行；CPU2/CPU3仍按协议版本严格相等判断<br>
 > 协议形式：标准 Modbus RTU，0 基 PDU 地址直接索引寄存器数组<br>
 > 地址兼容性：本地址表直接替换协议 26 及更早地址表，旧地址不再兼容
 
