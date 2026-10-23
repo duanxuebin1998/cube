@@ -80,3 +80,6 @@ docs/06_SIL功能安全认证/01_计划与清单/单元测试*
 
 # WorkBuddy agent workspace data (local only, never commit).
 .workbuddy/
+
+# Externally maintained DM4 sensor reference. Persistent local data only.
+/docs/01_协议与寄存器/传感器通信协议/DM4传感器协议/00_原始资料/DM4传感器程序参考/本机资料/
