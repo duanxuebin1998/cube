@@ -21,10 +21,11 @@ description: CUBE 项目的工程约束与任务路由；用于本仓库及明�
 - 已由用户人工维护、或任务开始时已有改动的 PDF 是正常项目资料，不得仅因存在同名 Markdown 自动排除、拒绝暂存或拒绝提交；需要检查或交付时按用户范围使用 PDF skill。
 - 固件、硬件、台架、现场和 SIL 证据必须分层描述；构建或静态检查不等于真实设备验证。
 - 每次真实固件升版都必须同步更新售后版 Excel；改动逐条编号并使用售后易懂的措辞，具体要求见 `references/version-build-release.md`。
+- 修改检查器、门禁装配器、信任根、冻结常量、黄金值或测试期望前，先读 `references/verifier-modification-and-gate-integrity.md`；其约束优先于通用工具或检查器改动的完成条件。
 
 ## 执行与完成
 
-- 已授权实现持续完成到相关验证及修复结束；“继续”承接已授权的整体目标。用户明确要求分阶段审批时才在该审批点暂停，不自动扩展到未授权的升版、提交或推送。
+- 已授权实现持续完成到相关验证及修复结束；“继续”承接已授权的整体目标。用户明确要求分阶段审批时才在该审批点暂停，不自动扩展到未授权的升版、提交或推送。整体目标完成后只做证据、报告和租约收尾，不自动开启下一轮范围。遇到非预期门禁失败或冻结基线失配时，立即记录并报告，停止范围扩展；是否继续当前已授权范围内的定位、修复与复验，按 `references/verifier-modification-and-gate-integrity.md` 的收口条件执行。不以新增子任务、任务号或租约延续或扩大授权；用户未确认前不开始下一轮范围。
 - 写入前核对 Git 状态和编码；非简单写入用 `scripts/manage_task_lease.py` 声明最小路径。长任务、跨仓库和发布任务用 `scripts/snapshot_cube_context.ps1` 保存 JSON；恢复时用 `scripts/check_context_snapshot.py` 核对，再继续安全分离的范围。
 - 文字和注释调整检查编码、diff 及相关链接；固件行为修改完成相关静态检查、测试和受影响固件构建。共享协议、存储及安全路径扩大到相关两端和异常路径；固件提交/发布保留 clean-first 门禁，详见 `references/validation-evidence.md`。
 - 必要检查通过即停止验证；只有输入变化、失败或具体未决风险才扩大或重复。发布、正式验收和需要复用的证据用 `scripts/record_validation_evidence.py` 绑定相关输入指纹；输入变化仅使依赖它的证据失效。
@@ -34,6 +35,7 @@ description: CUBE 项目的工程约束与任务路由；用于本仓库及明�
 ## Reference 路由
 
 - 任务阶段、用户用语、范围、并行工作、长任务恢复和完成矩阵：`references/task-lifecycle-and-scope.md`
+- 校验器、门禁装配器、信任根、冻结基线和测试期望修改的边界、双证明、责任链、重冻结审批与独立复现：`references/verifier-modification-and-gate-integrity.md`
 - 整体工程组件、目录职责、正式事实入口和关联仓库：`references/project-map-and-dependencies.md`
 - 原因分析、参数生效、现场日志、时序和回归：`references/diagnostics-and-logs.md`
 - 现场证据归档、现场版本与当前源码双基线、抓包边界和原始文件哈希：`references/field-evidence-and-version-baselines.md`
