@@ -9,6 +9,7 @@
 #include "my_crc.h"
 #include "stdio.h"
 #include "error_log.h"
+#include "system_parameter.h"
 
 #define DEBUG_HOSTCOMMU 0 /* 主机通信调试打印开关。 */
 /* 常量定义 */
@@ -111,6 +112,7 @@ void HostCommu_ProcessDeferredLogs(void)
 	char detail[128];
 	uint32_t primask;
 
+    if ((__get_IPSR() != 0U) || ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U)) { return; }
 	for (HostCommuLogType type = HOSTCOMMU_LOG_LENGTH;
 	     type < HOSTCOMMU_LOG_COUNT;
 	     type = (HostCommuLogType)(type + 1)) {
@@ -190,6 +192,9 @@ int HostCommuInit(void) {
 
 	/* 设置从站地址（默认为01） */
 	SetSlaveaddress(01);
+	/* 参数加载、启动命令清理和正式主机初始化均已完成，至此才开放保持寄存器参数访问。 */
+	DeviceParams_EnableHostParameterAccess();
+    printf("主机Modbus初始化：从站地址=1，保持寄存器访问已开放，等待主站请求\r\n");
 
 	return ret;
 }

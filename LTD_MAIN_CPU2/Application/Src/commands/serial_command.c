@@ -6,6 +6,7 @@
 
 #include "serial_command.h"
 
+#include "app_main.h"
 #include "app_version.h"
 #include "AS5145.h"
 #include "encoder.h"
@@ -16,8 +17,20 @@
 #include "system_parameter.h"
 #include "service_debug.h"
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_interface_engineering.h"
+#include "app_interface_platform.h"
+#include "app_interface_output_port.h"
+#include "app_interface_board_coordinator.h"
+#include "sensor_uart6_owner.h"
+#endif
+
 #include <stdio.h>
 #include <string.h>
+
+/* 只复用同一本地完整帧的解析值；不缓存邮箱解析或替代I/O后的新STOP观察。 */
+static void SerialCommand_DispatchParsed(const uint8_t *command,
+    SafetyOutputActivityLease activity, SerialCommandParseResult parsed);
 
 static uint8_t SerialCommand_IsReadOnlyTest(const uint8_t *command)
 {
@@ -43,6 +56,32 @@ static SerialCommandRxState s_serial_command_rx;
 static volatile uint8_t s_serial_command_too_long_ready = 0U;
 /* 完整调试命令已经组帧、等待前台解析执行的标志。 */
 volatile uint8_t new_command_ready = 0U;
+/* 阻塞测量期间每种纯查询只保留一次回复；腾出收帧槽，后续STOP仍可到达。 */
+static volatile uint8_t s_serial_deferred_query_mask;
+static const struct {
+    const uint8_t *text;
+    SerialCommandKind kind;
+} s_serial_read_only_queries[] = {
+    {(const uint8_t *)"HELP", SERIAL_COMMAND_KIND_HELP},
+    {(const uint8_t *)"VER?", SERIAL_COMMAND_KIND_VERSION},
+    {(const uint8_t *)"STAT?", SERIAL_COMMAND_KIND_STATUS},
+    {(const uint8_t *)"ERR?", SERIAL_COMMAND_KIND_ERROR},
+    {(const uint8_t *)"PWR?", SERIAL_COMMAND_KIND_POWER_STATUS},
+    {(const uint8_t *)"ENC?", SERIAL_COMMAND_KIND_ENCODER_STATUS}
+};
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 仅标记当前完整邮箱已经在线程做过参数预检；ISR发布新帧前清零，不作资格凭据。 */
+static volatile uint8_t s_interface_ready_prechecked;
+/* 原入口采集交接快照时可能重入普通等待检查，不能递归受理下一条17。 */
+static uint8_t s_interface_dispatching;
+/* 同一帧的首字节与完成边界均须普通准入开放；安全关门会把在途帧标记为旧请求。 */
+static volatile uint8_t s_ordinary_receive_admitted;
+static uint8_t SerialCommand_ReadOrdinaryReceiveAdmission(void);
+static uint8_t SerialCommand_IsClosedControlFrame(const uint8_t *command,
+    SerialCommandParseResult parsed);
+static uint8_t SerialCommand_RejectClosedControlFrame(const uint8_t *command,
+    SerialCommandParseResult parsed);
+#endif
 
 /**
  * @brief 将已严格校验的正式单字母命令映射为统一业务命令枚举。
@@ -74,7 +113,7 @@ static void SerialCommand_PrintHelp(void)
     printf("HELP 安全与查询：STOP/HELP/VER?/STAT?/ERR?/PWR?/ENC?\r\n");
     printf("HELP 掉电保存测试：PWRTEST（不伪造ADC低压）\r\n");
     printf("HELP 运动：A0/A+mm/A-mm/B/BE/BJ/BJP\r\n");
-    printf("HELP 通信与诊断：SC/SPC/SPS/SPR/SPN=<name>/V3?/V3P/V3D/V3L/V3A/V3R=xx/V3W=20..114,value;V4?/V4W=66..159,raw32/YS/YC/YT\r\n");
+    printf("HELP 通信与诊断：SC/SPC/SPS/SPR/SPN=<name>/V3?/V3P/V3D/V3L/V3A/V3R=xx/V3W=20..114,value;V4?/V4W=66..160,raw32/YS/YC/YT\r\n");
     printf("HELP 测试：C/D/E/F/H/J/L/M/N/T0-TU/AO/X\r\n");
     printf("HELP 找液位：LF/LF=<频率Hz>[,<死区Hz>]/LF?，STOP=停止\r\n");
     printf("HELP 详细参数见《CPU2串口调试命令协议卷》\r\n");
@@ -94,6 +133,97 @@ static void SerialCommand_PrintVersion(void)
 /**
  * @brief 打印设备状态、当前命令和待执行命令的只读快照。
  */
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+static uint8_t SerialCommand_IsRecoveryText(const uint8_t *command)
+{
+    return (uint8_t)((command != NULL) &&
+        ((strcmp((const char *)command, "17?") == 0) ||
+         (strncmp((const char *)command, "17 ", 3U) == 0)));
+}
+
+static uint8_t SerialCommand_ReadRecoveryNumber(const char **cursor, uint64_t *number)
+{
+    const char *text = *cursor;
+    uint64_t value = 0U;
+    uint8_t digits = 0U;
+    while ((*text >= '0') && (*text <= '9')) {
+        uint32_t digit = (uint32_t)(*text - '0');
+        if (value > (UINT64_MAX - digit) / 10U) { return 0U; }
+        value = value * 10U + digit;
+        digits = 1U; ++text;
+    }
+    if ((digits != 1U) || (value == 0U) || (value == UINT64_MAX)) { return 0U; }
+    *cursor = text; *number = value;
+    return 1U;
+}
+
+/* 仅独立Debug语法；裸17仍走原处理且不能复位故障。请求只排检查，不报告已复位。 */
+static uint8_t SerialCommand_ProcessRecovery(const uint8_t *command)
+{
+    AppInterfaceOwnerResult result;
+    if (SerialCommand_IsRecoveryText(command) != 1U) { return 0U; }
+    if (strcmp((const char *)command, "17?") == 0) {
+        AppInterfaceRecoveryChallenge challenge = {0};
+        AppInterfaceBoardCoordinatorReadback recovery = {0};
+        AppInterfaceEngineeringReadback runtime = {0};
+        if ((AppInterfaceBoardCoordinator_Readback(&recovery) == 1U) && (recovery.recovery_pending == 1U)) {
+            (void)AppInterfaceEngineering_Readback(&runtime);
+            printf("RECOVERY_STATUS pending=%u phase=%u error=0x%08lX started_ms=%llu deadline_ms=%llu sensor_session=%llu sensor_frame_ms=%llu output_ms=%llu runtime_fault_locked=%u recovered_fault=0x%08lX\r\n",
+                (unsigned int)recovery.recovery_pending, (unsigned int)recovery.recovery_phase,
+                (unsigned long)recovery.recovery_error,
+                (unsigned long long)recovery.recovery_started_at_ms,
+                (unsigned long long)recovery.recovery_deadline_ms,
+                (unsigned long long)recovery.recovery_sensor_session,
+                (unsigned long long)recovery.recovery_sensor_frame_ms,
+                (unsigned long long)recovery.recovery_output_observed_ms,
+                (unsigned int)(runtime.state == SAFETY_RUNTIME_STATE_FAULT_LOCKED),
+                (unsigned long)runtime.recovered_fault_code);
+            return 1U;
+        }
+        result = AppInterfaceBoardCoordinator_ReadRecoveryChallenge(APP_INTERFACE_MANUAL_HOST, &challenge);
+        if (result == APP_INTERFACE_OWNER_OK) {
+            printf("RECOVERY_CHALLENGE boot=%llu nonce=%llu expires_ms=%llu fault_class=%u\r\n",
+                (unsigned long long)challenge.boot_incarnation_id, (unsigned long long)challenge.nonce,
+                (unsigned long long)challenge.expires_at_ms, (unsigned int)challenge.fault_class);
+        } else {
+            printf("ERR cmd=17? reason=%s\r\n", (result == APP_INTERFACE_OWNER_FAILED) ?
+                "MAINTENANCE_REQUIRED" : "RECOVERY_NOT_READY");
+        }
+    } else {
+        AppInterfaceRecoveryIntent intent = {0};
+        const char *cursor = (const char *)command + 3U;
+        intent.source = APP_INTERFACE_MANUAL_HOST;
+        if ((SerialCommand_ReadRecoveryNumber(&cursor, &intent.boot_incarnation_id) != 1U) ||
+            (*cursor++ != ' ') || (SerialCommand_ReadRecoveryNumber(&cursor, &intent.nonce) != 1U) ||
+            (*cursor != '\0')) {
+            printf("ERR cmd=17 reason=INVALID_RECOVERY_FORMAT\r\n");
+            printf("安全恢复请求拒绝\t原因：恢复凭据格式错误，未发起恢复\r\n"); return 1U;
+        }
+        result = AppInterfaceBoardCoordinator_RequestRecoveryIntent(&intent);
+        if (result == APP_INTERFACE_OWNER_PENDING) {
+            printf("PENDING cmd=17 recovery=CHECKING\r\n");
+        } else { printf("ERR cmd=17 reason=STALE_OR_UNQUALIFIED_RECOVERY\r\n");
+            printf("安全恢复请求拒绝\t原因：凭据过期、身份不符或恢复条件未满足，保持原故障与收容状态\r\n"); }
+    }
+    return 1U;
+}
+
+static const char *SerialCommand_InterfaceStateName(SafetyRuntimeState state)
+{
+    switch (state) {
+    case SAFETY_RUNTIME_STATE_IDLE: return "IDLE";
+    case SAFETY_RUNTIME_STATE_ENTERING: return "ENTERING";
+    case SAFETY_RUNTIME_STATE_SEARCHING: return "SEARCHING";
+    case SAFETY_RUNTIME_STATE_TRACKING: return "TRACKING";
+    case SAFETY_RUNTIME_STATE_EXITING: return "EXITING";
+    case SAFETY_RUNTIME_STATE_FAULT_LOCKED: return "FAULT_LOCKED";
+    case SAFETY_RUNTIME_STATE_STOPPING_FOR_REVERSAL: return "STOPPING_FOR_REVERSAL";
+    case SAFETY_RUNTIME_STATE_STOPPING_FOR_STABILITY: return "STOPPING_FOR_STABILITY";
+    default: return "UNKNOWN";
+    }
+}
+#endif
+
 static void SerialCommand_PrintStatus(void)
 {
     printf("STATUS state=0x%04lX current=%lu pending=%lu zero=%lu work=%lu\r\n",
@@ -102,6 +232,87 @@ static void SerialCommand_PrintStatus(void)
            (unsigned long)g_deviceParams.command,
            (unsigned long)g_measurement.device_status.zero_point_status,
            (unsigned long)g_measurement.device_status.work_mode);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    {
+        AppInterfaceEngineeringReadback interface_status = {0};
+        AppInterfaceOutputCommittedResult interface_result = {0};
+        AppInterfaceOutputReadback output_status = {0};
+        AppInterfaceBoardCoordinatorReadback board_status = {0};
+        /* 只读同一协调器RAM，查询不触发FRAM初始化、故障清除或输出动作。 */
+        if (AppInterfaceBoardCoordinator_Readback(&board_status) == 1U) {
+            printf("界位交接 状态=%lu 取消请求=%u 缺项=0x%08lX 身份就绪=%u 待本地初始化=%u 身份结果=%lu 存储结果=%lu\r\n",
+                (unsigned long)board_status.phase, (unsigned int)board_status.handover_cancel_requested,
+                (unsigned long)board_status.missing_mask, (unsigned int)board_status.identity_ready,
+                (unsigned int)board_status.identity_requires_local_initialization,
+                (unsigned long)board_status.identity_result, (unsigned long)board_status.identity_storage_status);
+            printf("界位交接诊断 首故障=0x%08lX 待清理=%u 已取得资源=0x%08lX 待清理资源=0x%08lX 恢复阶段=%u 恢复结果=0x%08lX\r\n",
+                (unsigned long)board_status.first_error, (unsigned int)board_status.cleanup_required,
+                (unsigned long)board_status.live_acquired_mask, (unsigned long)board_status.cleanup_mask,
+                (unsigned int)board_status.recovery_phase, (unsigned long)board_status.recovery_error);
+            printf("界位故障停机 已尝试=%u 返回=%lu 交接运动返回=%lu\r\n",
+                (unsigned int)board_status.fault_stop_attempted, (unsigned long)board_status.fault_stop_result,
+                (unsigned long)board_status.last_motion_error);
+        }
+        if (AppInterfaceEngineering_Readback(&interface_status) == 1U) {
+            printf("INTERFACE state=%s binding=%lu active=%u fault=%lu error=%lu port=%lu action=%lu\r\n",
+                   SerialCommand_InterfaceStateName(interface_status.state),
+                   (unsigned long)AppInterfaceBinding_GetStage(),
+                   (unsigned int)interface_status.active,
+                   (unsigned long)interface_status.fault_reason,
+                   (unsigned long)interface_status.last_error,
+                   (unsigned long)interface_status.last_port_result,
+                   (unsigned long)interface_status.pending_action.action_id);
+            printf("界位运行诊断 首故障=0x%08lX 最近内部错误=%lu 故障类别=%u 权限丢失=%u 待清理=%u 原活动=%llu\r\n",
+                (unsigned long)interface_status.first_fault_code, (unsigned long)interface_status.last_error,
+                (unsigned int)interface_status.fault_class, (unsigned int)interface_status.authority_lost,
+                (unsigned int)interface_status.cleanup_required, (unsigned long long)interface_status.activity.ticket);
+        } else {
+            printf("INTERFACE state=NOT_READY binding=%lu\r\n",
+                   (unsigned long)AppInterfaceBinding_GetStage());
+        }
+        /* 只返回结果owner当前确认的发布值；请求位置和旧缓存不构成测量结果。 */
+        if ((AppInterfaceOutputPort_ReadCommittedResult(&interface_result) ==
+             APP_INTERFACE_ENGINEERING_PORT_OK) && (interface_result.valid == 1U)) {
+            printf("INTERFACE_RESULT valid=1 position_01mm=%ld frequency_hz_x1000=%lu sample=%lu generation=%lu\r\n",
+                   (long)interface_result.position_01mm,
+                   (unsigned long)interface_result.frequency_hz_x1000,
+                   (unsigned long)interface_result.sample_counter,
+                   (unsigned long)interface_result.generation);
+            printf("INTERFACE_RESULT_ID session=%llu config=%lu safety=%lu coordinate=%lu captured_ms=%llu expires_ms=%llu\r\n",
+                   (unsigned long long)interface_result.session_id,
+                   (unsigned long)interface_result.source_param_generation,
+                   (unsigned long)interface_result.safety_config_generation,
+                   (unsigned long)interface_result.coordinate_generation,
+                   (unsigned long long)interface_result.captured_at_ms,
+                   (unsigned long long)interface_result.valid_until_ms);
+        } else {
+            printf("INTERFACE_RESULT valid=0\r\n");
+        }
+        /* 只打印缓存事实；STAT不执行SPI，也不把已写电流声称为端子实测。 */
+        if (AppInterfaceOutputPort_Readback(&output_status) == 1U) {
+            const AppInterfaceOutputAoFeedback *ao = &output_status.ao_feedback;
+            printf("INTERFACE_AO_LAST_FEEDBACK action=%lu captured_ms=%llu failed=%u write_ok=%u written_mA_x1000=%lu diag_complete=%u path_qualified=%u\r\n",
+                   (unsigned long)ao->fact.action_id,
+                   (unsigned long long)ao->fact.captured_at_ms,
+                   (unsigned int)output_status.failed,
+                   (unsigned int)ao->current_write_confirmed,
+                   (unsigned long)ao->written_current_mA_x1000,
+                   (unsigned int)ao->diagnostics_complete,
+                   (unsigned int)ao->output_path_confirmed);
+            printf("INTERFACE_AO_LAST_DIAG control_ok=%u protection_1s_ok=%u faults=0x%08lX terminal_measured=%u measured_mA_x1000=%lu\r\n",
+                   (unsigned int)ao->control_verified,
+                   (unsigned int)ao->protection_1s_verified,
+                   (unsigned long)ao->fault_flags,
+                   (unsigned int)ao->terminal_measurement_valid,
+                   (unsigned long)((ao->terminal_measurement_valid == 1U) ? ao->confirmed_current_mA_x1000 : 0U));
+            printf("INTERFACE_AO_PROCESS base_mA_x1000=%lu target_mA_x1000=%lu limits_generation=%lu damped=%u\r\n",
+                   (unsigned long)output_status.process_current_before_correction_mA_x1000,
+                   (unsigned long)output_status.process_current_target_mA_x1000,
+                   (unsigned long)output_status.ao_process_contract_generation,
+                   (unsigned int)output_status.process_damping_applied);
+        }
+    }
+#endif
 }
 
 /**
@@ -338,8 +549,19 @@ void SerialCommand_RxByteFromIsr(uint8_t byte)
         return;
     }
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    if (s_serial_command_rx.length == 0U && s_serial_command_rx.discarding == 0U && byte != '\r' && byte != '\n') {
+        /* ISR仅锁存RAM准入；跨越安全会话的半帧不能在退出后升级为新控制请求。 */
+        s_ordinary_receive_admitted = SerialCommand_ReadOrdinaryReceiveAdmission();
+    }
+#endif
     event = SerialCommandRx_PushByte(&s_serial_command_rx, byte);
     if (event == SERIAL_COMMAND_RX_READY) {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+        s_interface_ready_prechecked = 0U;
+        s_ordinary_receive_admitted = (uint8_t)(s_ordinary_receive_admitted != 0U &&
+            SerialCommand_ReadOrdinaryReceiveAdmission() != 0U);
+#endif
         new_command_ready = 1U;
     } else if (event == SERIAL_COMMAND_RX_TOO_LONG) {
         s_serial_command_too_long_ready = 1U;
@@ -349,13 +571,33 @@ void SerialCommand_RxByteFromIsr(uint8_t byte)
     }
 }
 
+/* 既有命令切换检查的短临界区调用；只解析RAM，不打印或访问设备。 */
+uint8_t SerialCommand_DeferReadOnlyReadyLocked(void)
+{
+    if ((new_command_ready == 0U) || (s_serial_command_too_long_ready != 0U)) {
+        return 0U;
+    }
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(s_serial_command_rx.buffer);
+    for (uint32_t index = 0U; index < sizeof(s_serial_read_only_queries) / sizeof(s_serial_read_only_queries[0]); index++) {
+        if (parsed.kind == s_serial_read_only_queries[index].kind) {
+            s_serial_deferred_query_mask |= (uint8_t)(1U << index);
+            new_command_ready = 0U;
+            return 1U;
+        }
+    }
+    return 0U;
+}
+
 /**
  * @brief 主循环先复制完整帧再清就绪标志，避免下一帧覆盖正在处理的文本。
  */
-void SerialCommand_ProcessReady(void)
+void SerialCommand_ProcessReady(SafetyOutputActivityLease activity)
 {
     uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
 
+    if (new_command_ready == 0U) {
+        return;
+    }
     if (s_serial_command_too_long_ready != 0U) {
         s_serial_command_too_long_ready = 0U;
         new_command_ready = 0U;
@@ -365,50 +607,329 @@ void SerialCommand_ProcessReady(void)
 
     memcpy(command, s_serial_command_rx.buffer, sizeof(command));
     command[sizeof(command) - 1U] = '\0';
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    if (SerialCommand_RejectClosedControlFrame(command, parsed) != 0U) { return; }
+    /* 本轮普通票释放后再申请安全票；邮箱保持就绪，下一轮由独立入口消费。 */
+    if ((activity.result == SAFETY_OUTPUT_ACCESS_GRANTED) &&
+        (parsed.kind == SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START)) {
+        return;
+    }
+#endif
     new_command_ready = 0U;
-    SerialCommand_Process(command);
+    SerialCommand_DispatchParsed(command, activity, parsed);
 }
+
+/* 界位请求共用线回复；预检不另行授予受理，Debug仅附加绑定阶段。 */
+static void SerialCommand_ReplyInterfaceStart(const uint8_t *command, AppInterfaceStartResult result)
+{
+    const char *reason = "NOT_READY";
+    if (result == APP_INTERFACE_START_ACCEPTED) {
+        printf("ACK cmd=%s\r\n", (const char *)command);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+        printf("界位启动\t阶段：请求已受理\t说明：等待资源交接，尚不代表测量已启动\r\n");
+#endif
+        return;
+    }
+    if (result == APP_INTERFACE_START_NOT_ADMITTED) { reason = "NOT_ADMITTED"; }
+    else if (result == APP_INTERFACE_START_BUSY) { reason = "BUSY"; }
+    printf("ERR cmd=%s reason=%s\r\n", (const char *)command, reason);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    printf("界位启动\t阶段：请求被拒绝\t原因：%s\t绑定阶段：%lu\r\n",
+        (result == APP_INTERFACE_START_NOT_ADMITTED) ? "安全功能尚未准入" :
+        ((result == APP_INTERFACE_START_BUSY) ? "已有活动或交接尚未结束" : "初始化、配置、身份或资源尚未就绪"),
+        (unsigned long)AppInterfaceBinding_GetStage());
+#else
+    printf("界位启动\t阶段：请求被拒绝\t原因：%s\r\n",
+        (result == APP_INTERFACE_START_NOT_ADMITTED) ? "安全功能尚未准入" :
+        ((result == APP_INTERFACE_START_BUSY) ? "已有活动尚未结束" : "当前固件不具备完整界位启动条件"));
+#endif
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* ISR/线程只读当前普通准入，短临界区仅RAM，不打印、不访问设备或签发票。 */
+static uint8_t SerialCommand_ReadOrdinaryReceiveAdmission(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    uint8_t admitted;
+    __disable_irq();
+    admitted = (uint8_t)(SafetyOutputAccess_CheckOrdinaryAdmission() == SAFETY_OUTPUT_ACCESS_GRANTED &&
+        App_IsInterfaceLevelActive() == 0U);
+    __set_PRIMASK(primask);
+    return admitted;
+}
+
+/* 只在线程关门的同一短临界区作废已收或未收完帧的普通准入，不清帧，不抢STOP/查询。 */
+uint8_t SerialCommand_CloseOrdinaryReadyForHandoverLocked(void)
+{
+    if (__get_PRIMASK() == 0U || __get_IPSR() != 0U) { return 0U; }
+    s_ordinary_receive_admitted = 0U;
+    return 1U;
+}
+
+/* 纯分类旧控制帧；STOP、只读查询和带原nonce证明的恢复仍交原入口核验。 */
+static uint8_t SerialCommand_IsClosedControlFrame(const uint8_t *command,
+    SerialCommandParseResult parsed)
+{
+    if (s_ordinary_receive_admitted != 0U || command == NULL) { return 0U; }
+    return (uint8_t)(parsed.kind == SERIAL_COMMAND_KIND_FORMAL ||
+        parsed.kind == SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START ||
+        parsed.kind == SERIAL_COMMAND_KIND_POWER_TEST ||
+        (parsed.kind == SERIAL_COMMAND_KIND_TEST && SerialCommand_IsReadOnlyTest(command) == 0U));
+}
+
+/* 线程回复旧控制帧的原BUSY语义；先复制帧再清ready，新帧到达不能覆盖该次回复。 */
+static uint8_t SerialCommand_RejectClosedControlFrame(const uint8_t *command,
+    SerialCommandParseResult parsed)
+{
+    if (SerialCommand_IsClosedControlFrame(command, parsed) == 0U) { return 0U; }
+    new_command_ready = 0U;
+    if (parsed.kind == SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START) {
+        SerialCommand_ReplyInterfaceStart(command, APP_INTERFACE_START_BUSY);
+    } else { printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command); }
+    return 1U;
+}
+
+/* 短临界区只分类；未实际受理的17不得打断旧流程，受理后的切换由原关门事实决定。 */
+uint8_t SerialCommand_InterfaceReadyMaySwitchOrdinary(void)
+{
+    uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
+    if (new_command_ready == 0U) { return 0U; }
+    if (s_serial_command_too_long_ready != 0U) { return 1U; }
+    (void)memcpy(command, s_serial_command_rx.buffer, sizeof(command));
+    command[sizeof(command) - 1U] = '\0';
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+    if (SerialCommand_IsClosedControlFrame(command, parsed) != 0U) { return 0U; }
+    if (parsed.kind != SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START) { return 1U; }
+    return 0U;
+}
+
+/*
+ * 函数用途：原普通等待在线程拒绝失效控制帧、预检17，并复用同一正式入口受理交接。
+ * 调用场景：普通活动尚在途的既有切换检查；中断及屏蔽调度时不执行。
+ * 关键约束：在途V4交互事务不重入；借读原活动只为快照，实际接受仍须持久意图和关新准入。
+ */
+void SerialCommand_PrecheckInterfaceReady(void)
+{
+    uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
+    AppInterfaceStartResult reason;
+    SafetyOutputActivityLease activity = {0};
+    SensorUart6Owner uart_owner;
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U || __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U ||
+        s_interface_dispatching != 0U || new_command_ready == 0U || s_serial_command_too_long_ready != 0U) { return; }
+    (void)memcpy(command, s_serial_command_rx.buffer, sizeof(command));
+    command[sizeof(command) - 1U] = '\0';
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+    /* 旧普通控制帧先回复拒绝，不能等新活动结束后再执行，也不因该旧帧打断当前活动。 */
+    if (SerialCommand_RejectClosedControlFrame(command, parsed) != 0U) { return; }
+    if (parsed.kind != SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START) { return; }
+    if (App_ReadInterfaceStartBlocker(&reason) == 0U) {
+        /* 同一完整邮箱只预检一次；实际受理仍再次核验当前参数，不把标记当冻结身份。 */
+        if (s_interface_ready_prechecked == 0U) {
+            if (AppInterfaceBoardCoordinator_CheckMeasurementParameters() != APP_INTERFACE_OWNER_OK) {
+                new_command_ready = 0U;
+                SerialCommand_ReplyInterfaceStart(command, APP_INTERFACE_START_NOT_READY);
+                return;
+            }
+            s_interface_ready_prechecked = 1U;
+        }
+        if (App_ReadCurrentOrdinaryActivity(&activity) == 0U ||
+            activity.result != SAFETY_OUTPUT_ACCESS_GRANTED) { return; }
+        uart_owner = SensorUart6Owner_Get();
+        /* INTERACTIVE表示真实事务仍在途；只在无事务或已有主动流快照的边界采集，不能同owner嵌套通信。 */
+        if (uart_owner != SENSOR_UART6_OWNER_NONE && uart_owner != SENSOR_UART6_OWNER_DM4_V4_ACTIVE) { return; }
+        s_interface_dispatching = 1U;
+        new_command_ready = 0U;
+        SerialCommand_DispatchParsed(command, activity, parsed);
+        s_interface_dispatching = 0U;
+        return;
+    }
+    new_command_ready = 0U;
+    SerialCommand_ReplyInterfaceStart(command, reason);
+}
+
+/*
+ * 函数用途：在有界动作提交前只读观察完整STOP，避免等到本轮动作后才登记取消。
+ * 调用场景：独立Debug测量线程；ready时原ISR不覆写邮箱，因此沿用同一严格解析器。
+ * 关键约束：不消费、不打印、不调取消owner或硬件；实际命令处理与唯一ACK仍归原分发器。
+ */
+uint8_t SerialCommand_PeekInterfaceStop(void)
+{
+    uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U || __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U ||
+        s_interface_dispatching != 0U || new_command_ready == 0U || s_serial_command_too_long_ready != 0U) {
+        return 0U;
+    }
+    (void)memcpy(command, s_serial_command_rx.buffer, sizeof(command));
+    command[sizeof(command) - 1U] = '\0';
+    return (uint8_t)(SerialCommandParser_Parse(command).kind == SERIAL_COMMAND_KIND_STOP);
+}
+
+/*
+ * 函数用途：安全活动调度动作之前优先消费完整STOP，复用原取消分发和唯一回复。
+ * 调用场景：应用线程交接推进前、授票后准备START前以及Engine动作执行前。
+ * 关键约束：只处理完整且合法的STOP，不从ISR或屏蔽调度域调用，不消费其它帧、不直接操作电机。
+ */
+uint8_t SerialCommand_TryProcessInterfaceStop(void)
+{
+    uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
+    SafetyOutputActivityLease no_ordinary_activity = {0};
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U || __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U ||
+        s_interface_dispatching != 0U || new_command_ready == 0U || s_serial_command_too_long_ready != 0U ||
+        App_IsInterfaceLevelActive() == 0U) { return 0U; }
+    (void)memcpy(command, s_serial_command_rx.buffer, sizeof(command));
+    command[sizeof(command) - 1U] = '\0';
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+    if (parsed.kind != SERIAL_COMMAND_KIND_STOP) { return 0U; }
+    s_interface_dispatching = 1U;
+    new_command_ready = 0U;
+    SerialCommand_DispatchParsed(command, no_ordinary_activity, parsed);
+    s_interface_dispatching = 0U;
+    return 1U;
+}
+
+/* ready期间ISR不覆写邮箱；这里只消费命令17/原恢复入口，拒绝原因仍由统一分发器处理。 */
+uint8_t SerialCommand_TryProcessInterfaceReady(void)
+{
+    uint8_t command[SERIAL_COMMAND_RX_CAPACITY];
+    SafetyOutputActivityLease no_ordinary_activity = {0};
+
+    if ((s_interface_dispatching != 0U) || (new_command_ready == 0U) || (s_serial_command_too_long_ready != 0U)) {
+        return 0U;
+    }
+    memcpy(command, s_serial_command_rx.buffer, sizeof(command));
+    command[sizeof(command) - 1U] = '\0';
+    const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+    if ((parsed.kind != SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START) &&
+        (SerialCommand_IsRecoveryText(command) == 0U)) {
+        return 0U;
+    }
+    if (SerialCommand_RejectClosedControlFrame(command, parsed) != 0U) { return 1U; }
+    new_command_ready = 0U;
+    s_interface_dispatching = 1U;
+    SerialCommand_DispatchParsed(command, no_ordinary_activity, parsed);
+    s_interface_dispatching = 0U;
+    return 1U;
+}
+#endif
 
 /**
  * @brief 严格解析完整命令，并按查询、正式业务、测试和停止四类分发。
  *
  * @param command 以 NUL 结尾的完整串口命令字节串；函数先严格分类，再分发查询、正式业务、测试或停止命令。
  */
-void SerialCommand_Process(const uint8_t *command)
+void SerialCommand_Process(const uint8_t *command, SafetyOutputActivityLease activity)
 {
-    SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
+    SerialCommand_DispatchParsed(command, activity, SerialCommandParser_Parse(command));
+}
+
+/* 本地副本只解析一次；公开入口仍自行严格解析，实际受理和回复路径保持统一。 */
+static void SerialCommand_DispatchParsed(const uint8_t *command,
+    SafetyOutputActivityLease activity, SerialCommandParseResult parsed)
+{
     CommandType formal_command;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    if (SerialCommand_ProcessRecovery(command) == 1U) { return; }
+    if ((parsed.kind == SERIAL_COMMAND_KIND_STOP) &&
+        (AppInterfaceBoardCoordinator_CancelRecoveryIntent() == 1U)) {
+        AppInterfaceEngineeringReadback runtime = {0};
+        (void)AppInterfaceEngineering_Readback(&runtime);
+        printf("ACK cmd=STOP recovery=CANCEL_REQUESTED runtime_fault_locked=%u\r\n",
+            (unsigned int)(runtime.state == SAFETY_RUNTIME_STATE_FAULT_LOCKED)); return;
+    }
+#endif
 
     if (parsed.kind == SERIAL_COMMAND_KIND_INVALID) {
         printf("ERR cmd=%s reason=INVALID_FORMAT\r\n",
                (command != NULL) ? (const char *)command : "<null>");
+        printf("串口命令拒绝\t原因：语法或参数格式不合法\t分类=%u\t返回位置=%s:%u\r\n", (unsigned int)parsed.kind, __func__, (unsigned int)__LINE__);
         return;
     }
     if (parsed.kind == SERIAL_COMMAND_KIND_UNSUPPORTED) {
         printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
+        printf("串口命令拒绝\t原因：命令未实现或当前分发无映射\t分类=%u\t返回位置=%s:%u\r\n", (unsigned int)parsed.kind, __func__, (unsigned int)__LINE__);
         return;
     }
 
-    printf("ACK cmd=%s\r\n", (const char *)command);
+    /* 安全请求由独立入口拒绝或报告当前阻塞，不改普通pending或取消旧恢复，也不先行ACK。 */
+    if (parsed.kind == SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START) {
+        const AppInterfaceStartResult result = App_RequestInterfaceLevelStart();
+        SerialCommand_ReplyInterfaceStart(command, result);
+        return;
+    }
+
+    if ((parsed.kind == SERIAL_COMMAND_KIND_STOP) &&
+        (App_RequestInterfaceLevelCancel() != 0U)) {
+        printf("ACK cmd=%s\r\n", (const char *)command);
+        return;
+    }
+
+    if ((App_IsInterfaceLevelActive() != 0U) &&
+        ((parsed.kind == SERIAL_COMMAND_KIND_FORMAL) ||
+         (parsed.kind == SERIAL_COMMAND_KIND_STOP))) {
+        printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
+        printf("串口普通命令拒绝\t原因：安全界位活动仍在接管或收容，当前请求未登记\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+        return;
+    }
+
+    if ((parsed.kind == SERIAL_COMMAND_KIND_TEST) ||
+        (parsed.kind == SERIAL_COMMAND_KIND_POWER_TEST)) {
+        const uint32_t primask = __get_PRIMASK();
+        bool admitted;
+
+        __disable_irq();
+        admitted =
+            (SafetyOutputAccess_CheckOrdinaryActivity(activity) == SAFETY_OUTPUT_ACCESS_GRANTED) &&
+            (SafetyOutputAccess_CheckOrdinaryAdmission() == SAFETY_OUTPUT_ACCESS_GRANTED);
+        __set_PRIMASK(primask);
+        if (!admitted) {
+            printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
+            printf("串口命令未执行\t原因：普通活动凭据或准入未获准，测试未开始\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+            return;
+        }
+    }
+
+    if ((parsed.kind != SERIAL_COMMAND_KIND_FORMAL) &&
+        (parsed.kind != SERIAL_COMMAND_KIND_STOP)) {
+        printf("ACK cmd=%s\r\n", (const char *)command);
+    }
     switch (parsed.kind) {
     case SERIAL_COMMAND_KIND_FORMAL:
         formal_command = SerialCommand_MapFormalCommand(parsed.formal_command);
         if (formal_command == CMD_UNKNOWN) {
             printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
+            printf("串口命令拒绝\t原因：命令未实现或当前分发无映射\t分类=%u\t返回位置=%s:%u\r\n", (unsigned int)parsed.kind, __func__, (unsigned int)__LINE__);
             return;
         }
+        if (!DeviceCommand_Queue(formal_command)) {
+            printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
+            printf("串口命令未执行\t原因：正式命令未登记成功，保留现有待执行命令\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+            return;
+        }
+        printf("ACK cmd=%s\r\n", (const char *)command);
+        printf("串口正式命令已登记\t命令号=%lu\t说明：等待主循环分发，不表示测量完成\r\n", (unsigned long)formal_command);
         FaultRecovery_Cancel("formal command");
-        DeviceCommand_Queue(formal_command);
         return;
     case SERIAL_COMMAND_KIND_TEST:
         if (SerialCommand_IsReadOnlyTest(command) == 0U) {
             FaultRecovery_Cancel("test command");
         }
-        (void)ServiceDebug_ProcessSerialCommand((uint8_t *)command);
+        {
+            const uint8_t debug_handled = ServiceDebug_ProcessSerialCommand((uint8_t *)command);
+            printf("串口测试返回\t已识别=%u\t当前全局码=0x%08lX\t错误名=%s\t说明：识别不代表测试通过，具体结论见本次分项日志\t返回位置=%s:%u\r\n",
+                (unsigned int)debug_handled, (unsigned long)g_measurement.device_status.error_code,
+                ErrorLog_GetCodeName(g_measurement.device_status.error_code), __func__, (unsigned int)__LINE__);
+        }
         return;
     case SERIAL_COMMAND_KIND_STOP:
+        if (!DeviceCommand_Queue(CMD_CANCEL_MEASUREMENT)) {
+            printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
+            printf("串口命令未执行\t原因：停止命令未登记成功，不能将ACK等同于已停稳\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+            return;
+        }
+        printf("ACK cmd=%s\r\n", (const char *)command);
+        printf("串口停止请求已登记\t说明：由主循环执行取消，尚未确认电机停稳\r\n");
         FaultRecovery_Cancel("stop command");
-        DeviceCommand_Queue(CMD_CANCEL_MEASUREMENT);
         return;
     case SERIAL_COMMAND_KIND_HELP:
         SerialCommand_PrintHelp();
@@ -434,6 +955,7 @@ void SerialCommand_Process(const uint8_t *command)
         return;
     default:
         printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
+        printf("串口命令拒绝\t原因：命令未实现或当前分发无映射\t分类=%u\t返回位置=%s:%u\r\n", (unsigned int)parsed.kind, __func__, (unsigned int)__LINE__);
         return;
     }
 }
@@ -469,6 +991,20 @@ void SerialCommand_ProcessDeferredReports(void)
                (unsigned long)report.generation,
                (char)report.active_slot);
     }
+
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    const uint8_t queries = s_serial_deferred_query_mask;
+    s_serial_deferred_query_mask = 0U;
+    __set_PRIMASK(primask);
+    for (uint32_t index = 0U; index < sizeof(s_serial_read_only_queries) / sizeof(s_serial_read_only_queries[0]); index++) {
+        if ((queries & (uint8_t)(1U << index)) != 0U) {
+            const SerialCommandParseResult parsed = {s_serial_read_only_queries[index].kind, 0U};
+            /* 查询复用原分发与回复，不借用任何硬件活动权限。 */
+            const SafetyOutputActivityLease activity = {0};
+            SerialCommand_DispatchParsed(s_serial_read_only_queries[index].text, activity, parsed);
+        }
+    }
 }
 
 /**
@@ -477,4 +1013,6 @@ void SerialCommand_ProcessDeferredReports(void)
 void SerialCommand_ReportTooLong(void)
 {
     printf("ERR reason=CMD_TOO_LONG max=%u\r\n", (unsigned int)(SERIAL_COMMAND_RX_CAPACITY - 1U));
+    printf("串口帧拒绝\t原因：命令超过接收容量，未进入业务分发\t最大字节=%u\t返回位置=%s:%u\r\n",
+        (unsigned int)(SERIAL_COMMAND_RX_CAPACITY - 1U), __func__, (unsigned int)__LINE__);
 }

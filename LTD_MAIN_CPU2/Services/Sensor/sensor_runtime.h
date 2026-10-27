@@ -22,9 +22,9 @@ void SensorRuntime_BeginDetection(void);
 /*
  * 函数用途：提交识别成功的物理类型和编号。
  * 调用场景：候选协议完成身份校验之后。
- * 关键约束：编号0合法；仅身份变化时保存设备参数。
+ * 关键约束：编号0合法，仅在身份变化时保存；返回NO_ERROR才表示提交和事务归还确认。
  */
-void SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id);
+uint32_t SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id);
 
 /*
  * 函数用途：记录本次识别失败或命令切换结果。

@@ -886,6 +886,9 @@ static inline bool LtdModbus_HoldingWriteTouchesPersistent(uint16_t start, uint1
 static inline bool LtdModbus_CommandIsImplemented(uint32_t command)
 {
     switch (command) {
+    case 17UL:
+        /* 安全界位只登记编号，不允许写入命令槽或返回接受。 */
+        return false;
     case 0UL:
     case 1UL:
     case 2UL:

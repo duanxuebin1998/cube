@@ -154,6 +154,7 @@ uint32_t PowerMonitor_BeginNewProcess(void);
  */
 void PowerMonitor_ReportEmergencyPersistenceFailure(void);
 
+
 /**
  * @brief 取得24V监测、恢复和紧急保存状态的一致调试快照。
  *

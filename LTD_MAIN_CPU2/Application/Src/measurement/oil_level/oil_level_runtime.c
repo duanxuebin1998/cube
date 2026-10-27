@@ -58,6 +58,10 @@ uint32_t OilLevelRuntime_StopAndInvalidate(uint32_t error_code,
             error_code = stop_ret;
         }
     }
+    if (error_code == STATE_SWITCH) {
+        printf("液位流程\t%s\t命令切换退出，当前液位样本已失效\r\n",
+            (reason != NULL) ? reason : "闭环退出");
+    }
     if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_GENERIC) && (error_code != STATE_SWITCH)) {
         printf("%s\t%s\t停止并返回\t错误码=0x%08lX\r\n",
                OilLevelRuntime_GetDomainText(domain),
@@ -165,6 +169,8 @@ void OilLevelRuntime_RecordCurrentPosition(const char *tag,
                                            OilLevelRuntimeDomain domain)
 {
     const char *reason = (tag != NULL) ? tag : "记录";
+    const uint32_t previous_oil_level = g_measurement.oil_measurement.oil_level;
+    const uint8_t previously_stable = g_measurement.oil_measurement.liquid_stable;
 
     /* 所有算法族通过同一入口提交位置、稳定标志和 AO 样本。 */
     OilLevelRuntime_CommitLevel(g_measurement.debug_data.sensor_position, reason);
@@ -173,7 +179,10 @@ void OilLevelRuntime_RecordCurrentPosition(const char *tag,
         printf("液位结果\t%s同步液位=%lu(0.1mm)\r\n",
                reason,
                (unsigned long)g_measurement.oil_measurement.oil_level);
-    } else {
+    } else if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY) ||
+               (previously_stable == 0U) ||
+               (previous_oil_level != g_measurement.oil_measurement.oil_level)) {
+        /* 频率跟随仍逐次提交样本，仅省略已稳定且液位未变的重复提示。 */
         printf("%s\t%s\t液位=%lu(0.1mm)\r\n",
                OilLevelRuntime_GetDomainText(domain),
                reason,

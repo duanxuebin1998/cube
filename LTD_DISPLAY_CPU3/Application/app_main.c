@@ -4,6 +4,7 @@
  *  Created on: Nov 18, 2025
  *      Author: duan xuebin
  */
+#include <stdio.h>
 #include "cpu2_communicate.h"
 #include "display.h"
 #include "system_parameter.h"
@@ -1364,6 +1365,54 @@ static bool cpu3_external_ports_startup_ready(void)
     return s_external_ports_ready;
 }
 
+/*
+ * 函数用途：观察已生成的外部Modbus响应，补足ret=0时仍可能是业务异常回包的现场原因。
+ * 调用场景：三路COM主循环准备发送之后；不修改协议报文、处理返回或发送路径。
+ * 关键约束：正常读轮询不打印；同端口同异常一秒汇总，成功写命令按事务打印。
+ */
+static void cpu3_log_external_response(uint8_t port, const uint8_t *rx, uint16_t rx_len,
+    const uint8_t *tx, uint16_t tx_len)
+{
+    static uint32_t last_tick[3], suppressed[3];
+    static uint16_t last_signature[3];
+    static uint8_t seen[3];
+    uint8_t index, function, exception;
+    const char *reason;
+    uint16_t address = 0U;
+    uint32_t now;
+    if (port < 1U || port > 3U || tx == NULL || tx_len < 5U) { return; }
+    index = (uint8_t)(port - 1U);
+    function = tx[1];
+    if ((function & 0x80U) != 0U) {
+        uint16_t signature;
+        exception = tx[2];
+        signature = (uint16_t)(((uint16_t)function << 8) | exception);
+        now = HAL_GetTick();
+        if (seen[index] != 0U && last_signature[index] == signature &&
+            (uint32_t)(now - last_tick[index]) < 1000U) {
+            if (suppressed[index] != UINT32_MAX) { ++suppressed[index]; }
+            return;
+        }
+        switch (exception) {
+        case 1U: reason = "功能不支持"; break;
+        case 2U: reason = "寄存器地址或范围不允许"; break;
+        case 3U: reason = "数据值或请求长度不合法"; break;
+        case 4U: reason = "设备执行或参数保存失败"; break;
+        case 6U: reason = "设备忙、数据未就绪或状态不允许"; break;
+        default: reason = "其他协议异常，保留原异常码"; break;
+        }
+        if (rx != NULL && rx_len >= 4U) { address = (uint16_t)(((uint16_t)rx[2] << 8) | rx[3]); }
+        printf("错误\t阶段：错误报警\t模块：CPU3外部COM%u\t操作：响应请求\t原因：%s\t功能：0x%02X\t起始地址：0x%04X\t异常码：0x%02X\t前序抑制：%lu\r\n",
+            (unsigned int)port, reason, (unsigned int)(function & 0x7FU), (unsigned int)address,
+            (unsigned int)exception, (unsigned long)suppressed[index]);
+        seen[index] = 1U; last_signature[index] = signature; last_tick[index] = now; suppressed[index] = 0U;
+    } else if (function == 5U || function == 6U || function == 15U || function == 16U || function == 0x46U) {
+        if (rx != NULL && rx_len >= 4U) { address = (uint16_t)(((uint16_t)rx[2] << 8) | rx[3]); }
+        printf("CPU3外部COM%u\t写入或控制请求已生成正常响应\t功能：0x%02X\t起始地址：0x%04X\t响应字节：%u\r\n",
+            (unsigned int)port, (unsigned int)function, (unsigned int)address, (unsigned int)tx_len);
+    }
+}
+
 /**
  * @brief 初始化 CPU3 参数、显示、板间通信和三路外部串口调度。
  *
@@ -1380,6 +1429,12 @@ void App_Init(void) {
     s_cpu2_startup_ready_logged = false;
 	CPU3_WatchdogReportProgress();
 	Cpu3Log_Init();
+    /* 只读原复位锁存，不清标志或推断单一复位原因。 */
+    printf("CPU3启动\t复位锁存：0x%08lX\t独立看门狗：%u\t软件：%u\t上电：%u\t引脚：%u\r\n",
+        (unsigned long)RCC->CSR, (unsigned int)((RCC->CSR & RCC_CSR_IWDGRSTF) != 0U),
+        (unsigned int)((RCC->CSR & RCC_CSR_SFTRSTF) != 0U),
+        (unsigned int)((RCC->CSR & RCC_CSR_PORRSTF) != 0U),
+        (unsigned int)((RCC->CSR & RCC_CSR_PINRSTF) != 0U));
 	CPU3_WatchdogReportProgress();
 	CPU3_LOG_INFO("系统",
 	              "CPU3启动 固件=%s 共享协议=%u 日志级别=%s 调试串口=USART1/115200/8N1",
@@ -1412,6 +1467,8 @@ void App_Init(void) {
     (void)cpu3_reinit_all_external_ports();
 	CPU3_WatchdogReportProgress();
 	DSM_CommunicationInit(); /* 初始化通信模块 */
+    printf("CPU3地址\t拨码从站地址：%d\t状态：%s\r\n", SlaveAddress,
+        SlaveAddress >= 1 && SlaveAddress <= 247 ? "有效" : "无效，各协议按原规则拒绝或回退地址");
 	cpu3_log_all_port_configs("启动配置");
 	CPU3_WatchdogReportProgress();
     /*
@@ -1503,6 +1560,7 @@ void App_MainLoop(void)
             (void)uart_restart_rx_dma(&huart6, UART6_RX_BUF, UART6_RX_BUF_SIZE, COM1_RecvMode);
         } else {
             if (send_len > 0) {
+                cpu3_log_external_response(1U, UART6_RX_BUF, UART6_RX_LEN, sendbuff1, send_len);
                 Cpu3Log_Frame(CPU3_LOG_LEVEL_DEBUG, "COM1", "准备发送", sendbuff1, send_len);
                 if (!uart_try_send_or_queue(1U, &huart6,
                                             &g_tx_busy_com1,
@@ -1559,6 +1617,7 @@ void App_MainLoop(void)
             (void)uart_restart_rx_dma(&huart2, UART2_RX_BUF, UART2_RX_BUF_SIZE, COM2_RecvMode);
         } else {
             if (send_len > 0) {
+                cpu3_log_external_response(2U, UART2_RX_BUF, UART2_RX_LEN, sendbuff2, send_len);
                 Cpu3Log_Frame(CPU3_LOG_LEVEL_DEBUG, "COM2", "准备发送", sendbuff2, send_len);
                 if (!uart_try_send_or_queue(2U, &huart2,
                                             &g_tx_busy_com2,
@@ -1612,6 +1671,7 @@ void App_MainLoop(void)
             (void)uart_restart_rx_dma(&huart3, UART3_RX_BUF, UART3_RX_BUF_SIZE, COM3_RecvMode);
         } else {
             if (send_len > 0) {
+                cpu3_log_external_response(3U, UART3_RX_BUF, UART3_RX_LEN, sendbuff3, send_len);
                 Cpu3Log_Frame(CPU3_LOG_LEVEL_DEBUG, "COM3", "准备发送", sendbuff3, send_len);
                 if (!uart_try_send_or_queue(3U, &huart3,
                                             &g_tx_busy_com3,

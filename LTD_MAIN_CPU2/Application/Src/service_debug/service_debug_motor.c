@@ -1,3 +1,4 @@
+#include "Relay/relay_output.h"
 /**
  * @file service_debug_motor.c
  * @brief CPU2 ´®¿ÚÎ¬»¤µç»úÔË¶¯¡¢±àÂëÆ÷Íù·µºÍ TMC5130 Ô­Ê¼¼Ä´æÆ÷Õï¶ÏÊµÏÖ¡£
@@ -7,6 +8,7 @@
  */
 
 #include "service_debug_internal.h"
+#include "AoOutput/ao_output.h"
 #include "AS5145.h"
 #include "error_log.h"
 #include "fault_manager.h"
@@ -63,6 +65,35 @@ static int32_t s_motor_text_raw_target = 0; /* µç»úÎÄ±¾µ÷ÊÔÃüÁîµ±Ç°±£´æµÄÔ­Ê¼Ä¿±
 /* BE ²âÊÔÍË³öÊ±»Ö¸´½øÈëÇ°±£´æµÄ TMC5130 Ğ±ÆÂ²ÎÊı¡£ */
 static void Test_MotorTextRestoreRampNoError(const MotorTextRampSnapshot *snapshot);
 
+/*
+ * º¯ÊıÓÃÍ¾£ºĞÂµÄÎ¬»¤ÔË¶¯¿ªÊ¼Ç°¸´ÓÃÆÕÍ¨ AO Óë¼ÌµçÆ÷·´À¡¾ÍĞ÷Ìõ¼ş²¢±£Áô¾ßÌå¾Ü¾øÔ­Òò¡£
+ * µ÷ÓÃ³¡¾°£ºÏß³ÌÌ¬ÔË¶¯Èë¿ÚºÍÏÂÒ»ĞĞ³Ì/ÖØÆô³¢ÊÔÇ°£¬²»ÔÚÒÑ¾­ÔË¶¯µÄµÈ´ıÂÖÑ¯ÖĞµ÷ÓÃ¡£
+ * ¹Ø¼üÔ¼Êø£ºÖ»¼ì²éºÍ¸æ¾¯£¬²»³õÊ¼»¯¡¢Ê¹ÄÜ¡¢Çå¹ÊÕÏ»òÍ£Ö¹µç»ú£»Í£Ö¹²Ù×÷²»¾­¹ı´ËÃÅ½û¡£
+ */
+static uint32_t Test_MotorTextCheckMotionStart(const char *operation)
+{
+    uint32_t ret = AoOutput_CheckMeasurementStart();
+    if (ret == NO_ERROR) {
+        ret = RelayOutput_CheckMeasurementStart();
+        if (ret == STATE_SWITCH) {
+            /* Ã÷È·ÌáÊ¾±¾¶ÎÎ´Ö´ĞĞ£¬²»°Ñ·´À¡µÈ´ı¼ÇÂ¼³ÉÓ²¼ş¹ÊÕÏ¡£ */
+            printf("¼ÌµçÆ÷·´À¡ÉĞÎ´È·ÈÏ£¬Î¬»¤ÔË¶¯Î´Ö´ĞĞ£¬Çë´ıÎÈ¶¨ºóÖØ·¢¡£\r\n");
+        }
+    }
+
+    if ((ret != NO_ERROR) && (ret != STATE_SWITCH)) {
+        char detail[32];
+
+        (void)snprintf(detail, sizeof(detail), "´íÎóÂë=0x%08lX", (unsigned long)ret);
+        /* ´òÓ¡ÏÂÒ»¶ÎÎ¬»¤ÔË¶¯±»Êä³ö¾ÍĞ÷Ìõ¼ş¾Ü¾øµÄÔ­Òò£¬²»¸ÄĞ´½øÈëÇ°ÒµÎñ¹ÊÕÏ¡£ */
+        ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
+                      operation,
+                      ErrorLog_GetReasonByCode(ret),
+                      detail);
+    }
+    return ret;
+}
+
 /**
  * @brief ±£´æ½øÈë B/BE Õï¶ÏÇ°µÄÒµÎñ´íÎó×´Ì¬¡£
  * @note  Ö»ÔÚ´®¿Ú B/BE ²âÊÔÉÏÏÂÎÄµ÷ÓÃ£¬±ÜÃâÕï¶Ï¹ı³ÌÇå´íÓ°ÏìÕı³£³ÌĞò¡£
@@ -105,8 +136,10 @@ uint8_t Test_ShouldAbortForCommandSwitch(void)
         return 0;
     }
 
-    printf("¼ì²âµ½ÃüÁîÇĞ»»ÇëÇó£¬Í£Ö¹µ±Ç°´®¿Ú²âÊÔ\r\n");
-    MotorCtrl_SlowStop();
+    {
+        const uint32_t stop_ret = MotorCtrl_SlowStop();
+        printf("´®¿Ú²âÊÔÈ¡Ïû\tÃüÁîÇĞ»»\tÍ£Ö¹·µ»Ø=0x%08lX\r\n", (unsigned long)stop_ret);
+    }
     return 1;
 }
 
@@ -133,6 +166,38 @@ static void Test_MotorTextExit(const MotorTextErrorSnapshot *error_snapshot)
     Test_MotorTextRestoreErrorState(error_snapshot);
 }
 
+/*
+ * º¯ÊıÓÃÍ¾£ºBE ÏÂÒ»¶Î±»¾Ü¾øÊ±ÊÕ¿ÚÉÏÒ»¶ÎÁ¬ĞøÔË¶¯£¬²¢»Ö¸´²âÊÔÁÙÊ±²ÎÊıºÍÒµÎñ´íÎó¡£
+ * µ÷ÓÃ³¡¾°£ºÒÑÓĞ BE ²âÊÔ¾Ü¾øĞÂµÄÆô¶¯»òÖØÆô³¢ÊÔºó£»²»ÊÇÔÚÔË¶¯µÈ´ıÂÖÑ¯ÖĞ¼à¶½ AO¡£
+ * ¹Ø¼üÔ¼Êø£ºÖ»ÓĞÈ·ÈÏÍ£Ö¹³É¹¦²ÅÇå»î¶¯±êÖ¾£»Í£Ö¹Ê§°Ü½ö±£ÁôÃ÷È·¸æ¾¯£¬²»Éù³ÆÒÑÍ£ÎÈ¡£
+ */
+static void Test_MotorTextFinishAoRejectedEncoder(
+    const MotorTextRampSnapshot *ramp_snapshot,
+    const MotorTextErrorSnapshot *error_snapshot)
+{
+    if (s_motor_driver.motion_command_active || s_motor_driver.continuous_velocity_active) {
+        const uint32_t stop_ret = MotorDriver_StopAndMarkStopped();
+
+        if (stop_ret == NO_ERROR) {
+            MotorMotion_ClearActiveState();
+        } else {
+            char detail[32];
+
+            (void)snprintf(detail, sizeof(detail), "Í£Ö¹Î´È·ÈÏ=0x%08lX", (unsigned long)stop_ret);
+            /* ´òÓ¡Á¬ĞøÔË¶¯¾Ü¾øÏÂÒ»¶ÎºóµÄÊµ¼ÊÍ£Ö¹Ê§°Ü£¬²»ÄÜ°ÑÍË³öµ±×÷Í£ÎÈÖ¤¾İ¡£ */
+            ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
+                          "BE¾Ü¾øĞÂ¶ÎÍ£Ö¹",
+                          ErrorLog_GetReasonByCode(stop_ret),
+                          detail);
+            /* Î´Í£ÎÈ²»µÃÖØĞ´Ğ±ÆÂ£»Ö»»Ö¸´¾ÉÒµÎñ¹ÊÕÏ£¬±£Áô»î¶¯±êÖ¾ºÍÍ£Ö¹Î´È·ÈÏ¸æ¾¯¡£ */
+            Test_MotorTextExit(error_snapshot);
+            return;
+        }
+    }
+    Test_MotorTextRestoreRampNoError(ramp_snapshot);
+    Test_MotorTextExit(error_snapshot);
+}
+
 /**
  * @brief A/B/BE²âÊÔ×¨ÓÃÃüÁîÇĞ»»¼ì²é£¬Ö»Í£Ö¹²¢ÍË³öµ±Ç°²âÊÔ£¬²»°Ñ´íÎóÂë´ø¸øÒµÎñ×´Ì¬»ú¡£
  * @note  Ö»ÔÚÈÎÎñÉÏÏÂÎÄµ÷ÓÃ£»²»»á½âÎöÅ¤Á¦¡¢µç»úÇı¶¯¹ÊÕÏ»òÆäËüÒµÎñ´íÎó¡£
@@ -147,12 +212,9 @@ static uint8_t Test_ShouldAbortForCommandSwitchNoError(void)
         return 0U;
     }
 
-    printf("A/B/BE¼ì²âµ½ÃüÁîÇĞ»»ÇëÇó£¬Í£Ö¹µ±Ç°´®¿Ú²âÊÔ\r\n");
     stop_ret = MotorDriver_StopAndMarkStopped();
-    if (stop_ret != NO_ERROR) {
-        printf("A/B/BEÃüÁîÇĞ»»\tÍ£Ö¹µÈ´ı»òÇĞ»ØÎ»ÖÃÄ£Ê½Ê§°Ü\t·µ»Ø=0x%08lX\r\n",
-               (unsigned long)stop_ret);
-    }
+    printf("A/B/BE´®¿Ú²âÊÔÈ¡Ïû\tÃüÁîÇĞ»»\tÍ£Ö¹µÈ´ı¼°Î»ÖÃÄ£Ê½ÇĞ»Ø=%s\t·µ»Ø=0x%08lX\r\n",
+           (stop_ret == NO_ERROR) ? "Íê³É" : "Ê§°Ü", (unsigned long)stop_ret);
     MotorMotion_ClearActiveState();
     Test_MotorTextClearIgnoredError();
     return 1U;
@@ -960,12 +1022,16 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
                                             uint8_t enable_sensor_comm,
                                             const MotorTextRampSnapshot *ramp_snapshot,
                                             uint32_t accel_multiplier,
-                                            const char *phase_name)
+                                            const char *phase_name,
+                                            uint8_t *ao_start_rejected)
 {
     const char *name = (phase_name != NULL) ? phase_name : "BE";
     uint32_t start_tick;
     uint32_t last_comm_tick = 0U;
     uint32_t restart_count = 0U;
+    uint32_t ao_ret;
+
+    *ao_start_rejected = 0U;
 
     if (Test_ShouldAbortForCommandSwitchNoError()) {
         return STATE_SWITCH;
@@ -978,6 +1044,11 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
         return NO_ERROR;
     }
 
+    ao_ret = Test_MotorTextCheckMotionStart(name);
+    if (ao_ret != NO_ERROR) {
+        *ao_start_rejected = 1U;
+        return ao_ret;
+    }
     Test_MotorTextStartJogNoCheck(dir, speed_x100);
     printf("%s\t³¤¾àÀëÔË¶¯ÒÑÏÂ·¢\tÄ£Ê½=µã¶¯Á¬Ğø\tËÙ¶È=%.2fm/min\tËÙ¶Èx100=%lu\t³¬Ê±=%lums\r\n",
            name,
@@ -1030,6 +1101,12 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
             if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == STATE_SWITCH) {
                 return STATE_SWITCH;
             }
+            /* Ô­ÖØ½¨ÒÑ¾­ÊÕ¿Ú¾É³¢ÊÔ£¬Ö»¸´ºËĞÂµÄÏÂ·¢£¬²»ÔÚµÈ´ıÂÖÑ¯ÖĞĞÂÔö¼±Í£¡£ */
+            ao_ret = Test_MotorTextCheckMotionStart(name);
+            if (ao_ret != NO_ERROR) {
+                *ao_start_rejected = 1U;
+                return ao_ret;
+            }
             Test_MotorTextStartJogNoCheck(dir, speed_x100);
             start_tick = HAL_GetTick();
             last_comm_tick = 0U;
@@ -1051,6 +1128,12 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
                    Test_EncoderCountToDistanceMm(restart_error));
             if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == STATE_SWITCH) {
                 return STATE_SWITCH;
+            }
+            /* Í£ÎÈÖØ½¨ºóÊÇĞÂÔË¶¯³¢ÊÔ£¬²»ÄÜÑØÓÃÉÏÒ»¶ÎµÄ AO ¾ÍĞ÷×´Ì¬¡£ */
+            ao_ret = Test_MotorTextCheckMotionStart(name);
+            if (ao_ret != NO_ERROR) {
+                *ao_start_rejected = 1U;
+                return ao_ret;
             }
             Test_MotorTextStartJogNoCheck(dir, speed_x100);
             start_tick = HAL_GetTick();
@@ -1074,6 +1157,9 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
 void motor_step_up_text(void) {
     int i = 0;
     int32_t ticks = 4 * 32;
+    if (Test_MotorTextCheckMotionStart("²½½øÉÏĞĞÆô¶¯") != NO_ERROR) {
+        return;
+    }
     printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
     printf("start up\n");
@@ -1082,6 +1168,9 @@ void motor_step_up_text(void) {
             return;
         }
         ticks = -4 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÉÏĞĞĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1113,6 +1202,9 @@ void motor_step_up_text(void) {
 void motor_step_down_text(void) {
     int i = 0;
     int32_t ticks = 4 * 32;
+    if (Test_MotorTextCheckMotionStart("²½½øÏÂĞĞÆô¶¯") != NO_ERROR) {
+        return;
+    }
     printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
     printf("start down\n");
@@ -1121,6 +1213,9 @@ void motor_step_down_text(void) {
             return;
         }
         ticks = 4 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÏÂĞĞĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1154,6 +1249,9 @@ void motor_step_down_text(void) {
 void motor_step_text(void) {
     int i = 0;
     int32_t ticks = 4 * 32;
+    if (Test_MotorTextCheckMotionStart("²½½øÍù·µÆô¶¯") != NO_ERROR) {
+        return;
+    }
     printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
 
@@ -1164,6 +1262,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = 4 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1189,6 +1290,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = -4 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1214,6 +1318,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = 8 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1239,6 +1346,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = -8 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1264,6 +1374,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = 40 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1289,6 +1402,9 @@ void motor_step_text(void) {
             return;
         }
         ticks = -40 * 32;
+        if (Test_MotorTextCheckMotionStart("²½½øÍù·µĞÂ¶Î") != NO_ERROR) {
+            return;
+        }
         stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
         if (Test_ShouldAbortForCommandSwitch()) {
@@ -1337,7 +1453,12 @@ void motor_text_manual_stop(void)
 void motor_text_manual_once(float run_distance_mm, int dir)
 {
     const char *phase_name;
-    MotorTextErrorSnapshot error_snapshot = Test_MotorTextCaptureErrorState();
+    MotorTextErrorSnapshot error_snapshot;
+
+    if (Test_MotorTextCheckMotionStart("ÊÖ¶¯ÔË¶¯Æô¶¯") != NO_ERROR) {
+        return;
+    }
+    error_snapshot = Test_MotorTextCaptureErrorState();
 
     if ((run_distance_mm <= 0.0f) ||
         ((dir != MOTOR_DIRECTION_UP) && (dir != MOTOR_DIRECTION_DOWN))) {
@@ -1396,10 +1517,15 @@ static float Test_MotorJogSnapshotPositionMm(void)
  */
 void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
 {
-    MotorTextErrorSnapshot error_snapshot = Test_MotorTextCaptureErrorState();
+    MotorTextErrorSnapshot error_snapshot;
     float start_mm;
     float end_mm;
     uint32_t ret;
+
+    if (Test_MotorTextCheckMotionStart("Ïà¶Ôµã¶¯Æô¶¯") != NO_ERROR) {
+        return;
+    }
+    error_snapshot = Test_MotorTextCaptureErrorState();
 
     if ((run_distance_mm <= 0.0f) || (!MotorDriver_IsDirValid(dir))) {
         printf("BJµã¶¯²âÊÔ\t²ÎÊıÒì³£\t¾àÀë=%.2fmm\t·½Ïò=%d\r\n",
@@ -1446,11 +1572,16 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
  */
 void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
 {
-    MotorTextErrorSnapshot error_snapshot = Test_MotorTextCaptureErrorState();
+    MotorTextErrorSnapshot error_snapshot;
     float start_mm;
     float end_mm;
     float delta_mm;
     uint32_t ret;
+
+    if (Test_MotorTextCheckMotionStart("¾ø¶Ôµã¶¯Æô¶¯") != NO_ERROR) {
+        return;
+    }
+    error_snapshot = Test_MotorTextCaptureErrorState();
 
     Test_MotorTextClearIgnoredError();
     ret = MotorCtrl_Init();
@@ -1489,7 +1620,12 @@ void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
 void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
 {
     uint32_t loop_cnt = 0U;
-    MotorTextErrorSnapshot error_snapshot = Test_MotorTextCaptureErrorState();
+    MotorTextErrorSnapshot error_snapshot;
+
+    if (Test_MotorTextCheckMotionStart("Íù·µÔË¶¯Æô¶¯") != NO_ERROR) {
+        return;
+    }
+    error_snapshot = Test_MotorTextCaptureErrorState();
 
     if (run_distance_mm <= 0.0f) {
         printf("Bµç»ú²âÊÔ\t²ÎÊıÒì³£\tÔËĞĞ¾àÀë=%.2fmm\r\n", run_distance_mm);
@@ -1520,6 +1656,10 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
             return;
         }
 
+        if (Test_MotorTextCheckMotionStart("BÏÂĞĞĞÂ¶Î") != NO_ERROR) {
+            Test_MotorTextExit(&error_snapshot);
+            return;
+        }
         if (Test_MotorTextRunMoveStageNoExit("BÏÂĞĞ", loop_cnt, 0U,
                                             run_distance_mm, MOTOR_DIRECTION_DOWN) == 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BÏÂĞĞ", NULL);
@@ -1532,6 +1672,15 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
             Test_MotorTextClearIgnoredError();
         }
 
+        if (Test_ShouldAbortForCommandSwitchNoError()) {
+            Test_MotorTextRecoverDriverAfterCommandSwitch("Bµç»ú²âÊÔ", NULL);
+            Test_MotorTextExit(&error_snapshot);
+            return;
+        }
+        if (Test_MotorTextCheckMotionStart("BÉÏĞĞĞÂ¶Î") != NO_ERROR) {
+            Test_MotorTextExit(&error_snapshot);
+            return;
+        }
         if (Test_MotorTextRunMoveStageNoExit("BÉÏĞĞ»ØÁã", loop_cnt, 1U,
                                             0.0f, MOTOR_DIRECTION_UP) == 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BÉÏĞĞ»ØÁã", NULL);
@@ -1571,8 +1720,14 @@ void motor_text_encoder(float run_distance_mm,
     int32_t current_encoder;
     int32_t up_origin_encoder;
     int32_t down_target_encoder;
+    uint8_t ao_start_rejected = 0U;
     MotorTextRampSnapshot ramp_snapshot = {0};
-    MotorTextErrorSnapshot error_snapshot = Test_MotorTextCaptureErrorState();
+    MotorTextErrorSnapshot error_snapshot;
+
+    if (Test_MotorTextCheckMotionStart("±àÂëÍù·µÔË¶¯Æô¶¯") != NO_ERROR) {
+        return;
+    }
+    error_snapshot = Test_MotorTextCaptureErrorState();
 
     if (run_distance_mm <= 0.0f) {
         printf("BE±àÂëÆ÷²âÊÔ\t²ÎÊıÒì³£\tÔËĞĞ¾àÀë=%.2fmm\r\n", run_distance_mm);
@@ -1640,7 +1795,12 @@ void motor_text_encoder(float run_distance_mm,
                                           enable_sensor_comm,
                                           &ramp_snapshot,
                                           accel_mul,
-                                          "BEÏÂĞĞ");
+                                          "BEÏÂĞĞ",
+                                          &ao_start_rejected);
+        if (ao_start_rejected != 0U) {
+            Test_MotorTextFinishAoRejectedEncoder(&ramp_snapshot, &error_snapshot);
+            return;
+        }
         if (ret == STATE_SWITCH) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE±àÂëÆ÷²âÊÔ", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);
@@ -1688,7 +1848,12 @@ void motor_text_encoder(float run_distance_mm,
                                           enable_sensor_comm,
                                           &ramp_snapshot,
                                           accel_mul,
-                                          "BEÉÏĞĞ");
+                                          "BEÉÏĞĞ",
+                                          &ao_start_rejected);
+        if (ao_start_rejected != 0U) {
+            Test_MotorTextFinishAoRejectedEncoder(&ramp_snapshot, &error_snapshot);
+            return;
+        }
         if (ret == STATE_SWITCH) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE±àÂëÆ÷²âÊÔ", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);

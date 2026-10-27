@@ -1,3 +1,4 @@
+#include "Relay/relay_output.h"
 /*
  * measure.c
  *
@@ -9,6 +10,7 @@
 
 #include <stdio.h>
 
+#include "AoOutput/ao_output.h"
 #include "encoder.h"
 #include "fault_manager.h"
 #include "measure_density.h"
@@ -18,6 +20,48 @@
 #include "sensor_service.h"
 #include "system_parameter.h"
 #include "Wireless/wireless_pairing.h"
+
+/*
+ * 函数用途：标记需要电流就绪检查的业务测量和已确认会运动的维护命令。
+ * 调用场景：统一分派在传感器探测、清启动故障和电机初始化之前使用。
+ * 关键约束：按实际运动行为分类；取消、读取、扭力采集和恢复出厂不新增 AO 就绪要求。
+ */
+static uint8_t Measure_CommandRequiresAoReady(CommandType command)
+{
+    uint8_t required = 0U;
+
+    switch (command) {
+    case CMD_FIND_OIL:
+    case CMD_FIND_WATER:
+    case CMD_FIND_BOTTOM:
+    case CMD_MEASURE_SINGLE:
+    case CMD_MONITOR_SINGLE:
+    case CMD_SYNTHETIC:
+    case CMD_FOLLOW_WATER:
+    case CMD_MEASURE_DISTRIBUTED:
+    case CMD_GB_MEASURE_DISTRIBUTED:
+    case CMD_MEASURE_DENSITY_METER:
+    case CMD_MEASURE_DENSITY_RANGE:
+    case CMD_WARTSILA_DENSITY_RANGE:
+    case CMD_SI_PROFILE:
+    case CMD_BACK_ZERO:
+    case CMD_RUN_TO_POSITION:
+    case CMD_CALIBRATE_ZERO:
+    case CMD_CALIBRATE_OIL:
+    case CMD_CORRECT_OIL:
+    case CMD_CALIBRATE_WATER:
+    case CMD_CALIBRATE_TANKHEIGHT:
+    case CMD_MOVE_UP:
+    case CMD_MOVE_DOWN:
+    case CMD_FORCE_MOVE_UP:
+    case CMD_FORCE_MOVE_DOWN:
+        required = 1U;
+        break;
+    default:
+        break;
+    }
+    return required;
+}
 
 /*
  * 函数用途：判断正式命令是否必须依赖本次运行期确认的传感器身份。
@@ -65,9 +109,16 @@ uint8_t Measure_CommandRequiresDetectedSensor(CommandType command)
  * 通过启动阶段后，函数按 CommandType 分派回零、液位、水位、罐底、单点、综合、四类密度分布、瓦锡兰、部件读取、标定、手动或强制运动、扭力采集以及恢复出厂流程。
  *
  * @param command 命令值。该 CommandType 是已经通过队列和参数绑定检查的测量命令，函数按类型分发到具体业务流程。
+ * @param command_processed 主循环提供的非空输出；0表示本次未启动，1表示按原全局错误状态结算，不代表测量成功。
  */
-void ProcessMeasureCmd(CommandType command)
+void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
 {
+    *command_processed = 1U;
+    /* 安全入口尚未准入；即使绕过队列直接调用，也不能落入普通测量初始化。 */
+    if (command == CMD_MEASURE_INTERFACE_LEVEL) {
+        printf("安全界位尚未准入，拒绝通过普通入口启动\r\n");
+        return;
+    }
     if (command == CMD_CANCEL_MEASUREMENT) {
         CMD_CancelMeasurement();
         return;
@@ -99,12 +150,43 @@ void ProcessMeasureCmd(CommandType command)
         return;
     }
 
+    if (Measure_CommandRequiresAoReady(command) != 0U) {
+        const uint32_t ao_start_ret = AoOutput_CheckMeasurementStart();
+
+        if (ao_start_ret != NO_ERROR) {
+            /* 新命令不能先清启动故障再绕过 AO；拒绝时不探测传感器或使能电机。 */
+            printf("测量命令被拒绝：电流输出未就绪，错误码=0x%08lX\r\n",
+                   (unsigned long)ao_start_ret);
+            SiProfile_HandleFailure();
+            SET_ERROR(ao_start_ret);
+            return;
+        }
+
+        const uint32_t relay_start_ret = RelayOutput_WaitMeasurementStart();
+        if (relay_start_ret == STATE_SWITCH) {
+            /* 只有新命令或交接才打断等待；正常稳定期保留本次调用和原参数，不要求重发。 */
+            printf("继电器反馈等待被新命令或交接打断，本次不再启动。\r\n");
+            SiProfile_HandleCancel();
+            *command_processed = 0U;
+            return;
+        }
+        if (relay_start_ret != NO_ERROR) {
+            /* 实际继电器故障仍进入统一错误出口，拒绝探测、清错或运动。 */
+            printf("测量命令被拒绝：继电器反馈故障，错误码=0x%08lX\r\n",
+                   (unsigned long)relay_start_ret);
+            SiProfile_HandleFailure();
+            SET_ERROR(relay_start_ret);
+            return;
+        }
+    }
+
     if ((Measure_CommandRequiresDetectedSensor(command) != 0U) &&
         (SensorService_IsDetectionValid() == 0U)) {
         uint32_t sensor_detect_ret = SensorService_Detect();
 
         if (SensorService_IsDetectionValid() == 0U) {
             if (sensor_detect_ret == STATE_SWITCH) {
+        printf("业务测量启动\t命令切换，结束当前阶段\r\n");
                 return;
             }
             if (sensor_detect_ret == NO_ERROR) {
@@ -141,6 +223,7 @@ void ProcessMeasureCmd(CommandType command)
     /* SI Profile 回液位期间的启动失败必须关闭候选态，避免阶段永久停在 RETURNING_LEVEL。 */
     if (start_ret == STATE_SWITCH) {
         SiProfile_HandleCancel();
+        printf("业务测量启动\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (start_ret != NO_ERROR) {
@@ -301,10 +384,17 @@ void ProcessMeasureCmd(CommandType command)
         CMD_SetFullWeight();
         break;
 
-    case CMD_RESTORE_FACTORY:
+    case CMD_RESTORE_FACTORY: {
+        uint32_t factory_result;
+
         printf("执行恢复出厂设置指令\r\n");
-        RestoreFactoryParamsConfig();
+        factory_result = RestoreFactoryParamsConfig();
+        if (factory_result != NO_ERROR) {
+            SET_ERROR(factory_result);
+            return;
+        }
         break;
+    }
 
     case CMD_DEBUG_MODE:
         printf("执行调试模式指令，暂不在此处处理（由上层菜单/逻辑切换）\r\n");

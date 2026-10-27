@@ -13,11 +13,15 @@
 /**
  * @brief 用当前尺带长度和命令修正量计算水罐高度，校验后同步水位并持久化。
  *
- * @return NO_ERROR 表示修正后的水罐高度、同步水位和持久化参数均完成；输入范围、当前位置、参数写回或保存失败时由检查宏返回对应错误码。
+ * @return NO_ERROR表示本次参数提交和票据归还完成；实际持久化健康仍由存储状态独立报告，输入或事务失败返回对应错误码。
  */
 static uint32_t CorrectWaterTankHeightProcess(void)
 {
     int32_t new_height;
+    SafetyOutputAccessLease mutation;
+    uint32_t save_result;
+    uint8_t save_attempted = 0U;
+    SafetyOutputAccessResult released;
 
     printf("水位标定\t开始\r\n");
     printf("水位标定\t当前缆长=%.1fmm  标定真值=%.1fmm\r\n",
@@ -34,14 +38,40 @@ static uint32_t CorrectWaterTankHeightProcess(void)
         RETURN_ERROR(MEASUREMENT_WATER_CALC_OUT_OF_RANGE);
     }
 
+    /* 只登记有限参数提交，水面搜索与跟随不占用此票据。 */
+    mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("水位标定\t参数写入登记未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
+        RETURN_ERROR(SYSTEM_CALL_CONDITION_ERROR);
+    }
     g_deviceParams.water_tank_height = new_height;
     /* 水位罐高变化后立即归一化 AO 量程，避免旧量程阻塞后续命令。 */
-    (void)normalize_ao_params_after_write();
+    if (normalize_ao_params_after_write(mutation) < 0) {
+        printf("水位标定\t模拟量量程同步未完成，终止本次提交\r\n");
+        save_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto finish_mutation;
+    }
 	WaterLevel_SyncFromCable();
     /* 标定完成后清零，防止重复触发 */
-    DeviceCommandArguments_ClearIfUnchanged(DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL);
+    save_result = DeviceCommandArguments_ClearIfUnchanged(DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL, mutation);
+    if (save_result != NO_ERROR) {
+        printf("水位标定\t标定命令参数清理未完成\t返回=0x%08lX\r\n", (unsigned long)save_result);
+        goto finish_mutation;
+    }
 
-    save_device_params();
+    save_attempted = 1U;
+    save_result = DeviceParams_SaveInMutation(mutation);
+finish_mutation:
+    /* 只归还一次；早期业务失败保留原码，保存阶段仍由归还错误优先。 */
+    released = DeviceParams_EndMutation(mutation);
+    if (released != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        printf("水位标定\t参数事务归还未确认，不报告标定完成\r\n");
+        if (save_attempted != 0U) { RETURN_ERROR(SYSTEM_CALL_CONDITION_ERROR); }
+    }
+    if (save_attempted == 0U) { return save_result; }
+    if (save_result != NO_ERROR) {
+        RETURN_ERROR(save_result);
+    }
 
     printf("水位标定\t完成 水位罐高=%.1fmm\r\n",
            g_deviceParams.water_tank_height / 10.0f);

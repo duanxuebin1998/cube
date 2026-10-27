@@ -17,6 +17,10 @@
 #define TMC5130_MOTOR_IHOLD_VALUE       (4U) /* TMC5130 电机保持电流配置值。 */
 #define TMC5130_MOTOR_IHOLDDELAY_VALUE  (7U) /* TMC5130 保持电流延时配置值。 */
 
+/* 五字节帧在线速约 68 us；5 ms 为开发等待预算，不代表整链 FTTI 实测。
+ * 两帧普通读取预算 10 ms，XACTUAL 最多六帧预算 30 ms；重试另行累计。 */
+#define TMC5130_SPI_FRAME_TIMEOUT_MS    (5U)
+
 #define TMC5130_BYTE(value, n)           (((value) >> ((n) << 3)) & 0xFF) /* 从 32 位寄存器值中取第 n 个字节。 */
 #define TMC5130_SET_IHOLD(a)             (((a) & 0x1F) << 0) /* 生成 IHOLD_IRUN 寄存器的保持电流字段。 */
 #define TMC5130_SET_IRUN(a)              (((a) & 0x1F) << 8) /* 生成 IHOLD_IRUN 寄存器的运行电流字段。 */
@@ -84,53 +88,42 @@ static uint32_t tmc5130_drvStatusCurrent(uint32_t drvstatus)
 static uint32_t tmc5130_decodeDrvStatus(uint32_t drvstatus)
 {
     uint32_t ret = NO_ERROR;
-    uint32_t cs_actual = tmc5130_drvStatusCurrent(drvstatus);
-    uint32_t sg_result = drvstatus & TMC5130_DRVSTATUS_SG_RESULT_MASK;
 
-    printf("TMC5130 DRV_STATUS 解析 | SG_RESULT=%lu | CS_ACTUAL=%lu",
-           (unsigned long)sg_result, (unsigned long)cs_actual);
-    if (drvstatus & TMC5130_DRVSTATUS_FSACTIVE) {
-        printf(" | fsactive");
-    }
-    if (drvstatus & TMC5130_DRVSTATUS_STST) {
-        printf(" | standstill");
-    }
-    printf("\r\n");
 
     if (drvstatus & TMC5130_DRVSTATUS_STALLGUARD) {
-        printf("TMC5130 StallGuard 触发（DRV_STATUS[24]）\r\n");
+
         ret = MOTOR_STALL_ERROR;
     }
     if (drvstatus & TMC5130_DRVSTATUS_OT) {
-        printf("TMC5130 过温关断（DRV_STATUS[25]=ot）\r\n");
+
         ret = MOTOR_OVERTEMPERATURE;
     }
     if (drvstatus & TMC5130_DRVSTATUS_OTPW) {
-        printf("TMC5130 过温预警（DRV_STATUS[26]=otpw）\r\n");
+
         if (ret == NO_ERROR) {
             ret = MOTOR_DRIVER_OVERTEMP_WARNING;
         }
     }
     if (drvstatus & TMC5130_DRVSTATUS_S2GA) {
-        printf("TMC5130 A 相对地短路（DRV_STATUS[27]=s2ga）\r\n");
+
         if (ret == NO_ERROR) {
             ret = MOTOR_PHASE_SHORT_ERROR;
         }
     }
     if (drvstatus & TMC5130_DRVSTATUS_S2GB) {
-        printf("TMC5130 B 相对地短路（DRV_STATUS[28]=s2gb）\r\n");
+
         if (ret == NO_ERROR) {
             ret = MOTOR_PHASE_SHORT_ERROR;
         }
     }
     if (drvstatus & TMC5130_DRVSTATUS_OLA) {
-        printf("TMC5130 A 相开路/断线（DRV_STATUS[29]=ola）\r\n");
+
         if (ret == NO_ERROR) {
             ret = MOTOR_PHASE_OPEN_ERROR;
         }
     }
     if (drvstatus & TMC5130_DRVSTATUS_OLB) {
-        printf("TMC5130 B 相开路/断线（DRV_STATUS[30]=olb）\r\n");
+
         if (ret == NO_ERROR) {
             ret = MOTOR_PHASE_OPEN_ERROR;
         }
@@ -262,6 +255,25 @@ void TMC5130_GetDiagnosticSnapshot(TMC5130DiagnosticSnapshot *snapshot)
     __set_PRIMASK(primask);
 }
 
+/*
+ * 函数用途：从既有RAM槽复制本次检查新增且同码的事件，未命中只失效调用者局部快照。
+ * 调用场景：真实I/O错误返回之后、任何后续停机恢复之前。
+ * 关键约束：只读原诊断槽，不访问SPI、不打印、不增加状态；调用者仍须确认被包裹检查没有先处理错误。
+ */
+uint8_t TMC5130_GetNewDiagnosticSnapshot(uint32_t error_code, uint32_t previous_sequence,
+                                        TMC5130DiagnosticSnapshot *snapshot)
+{
+    if (snapshot == NULL) { return 0U; }
+    TMC5130_GetDiagnosticSnapshot(snapshot);
+    if ((snapshot->sequence != 0U) && (snapshot->sequence != previous_sequence) &&
+        (snapshot->error_code == error_code)) {
+        return 1U;
+    }
+    snapshot->sequence = 0U;
+    return 0U;
+}
+
+
 /**
  * @brief 用短 NOP 延时满足 TMC5130 片选前后保持时间，避免引入毫秒级阻塞。
  */
@@ -278,9 +290,49 @@ static void tmc5130_delayCsGuard(void)
  * @brief 取得 TMC5130 SPI 总线访问权并满足片选保护时序。
  * @return true 表示临界区内发现 SPI 访问标志空闲，并已将其置为占用；false 表示已有 TMC5130 访问正在进行，本次调用未取得总线所有权。
  */
+/*
+ * 函数用途：确认 HAL 轮询超时依赖的 SysTick 能继续推进。
+ * 调用场景：每帧取得 SPI 访问权前；前台及可被 SysTick 抢占的中断均可调用。
+ * 关键约束：只读核心寄存器，不等待、不打印；屏蔽时钟或高优先级 ISR 直接拒绝。
+ */
+static bool tmc5130_canWaitForSpi(void)
+{
+    uint32_t exception = __get_IPSR();
+    uint32_t group;
+    uint32_t tick_priority;
+    uint32_t caller_priority;
+    uint32_t sub_priority;
+
+    if ((__get_PRIMASK() != 0U) || (__get_BASEPRI() != 0U) ||
+        (__get_FAULTMASK() != 0U) ||
+        ((SysTick->CTRL & (SysTick_CTRL_ENABLE_Msk | SysTick_CTRL_TICKINT_Msk)) !=
+         (SysTick_CTRL_ENABLE_Msk | SysTick_CTRL_TICKINT_Msk))) {
+        return false;
+    }
+    if (exception == 0U) {
+        return true;
+    }
+    /* NMI/HardFault 及保留异常没有可比较的可配置抢占优先级。 */
+    if (exception < 4U) {
+        return false;
+    }
+    group = NVIC_GetPriorityGrouping();
+    NVIC_DecodePriority(NVIC_GetPriority(SysTick_IRQn), group,
+                        &tick_priority, &sub_priority);
+    NVIC_DecodePriority(NVIC_GetPriority((IRQn_Type)((int32_t)exception - 16)), group,
+                        &caller_priority, &sub_priority);
+    /* 同抢占优先级即便子优先级不同，也不能为本次轮询推进 SysTick。 */
+    return (tick_priority < caller_priority);
+}
+
 static bool tmc5130_enterSpiAccess(void)
 {
     uint32_t primask = __get_PRIMASK();
+
+    /* 有限 Timeout 仍依赖可推进的 tick；不安全上下文沿用访问忙的诊断出口。 */
+    if (!tmc5130_canWaitForSpi()) {
+        return false;
+    }
 
     /* 进入临界区，保护TMC5130 驱动共享状态，避免中断同时修改。 */
     __disable_irq();
@@ -338,7 +390,7 @@ static bool tmc5130_tryReadArray(TMC5130TypeDef *tmc5130,
 
     if ((tmc5130 == NULL) || (data == NULL) || (value == NULL) ||
         (tmc5130->spi == NULL) || (tmc5130->cs_port == NULL) ||
-        (length == 0U) || (length > sizeof(rxBuff))) {
+        (length != sizeof(rxBuff))) {
         tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_PARAMETER,
                                TMC5130_DIAG_DIRECTION_READ,
                                address,
@@ -373,7 +425,7 @@ static bool tmc5130_tryReadArray(TMC5130TypeDef *tmc5130,
     tmc5130_delayCsGuard();
     HAL_GPIO_WritePin(tmc5130->cs_port, tmc5130->cs_pin, GPIO_PIN_RESET);
     tmc5130_delayCsGuard();
-    status = HAL_SPI_TransmitReceive(tmc5130->spi, data, rxBuff, length, HAL_MAX_DELAY);
+    status = HAL_SPI_TransmitReceive(tmc5130->spi, data, rxBuff, length, TMC5130_SPI_FRAME_TIMEOUT_MS);
     HAL_GPIO_WritePin(tmc5130->cs_port, tmc5130->cs_pin, GPIO_PIN_SET);
     tmc5130_delayCsGuard();
     tmc5130_leaveSpiAccess();
@@ -428,7 +480,7 @@ static bool tmc5130_writeArray(TMC5130TypeDef *tmc5130, uint8_t *data, size_t le
 
     if ((tmc5130 == NULL) || (data == NULL) ||
         (tmc5130->spi == NULL) || (tmc5130->cs_port == NULL) ||
-        (length == 0U)) {
+        (length != 5U)) {
         tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_PARAMETER,
                                TMC5130_DIAG_DIRECTION_WRITE,
                                address,
@@ -460,7 +512,7 @@ static bool tmc5130_writeArray(TMC5130TypeDef *tmc5130, uint8_t *data, size_t le
     tmc5130_delayCsGuard();
     HAL_GPIO_WritePin(tmc5130->cs_port, tmc5130->cs_pin, GPIO_PIN_RESET);
     tmc5130_delayCsGuard();
-    status = HAL_SPI_Transmit(tmc5130->spi, data, length, HAL_MAX_DELAY);
+    status = HAL_SPI_Transmit(tmc5130->spi, data, length, TMC5130_SPI_FRAME_TIMEOUT_MS);
     HAL_GPIO_WritePin(tmc5130->cs_port, tmc5130->cs_pin, GPIO_PIN_SET);
     tmc5130_delayCsGuard();
     tmc5130_leaveSpiAccess();
@@ -648,7 +700,6 @@ static bool tmc5130_readXactualStable(TMC5130TypeDef *tmc5130, int32_t *value)
     int32_t first = 0;
     int32_t second = 0;
     int32_t third = 0;
-    char detail[128];
 
     if (!tmc5130_readRegisterOnce(tmc5130, TMC5130_XACTUAL, &first)) {
         return false;
@@ -675,20 +726,7 @@ static bool tmc5130_readXactualStable(TMC5130TypeDef *tmc5130, int32_t *value)
         return true;
     }
 
-    printf("TMC5130 XACTUAL连续读取不稳定 | 第一次=%ld | 第二次=%ld | 第三次=%ld\r\n",
-           (long)first,
-           (long)second,
-           (long)third);
-    snprintf(detail, sizeof(detail),
-             "第一次=%ld,第二次=%ld,第三次=%ld",
-             (long)first,
-             (long)second,
-             (long)third);
-    ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                        ERROR_LOG_OP_DRIVER_CHECK,
-                        ERROR_LOG_REASON_COMM_FAIL,
-                        ERROR_LOG_ACTION_STOP_MOTOR,
-                        detail);
+    /* 保留原三次读数诊断，原停止消费者完成保护后再统一打印。 */
     tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_XACTUAL_UNSTABLE,
                            TMC5130_DIAG_DIRECTION_READ,
                            TMC5130_XACTUAL,
@@ -854,15 +892,18 @@ void stpr_disableDriver(TMC5130TypeDef *tmc5130)
  */
 void stpr_enableDriver(TMC5130TypeDef *tmc5130)
 {
-    /*
-     * 这是最底层最终门禁：即使上层遗漏状态检查，电源监控或编码器锁存期间也只允许
-     * 把ENN保持为高电平关闭状态，不能通过任何运动路径重新使能驱动。
-     */
-    if (PowerMonitor_IsMotorInhibited() || Encoder_HasLatchedFault()) {
+    uint32_t primask = __get_PRIMASK();
+
+    /* 最终查询与 ENN 写入同处短临界区，防止查询后异步停机被迟到的使能覆盖。 */
+    __disable_irq();
+    if (PowerMonitor_IsMotorInhibited() || Encoder_HasLatchedFault() ||
+        (FaultManager_HasAsyncError(FAULT_ASYNC_SOURCE_AO_OUTPUT) != 0U) ||
+        (FaultManager_HasAsyncError(FAULT_ASYNC_SOURCE_RELAY_OUTPUT) != 0U)) {
         HAL_GPIO_WritePin(tmc5130->en_port, tmc5130->en_pin, GPIO_PIN_SET);
-        return;
+    } else {
+        HAL_GPIO_WritePin(tmc5130->en_port, tmc5130->en_pin, GPIO_PIN_RESET);
     }
-    HAL_GPIO_WritePin(tmc5130->en_port, tmc5130->en_pin, GPIO_PIN_RESET);
+    __set_PRIMASK(primask);
 }
 
 /**
@@ -893,6 +934,8 @@ uint32_t stpr_setPos(TMC5130TypeDef *tmc5130, int32_t position)
  * @param tmc5130 TMC5130 设备对象。该实例提供 SPI、片选和使能 GPIO，用于读取驱动状态寄存器并判断故障。
  * @return NO_ERROR 或对应电机故障错误码。
  */
+static void tmc5130_recordStatusClearFailure(uint32_t gstat, int32_t drvstatus, bool drvstatus_valid);
+
 uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
 {
     int32_t gstat;
@@ -902,7 +945,7 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
     bool reset_flag;
     bool driver_error;
     bool charge_pump_uv;
-    char detail[128];
+    char detail[128]; /* 仅非法GSTAT的继续诊断使用，不在需停机支路打印。 */
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_GSTAT, &gstat)) {
         MotorCtrl_InvalidateDriverInit();
@@ -913,24 +956,15 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
 
         /* GSTAT/RAMPSTAT 可能读成 0；再读 CHOPCONF 用于识别“读得通但配置全丢”的掉电场景。 */
         if (!stpr_tryReadInt(tmc5130, TMC5130_CHOPCONF, &chopconf)) {
-            snprintf(detail, sizeof(detail), "全局状态：0x00000000,斩波配置：读取失败");
-            ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                                ERROR_LOG_OP_DRIVER_CHECK,
-                                ERROR_LOG_REASON_COMM_FAIL,
-                                ERROR_LOG_ACTION_STOP_MOTOR,
-                                detail);
+
+
             MotorCtrl_InvalidateDriverInit();
             return MOTOR_TMC_COMM_ERROR;
         }
         if (chopconf == 0) {
             /* CHOPCONF 正常配置不应为 0；为 0 时不能再把 GSTAT=0 当作健康状态。 */
-            printf("TMC5130配置丢失或驱动掉电 | GSTAT=0x00000000 | CHOPCONF=0x00000000\r\n");
-            snprintf(detail, sizeof(detail), "全局状态：0x00000000,斩波配置：0x00000000");
-            ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                                ERROR_LOG_OP_DRIVER_CHECK,
-                                ERROR_LOG_REASON_COMM_FAIL,
-                                ERROR_LOG_ACTION_STOP_MOTOR,
-                                detail);
+
+
             tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_CONFIGURATION_LOST,
                                    TMC5130_DIAG_DIRECTION_READ,
                                    TMC5130_CHOPCONF,
@@ -976,19 +1010,9 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
     /* DRV_STATUS 只在 GSTAT 合法时读取。若 GSTAT 本身非法，就不继续解析详情，避免用坏帧推导假故障。 */
     drvstatus_ok = stpr_tryReadInt(tmc5130, TMC5130_DRVSTATUS, &drvstatus);
 
-    printf("TMC5130 全局状态：0x%08lX", (unsigned long)gstat_raw);
-    if (drvstatus_ok) {
-        printf(" | 驱动状态：0x%08lX", (unsigned long)drvstatus);
-    } else {
-        printf(" | 驱动状态：读取失败");
-    }
-    printf("\r\n");
 
     /* reset 标志表示 TMC5130 发生过复位。运动过程中复位会丢失配置/状态，
      * 不能像空闲初始化那样清除后继续跑，必须交给上层重新初始化。 */
-    if (reset_flag) {
-        printf("TMC5130 芯片复位标志（GSTAT[0]），运动过程中复位按通信/供电异常处理\r\n");
-    }
 
     /* 只有 GSTAT 或 DRV_STATUS 已确认存在驱动异常时才进入故障归因；具体根因由后续寄存器位和读取状态决定。 */
     if (driver_error) {
@@ -997,85 +1021,60 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
         /* drv_err 只是总故障入口，真正原因要看 DRV_STATUS：过温、短路、开路、StallGuard 等。
          * 如果连 DRV_STATUS 都读不到，优先按通信异常处理，而不是猜测驱动故障类型。 */
         if (!drvstatus_ok) {
-            snprintf(detail, sizeof(detail),
-                     "全局状态：0x%08lX,驱动状态：读取失败",
-                     (unsigned long)gstat_raw);
-            ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                                ERROR_LOG_OP_DRIVER_CHECK,
-                                ERROR_LOG_REASON_COMM_FAIL,
-                                ERROR_LOG_ACTION_STOP_MOTOR,
-                                detail);
+
+
             MotorCtrl_InvalidateDriverInit();
             return MOTOR_TMC_COMM_ERROR;
         }
 
         driver_ret = tmc5130_decodeDrvStatus((uint32_t)drvstatus);
-        printf("检测到驱动器错误（GSTAT[1]）\r\n");
+
         if (!stpr_writeInt(tmc5130, TMC5130_GSTAT, 0x07)) { /* 清除所有 GSTAT 标志位 */
+            tmc5130_recordStatusClearFailure(gstat_raw, drvstatus, drvstatus_ok);
             MotorCtrl_InvalidateDriverInit();
             return MOTOR_TMC_COMM_ERROR;
         }
         if (driver_ret == NO_ERROR) {
             driver_ret = MOTOR_UNKNOWN_FEEDBACK;
         }
-        snprintf(detail, sizeof(detail),
-                 "全局状态：0x%08lX,驱动状态：0x%08lX",
-                 (unsigned long)gstat_raw,
-                 (unsigned long)((uint32_t)drvstatus));
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                            ERROR_LOG_OP_DRIVER_CHECK,
-                            ErrorLog_GetReasonByCode(driver_ret),
-                            ERROR_LOG_ACTION_STOP_MOTOR,
-                            detail);
+        /* 状态原值只写入既有RAM诊断槽；上层完成原停止后再打印。 */
+        tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_DRIVER_STATUS, TMC5130_DIAG_DIRECTION_READ,
+                               TMC5130_GSTAT, 0U, (uint32_t)HAL_OK, driver_ret, 0U,
+                               (uint32_t)drvstatus, (int32_t)gstat_raw, (int32_t)drvstatus_ok, 0);
+
+
         MotorCtrl_InvalidateDriverInit();
         return driver_ret;
     }
 
     if (charge_pump_uv) {
         /* 充电泵欠压会影响高边驱动能力，继续运动风险较高，返回错误交给上层停机。 */
-        printf("检测到充电泵欠压（GSTAT[2]）\r\n");
+
         if (!stpr_writeInt(tmc5130, TMC5130_GSTAT, 0x07)) { /* 清除所有 GSTAT 标志位 */
+            tmc5130_recordStatusClearFailure(gstat_raw, drvstatus, drvstatus_ok);
             MotorCtrl_InvalidateDriverInit();
             return MOTOR_TMC_COMM_ERROR;
         }
-        snprintf(detail, sizeof(detail),
-                 "全局状态：0x%08lX,驱动状态：%s",
-                 (unsigned long)gstat_raw,
-                 drvstatus_ok ? "读取成功" : "读取失败");
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                            ERROR_LOG_OP_DRIVER_CHECK,
-                            ERROR_LOG_REASON_DRIVER_UV,
-                            ERROR_LOG_ACTION_STOP_MOTOR,
-                            detail);
+
+
         MotorCtrl_InvalidateDriverInit();
+        tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_DRIVER_STATUS, TMC5130_DIAG_DIRECTION_READ,
+                               TMC5130_GSTAT, 0U, (uint32_t)HAL_OK, MOTOR_CHARGE_PUMP_UNDER_VOLTAGE, 0U,
+                               (uint32_t)drvstatus, (int32_t)gstat_raw, (int32_t)drvstatus_ok, 0);
         return MOTOR_CHARGE_PUMP_UNDER_VOLTAGE;
     }
 
     if (reset_flag) {
         if (!stpr_writeInt(tmc5130, TMC5130_GSTAT, 0x07)) { /* 清除复位标志，便于后续重新初始化观察 */
+            tmc5130_recordStatusClearFailure(gstat_raw, drvstatus, drvstatus_ok);
             MotorCtrl_InvalidateDriverInit();
             return MOTOR_TMC_COMM_ERROR;
         }
-        snprintf(detail, sizeof(detail),
-                 "全局状态：0x%08lX,驱动状态：%s",
-                 (unsigned long)gstat_raw,
-                 drvstatus_ok ? "读取成功" : "读取失败");
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                            ERROR_LOG_OP_DRIVER_CHECK,
-                            ERROR_LOG_REASON_COMM_FAIL,
-                            ERROR_LOG_ACTION_STOP_MOTOR,
-                            detail);
-        tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_CHIP_RESET,
-                               TMC5130_DIAG_DIRECTION_READ,
-                               TMC5130_GSTAT,
-                               0U,
-                               (uint32_t)HAL_OK,
-                               MOTOR_TMC_CONFIG_LOST,
-                               0U,
-                               gstat_raw,
-                               0,
-                               0,
-                               0);
+
+
+        tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_DRIVER_STATUS, TMC5130_DIAG_DIRECTION_READ,
+                               TMC5130_GSTAT, 0U, (uint32_t)HAL_OK, MOTOR_TMC_CONFIG_LOST, 0U,
+                               (uint32_t)drvstatus, (int32_t)gstat_raw, (int32_t)drvstatus_ok, 0);
         MotorCtrl_InvalidateDriverInit();
         return MOTOR_TMC_CONFIG_LOST;
     }
@@ -1083,10 +1082,26 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130)
     return NO_ERROR;
 }
 
+/*
+ * 函数用途：状态已异常且清GSTAT又失败时，在既有RAM槽保留两层现场。
+ * 调用场景：原清写返回失败后，原COMM优先级和初始化失效动作之前。
+ * 关键约束：只读取原写失败快照并记录纯值，不重试、不追加SPI、不改变原返回。
+ */
+static void tmc5130_recordStatusClearFailure(uint32_t gstat, int32_t drvstatus, bool drvstatus_valid)
+{
+    TMC5130DiagnosticSnapshot clear_failure = {0};
+    TMC5130_GetDiagnosticSnapshot(&clear_failure);
+    tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_STATUS_CLEAR_FAILED,
+                           clear_failure.direction, clear_failure.address, clear_failure.response_status,
+                           clear_failure.hal_status, MOTOR_TMC_COMM_ERROR, clear_failure.expected_value,
+                           (uint32_t)drvstatus, (int32_t)gstat, (int32_t)drvstatus_valid,
+                           (int32_t)clear_failure.stage);
+}
+
 /**
  * @brief 检查 TMC5130 驱动功率级是否已经建立实际电流。
  *
- * 该函数会读取寄存器并打印错误报警，只能在任务上下文调用，不能放入中断链路。
+ * 该函数读取寄存器并保存纯值现场；真实故障由上层完成原停止后打印，不能放入中断链路。
  *
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  * @return NO_ERROR 表示功率级已建立，否则返回具体电机错误码。
@@ -1095,16 +1110,11 @@ uint32_t stpr_checkDriverPowerReady(TMC5130TypeDef *tmc5130)
 {
     int32_t drvstatus = 0;
     uint32_t cs_actual;
-    char detail[128];
 
     /* 读取 DRV_STATUS 是功率级判断的依据，失败时按通信异常处理并失效初始化标记。 */
     if (!stpr_tryReadInt(tmc5130, TMC5130_DRVSTATUS, &drvstatus)) {
-        snprintf(detail, sizeof(detail), "驱动状态：读取失败");
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                            ERROR_LOG_OP_DRIVER_CHECK,
-                            ERROR_LOG_REASON_COMM_FAIL,
-                            ERROR_LOG_ACTION_STOP_MOTOR,
-                            detail);
+
+
         MotorCtrl_InvalidateDriverInit();
         return MOTOR_TMC_COMM_ERROR;
     }
@@ -1112,15 +1122,11 @@ uint32_t stpr_checkDriverPowerReady(TMC5130TypeDef *tmc5130)
     cs_actual = tmc5130_drvStatusCurrent((uint32_t)drvstatus);
     /* SPI 能读通但 CS_ACTUAL 为 0，说明功率级没有真正建立电流，多数对应 24V 未上电。 */
     if (cs_actual == 0U) {
-        printf("TMC5130驱动电流未建立 | DRV_STATUS=0x%08lX | CS_ACTUAL=0\r\n",
-               (unsigned long)((uint32_t)drvstatus));
-        snprintf(detail, sizeof(detail), "驱动状态：0x%08lX,实际电流档：0",
-                 (unsigned long)((uint32_t)drvstatus));
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
-                            ERROR_LOG_OP_DRIVER_CHECK,
-                            ErrorLog_GetReasonByCode(MOTOR_DISABLED),
-                            ERROR_LOG_ACTION_STOP_MOTOR,
-                            detail);
+
+
+        tmc5130_saveDiagnostic(TMC5130_DIAG_STAGE_POWER_NOT_READY, TMC5130_DIAG_DIRECTION_READ,
+                               TMC5130_DRVSTATUS, 0U, (uint32_t)HAL_OK, MOTOR_DISABLED, 0U,
+                               (uint32_t)drvstatus, 0, 0, 0);
         MotorCtrl_InvalidateDriverInit();
         return MOTOR_DISABLED;
     }
@@ -1138,12 +1144,25 @@ uint32_t stpr_waitMove(TMC5130TypeDef *tmc5130)
 {
     uint32_t ret;
     int32_t rampstat;
+    TMC5130DiagnosticSnapshot before_check = {0};
 
     while (1) {
         /* RAMPSTAT.vzero 只表示当前速度为 0，刚下发命令或换向减速时也可能短暂为 0。
          * 等待位置运动完成必须同时满足 POSREACHED 和 VZERO，并在退出前核对 XACTUAL/XTARGET。 */
+        TMC5130_GetDiagnosticSnapshot(&before_check);
         if (!stpr_tryReadInt(tmc5130, TMC5130_RAMPSTAT, &rampstat)) {
-            MotorCtrl_SlowStop();
+            TMC5130DiagnosticSnapshot original_snapshot = {0};
+            (void)TMC5130_GetNewDiagnosticSnapshot(MOTOR_TMC_COMM_ERROR, before_check.sequence, &original_snapshot);
+            const uint32_t stop_result = MotorCtrl_SlowStop();
+            /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+            if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+                printf("电机等待退出分析：阶段=读取RAMPSTAT失败，返回=0x%08lX，原慢停返回=0x%08lX，说明=失败位置读数未采信\r\n",
+                    (unsigned long)MOTOR_TMC_COMM_ERROR, (unsigned long)stop_result);
+            }
+            /* 异常分析打印结束。 */
+            FaultManager_ReportErrorExitWithTmcSnapshot(MOTOR_TMC_COMM_ERROR,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
             return MOTOR_TMC_COMM_ERROR;
         }
         if (((rampstat & TMC5130_RS_POSREACHED) != 0) &&
@@ -1153,10 +1172,22 @@ uint32_t stpr_waitMove(TMC5130TypeDef *tmc5130)
 
             /* POSREACHED 来自驱动内部状态，XACTUAL/XTARGET 是退出前的二次确认。
              * 任何一个位置寄存器读失败，都说明当前无法可靠判断运动完成，必须按通信异常停机。 */
+            TMC5130_GetDiagnosticSnapshot(&before_check);
             if (!stpr_tryReadInt(tmc5130, TMC5130_XACTUAL, &xactual) ||
                 !stpr_tryReadInt(tmc5130, TMC5130_XTARGET, &xtarget)) {
-                MotorCtrl_SlowStop();
-                return MOTOR_TMC_COMM_ERROR;
+                TMC5130DiagnosticSnapshot original_snapshot = {0};
+                (void)TMC5130_GetNewDiagnosticSnapshot(MOTOR_TMC_COMM_ERROR, before_check.sequence, &original_snapshot);
+                const uint32_t stop_result = MotorCtrl_SlowStop();
+                /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+                if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+                    printf("电机等待退出分析：阶段=复核XACTUAL或XTARGET失败，返回=0x%08lX，原慢停返回=0x%08lX，RAMPSTAT=0x%08lX，说明=失败位置读数未采信\r\n",
+                        (unsigned long)MOTOR_TMC_COMM_ERROR, (unsigned long)stop_result, (unsigned long)((uint32_t)rampstat));
+                }
+                /* 异常分析打印结束。 */
+                FaultManager_ReportErrorExitWithTmcSnapshot(MOTOR_TMC_COMM_ERROR,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+            return MOTOR_TMC_COMM_ERROR;
             }
             if (tmc5130_isCloseInt32(xactual, xtarget, TMC5130_WAIT_POS_TOLERANCE_TICKS)) {
                 break;
@@ -1170,37 +1201,85 @@ uint32_t stpr_waitMove(TMC5130TypeDef *tmc5130)
                    (long)xtarget);
         }
         if (HasEffectiveCommandSwitchRequest()) {
-            printf("检测到命令切换请求，停止当前等待运动\r\n");
             MotorCtrl_SlowStop();
+            printf("检测到命令切换请求，已执行原慢停处理，退出当前等待运动\r\n");
             return STATE_SWITCH;
         }
 
         /* 在运动过程中周期性检查防撞（比如扭力超限等） */
-        ret = CheckWeightCollision();
+        WeightCollisionSnapshot collision_snapshot = { 0 };
+        TMC5130_GetDiagnosticSnapshot(&before_check);
+        ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
         if (ret != NO_ERROR) {
-            MotorCtrl_SlowStop();
-            RETURN_ERROR(ret);
+            TMC5130DiagnosticSnapshot original_snapshot = {0};
+            (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
+            const uint32_t stop_result = MotorCtrl_SlowStop();
+            const uint32_t exit_ret = FaultManager_HandleReturnErrorWithTmcSnapshot(ret,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            if ((stop_result != NO_ERROR) &&
+                ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("电机等待保护收尾：原故障返回=0x%08lX，第一次原慢停返回=0x%08lX，统一处理返回=0x%08lX\r\n",
+                       (unsigned long)ret, (unsigned long)stop_result, (unsigned long)exit_ret);
+            }
+            return exit_ret;
         }
 
         /* 检查 TMC5130 全局状态；读取失败或检测到真实故障时停止运动并把错误交给上层处理 */
+        TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = stpr_checkDriverStatus(tmc5130);
         if (ret != NO_ERROR) {
-            MotorCtrl_SlowStop();
-            RETURN_ERROR(ret);
+            TMC5130DiagnosticSnapshot original_snapshot = {0};
+            (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
+            const uint32_t stop_result = MotorCtrl_SlowStop();
+            const uint32_t exit_ret = FaultManager_HandleReturnErrorWithTmcSnapshot(ret,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+            if ((stop_result != NO_ERROR) &&
+                ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("电机等待保护收尾：原故障返回=0x%08lX，第一次原慢停返回=0x%08lX，统一处理返回=0x%08lX\r\n",
+                       (unsigned long)ret, (unsigned long)stop_result, (unsigned long)exit_ret);
+            }
+            return exit_ret;
         }
 
         /* stpr_waitMove() 是底层直接调用点，不能依赖 MotorDriver_CheckHealth() 追加功率级检查；
          * 这里单独确认 CS_ACTUAL，避免 24V 未上电时仍按普通等待继续运行。 */
+        TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = stpr_checkDriverPowerReady(tmc5130);
         if (ret != NO_ERROR) {
-            MotorCtrl_SlowStop();
-            RETURN_ERROR(ret);
+            TMC5130DiagnosticSnapshot original_snapshot = {0};
+            (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
+            const uint32_t stop_result = MotorCtrl_SlowStop();
+            const uint32_t exit_ret = FaultManager_HandleReturnErrorWithTmcSnapshot(ret,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+            if ((stop_result != NO_ERROR) &&
+                ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("电机等待保护收尾：原故障返回=0x%08lX，第一次原慢停返回=0x%08lX，统一处理返回=0x%08lX\r\n",
+                       (unsigned long)ret, (unsigned long)stop_result, (unsigned long)exit_ret);
+            }
+            return exit_ret;
         }
 
+        TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = MotorCtrl_PollRuntimePosition();
         if (ret != NO_ERROR) {
-            MotorCtrl_SlowStop();
-            RETURN_ERROR(ret);
+            TMC5130DiagnosticSnapshot original_snapshot = {0};
+            (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
+            const uint32_t stop_result = MotorCtrl_SlowStop();
+            const uint32_t exit_ret = FaultManager_HandleReturnErrorWithTmcSnapshot(ret,
+                GetShortFilename(__FILE__), __LINE__, __func__,
+                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+            if ((stop_result != NO_ERROR) &&
+                ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("电机等待保护收尾：原故障返回=0x%08lX，第一次原慢停返回=0x%08lX，统一处理返回=0x%08lX\r\n",
+                       (unsigned long)ret, (unsigned long)stop_result, (unsigned long)exit_ret);
+            }
+            return exit_ret;
         }
         /* 以 50 ms 周期轮询电机停稳状态，在限制 SPI 读取频率的同时保留驱动错误和超时检查机会。 */
         HAL_Delay(50);
@@ -1291,7 +1370,9 @@ uint32_t stpr_initStepper(TMC5130TypeDef *tmc5130,
 #define TMC5130_INIT_WRITE(handle, address, value) \
     tmc5130_initWrite((handle), (address), (value), &init_write_failed_count)
 
-    if ((tmc5130 == NULL) || (spi == NULL) || (cs_port == NULL)) {
+    /* 初始化重试含 HAL_Delay；同样必须在可推进 SysTick 的上下文执行。 */
+    if ((tmc5130 == NULL) || (spi == NULL) || (cs_port == NULL) ||
+        (!tmc5130_canWaitForSpi())) {
         return SYSTEM_CALL_CONDITION_ERROR;
     }
 

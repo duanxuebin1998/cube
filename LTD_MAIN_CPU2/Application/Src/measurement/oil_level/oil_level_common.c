@@ -357,12 +357,16 @@ static uint32_t OilLevel_ReadValidatedFrequencyInternal(
 
 		if ((timeout_ms != 0U) &&
 		    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-			return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+			printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (unsigned long)timeout_ms, (unsigned long)hz);
+            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 		}
 		while (invalid_frequency_count < MAX_INVALID_FREQ_RETRY) {
 			if ((timeout_ms != 0U) &&
 			    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-				return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+				printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (unsigned long)timeout_ms, (unsigned long)hz);
+            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 			}
 			ret = OilLevel_ReadFrequencySample(&hz);
 			if (ret != NO_ERROR) {
@@ -370,7 +374,9 @@ static uint32_t OilLevel_ReadValidatedFrequencyInternal(
 			}
 			if ((timeout_ms != 0U) &&
 			    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-				return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+				printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (unsigned long)timeout_ms, (unsigned long)hz);
+            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 			}
 
 			if ((hz > 0U) && (hz <= 6500U)) {
@@ -405,7 +411,9 @@ static uint32_t OilLevel_ReadValidatedFrequencyInternal(
 
 		if ((timeout_ms != 0U) &&
 		    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-			return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+			printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (unsigned long)timeout_ms, (unsigned long)hz);
+            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 		}
 		if (mode_switch_recovery_count >= MAX_MODE_SWITCH_RECOVERY) {
 			return SONIC_FREQ_ABNORMAL;

@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "error_log.h"
 #include "motor_ctrl.h"
 #include "measure_oil_level.h"
 #include "Protocols/MultiparamV3/multiparam_v3_communication.h"
@@ -363,6 +364,8 @@ static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float
         ret = determine_level_status_motion(&level_state);
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：判定气液状态\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
@@ -378,6 +381,8 @@ static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float
         ret = MotorCtrl_IsDriverMoving(&stepper, &is_moving);
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：读取电机运动状态\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
         if (!is_moving) {
@@ -388,36 +393,56 @@ static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float
         MotorCtrl_SnapshotSensorPositionMm(&cur_mm);
         if (g_measurement.debug_data.sensor_position < (int32_t)g_deviceParams.blindZone) {
             (void)MotorCtrl_SlowStop();
+            printf("瓦锡兰空气点下探退出\t原因：触及罐底盲区\t位置=%ld(0.1mm)\t盲区=%lu(0.1mm)\t耗时=%lums\t返回=0x%08lX\t错误名=%s\t已调用慢停\t位置：%s:%u\r\n",
+                (long)g_measurement.debug_data.sensor_position, (unsigned long)g_deviceParams.blindZone,
+                (unsigned long)(HAL_GetTick() - start_tick), (unsigned long)MEASUREMENT_OILLEVEL_LOW,
+                ErrorLog_GetCodeName(MEASUREMENT_OILLEVEL_LOW), __func__, (unsigned int)__LINE__);
             return MEASUREMENT_OILLEVEL_LOW;
         }
 
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.cable_length);
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：失步保护\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
-        ret = CheckWeightCollision();
+        WeightCollisionSnapshot collision_snapshot = { 0 };
+        ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：扭力碰撞保护\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
         ret = MotorCtrl_CheckDriverGstat();
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：驱动保护\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
         /* 从气相点下行寻找液面超过总时限时先慢停，再按液位过低返回，防止电机持续向下运行。 */
         if ((HAL_GetTick() - start_tick) > WARTSILA_LEVEL_DOWN_TIMEOUT_MS) {
             (void)MotorCtrl_SlowStop();
+            printf("瓦锡兰空气点下探退出\t原因：下探寻找液面超过原时限\t位置=%ld(0.1mm)\t盲区=%lu(0.1mm)\t耗时=%lums\t返回=0x%08lX\t错误名=%s\t已调用慢停\t位置：%s:%u\r\n",
+                (long)g_measurement.debug_data.sensor_position, (unsigned long)g_deviceParams.blindZone,
+                (unsigned long)(HAL_GetTick() - start_tick), (unsigned long)MEASUREMENT_OILLEVEL_LOW,
+                ErrorLog_GetCodeName(MEASUREMENT_OILLEVEL_LOW), __func__, (unsigned int)__LINE__);
             return MEASUREMENT_OILLEVEL_LOW;
         }
 
         ret = AbortableDelay_CommandSwitch(WARTSILA_LEVEL_DOWN_POLL_MS, 20U);
         if (ret != NO_ERROR) {
             (void)MotorCtrl_SlowStop();
+            printf("业务流程返回\t阶段：瓦锡兰空气点下探：等待采样\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：已调用慢停，退出当前下探\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
     }
@@ -539,6 +564,7 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
         float cur_mm = 0.0f;
         ret = Wartsila_MoveToDensityPoint(target_mm, i + 1U, &cur_mm);
         if (ret == STATE_SWITCH) {
+        printf("瓦锡兰密度分布\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
         CHECK_ERROR(ret);
@@ -546,6 +572,7 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
         WartsilaPointSample sample;
         ret = Wartsila_ReadPointAndClassify(&sample);
         if (ret == STATE_SWITCH) {
+        printf("瓦锡兰密度分布\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
         CHECK_ERROR(ret);
@@ -562,6 +589,7 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
 
             ret = Wartsila_MoveDownToLiquidAfterAirPoint(cur_mm, &oil_level_mm);
             if (ret == STATE_SWITCH) {
+        printf("瓦锡兰密度分布\t命令切换，结束当前阶段\r\n");
                 return STATE_SWITCH;
             }
             CHECK_ERROR(ret);

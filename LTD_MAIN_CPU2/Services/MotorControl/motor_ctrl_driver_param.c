@@ -556,10 +556,16 @@ static uint32_t MotorDriver_AlignTargetToActual(TMC5130TypeDef *tmc5130)
  * @param current 请求运行电流档位。
  * @return 成功返回 NO_ERROR，否则返回参数或通信错误码。
  */
-uint32_t MotorCtrl_SetCurrent(uint32_t current)
+uint32_t MotorCtrl_SetCurrentInMutation(uint32_t current, SafetyOutputAccessLease mutation)
 {
     const uint32_t clamped_current = MotorDriver_ClampCurrentSetting(current);
-    const char *apply_state = "下次初始化生效";
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     g_deviceParams.motor_current = clamped_current;
 
@@ -570,15 +576,35 @@ uint32_t MotorCtrl_SetCurrent(uint32_t current)
         if (ret != NO_ERROR) {
             return ret;
         }
-        apply_state = "已下发";
     }
 
-    printf("电机电流设置完成 | 请求=%lu | 生效=%lu | 状态=%s\r\n",
-           (unsigned long)current,
-           (unsigned long)clamped_current,
-           apply_state);
+    return DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR;
+}
 
-    return NO_ERROR;
+/* 独立电流设置统一归还短参数票后再打印完成；持票接口供FC10使用，
+ * 在其外层尚未确认之前不打印完成，也不重复登记同类参数写票。 */
+uint32_t MotorCtrl_SetCurrent(uint32_t current)
+{
+    uint32_t ret;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorCtrl_SetCurrentInMutation(current, mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        return ret == NO_ERROR ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
+    if (ret == NO_ERROR) {
+        printf("电机电流设置完成 | 请求=%lu | 生效=%lu | 状态=%s\r\n",
+               (unsigned long)current,
+               (unsigned long)MotorDriver_ClampCurrentSetting(current),
+               s_motor_driver.initialized ? "已下发" : "下次初始化生效");
+    }
+    return ret;
 }
 
 /**
@@ -588,10 +614,19 @@ uint32_t MotorCtrl_SetCurrent(uint32_t current)
  * 只重写 TMC5130 寄存器配置，不恢复 FRAM 位置和位置源。
  * @return 成功返回 NO_ERROR，否则返回驱动通信或状态错误码。
  */
-uint32_t MotorCtrl_Init(void)
+static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
+                                            uint32_t *completed_current, const char **completed_mode)
 {
     uint32_t motor_current = MotorDriver_ClampCurrentSetting(g_deviceParams.motor_current);
     const char *init_mode;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     /* 规范化后的电流回写到参数区，保证显示、保存和驱动寄存器一致。 */
     g_deviceParams.motor_current = motor_current;
@@ -606,6 +641,15 @@ uint32_t MotorCtrl_Init(void)
     MotorDriver_UpdateVelocityFromParams();
     s_motor_driver.applied_velocity = velocity;
     init_mode = s_motor_driver.initialized ? "刷新配置" : "首次配置";
+    *completed_current = motor_current;
+    *completed_mode = init_mode;
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     if (s_motor_driver.initialized) {
         /* 初始化入口被重复调用时先做一次轻量探测，若运行期配置丢失可在后续分支重下发。 */
         (void)MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_RUNNING);
@@ -632,7 +676,12 @@ uint32_t MotorCtrl_Init(void)
             s_motor_driver.initialized = false;
             return ret;
         }
-        MotorPosition_RestorePositionSourceFromParams();
+        ret = MotorPosition_RestorePositionSourceInOperation(operation);
+        if (ret != NO_ERROR) {
+            s_motor_driver.initialized = false;
+            stpr_disableDriver(&stepper);
+            return ret;
+        }
 
         /* stpr_initStepper() 只写基础斜坡参数，不写当前业务速度对应的 VMAX。
          * 初始化完成后必须把本次计算出的 velocity 下发到 TMC5130，否则驱动会沿用旧 VMAX。 */
@@ -682,13 +731,38 @@ uint32_t MotorCtrl_Init(void)
     /* 完整初始化成功后同样视为旧运动状态已经清理，可开放后续运动入口。 */
     s_motor_driver.boot_safe_stop_done = true;
 
-    printf("[电机][初始化][成功] 初始化完成 | 方式=%s | 速度=%.2f m/min | 尺带=%.1f mm | 周长=%.1f mm | 电流=%lu\r\n",
-           init_mode,
-           (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
-           g_measurement.debug_data.cable_length / 10.0,
-           MotorPosition_TapeInstantCircumferenceFromLength((double)g_measurement.debug_data.cable_length * 0.1),
-           (unsigned long)motor_current);
     return NO_ERROR;
+}
+
+/* 初始化可能等待功率级，使用独立根票跟踪全过程；短参数票只用于电流
+ * 规范化和首次位置恢复，等待期间保留普通命令接收能力。 */
+uint32_t MotorCtrl_Init(void)
+{
+    uint32_t ret;
+    uint32_t completed_current = 0U;
+    const char *completed_mode = "";
+    SafetyOutputAccessLease operation = DeviceParams_BeginOperation();
+    if (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorDriver_InitInOperation(operation, &completed_current, &completed_mode);
+    if (DeviceParams_EndOperation(operation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        MotorCtrl_InvalidateDriverInit();
+        return ((ret == NO_ERROR) || (ret == STATE_SWITCH)) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
+    if (ret == NO_ERROR) {
+        printf("[电机][初始化][成功] 初始化完成 | 方式=%s | 速度=%.2f m/min | 尺带=%.1f mm | 周长=%.1f mm | 电流=%lu\r\n",
+               completed_mode,
+               (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
+               g_measurement.debug_data.cable_length / 10.0,
+               MotorPosition_TapeInstantCircumferenceFromLength((double)g_measurement.debug_data.cable_length * 0.1),
+               (unsigned long)completed_current);
+    }
+    return ret;
 }
 
 /**
@@ -838,11 +912,19 @@ uint32_t MotorDriver_StopIfCommandSwitchRequested(void)
     uint32_t ret;
 
     if (HasEffectiveCommandSwitchRequest()) {
-        printf("检测到命令切换请求，停止当前操作\r\n");
         ret = MotorDriver_StopAndMarkStopped();
         if (ret != NO_ERROR) {
+            /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+            if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+                printf("电机命令切换停机失败：阶段=停止命令及状态收尾，返回=0x%08lX，当前命令=%lu，参数待执行命令=%lu\r\n",
+                    (unsigned long)ret, (unsigned long)g_measurement.device_status.current_command,
+                    (unsigned long)g_deviceParams.command);
+            }
+            /* 异常分析打印结束。 */
             return ret;
         }
+        /* 原停止成功之后再说明命令切换；失败已由上方实际返回日志解释。 */
+        printf("检测到命令切换请求，原停止处理已成功，结束当前操作\r\n");
         return COMMAND_SWITCH_ABORT;
     }
     return NO_ERROR;

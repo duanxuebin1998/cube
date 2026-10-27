@@ -1,4 +1,5 @@
-#include <mb85rs2m.h>
+#include "mb85rs2m_internal.h"
+#include "../../../Services/Safety/Public/safety_fram.h"
 #include <stdio.h>
 #include "usart.h"
 
@@ -10,6 +11,64 @@ static volatile uint8_t s_fram_transaction_active = 0U; /* 1表示已有读写事务持有
 static volatile uint8_t s_fram_emergency_reserved = 0U; /* 1表示掉电保存已预约后续事务。 */
 static volatile uint8_t s_fram_emergency_owner = 0U; /* 1表示当前调用属于编码器紧急保存。 */
 static volatile uint8_t s_fram_normal_write_inhibited = 0U; /* 1表示电源不可信，拒绝普通写。 */
+
+/* 保留兼容层原有错误分类；账本损坏或耗尽映射为明确I/O失败，不报告成功。 */
+static FRAM_Status FRAM_MapSafetyStatus(SafetyFramStatus status)
+{
+    switch (status) {
+    case SAFETY_FRAM_OK: return FRAM_STATUS_OK;
+    case SAFETY_FRAM_INVALID_ARGUMENT: return FRAM_STATUS_INVALID_ARGUMENT;
+    case SAFETY_FRAM_OUT_OF_RANGE: return FRAM_STATUS_OUT_OF_RANGE;
+    case SAFETY_FRAM_BUSY: return FRAM_STATUS_BUSY;
+    case SAFETY_FRAM_TIMEOUT: return FRAM_STATUS_TIMEOUT;
+    default: return FRAM_STATUS_HAL_ERROR;
+    }
+}
+
+/*
+ * 函数用途：在线程普通访问失败时直接打印状态、地址和长度，同错不反复刷屏。
+ * 调用场景：兼容FRAM门面返回前；中断及紧急保存的结果由原线程消费者报告。
+ * 关键约束：不重试、不改变返回；恢复只说明本次访问已成功。
+ */
+static void FRAM_PrintAccessResult(uint8_t writing, FRAM_Status status,
+    uint32_t address, uint32_t length)
+{
+    static FRAM_Status previous[2] = {FRAM_STATUS_OK, FRAM_STATUS_OK};
+    const uint32_t index = writing != 0U ? 1U : 0U;
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U ||
+        __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U || previous[index] == status) { return; }
+    printf("FRAM访问\t操作：%s\t状态：%s\t原状态码：%u\t地址：0x%08lX\t长度：%lu\t说明：仅说明本次访问，不代替整笔参数提交结果\r\n",
+        writing != 0U ? "写入" : "读取",
+        status == FRAM_STATUS_OK ? "访问恢复" :
+        (status == FRAM_STATUS_BUSY ? "仲裁忙，暂未执行" :
+        (status == FRAM_STATUS_TIMEOUT ? "SPI阶段超时" :
+        (status == FRAM_STATUS_OUT_OF_RANGE ? "地址越界" :
+        (status == FRAM_STATUS_INVALID_ARGUMENT ? "参数无效" : "底层传输失败")))),
+        (unsigned int)status, (unsigned long)address, (unsigned long)length);
+    previous[index] = status;
+}
+
+/* 兼容旧参数、编码器、电机和身份调用；真实硬件事务统一先经S1登记。 */
+FRAM_Status FRAM_Write(const uint8_t *data, uint32_t address, uint32_t length)
+{
+    const FRAM_Status status = FRAM_MapSafetyStatus(SafetyFram_WriteOrdinary(data, address, length));
+    FRAM_PrintAccessResult(1U, status, address, length);
+    return status;
+}
+
+/* 兼容旧读取及早期装载时点，不在门面中解析业务数据。 */
+FRAM_Status FRAM_Read(uint8_t *data, uint32_t address, uint32_t length)
+{
+    const FRAM_Status status = FRAM_MapSafetyStatus(SafetyFram_ReadOrdinary(data, address, length));
+    FRAM_PrintAccessResult(0U, status, address, length);
+    return status;
+}
+
+/* 紧急资格只沿原owner作用域取得，不允许兼容调用者通过参数自报。 */
+uint32_t FRAM_RawEmergencyOwnerActive(void)
+{
+    return s_fram_emergency_owner != 0U;
+}
 
 /**
  * @brief 把 HAL SPI 状态转换为 FRAM 统一状态。
@@ -193,13 +252,17 @@ static FRAM_Status FRAM_WriteEnableLocked(void)
  * @param length 输入数据的有效长度，单位字节。
  * @return 返回 FRAM 事务状态；FRAM_STATUS_OK 表示操作完成，其他值区分参数非法、地址越界、资源忙、阶段超时和 HAL SPI 错误。
  */
-FRAM_Status FRAM_Write(const uint8_t *data, uint32_t address, uint32_t length)
+FRAM_Status FRAM_RawWrite(const uint8_t *data, uint32_t address, uint32_t length, uint64_t ticket)
 {
     uint8_t command = MB_WRITEDATA;
     uint8_t address_bytes[3];
     FRAM_Status result;
 
     result = FRAM_ValidateRange(data, address, length);
+    if (result != FRAM_STATUS_OK) {
+        return result;
+    }
+    result = FRAM_MapSafetyStatus(SafetyFram_CheckTransfer(ticket, address, length, 1U));
     if (result != FRAM_STATUS_OK) {
         return result;
     }
@@ -267,13 +330,17 @@ cleanup:
  * @param length 输入数据的有效长度，单位字节。
  * @return 返回 FRAM 事务状态；FRAM_STATUS_OK 表示操作完成，其他值区分参数非法、地址越界、资源忙、阶段超时和 HAL SPI 错误。
  */
-FRAM_Status FRAM_Read(uint8_t *data, uint32_t address, uint32_t length)
+FRAM_Status FRAM_RawRead(uint8_t *data, uint32_t address, uint32_t length, uint64_t ticket)
 {
     uint8_t command = MB_READDATA;
     uint8_t address_bytes[3];
     FRAM_Status result;
 
     result = FRAM_ValidateRange(data, address, length);
+    if (result != FRAM_STATUS_OK) {
+        return result;
+    }
+    result = FRAM_MapSafetyStatus(SafetyFram_CheckTransfer(ticket, address, length, 0U));
     if (result != FRAM_STATUS_OK) {
         return result;
     }

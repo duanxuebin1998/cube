@@ -30,7 +30,7 @@ static uint8_t s_handle_error_skip_logged = 0U; /* 驱动未初始化时 HandleError 的
 /**
  * @brief 在调用方已关闭中断时选择最高优先级的异步故障。
  * @note 关键约束：本函数只读取槽位，不清除或改写任何来源；调用方必须已经关闭中断。
- * @return 按电源、编码器、启动、V4质量顺序返回首个活动错误码；没有活动故障时返回 NO_ERROR。
+ * @return 按电源、编码器、启动、V4质量、AO输出、继电器输出顺序返回首个活动错误码；没有活动故障时返回 NO_ERROR。
  */
 static uint32_t FaultManager_SelectAsyncErrorLocked(void)
 {
@@ -38,7 +38,9 @@ static uint32_t FaultManager_SelectAsyncErrorLocked(void)
         FAULT_ASYNC_SOURCE_POWER,
         FAULT_ASYNC_SOURCE_ENCODER,
         FAULT_ASYNC_SOURCE_STARTUP,
-        FAULT_ASYNC_SOURCE_V4_QUALITY
+        FAULT_ASYNC_SOURCE_V4_QUALITY,
+        FAULT_ASYNC_SOURCE_AO_OUTPUT,
+        FAULT_ASYNC_SOURCE_RELAY_OUTPUT
     };
     uint32_t index;
 
@@ -176,6 +178,19 @@ uint32_t FaultManager_GetLatchedAsyncError(void)
  * @param stage 外设故障现场的诊断阶段编号；用于区分参数检查、总线访问、寄存器读写、回读核对和设备状态检查等失败位置。
  * @return 返回 TMC5130 故障快照中的阶段中文名称对应的只读文本首地址；内容由当前输入或语言配置选择，调用方不得修改或释放。
  */
+/* 仅允许确有TMC来源的既有故障码附带该外设现场，不把其他模块错误与旧TMC事件混为一谈。 */
+static uint8_t FaultManager_IsTmcDiagnosticError(uint32_t code)
+{
+    switch (code) {
+    case MOTOR_TMC_COMM_ERROR: case MOTOR_TMC_CONFIG_LOST: case MOTOR_DISABLED:
+    case MOTOR_UNKNOWN_FEEDBACK: case MOTOR_OVERTEMPERATURE: case MOTOR_DRIVER_OVERTEMP_WARNING:
+    case MOTOR_STALL_ERROR: case MOTOR_PHASE_SHORT_ERROR: case MOTOR_PHASE_OPEN_ERROR:
+    case MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
+        return 1U;
+    default: return 0U;
+    }
+}
+
 static const char *FaultManager_GetTmcStageText(uint8_t stage)
 {
     switch (stage) {
@@ -195,6 +210,12 @@ static const char *FaultManager_GetTmcStageText(uint8_t stage)
         return "驱动配置丢失";
     case TMC5130_DIAG_STAGE_CHIP_RESET:
         return "驱动芯片复位";
+    case TMC5130_DIAG_STAGE_DRIVER_STATUS:
+        return "驱动状态检查";
+    case TMC5130_DIAG_STAGE_POWER_NOT_READY:
+        return "驱动功率未建立";
+    case TMC5130_DIAG_STAGE_STATUS_CLEAR_FAILED:
+        return "状态异常后清写失败";
     default:
         return "未记录";
     }
@@ -225,23 +246,29 @@ static const char *FaultManager_GetTmcDirectionText(uint8_t direction)
  *
  * @param error_code 待记录、转换或判断的错误码。该值使用整机分模块错误码编码，并由故障出口发布、锁存或附加 TMC5130 现场。
  * @param detail 错误或诊断记录使用的详细信息。
- * @param detail_size 详情。
+ * @param detail_size 详情缓冲容量。
+ * @param saved_snapshot 停止前保存的TMC现场；NULL表示直接读取当前RAM快照。
  */
 static void FaultManager_AppendTmcDiagnostic(uint32_t error_code,
                                              char *detail,
-                                             size_t detail_size)
+                                             size_t detail_size,
+                                             const TMC5130DiagnosticSnapshot *saved_snapshot,
+                                             uint8_t original_snapshot)
 {
     TMC5130DiagnosticSnapshot snapshot;
     size_t used;
 
-    if (((error_code != MOTOR_TMC_COMM_ERROR) &&
-         (error_code != MOTOR_TMC_CONFIG_LOST)) ||
+    if ((FaultManager_IsTmcDiagnosticError(error_code) == 0U) ||
         (detail == NULL) ||
         (detail_size == 0U)) {
         return;
     }
 
-    TMC5130_GetDiagnosticSnapshot(&snapshot);
+    if (saved_snapshot != NULL) {
+        snapshot = *saved_snapshot;
+    } else {
+        TMC5130_GetDiagnosticSnapshot(&snapshot);
+    }
     if (snapshot.sequence == 0U) {
         return;
     }
@@ -251,9 +278,39 @@ static void FaultManager_AppendTmcDiagnostic(uint32_t error_code,
         return;
     }
 
+    /* 只有调用者在真实检测点保存的显式栈快照能称原故障；默认最近事件可能来自停止或恢复。 */
+    (void)snprintf(detail + used, detail_size - used, ",TMC来源：%s",
+                   original_snapshot != 0U ? "原故障" : "出口最近(归属未确认)");
+    used = strlen(detail);
+    if (used >= detail_size) { return; }
+    if (snapshot.stage == TMC5130_DIAG_STAGE_STATUS_CLEAR_FAILED) {
+        (void)snprintf(detail + used, detail_size - used,
+                       ",TMC清写寄存器：0x%02X,HAL：%lu,GSTAT：0x%08lX,DRV：0x%08lX,DRV有效：%u,清写阶段：%s,写入：0x%08lX,响应：0x%02X",
+                       (unsigned int)snapshot.address, (unsigned long)snapshot.hal_status,
+                       (unsigned long)(uint32_t)snapshot.sample_first, (unsigned long)snapshot.actual_value,
+                       (unsigned int)(snapshot.sample_second != 0),
+                       FaultManager_GetTmcStageText((uint8_t)snapshot.sample_third),
+                       (unsigned long)snapshot.expected_value, (unsigned int)snapshot.response_status);
+        return;
+    }
+    if (snapshot.stage == TMC5130_DIAG_STAGE_DRIVER_STATUS) {
+        (void)snprintf(detail + used, detail_size - used,
+                       ",TMC阶段：驱动状态检查,GSTAT：0x%08lX,DRV_STATUS原值：0x%08lX,DRV_STATUS读取有效：%u,快照错误码：0x%08lX",
+                       (unsigned long)(uint32_t)snapshot.sample_first,
+                       (unsigned long)snapshot.actual_value, (unsigned int)(snapshot.sample_second != 0),
+                       (unsigned long)snapshot.error_code);
+        return;
+    }
+    if (snapshot.stage == TMC5130_DIAG_STAGE_POWER_NOT_READY) {
+        (void)snprintf(detail + used, detail_size - used,
+                       ",TMC阶段：驱动功率未建立,DRV_STATUS原值：0x%08lX,CS_ACTUAL：%lu,快照错误码：0x%08lX",
+                       (unsigned long)snapshot.actual_value, (unsigned long)((snapshot.actual_value >> 16) & 31U),
+                       (unsigned long)snapshot.error_code);
+        return;
+    }
     (void)snprintf(detail + used,
                    detail_size - used,
-                   ",TMC阶段：%s,方向：%s,寄存器：0x%02X,底层状态：%lu,响应状态：0x%02X,快照错误码：%lu,期望值：0x%08lX,实际值：0x%08lX,连续读数：%ld/%ld/%ld",
+                   ",TMC阶段：%s,方向：%s,寄存器：0x%02X,HAL：%lu,响应：0x%02X,快照码：%lu,期望值：0x%08lX,实际值：0x%08lX,连续读数：%ld/%ld/%ld",
                    FaultManager_GetTmcStageText(snapshot.stage),
                    FaultManager_GetTmcDirectionText(snapshot.direction),
                    (unsigned int)snapshot.address,
@@ -267,17 +324,41 @@ static void FaultManager_AppendTmcDiagnostic(uint32_t error_code,
                    (long)snapshot.sample_third);
 }
 
-/**
- * @brief 从错误信息对象取得错误码并转交统一最终报错出口。
- *
- * @param error_info 待上报错误信息对象；函数读取其中的错误码，传入 NULL 时直接返回。
- * @note 传入 NULL 时直接返回；统一报错出口会过滤 NO_ERROR 和 STATE_SWITCH，并对短时间内的重复错误码去重，本函数自身不执行停机。
+/*
+ * 函数用途：保存原故障定位及TMC快照，按调用方原职责先停止，再打印最终报错。
+ * 调用场景：统一故障检查/返回/置位出口；公开仅报告接口传0，不新增停机动作。
+ * 关键约束：快照为当前调用栈局部值，无SPI访问或延后日志状态；重复抑制不跳过原停止。
  */
-static void FaultManager_PrintError(const ErrorInfo *error_info)
+static void FaultManager_ReportErrorExitInternal(uint32_t error_code, uint8_t stop_before_report,
+                                                 const TMC5130DiagnosticSnapshot *saved_snapshot,
+                                                 const ErrorInfo *saved_context)
 {
-    if (error_info == NULL) return; /* 空指针保护 */
+    const ErrorInfo original_context = saved_context != NULL ? *saved_context : s_error_context;
+    const uint8_t original_snapshot = (uint8_t)((saved_snapshot != NULL) &&
+        (saved_snapshot->sequence != 0U) && (saved_snapshot->error_code == error_code));
+    TMC5130DiagnosticSnapshot snapshot = {0};
+    char detail[320];
+    const uint8_t report = (uint8_t)((error_code != NO_ERROR) && (error_code != STATE_SWITCH) &&
+        (ErrorLog_TakeRecentReport(error_code) == 0U));
 
-    FaultManager_ReportErrorExit(error_info->error_code);
+    if ((report != 0U) && (FaultManager_IsTmcDiagnosticError(error_code) != 0U)) {
+        if (original_snapshot != 0U) { snapshot = *saved_snapshot; }
+        else { TMC5130_GetDiagnosticSnapshot(&snapshot); }
+    }
+    if (stop_before_report != 0U) { HandleError(); }
+    if (report == 0U) { return; }
+    snprintf(detail, sizeof(detail),
+             "文件：%s,行号：%lu,函数：%s",
+             original_context.file != NULL ? original_context.file : "未知",
+             (unsigned long)original_context.line,
+             original_context.func != NULL ? original_context.func : "未知");
+    FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail), &snapshot, original_snapshot);
+    ErrorLog_ReportDetail(ErrorLog_GetModuleByCode(error_code),
+                          ERROR_LOG_OP_ERROR_EXIT,
+                          ErrorLog_GetReasonByCode(error_code),
+                          error_code,
+                          ERROR_LOG_ACTION_STOP_MEASURE,
+                          detail);
 }
 
 /**
@@ -286,34 +367,25 @@ static void FaultManager_PrintError(const ErrorInfo *error_info)
  *
  * @param error_code 待记录、转换或判断的错误码。该值使用整机分模块错误码编码，并由故障出口发布、锁存或附加 TMC5130 现场。
  */
+/* 公开报告入口保持只打印，不改变既有直接调用者的停机职责。 */
 void FaultManager_ReportErrorExit(uint32_t error_code)
 {
-    char detail[320];
-
-    /* NO_ERROR 和命令切换都不是故障，不进入最终报错及停机日志链路。 */
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
-        return;
-    }
-
-    /* 同一故障码刚由下层输出过最终报错时跳过重复出口，避免一次故障在相邻调用层连续打印。 */
-    if (ErrorLog_TakeRecentReport(error_code) != 0U) {
-        return;
-    }
-
-    snprintf(detail, sizeof(detail),
-             "文件：%s,行号：%lu,函数：%s",
-             (s_error_context.file != NULL) ? s_error_context.file : "未知",
-             (unsigned long)s_error_context.line,
-             (s_error_context.func != NULL) ? s_error_context.func : "未知");
-    FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail));
-
-    ErrorLog_ReportDetail(ErrorLog_GetModuleByCode(error_code),
-                          ERROR_LOG_OP_ERROR_EXIT,
-                          ErrorLog_GetReasonByCode(error_code),
-                          error_code,
-                          ERROR_LOG_ACTION_STOP_MEASURE,
-                          detail);
+    FaultManager_ReportErrorExitInternal(error_code, 0U, NULL, NULL);
 }
+
+/*
+ * 函数用途：原停机已由调用者执行时，用其栈上现场输出最终日志。
+ * 调用场景：底层等待和点动收尾；不改写私有故障上下文，避免日志改变调用链返回。
+ * 关键约束：snapshot必须来自最早真实检查点；NULL仍只代表归属未确认的最近RAM事件。
+ */
+void FaultManager_ReportErrorExitWithTmcSnapshot(uint32_t error_code,
+                                                const char *file, uint32_t line, const char *func,
+                                                const TMC5130DiagnosticSnapshot *snapshot)
+{
+    const ErrorInfo context = { file, line, func, error_code };
+    FaultManager_ReportErrorExitInternal(error_code, 0U, snapshot, &context);
+}
+
 
 /**
  * @brief 统一打印全局错误状态的最终报错日志。
@@ -331,39 +403,32 @@ static void FaultManager_ReportGlobalErrorExit(uint32_t error_code,
                                                uint32_t line,
                                                const char *func)
 {
+    TMC5130DiagnosticSnapshot snapshot = {0};
+    const uint32_t original_command = (uint32_t)g_measurement.device_status.current_command;
+    const uint32_t original_state = (uint32_t)g_measurement.device_status.device_state;
     char detail[384];
+    const uint8_t report = (uint8_t)((error_code != NO_ERROR) && (error_code != STATE_SWITCH) &&
+        (ErrorLog_TakeRecentReport(error_code) == 0U));
 
-    /* 全局错误检查同样忽略正常返回和命令切换，只为真实故障生成现场详情。 */
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
-        return;
+    /* 只保存RAM现场；全局错误既有停止职责在格式化和串口输出前执行。 */
+    if ((report != 0U) && (FaultManager_IsTmcDiagnosticError(error_code) != 0U)) {
+        TMC5130_GetDiagnosticSnapshot(&snapshot);
     }
-
-    /* 消费短时间内已经输出的同码报错，防止局部出口和全局兜底重复上报。 */
-    if (ErrorLog_TakeRecentReport(error_code) != 0U) {
-        return;
-    }
-
-    snprintf(detail,
-             sizeof(detail),
+    HandleError();
+    if (report == 0U) { return; }
+    snprintf(detail, sizeof(detail),
              "来源：全局错误状态,触发检查点：%s,行号：%lu,函数：%s,当前命令：%lu,当前状态：0x%04lX",
-             (file != NULL) ? file : "未知",
-             (unsigned long)line,
-             (func != NULL) ? func : "未知",
-             (unsigned long)g_measurement.device_status.current_command,
-             (unsigned long)g_measurement.device_status.device_state);
-    FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail));
-
+             file != NULL ? file : "未知", (unsigned long)line, func != NULL ? func : "未知",
+             (unsigned long)original_command, (unsigned long)original_state);
+    FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail), &snapshot, 0U);
     ErrorLog_ReportDetail(ErrorLog_GetModuleByCode(error_code),
-                          "检查全局错误状态",
-                          ErrorLog_GetReasonByCode(error_code),
-                          error_code,
-                          ERROR_LOG_ACTION_STOP_MEASURE,
-                          detail);
+                         "检查全局错误状态", ErrorLog_GetReasonByCode(error_code),
+                         error_code, ERROR_LOG_ACTION_STOP_MEASURE, detail);
 }
 
 /**
  * @brief CHECK_ERROR 宏的统一处理入口。
- * @note 记录文件、行号和函数名后输出最终报错，并执行停机处理。
+ * @note 记录原文件、行号和TMC现场，执行既有停机后输出最终报错。
  *
  * @param error_code CHECK_ERROR 捕获的原始整机错误码；函数原样记录、上报并返回。
  * @param file 触发 CHECK_ERROR 的源文件名字符串，保存到全局故障上下文供诊断输出使用。
@@ -376,13 +441,29 @@ uint32_t FaultManager_HandleCheckError(uint32_t error_code,
                                        uint32_t line,
                                        const char *func)
 {
+    return FaultManager_HandleCheckErrorWithTmcSnapshot(error_code, file, line, func, NULL);
+}
+
+/* 显式栈快照入口与原入口共用完全相同的故障状态和停机动作。 */
+uint32_t FaultManager_HandleCheckErrorWithTmcSnapshot(uint32_t error_code,
+                                       const char *file,
+                                       uint32_t line,
+                                       const char *func,
+                                        const TMC5130DiagnosticSnapshot *snapshot)
+{
     s_error_context.file = file;
     s_error_context.line = line;
     s_error_context.func = func;
     s_error_context.error_code = error_code;
 
-    FaultManager_ReportErrorExit(s_error_context.error_code);
-    HandleError();
+    FaultManager_ReportErrorExitInternal(s_error_context.error_code, 1U, snapshot, NULL);
+    /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
+    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (unsigned long)line, func,
+            (unsigned long)g_measurement.device_status.current_command,
+            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    }
     return s_error_context.error_code;
 }
 
@@ -409,7 +490,13 @@ uint32_t FaultManager_HandleGlobalError(uint32_t error_code,
     s_error_context.error_code = error_code;
 
     FaultManager_ReportGlobalErrorExit(s_error_context.error_code, file, line, func);
-    HandleError();
+    /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
+    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (unsigned long)line, func,
+            (unsigned long)g_measurement.device_status.current_command,
+            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    }
     return s_error_context.error_code;
 }
 
@@ -426,14 +513,30 @@ uint32_t FaultManager_HandleReturnError(uint32_t error_code,
                                         uint32_t line,
                                         const char *func)
 {
+    return FaultManager_HandleReturnErrorWithTmcSnapshot(error_code, file, line, func, NULL);
+}
+
+/* 显式栈快照入口与原入口共用完全相同的故障状态和停机动作。 */
+uint32_t FaultManager_HandleReturnErrorWithTmcSnapshot(uint32_t error_code,
+                                        const char *file,
+                                        uint32_t line,
+                                        const char *func,
+                                        const TMC5130DiagnosticSnapshot *snapshot)
+{
     s_error_context.file = file;
     s_error_context.line = line;
     s_error_context.func = func;
     s_error_context.error_code = error_code;
 
-    /* 保持历史顺序：先执行安全停机，再输出最终可读错误日志。 */
-    HandleError();
-    FaultManager_PrintError(&s_error_context);
+    /* 保存原首因及TMC现场后执行既有停止，再输出最终可读错误日志。 */
+    FaultManager_ReportErrorExitInternal(s_error_context.error_code, 1U, snapshot, NULL);
+    /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
+    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (unsigned long)line, func,
+            (unsigned long)g_measurement.device_status.current_command,
+            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    }
     return s_error_context.error_code;
 }
 
@@ -450,7 +553,7 @@ uint32_t FaultManager_HandleCommandSwitch(void)
 
 /**
  * @brief SET_ERROR 宏的统一处理入口。
- * @note 输出最终报错后把设备状态切换为错误态，并标记后续需要回零。
+ * @note 按原规则发布错误态并标记回零，先执行既有停止，再输出最终报错。
  *
  * @param error_code 待记录、转换或判断的错误码。该值使用整机分模块错误码编码，并由故障出口发布、锁存或附加 TMC5130 现场。
  * @param file 诊断输出关联的源文件名称。
@@ -468,8 +571,7 @@ void FaultManager_SetErrorState(uint32_t error_code,
     s_error_context.error_code = error_code;
 
     FaultManager_PublishErrorSnapshot(error_code);
-    FaultManager_ReportErrorExit(s_error_context.error_code);
-    HandleError();
+    FaultManager_ReportErrorExitInternal(s_error_context.error_code, 1U, NULL, NULL);
 }
 
 /**
@@ -495,7 +597,6 @@ void FaultManager_SetGlobalErrorState(uint32_t error_code,
 
     FaultManager_PublishErrorSnapshot(error_code);
     FaultManager_ReportGlobalErrorExit(s_error_context.error_code, file, line, func);
-    HandleError();
 }
 /**
  * @brief 在驱动已经完成初始化时慢速停止电机，并保留原始故障状态。
@@ -519,10 +620,12 @@ void HandleError(void)
     ret = MotorCtrl_SlowStop();
     /* 错误停机中的慢停失败只补充诊断，不能用新的停机错误覆盖触发 HandleError 的原始故障。 */
     if (ret != NO_ERROR) {
-        ErrorLog_Warn(ERROR_LOG_MODULE_MOTOR,
-                      "停止电机",
-                      ErrorLog_GetReasonByCode(ret),
-                      "保持原故障");
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+            printf("错误停机失败：慢停返回=0x%08lX（%s），保留原故障=0x%08lX，当前命令=%lu\r\n",
+                (unsigned long)ret, ErrorLog_GetReasonByCode(ret),
+                (unsigned long)g_measurement.device_status.error_code,
+                (unsigned long)g_measurement.device_status.current_command);
+        }
     }
 }
 
@@ -562,4 +665,23 @@ void fault_info_init(void)
         __DMB();
     }
     __set_PRIMASK(primask);
+}
+
+/*
+ * 函数用途：只读查询指定异步故障来源，避免最终运动门禁混淆其它恢复策略。
+ * 调用场景：底层使能前及诊断；允许中断上下文，不打印、不阻塞、不访问 SPI。
+ * 关键约束：短临界区保持原 PRIMASK，非法下标保守拒绝，不清除任何来源。
+ */
+uint8_t FaultManager_HasAsyncError(FaultAsyncSource source)
+{
+    uint32_t primask;
+    uint8_t active = 1U;
+
+    if ((uint32_t)source < (uint32_t)FAULT_ASYNC_SOURCE_COUNT) {
+        primask = __get_PRIMASK();
+        __disable_irq();
+        active = (uint8_t)((s_async_error_codes[source] != NO_ERROR) ? 1U : 0U);
+        __set_PRIMASK(primask);
+    }
+    return active;
 }

@@ -155,6 +155,8 @@ static const char * relay_alarm_source_str(uint32_t value)
         return "水位";
     case RELAY_ALARM_SOURCE_DISPLACER_POS:
         return "浮子位置";
+    case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
+        return "安全界位";
     case RELAY_ALARM_SOURCE_NONE:
         return "无";
     default:
@@ -318,7 +320,7 @@ struct ParameterMetadata param_meta[] = {
 
 {(uint8_t*)"工作模式",	0,	COM_NUM_DEVICEPARAM_AO_WORK_MODE,	HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE,	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"WorkMode"},
 {(uint8_t*)"电流模式",	0,	COM_NUM_DEVICEPARAM_AO_CURRENT_MODE,	HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE,	2,	true,	0,	3,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"CurrentMode"},
-{(uint8_t*)"输出源",	0,	COM_NUM_DEVICEPARAM_AO_OUTPUT_SOURCE,	HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE,	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"Source"},
+{(uint8_t*)"输出源",	0,	COM_NUM_DEVICEPARAM_AO_OUTPUT_SOURCE,	HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE,	2,	true,	0,	3,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"Source"},
 {(uint8_t*)"电流修正",	0,	COM_NUM_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000,	HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000,	2,	true,	AO_CURRENT_CORRECTION_MIN_MA_X1000,	AO_CURRENT_CORRECTION_MAX_MA_X1000,	(uint8_t*)"mA",	3,	0,	true,	TYPE_INT,	5,	NULL,	(uint8_t*)"AOTrim"},
 {(uint8_t*)"固定电流",	0,	COM_NUM_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100,	HOLDREGISTER_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100,	2,	true,	AO_FIXED_CURRENT_MIN_MA_X100,	AO_FIXED_CURRENT_MAX_MA_X100,	(uint8_t*)"mA",	2,	0,	true,	TYPE_INT,	5,	NULL,	(uint8_t*)"FixedCur"},
 {(uint8_t*)"0%对应值",	0,	COM_NUM_DEVICEPARAM_AO_RANGE_0_01MM,	HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM,	2,	true,	0,	2147483647,	(uint8_t*)"mm",	1,	0,	true,	TYPE_INT,	7,	NULL,	(uint8_t*)"Range0"},
@@ -355,7 +357,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K1接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY1_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(0U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1Contact"},
 {(uint8_t*)"K1报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY1_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(0U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1AlarmMode"},
 {(uint8_t*)"K1无效值报警策略",	0,	COM_NUM_DEVICEPARAM_RELAY1_ERROR_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(0U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1Invalid"},
-{(uint8_t*)"K1报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY1_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(0U),	2,	true,	0,	4,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1ValueSrc"},
+{(uint8_t*)"K1报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY1_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(0U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1ValueSrc"},
 {(uint8_t*)"K1高高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY1_HH_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(0U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K1HHValue"},
 {(uint8_t*)"K1高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY1_H_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(0U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K1HValue"},
 {(uint8_t*)"K1低报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY1_L_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(0U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K1LValue"},
@@ -369,7 +371,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K2接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY2_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(1U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2Contact"},
 {(uint8_t*)"K2报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY2_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(1U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2AlarmMode"},
 {(uint8_t*)"K2无效值报警策略",	0,	COM_NUM_DEVICEPARAM_RELAY2_ERROR_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(1U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2Invalid"},
-{(uint8_t*)"K2报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY2_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(1U),	2,	true,	0,	4,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2ValueSrc"},
+{(uint8_t*)"K2报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY2_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(1U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2ValueSrc"},
 {(uint8_t*)"K2高高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY2_HH_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(1U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K2HHValue"},
 {(uint8_t*)"K2高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY2_H_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(1U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K2HValue"},
 {(uint8_t*)"K2低报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY2_L_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(1U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K2LValue"},
@@ -383,7 +385,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K3接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY3_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(2U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3Contact"},
 {(uint8_t*)"K3报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY3_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(2U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3AlarmMode"},
 {(uint8_t*)"K3无效值报警策略",	0,	COM_NUM_DEVICEPARAM_RELAY3_ERROR_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(2U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3Invalid"},
-{(uint8_t*)"K3报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY3_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(2U),	2,	true,	0,	4,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3ValueSrc"},
+{(uint8_t*)"K3报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY3_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(2U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3ValueSrc"},
 {(uint8_t*)"K3高高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY3_HH_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(2U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K3HHValue"},
 {(uint8_t*)"K3高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY3_H_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(2U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K3HValue"},
 {(uint8_t*)"K3低报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY3_L_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(2U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K3LValue"},
@@ -397,7 +399,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K4接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY4_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(3U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4Contact"},
 {(uint8_t*)"K4报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY4_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(3U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4AlarmMode"},
 {(uint8_t*)"K4无效值报警策略",	0,	COM_NUM_DEVICEPARAM_RELAY4_ERROR_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(3U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4Invalid"},
-{(uint8_t*)"K4报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY4_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(3U),	2,	true,	0,	4,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4ValueSrc"},
+{(uint8_t*)"K4报警取值源",	0,	COM_NUM_DEVICEPARAM_RELAY4_ALARM_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(3U),	2,	true,	0,	5,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4ValueSrc"},
 {(uint8_t*)"K4高高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY4_HH_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(3U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K4HHValue"},
 {(uint8_t*)"K4高报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY4_H_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(3U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K4HValue"},
 {(uint8_t*)"K4低报警阈值",	0,	COM_NUM_DEVICEPARAM_RELAY4_L_ALARM_VALUE,	HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(3U),	2,	false,	0,	0,	NULL,	1,	0,	true,	TYPE_FLOAT,	7,	NULL,	(uint8_t*)"K4LValue"},

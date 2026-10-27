@@ -32,6 +32,7 @@
 /* USER CODE BEGIN Includes */
 #include "app_main.h"
 #include "motor_ctrl.h"
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -52,6 +53,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+/* 只说明致命入口前正在初始化哪个外设，不改变初始化顺序。 */
+static const char *s_cpu2_init_stage = "复位与系统时钟";
 
 /* USER CODE END PV */
 
@@ -94,29 +97,55 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
+  s_cpu2_init_stage = "MX_GPIO_Init";
   MX_GPIO_Init();
+  s_cpu2_init_stage = "MX_DMA_Init";
   MX_DMA_Init();
+  s_cpu2_init_stage = "MX_ADC1_Init";
   MX_ADC1_Init();
+  s_cpu2_init_stage = "MX_DAC_Init";
   MX_DAC_Init();
+  s_cpu2_init_stage = "MX_UART4_Init";
   MX_UART4_Init();
+  s_cpu2_init_stage = "MX_UART5_Init";
   MX_UART5_Init();
+  s_cpu2_init_stage = "MX_UART8_Init";
   MX_UART8_Init();
+  s_cpu2_init_stage = "MX_USART1_UART_Init";
   MX_USART1_UART_Init();
+  s_cpu2_init_stage = "MX_USART6_UART_Init";
   MX_USART6_UART_Init();
+  s_cpu2_init_stage = "MX_SPI3_Init";
   MX_SPI3_Init();
+  s_cpu2_init_stage = "MX_SPI2_Init";
   MX_SPI2_Init();
+  s_cpu2_init_stage = "MX_SPI4_Init";
   MX_SPI4_Init();
+  s_cpu2_init_stage = "MX_SPI5_Init";
   MX_SPI5_Init();
+  s_cpu2_init_stage = "MX_USART2_UART_Init";
   MX_USART2_UART_Init();
+  s_cpu2_init_stage = "MX_USART3_UART_Init";
   MX_USART3_UART_Init();
+  s_cpu2_init_stage = "MX_TIM1_Init";
   MX_TIM1_Init();
+  s_cpu2_init_stage = "MX_CRC_Init";
   MX_CRC_Init();
+  s_cpu2_init_stage = "MX_IWDG_Init";
   MX_IWDG_Init();
+  s_cpu2_init_stage = "MX_TIM4_Init";
   MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
 	/* 业务初始化前先清 TMC5130 残留运动状态，避免运动中复位后继续跑。 */
-	(void)MotorCtrl_BootSafeStop();
+    {
+        const uint32_t stop_result = MotorCtrl_BootSafeStop();
+        printf("启动电机残留状态清理\t返回：0x%08lX\t说明：保留原启动顺序，后续仍检查驱动初始化\r\n",
+            (unsigned long)stop_result);
+    }
+    s_cpu2_init_stage = "应用初始化";
+    printf("外设初始化完成，进入应用初始化\r\n");
 	App_Init();
+    s_cpu2_init_stage = "应用主循环";
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -187,7 +216,12 @@ void SystemClock_Config(void)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
-	/* User can add his own implementation to report the HAL error return state */
+    /* 串口已建好且线程时基可推进时，停机前尽力输出；更早启动失败不能假定串口可用。 */
+    if (__get_IPSR() == 0U && __get_PRIMASK() == 0U && __get_BASEPRI() == 0U &&
+        __get_FAULTMASK() == 0U && huart1.Instance == USART1 && huart1.gState != HAL_UART_STATE_RESET) {
+        printf("致命错误\t阶段：%s\t返回地址：0x%08lX\t处理：进入原错误停机循环\r\n",
+            s_cpu2_init_stage, (unsigned long)__builtin_return_address(0));
+    }
 	__disable_irq();
 	while (1) {
 	}

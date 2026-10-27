@@ -24,9 +24,8 @@ void CMD_CancelMeasurement(void)
 {
     uint32_t stop_ret;
 
-    printf("执行取消当前测量指令\r\n");
-    FaultRecovery_Cancel("cancel measurement");
-    SiProfile_HandleCancel();
+    FaultRecovery_CancelSilent();
+    SiProfile_HandleCancelSilent();
 
     /*
      * 用户主动取消不是故障。待执行取消命令已由主循环原子取走；
@@ -39,13 +38,10 @@ void CMD_CancelMeasurement(void)
     }
 
     stop_ret = MotorCtrl_SlowStop();
-    /* 取消测量时慢停失败只记录诊断；除命令切换外，取消流程仍清理命令并进入待机，避免界面长期卡在运行态。 */
-    if ((stop_ret != NO_ERROR) && (stop_ret != STATE_SWITCH)) {
-        printf("取消测量\t停止电机返回：0x%08lX\r\n", (unsigned long)stop_ret);
-    }
-
+    /* 清理和慢停调用结束后汇总结果；软件待机状态不代替电机停止确认。 */
     g_measurement.device_status.device_state = STATE_STANDBY;
-    printf("取消测量\t设备已进入待机\r\n");
+    printf("取消测量已处理\t恢复/SI清理已执行\t停止返回=0x%08lX\t错误名=%s\t软件状态=待机\r\n",
+           (unsigned long)stop_ret, ErrorLog_GetCodeName(stop_ret));
 }
 
 /**
@@ -99,6 +95,7 @@ void CMD_MoveUp(void)
 
     if (ret == STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
+        printf("手动上行\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -108,6 +105,7 @@ void CMD_MoveUp(void)
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_RUNUPOVER;
+    printf("手动上行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
     return;
 }
 
@@ -132,6 +130,7 @@ void CMD_MoveDown(void)
 
     if (ret == STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
+        printf("手动下行\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -141,6 +140,7 @@ void CMD_MoveDown(void)
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_RUNDOWNOVER;
+    printf("手动下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
     return;
 }
 
@@ -163,6 +163,7 @@ void CMD_ForceMoveUp(void)
         MotorCtrl_GetDefaultSpeedX100());
     if (ret == STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
+        printf("强制上行\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -197,6 +198,7 @@ void CMD_ForceMoveDown(void)
         MotorCtrl_GetDefaultSpeedX100());
     if (ret == STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
+        printf("强制下行\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -206,6 +208,7 @@ void CMD_ForceMoveDown(void)
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_FORCE_RUNDOWN_OVER;
+    printf("强制下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
     return;
 }
 

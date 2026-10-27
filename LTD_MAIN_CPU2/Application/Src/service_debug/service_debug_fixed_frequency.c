@@ -77,6 +77,9 @@ uint32_t ServiceDebug_FixedFrequencyRun(const uint8_t *command)
            (unsigned long)target_hz,
            (unsigned long)deadband_hz);
     ret = OilLevel_RunFixedFrequencySearch(target_hz, deadband_hz);
+    printf("固定频率维护\t执行结束\t结果=%s\t返回=0x%08lX\t目标=%luHz\t死区=%luHz\r\n",
+        (ret == NO_ERROR) ? "已找到液位" : ((ret == STATE_SWITCH) ? "命令切换取消" : "未完成"),
+        (unsigned long)ret, (unsigned long)target_hz, (unsigned long)deadband_hz);
     printf("LF RESULT status=%s code=0x%08lX level=%lu frequency=%lu\r\n",
            (ret == NO_ERROR) ? "FOUND" :
            ((ret == STATE_SWITCH) ? "ABORT" : "ERROR"),

@@ -52,8 +52,17 @@ int SearchOil(void)
 		CHECK_ERROR(ret); /* 检查丢步检测是否成功 */
 
 		/* 扭力检测 */
-		ret = CheckWeightCollision();
-		CHECK_ERROR(ret); /* 检查碰撞检测是否成功 */
+        WeightCollisionSnapshot collision_snapshot = { 0 };
+        ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
+        if (ret != NO_ERROR) {
+            /* 复用原CHECK_ERROR故障处理，停机后输出本次碰撞现场。 */
+            const uint32_t exit_ret = FaultManager_HandleCheckError(ret, GetShortFilename(__FILE__), __LINE__, __func__);
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            return exit_ret;
+        }
+        CHECK_ERROR(ret); /* 正常返回仍按原宏检查全局错误和命令切换。 */
 
 		/* 盲区检测 */
 		if (g_measurement.debug_data.sensor_position < g_deviceParams.blindZone) {
@@ -128,8 +137,17 @@ int SearchAir() {
 		ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.cable_length);
 		CHECK_ERROR(ret); /* 检查丢步检测是否成功 */
 /* 扭力检测 */
-		ret = CheckWeightCollision();
-		CHECK_ERROR(ret); /* 检查碰撞检测是否成功 */
+        WeightCollisionSnapshot collision_snapshot = { 0 };
+        ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
+        if (ret != NO_ERROR) {
+            /* 复用原CHECK_ERROR故障处理，停机后输出本次碰撞现场。 */
+            const uint32_t exit_ret = FaultManager_HandleCheckError(ret, GetShortFilename(__FILE__), __LINE__, __func__);
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            return exit_ret;
+        }
+        CHECK_ERROR(ret); /* 正常返回仍按原宏检查全局错误和命令切换。 */
 	}
 	ret = MotorCtrl_SlowStop(); /* 到达零点后慢速停止电机 */
 	CHECK_ERROR(ret); /* 检查慢速停止是否成功 */

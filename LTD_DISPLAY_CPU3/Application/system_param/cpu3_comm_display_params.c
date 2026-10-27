@@ -6,6 +6,7 @@
  */
 
 
+#include <stdio.h>
 #include "cpu3_comm_display_params.h"
 #include "usart.h"
 #include <stddef.h>
@@ -78,6 +79,8 @@ static bool Cpu3_SanitizeLanguage(void)
         return false;
     }
 
+    printf("CPU3本机参数\t语言编号无效，按原规则归一化\t原值：%u\t生效值：%u\r\n",
+        (unsigned int)g_cpu3_comm_display_params.language, (unsigned int)normalized);
     g_cpu3_comm_display_params.language = (uint8_t)normalized;
     return true;
 }
@@ -637,6 +640,7 @@ bool Cpu3Local_WriteSiCompatHoldingChecked(uint8_t index, uint16_t value)
 
     g_cpu3_comm_display_params.si_compat_holding[index] = value;
     if (!Cpu3_Params_SaveToFRAM()) {
+        printf("错误\t阶段：错误报警\t模块：CPU3本机参数\t操作：保存回读\t原因：校验失败，回滚运行态并尝试恢复旧镜像\r\n");
         g_cpu3_comm_display_params = old_params;
         /* 首次校验失败时 FRAM 可能已部分改变，尽力恢复完整旧镜像。 */
         (void)Cpu3_Params_SaveToFRAM();
@@ -842,6 +846,7 @@ static bool Cpu3Local_WriteValueCheckedInternal(OperatingNumber opera,
     }
 
     if (!Cpu3_Params_SaveToFRAM()) {
+        printf("错误\t阶段：错误报警\t模块：CPU3本机参数\t操作：保存回读\t原因：校验失败，回滚运行态并尝试恢复旧镜像\r\n");
         g_cpu3_comm_display_params = old_params;
         if (display_runtime_changed) {
             Cpu3Local_ApplyDisplayRuntimeParams();
@@ -868,7 +873,11 @@ static bool Cpu3Local_WriteValueCheckedInternal(OperatingNumber opera,
  */
 bool Cpu3Local_WriteValueChecked(OperatingNumber opera, int32_t v)
 {
-    return Cpu3Local_WriteValueCheckedInternal(opera, v, true);
+    bool result = Cpu3Local_WriteValueCheckedInternal(opera, v, true);
+    /* 只报告操作号与事务结论，不把屏幕密码或其他参数值写入日志。 */
+    printf("CPU3本机参数\t操作号：%lu\t保存及回读：%s\r\n", (unsigned long)opera,
+        result ? "成功" : "失败，保留旧运行态");
+    return result;
 }
 
 /**
@@ -947,6 +956,7 @@ static bool Cpu3_ReinitOneUart(UART_HandleTypeDef *huart, const ComPortConfig *c
     }
 
     if (HAL_UART_DeInit(huart) != HAL_OK) {
+        printf("错误\t阶段：错误报警\t模块：CPU3串口参数\t操作：停用旧串口\t原因：HAL去初始化失败\tUART：%p\t原错：0x%08lX\r\n", (void *)huart->Instance, (unsigned long)huart->ErrorCode);
         return false;
     }
 
@@ -978,6 +988,7 @@ static bool Cpu3_ReinitOneUart(UART_HandleTypeDef *huart, const ComPortConfig *c
     huart->Init.OverSampling = UART_OVERSAMPLING_16;
 
     if (HAL_UART_Init(huart) != HAL_OK) {
+        printf("错误\t阶段：错误报警\t模块：CPU3串口参数\t操作：应用新参数\t原因：HAL初始化失败\tUART：%p\t波特率：%lu\t原错：0x%08lX\r\n", (void *)huart->Instance, (unsigned long)cfg->baudrate, (unsigned long)huart->ErrorCode);
         return false;
     }
     return true;

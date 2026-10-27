@@ -5,6 +5,9 @@
 #include <stdint.h>
 #include "system_parameter.h"
 
+/* 普通反馈与独立Debug复用同一250ms工程稳定阈值；Q02仍待实测，本值不授予触点实物资格。 */
+#define RELAY_OUTPUT_FEEDBACK_STABLE_MS (250U)
+
 /* 继电器物理输出通道索引；零基序号同时用于 GPIO 映射表和四路运行态数组。 */
 typedef enum {
     /* 继电器物理输出通道的零基索引。 */
@@ -16,13 +19,39 @@ typedef enum {
 } RelayOutputChannel;
 
 /**
- * @brief 初始化继电器输出中的 RelayOutput_Init 逻辑。
+ * @brief 初始化普通继电器运行态并释放四路输出；服务登记被拒绝时不修改状态或 GPIO。
  */
 void RelayOutput_Init(void);
 
+/* 触点监督只发布实际采样与确认状态，不把线圈命令当作物理反馈。 */
+typedef struct {
+    uint32_t sample_tick;
+    uint8_t monitored_mask;
+    uint8_t confirmed_mask;
+    uint8_t fault_mask;
+    uint8_t nc_high_mask;
+    uint8_t no_high_mask;
+    uint8_t command_mask;
+} RelayOutputFeedbackSnapshot;
+
+/* 新测量/运动前只读检查；STATE_SWITCH表示暂未就绪、本次不启动，真实锁存返回触点故障码。 */
+uint32_t RelayOutput_CheckMeasurementStart(void);
+
+/* 普通测量线程保留当前命令等待反馈；有界且可被新命令/交接打断，不执行硬件动作。 */
+uint32_t RelayOutput_WaitMeasurementStart(void);
+
+/* TIM4每250 ms调用：八个GPIO采样、有界过滤和故障锁存，不等待、不打印。 */
+void RelayOutput_PollFeedbackFromTim4Isr(void);
+
+
+/* 复制诊断快照；只说明最近GPIO观察，不能作为安全会话或物理接管凭证。 */
+void RelayOutput_GetFeedbackSnapshot(RelayOutputFeedbackSnapshot *snapshot);
+
+
+
 /**
  * @brief 请求清除四路继电器锁存报警。
- * @note 请求由继电器更新周期消费，不写入参数存储。
+ * @note 请求由普通继电器更新周期消费，不写入参数存储；普通输出关闭后拒绝新请求。
  */
 void RelayOutput_RequestClearAllLatchedAlarms(void);
 
@@ -30,11 +59,13 @@ void RelayOutput_RequestClearAllLatchedAlarms(void);
  * @brief 根据最新测量值、故障和报警配置刷新四路继电器输出。
  *
  * 完整计算继电器输出状态；当前由 TIM4 中断直接调用。
+ * 整次计算、状态发布及四路写入持有服务登记；关闭后拒绝新处理，旧处理归还前不算排空。
  */
 void RelayOutput_Update(void);
 
 /**
  * @brief 直接设置指定继电器输出通道的物理输出状态。
+ * @note 同样受普通服务登记约束，不能绕过关闭或在途互斥；不授予安全输出权限。
  * @param channel 继电器通道。
  * @param active 非 0 表示吸合，0 表示释放。
  */
@@ -54,4 +85,14 @@ uint8_t RelayOutput_GetStateMask(void);
  */
 const volatile RelayAlarmRuntimeState *RelayOutput_GetRuntimeState(uint32_t channel);
 
-#endif /* RELAY_OUTPUT_H_ */
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "../Safety/Internal/Port/safety_board_output_io.h"
+uint32_t RelayOutput_SafetyPrepare(const SafetyBoardOutputIoOps *ops);
+uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
+    uint32_t coil_high_mask, uint64_t *out_applied_at_ms);
+uint32_t RelayOutput_SafetyReadFeedback(const SafetyBoardOutputIoRequest *request,
+    SafetyBoardRelayObservation *out_feedback);
+#endif
+
+#endif /* RELAY_OUTPUT_H_头文件保护结束。 */

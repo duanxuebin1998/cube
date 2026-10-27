@@ -82,14 +82,18 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
     uint32_t ret;
     float cap = 0.0f;
     float diff;
+    uint32_t last_log_tick = 0U;
+    uint8_t monitor_log_started = 0U; /* 仅在本次正常监测循环内节流摘要。 */
     /* 水位滞后电容阈值：稳定监测中偏离目标超过该值后返回跟随循环。 */
     float monitor_diff = WaterLevel_CapRawToFloat(g_deviceParams.water_lag_cap_threshold);
 
     /* 连续稳定或超时兜底进入监测循环时，统一在这里确认跟随态。 */
     g_measurement.device_status.device_state = STATE_FOLLOW_WATERING;
     printf("水位跟随\t进入稳定监测，置为水位跟随状态\r\n");
-    /* 刚进入稳定监测时锁定一次当前水位，后续监测只打印该水位值。 */
+    /* 刚进入稳定监测时锁定一次基准水位，不把该锁定值当作实时测量值。 */
     WaterLevel_SyncFromCable();
+    printf("水位跟随\t稳定监测基准水位=%.1fmm\r\n",
+           g_measurement.water_measurement.water_level / 10.0f);
 
     while (1)
     {
@@ -100,12 +104,10 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
         /* 用当前电容与跟随目标电容的差值判断水位是否已经变化。 */
         diff = fabsf(cap - target_cap);
 
-        printf("水位跟随\t稳定监测 电容=%.1f 目标：%.1f 偏差=%.1f 阈值=%.1f\r\n",
-               cap, target_cap, diff, monitor_diff);
-
         if (diff > monitor_diff)
         {
-            printf("水位跟随\t检测到水位变化，返回闭环跟随\r\n");
+            printf("水位跟随\t检测到水位变化，返回闭环跟随\t电容=%.1f\t目标=%.1f\t偏差=%.1f\t阈值=%.1f\r\n",
+                   cap, target_cap, diff, monitor_diff);
             return NO_ERROR;
         }
 
@@ -115,9 +117,16 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
             return g_measurement.device_status.error_code;
         }
 
-        /* 监测期间电机不动作，只打印进入监测时锁定的水位显示值。 */
-        printf("水位跟随\t稳定监测 当前水位=%.1fmm\r\n",
-               g_measurement.water_measurement.water_level / 10.0f);
+        /* 正常采样完成后每十秒汇总一次；变化和错误出口不受摘要节流影响。 */
+        {
+            uint32_t now = HAL_GetTick();
+            if ((monitor_log_started == 0U) || ((uint32_t)(now - last_log_tick) >= 10000U)) {
+                printf("水位跟随\t稳定监测\t电容=%.1f\t目标=%.1f\t偏差=%.1f\t阈值=%.1f\r\n",
+                       cap, target_cap, diff, monitor_diff);
+                last_log_tick = now;
+                monitor_log_started = 1U;
+            }
+        }
         HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
         CHECK_COMMAND_SWITCH(NO_ERROR);
     }

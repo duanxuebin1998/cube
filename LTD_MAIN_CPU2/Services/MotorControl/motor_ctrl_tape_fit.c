@@ -332,6 +332,8 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
     uint32_t old_c0 = g_deviceParams.first_loop_circumference_mm;
     uint32_t old_t = g_deviceParams.tape_thickness_mm;
     bool changed = false;
+    uint32_t result = NO_ERROR;
+    SafetyOutputAccessLease mutation;
     if (!s_motor_tape_fit_result.valid) {
         uint32_t ret;
         if (s_motor_tape_fit_local_origin_valid) {
@@ -351,10 +353,15 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
         printf("TFIT应用失败: 局部结果不能更新全局C0\r\n");
         return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
+    mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     if (apply_c0) {
         const int32_t new_c0 = (int32_t)llround(s_motor_tape_fit_result.first_loop_circ_mm * 10.0);
         if (new_c0 <= 0) {
-            return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            goto finish;
         }
         g_deviceParams.first_loop_circumference_mm = (uint32_t)new_c0;
         changed = true;
@@ -362,15 +369,26 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
     if (apply_t) {
         const int32_t new_t = (int32_t)llround(s_motor_tape_fit_result.tape_thickness_mm * 1000.0);
         if (new_t <= 0) {
-            return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            goto finish;
         }
         g_deviceParams.tape_thickness_mm = (uint32_t)new_t;
         changed = true;
     }
     if (!changed) {
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        goto finish;
     }
-    save_device_params();
+    result = DeviceParams_SaveInMutation(mutation);
+finish:
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        if (result == NO_ERROR) {
+            result = SYSTEM_CALL_CONDITION_ERROR;
+        }
+    }
+    if (result != NO_ERROR) {
+        return result;
+    }
     printf("TFIT已应用: C0 %lu -> %lu (0.1mm), t %lu -> %lu (0.001mm)\r\n",
            (unsigned long)old_c0,
            (unsigned long)g_deviceParams.first_loop_circumference_mm,

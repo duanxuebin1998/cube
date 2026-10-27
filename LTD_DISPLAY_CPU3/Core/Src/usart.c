@@ -70,7 +70,7 @@ PUTCHAR_PROTOTYPE {
 	uint8_t byte = (uint8_t)ch;
 
 	/* 主循环普通printf统一进入异步队列，避免旧打印重新阻塞业务通信。 */
-	if ((__get_IPSR() == 0U) && Cpu3Log_IsAsyncReady()) {
+	if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && Cpu3Log_IsAsyncReady()) {
 		Cpu3Log_WriteRaw(&byte, 1U);
 		return ch;
 	}

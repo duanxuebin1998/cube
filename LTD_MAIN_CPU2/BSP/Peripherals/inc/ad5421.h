@@ -67,6 +67,8 @@ typedef struct {
 #define CUR_SPION_COMMAND 0xC000u /* SPI 看门狗开启，4s */
 #define CUR_SPIOFF_COMMAND 0x1000u /* SPI 看门狗关闭 */
 #define CUR_AUTO_FAULT_READBACK_OFF_COMMAND 0x0800u /* 禁止自动 fault 回读，允许专用寄存器回读 */
+/* 1 s 档为 D15..D13=011；D12=0 开保护，D10=0 保留超时硬件报警。 */
+#define CUR_SPION_1S_READBACK_COMMAND (0x6000u | CUR_AUTO_FAULT_READBACK_OFF_COMMAND)
 #define CUR_SPIOFF_READBACK_COMMAND (CUR_SPIOFF_COMMAND | CUR_AUTO_FAULT_READBACK_OFF_COMMAND) /* AD5421 关闭 SPI 看门狗并允许专用回读的控制字。 */
 
 #define AD5421_FAULT_FLAG_SPI_WRITE    0x00000001u /* AD5421 故障位标志：AD5421 故障 FLAG SPI 写入。 */
@@ -200,6 +202,32 @@ uint8_t AD5421_SetTraceSuppressed(uint8_t suppress);
  * @return 1 表示寄存器访问或分阶段输出序列正在占用 AD5421 SPI；0 表示两类访问均处于空闲状态。
  */
 uint8_t AD5421_IsAccessBusy(void);
+
+/* 自动输出专用初始化/恢复；1 s 保护开启且回读一致后才返回成功。 */
+uint32_t AD5421_InitProtectedCurrentX1000(uint32_t target_mA_x1000);
+/* 开启转关闭时关闭保护并回读；不复位、不写 DAC，失败保留错误。 */
+uint32_t AD5421_DisableCommunicationProtection(void);
+
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "../../../Services/Safety/Internal/Port/safety_board_output_io.h"
+/* 仅RAM绑定；实际调用独立核准入Profile、普通门排空和当前同票RAM权限。 */
+uint32_t AD5421_SafetyPrepare(const SafetyBoardOutputIoOps *ops);
+/* CONTROL及FAULT各命令/数据共四个SPI帧，预算查询只读RAM。 */
+uint32_t AD5421_SafetyDiagnosticMinimumBudgetMs(void);
+/* 交回后普通owner须新取合法普通帧票，不能转换安全票。 */
+uint32_t AD5421_OrdinaryDisableProtectionBefore(uint64_t deadline_ms,
+    uint8_t (*clock_fn)(void *context, uint64_t *now_ms), void *clock_context,
+    uint64_t *out_closed_at_ms);
+uint32_t AD5421_OrdinaryReadDiagnosticBefore(uint64_t deadline_ms,
+    uint8_t (*clock_fn)(void *context, uint64_t *now_ms), void *clock_context,
+    SafetyBoardAoDiagnostic *out_diagnostic);
+uint32_t AD5421_SafetyWriteCurrent(const SafetyBoardOutputIoRequest *request,
+    uint32_t current_mA_x1000, uint64_t *out_applied_at_ms);
+uint32_t AD5421_SafetyDisableProtection(const SafetyBoardOutputIoRequest *request);
+uint32_t AD5421_SafetyReadDiagnostic(const SafetyBoardOutputIoRequest *request,
+    SafetyBoardAoDiagnostic *out_diagnostic);
+#endif
 
 #endif
 

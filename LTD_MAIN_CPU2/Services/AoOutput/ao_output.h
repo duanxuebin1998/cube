@@ -52,6 +52,14 @@ typedef struct {
  */
 uint32_t AoOutput_Init(void);
 
+/*
+ * 函数用途：按当前电流开关检查普通业务测量开始所需的 AO 初始化状态。
+ * 调用场景：线程态测量入口在清启动故障、初始化电机和分派业务前调用。
+ * 关键约束：只读短临界区，无打印、等待或芯片访问；运行锁存不能靠关闭开关解除。
+ * 返回约束：就绪或关闭返回 NO_ERROR，其它状态保留具体错误；不授予安全运行权限。
+ */
+uint32_t AoOutput_CheckMeasurementStart(void);
+
 /**
  * @brief 带重入保护地执行一次任务态AO刷新。
  *
@@ -61,10 +69,26 @@ uint32_t AoOutput_Init(void);
  */
 uint32_t AoOutput_Update(void);
 
+/*
+ * 函数用途：自动输出关闭时占有既有服务登记，允许线程态直接电流测试。
+ * 调用场景：暂停定时刷新后、首次直接访问芯片前；成功后所有出口必须配对 End。
+ * 关键约束：不访问芯片、不清业务样本/阻尼/仿真/故障；忙或异常不能当作成功。
+ * 返回约束：关闭态允许尚未初始化服务的原独立测试；已开启取消，非法模式拒绝。
+ */
+uint32_t AoOutput_BeginDirectTest(void);
+
+/*
+ * 函数用途：结束直接测试，按当前配置交回普通 AO 并归还整次服务登记。
+ * 调用场景：线程态统一退出处、恢复定时请求前；开启时可能初始化和诊断芯片。
+ * 关键约束：关闭时无 SPI 并保留业务状态；开启时仅实际目标成功重写才结清义务。
+ * 返回约束：NO_ERROR 为关闭态已释放或开启态已就绪；待恢复、取消及归还异常如实返回。
+ */
+uint32_t AoOutput_EndDirectTest(void);
+
 /**
  * @brief 发布液位或水位过程量；传感器位置由AO读取权威运行值。
  *
- * 发布或失效指定过程量；函数只更新内存快照，不访问外设。
+ * 发布或失效普通过程量；函数只更新原三个样本槽，不访问外设，不接收安全界位来源。
  *
  * @param source AO 过程量来源枚举；区分储罐液位、传感器位置和水位，用于选择并更新各自独立的过程样本槽。
  * @param value_01mm 位置或距离值，单位 0.1 mm。
@@ -81,7 +105,7 @@ void AoOutput_InvalidateProcessSample(AoProcessSource source);
  * @brief 复制指定过程量快照，传感器位置直接读取当前权威位置。
  *
  * @details 调用场景：AO目标选择和运行态查询。
- * @note 关键约束：位置0.0mm允许有效；有效性由当前记步源是否就绪判定。
+ * @note 关键约束：位置0.0mm允许有效；有效性由当前记步源是否就绪判定。安全界位来源只返回零化无效样本。
  *
  * @param source AO 过程量来源枚举；区分储罐液位、传感器位置和水位，用于选择并更新各自独立的过程样本槽。
  * @param sample 待处理的单次测量样本。
@@ -92,7 +116,7 @@ uint32_t AoOutput_ReadProcessSample(AoProcessSource source, AoProcessSample *sam
  * @brief 复制当前配置选中的过程量快照。
  *
  * @param sample 待处理的单次测量样本。
- * @return 返回整机错误码；NO_ERROR 表示已复制当前输出源的有效过程量快照，其他值表示来源或样本无效。
+ * @return NO_ERROR只表示查询完成，过程有效性必须另检查sample->valid；安全界位在普通服务中始终无效。
  */
 uint32_t AoOutput_GetSelectedProcessSample(AoProcessSample *sample);
 
@@ -149,6 +173,8 @@ float AoOutput_GetPercentOfRange(void);
  * @note 关键约束：只置位请求并挂起 PendSV，不访问 AD5421、不打印、不阻塞。
  */
 void AoOutput_RequestTimerRefreshFromTim4Isr(void);
+/* 250 ms ISR 只请求通信维护；PendSV 执行，不改变 2 s 业务/阻尼节拍。 */
+void AoOutput_RequestCommunicationFromTim4Isr(void);
 /**
  * @brief 处理 TIM4 请求的 AO 延后刷新。
  *
@@ -180,4 +206,60 @@ void AoOutput_SuspendTimerRefresh(void);
  */
 void AoOutput_ResumeTimerRefresh(void);
 
-#endif /* AO_OUTPUT_H_ */
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 普通AO真实继承原1秒保护调度；关门期间只准备RAM，最终共同栅栏内仅发布预检owner状态。 */
+typedef struct {
+    const void *safety_owner;
+    uint64_t safety_ticket;
+    uint32_t safety_generation;
+    uint64_t protection_epoch_ms;
+    uint64_t maintenance_sequence;
+    uint64_t due_at_ms;
+    uint64_t deadline_ms;
+    uint32_t period_ms;
+    uint32_t budget_ms;
+    uint64_t final_issued_at_ms;
+    uint64_t final_deadline_ms;
+    uint8_t (*Clock)(void *context, uint64_t *now_ms);
+    void *clock_context;
+} AoOutputEngineeringMaintenanceTransfer;
+
+typedef struct {
+    const void *ordinary_owner;
+    uint64_t handoff_id;
+    uint32_t generation;
+    AoOutputEngineeringMaintenanceTransfer transfer;
+    uint64_t captured_at_ms;
+    uint64_t scheduler_tick_sequence;
+    uint8_t initialized;
+    uint8_t driver_ready;
+    uint8_t protection_pending;
+    uint8_t scheduler_registered;
+    uint16_t control_register;
+    uint16_t fault_register;
+    uint32_t fault_flags;
+    uint64_t last_completed_at_ms;
+    uint8_t active;
+    uint32_t fault_code;
+} AoOutputEngineeringMaintenanceReceipt;
+
+uint32_t AoOutput_EngineeringPrepareMaintenance(
+    const AoOutputEngineeringMaintenanceTransfer *transfer,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt);
+uint32_t AoOutput_EngineeringReadPreparedMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *receipt);
+/* 只在共同栅栏预检成功且已持PRIMASK时发布RAM；无I/O、读时钟或重试。 */
+void AoOutput_EngineeringCommitPreparedMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *receipt);
+uint32_t AoOutput_EngineeringReadMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *identity,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt);
+/* SysTick只记录真实调度tick并触发既有PendSV；ISR不发SPI、不回调时钟、不取票、不打印。 */
+void AoOutput_EngineeringMaintenanceTickFromSysTickIsr(void);
+/* 下次真实安全交接在同样短关门临界区交回RAM持有权。 */
+uint32_t AoOutput_EngineeringReclaimMaintenance(const void *safety_owner,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt);
+#endif
+
+#endif /* AO_OUTPUT_H_头文件保护结束。 */

@@ -28,6 +28,12 @@
 #define TMC5130_DIAG_STAGE_CONFIGURATION_LOST 7U
 /* TMC5130 诊断阶段编码：检测到 TMC5130 芯片复位状态；该编码写入结构化诊断信息，用于区分同一错误码发生在哪个硬件访问阶段。 */
 #define TMC5130_DIAG_STAGE_CHIP_RESET         8U
+/* 状态检查现场：actual为DRV_STATUS，sample_first为GSTAT，sample_second为DRV_STATUS读取有效性。 */
+#define TMC5130_DIAG_STAGE_DRIVER_STATUS      9U
+/* 功率检查现场：actual为读到的DRV_STATUS；不把未读取的GSTAT当实测。 */
+#define TMC5130_DIAG_STAGE_POWER_NOT_READY   10U
+/* 状态异常后清GSTAT写失败：保留清写HAL/地址，actual为DRV，sample为GSTAT/DRV有效/原清写阶段。 */
+#define TMC5130_DIAG_STAGE_STATUS_CLEAR_FAILED 11U
 
 /* TMC5130 诊断访问方向。 */
 #define TMC5130_DIAG_DIRECTION_NONE  0U
@@ -37,7 +43,7 @@
 #define TMC5130_DIAG_DIRECTION_READ  2U
 
 /* 保存最后一次有效 TMC5130 故障现场，供最终错误日志和测试读取。 */
-typedef struct {
+typedef struct TMC5130DiagnosticSnapshot {
     /* TMC5130 驱动诊断快照；保存 SPI/HAL 状态、寄存器期望/实测值、连续样本和失败阶段。 */
     uint32_t sequence; /* 诊断快照发布序号；每次完整更新后递增，供读取方检测变化。 */
     uint32_t error_code; /* 本次 TMC5130 诊断对应的完整统一故障码。 */
@@ -152,6 +158,13 @@ bool stpr_tryReadInt(TMC5130TypeDef *tmc5130, uint8_t address, int32_t *value);
  * @param snapshot TMC5130 最近一次有效故障现场输出对象；写入序号、错误码、阶段、方向、寄存器地址、状态字和连续采样值。
  */
 void TMC5130_GetDiagnosticSnapshot(TMC5130DiagnosticSnapshot *snapshot);
+/*
+ * 函数用途：复制某次检查期间新增且与返回码对应的RAM诊断事件。
+ * 调用场景：已核实不含后续停机/恢复的真实检查点；错误返回后、后续收尾前立即调用。
+ * 关键约束：序号变化本身不证明首因，不能包裹通用Wait或恢复API后冒称原故障；不修改发布序号。
+ */
+uint8_t TMC5130_GetNewDiagnosticSnapshot(uint32_t error_code, uint32_t previous_sequence,
+                                        TMC5130DiagnosticSnapshot *snapshot);
 
 /* ---------- 运动控制 ---------- */
 

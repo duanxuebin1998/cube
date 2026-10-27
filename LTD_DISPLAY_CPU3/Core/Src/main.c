@@ -17,6 +17,7 @@
  */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
+#include <stdio.h>
 #include "main.h"
 #include "crc.h"
 #include "dma.h"
@@ -206,6 +207,10 @@ void Error_Handler(void)
   /* USER CODE BEGIN Error_Handler_Debug */
 	/* User can add his own implementation to report the HAL error return state */
 	__disable_irq();
+    /* 仅线程致命出口且调试UART已建句柄时尽力打印；早于UART初始化的故障没有串口条件。 */
+    if (__get_IPSR() == 0U && huart1.Instance == USART1) {
+        printf("错误\t阶段：最终报错\t模块：CPU3底层初始化\t原因：HAL初始化或硬件配置失败，进入原停机出口\r\n");
+    }
 	while (1) {
 	}
   /* USER CODE END Error_Handler_Debug */

@@ -147,7 +147,9 @@ void Demo_SinglePointDisplayMock(void)
                 DEMO_SINGLE_POINT_DISPLAY_APPROACH_DENS_RAW - DEMO_SINGLE_POINT_DISPLAY_STD_OFFSET_RAW,
                 9997U,
                 DEMO_SINGLE_POINT_DISPLAY_APPROACH_DENS_RAW - DEMO_SINGLE_POINT_DISPLAY_WEIGHT_OFFSET_RAW) == 0U) {
-            (void)Demo_SinglePointDisplay_ShouldAbort();
+            if (Demo_SinglePointDisplay_ShouldAbort() == 0U) {
+                printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
+            }
             return;
         }
 
@@ -198,7 +200,9 @@ void Demo_SinglePointDisplayMock(void)
                                                   standard_density_raw,
                                                   vcf20_raw,
                                                   weight_density_raw) == 0U) {
-            (void)Demo_SinglePointDisplay_ShouldAbort();
+            if (Demo_SinglePointDisplay_ShouldAbort() == 0U) {
+                printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
+            }
             return;
         }
 

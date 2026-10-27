@@ -106,5 +106,10 @@ uint32_t SearchAndFollowOilLevel(void); /* 寻找并跟随油面 */
 /**
  * @brief 处理液位测量中的 CorrectOilLevelProcess 逻辑。
  */
-void CorrectOilLevelProcess(void); /* 修正液位 */
+/*
+ * 函数用途：执行有限液位参数修正并报告事务拒绝或归还失败。
+ * 调用场景：液位搜索成功后的标定及跟随中修正。
+ * 关键约束：原越界罐高仍只记录并跳过；NO_ERROR不单独证明FRAM保存资格。
+ */
+uint32_t CorrectOilLevelProcess(void);
 #endif /* INC_MEASURE_OILLEVEL_H_ */

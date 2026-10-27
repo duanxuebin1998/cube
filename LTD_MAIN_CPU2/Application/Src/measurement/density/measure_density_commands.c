@@ -40,10 +40,10 @@ void CMD_MeasureDensitySpread_Spread(void)
     ret = Density_MeasureByMode_Exact(DENS_MODE_SPREAD, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
     if (ret == STATE_SWITCH) {
+        printf("普通分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
-        printf("普通分布测\t失败，错误码=0x%08lX\r\n", (unsigned long)ret);
         SET_ERROR(ret);
     }
 
@@ -71,10 +71,10 @@ void CMD_MeasureDensitySpread_GB(void)
     ret = Density_MeasureByMode_Exact(DENS_MODE_GB, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
     if (ret == STATE_SWITCH) {
+        printf("国标分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
-        printf("国标测\t失败，错误码=0x%08lX\r\n", (unsigned long)ret);
         SET_ERROR(ret);
     }
 
@@ -102,10 +102,10 @@ void CMD_MeasureDensitySpread_Meter(void)
     ret = Density_MeasureByMode_Exact(DENS_MODE_METER, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
     if (ret == STATE_SWITCH) {
+        printf("每米分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
-        printf("每米测\t失败，错误码=0x%08lX\r\n", (unsigned long)ret);
         SET_ERROR(ret);
     }
 
@@ -133,11 +133,11 @@ void CMD_MeasureDensitySpread_Interval(void)
     ret = Density_MeasureByMode_Exact(DENS_MODE_INTERVAL, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
     if (ret == STATE_SWITCH) {
+        printf("区间密度测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     /* 区间测失败时禁止发布空结果或部分结果，也不得进入完成态。 */
     if (ret != NO_ERROR) {
-        printf("区间测\t失败，错误码=0x%08lX\r\n", (unsigned long)ret);
         SET_ERROR(ret);
         return;
     }

@@ -65,6 +65,7 @@ uint32_t SearchAndFollowOilLevel(void) {
 			break;
 		} else if (ret == STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+			printf("液位搜索与跟随\t命令切换，结束当前阶段\r\n");
 			return STATE_SWITCH;
 		} else {
 			ErrorLog_Retry(ERROR_LOG_MODULE_MEASURE,
@@ -82,7 +83,8 @@ uint32_t SearchAndFollowOilLevel(void) {
 	}
 	/* 修正液位位置 */
 	if (g_measurement.device_status.device_state == STATE_CALIBRATIONOILING) {
-		CorrectOilLevelProcess();
+		ret = CorrectOilLevelProcess();
+		CHECK_ERROR(ret);
 	}
 	/* ************** 步骤 2: 跟随液位 ************** */
 	g_measurement.device_status.device_state = STATE_FLOWOIL; /* 切换到液位跟随状态 */
@@ -103,6 +105,7 @@ uint32_t SearchAndFollowOilLevel(void) {
 			break;
 		} else if (ret == STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+			printf("液位搜索与跟随\t命令切换，结束当前阶段\r\n");
 			return STATE_SWITCH;
 		} else {
 			ErrorLog_Retry(ERROR_LOG_MODULE_MEASURE,
@@ -416,10 +419,17 @@ uint32_t SearchOilLevel(void)
     uint8_t direct_handled = 0U;
     uint8_t result_recorded = 0U;
 
+    printf("液位搜索\t开始本轮定位\t配置方法=%lu\t当前位置=%ld(0.1mm)\r\n",
+        (unsigned long)g_deviceParams.liquidLevelMeasurementMethod,
+        (long)g_measurement.debug_data.sensor_position);
     /* 新一轮搜索开始即失效旧液位，只有成功记录结果后才重新发布。 */
     OilLevelRuntime_InvalidateLevelSample();
     ret = OilLevel_TryRunDirectSearchMethod(&direct_handled);
     if ((ret != NO_ERROR) || (direct_handled != 0U)) {
+        if (ret != NO_ERROR) {
+            printf("业务流程返回\t阶段：液位直接闭环定位\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：退出本子流程，返回上层命令流程\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+        }
         return ret;
     }
 
@@ -427,11 +437,15 @@ uint32_t SearchOilLevel(void)
 
     ret = OilLevel_EnableLevelModeWithRetry();
     if (ret != NO_ERROR) {
+        printf("业务流程返回\t阶段：切换液位模式\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：退出本子流程，返回上层命令流程\t位置：%s:%u\r\n",
+            (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
         return ret;
     }
 
     ret = OilLevel_RunFrequencyCoarseSearch();
     if (ret != NO_ERROR) {
+        printf("业务流程返回\t阶段：液位频率粗找\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：退出本子流程，返回上层命令流程\t位置：%s:%u\r\n",
+            (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
         return ret;
     }
 
@@ -439,6 +453,8 @@ uint32_t SearchOilLevel(void)
 
     ret = OilLevel_RunResolvedSearchMethod(&result_recorded);
     if (ret != NO_ERROR) {
+        printf("业务流程返回\t阶段：液位精找或闭环方法\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：退出本子流程，返回上层命令流程\t位置：%s:%u\r\n",
+            (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
         return ret;
     }
     if (result_recorded != 0U) {

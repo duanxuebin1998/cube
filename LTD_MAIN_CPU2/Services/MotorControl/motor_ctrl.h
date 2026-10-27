@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "TMC5130.h"
+#include "../Safety/Public/safety_output_access.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -221,7 +222,9 @@ void MotorCtrl_PersistRegistersFromDriver(void);
  * 修正非法 position_count_mode / motor_count_first_loop_circumference_mm；
  * 如果当前为电机记步模式，同步刷新电机推算位置。
  */
-void MotorCtrl_ApplyPositionSourceParams(void);
+uint32_t MotorCtrl_ApplyPositionSourceParams(void);
+/* 已有参数写事务的调用者显式传票，应用结果由外层确认归还。 */
+uint32_t MotorCtrl_ApplyPositionSourceParamsInMutation(SafetyOutputAccessLease mutation);
 
 /**
  * @brief 回零成功后的电机记步基准清理
@@ -299,6 +302,8 @@ void MotorCtrl_UpdateDrumStateFromXActual(TMC5130TypeDef *tmc5130,
  * @return 成功返回 NO_ERROR，否则返回参数或通信错误码。
  */
 uint32_t MotorCtrl_SetCurrent(uint32_t current);
+/* FC10等外层事务持票设置电流，失败返回原错误，不自行归还外层票。 */
+uint32_t MotorCtrl_SetCurrentInMutation(uint32_t current, SafetyOutputAccessLease mutation);
 
 /**
  * @brief 获取对外公开的默认电机速度。
@@ -647,8 +652,56 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t);
  */
 uint32_t MotorCtrl_CalibrateFirstLoopCircumferenceAtZero(void);
 
+/*
+ * 窄端口只提供真实命令提交及原始运动事实，不授予安全运行或硬件访问权限。
+ * 调用方必须已经取得真实活动/硬件资格；普通运动接口和缓存行为不变。
+ */
+typedef uint8_t (*MotorCtrlObservationClockFn)(void *context, uint64_t *now_ms);
+
+typedef struct {
+    uint32_t vactual_raw;       /* VACTUAL 原始寄存器值，保留全部返回位。 */
+    int32_t raw_velocity;       /* VACTUAL 的有符号 24 位速度，未换算为请求速度。 */
+    uint32_t rampstat_raw;
+    uint32_t gstat_raw;         /* 原始驱动错误位，不清除 GSTAT。 */
+    uint32_t drv_status_raw;    /* 原始 DRV_STATUS，不以旧诊断缓存替代。 */
+    uint64_t read_started_at_ms;
+    uint64_t read_completed_at_ms;
+    uint8_t vzero;              /* 本轮真实 RAMPSTAT.VZERO；不是停止完成回执。 */
+} MotorCtrlMotionObservation;
+
+/*
+ * 函数用途：一次提交原 stpr_stop 停止命令，不等待停稳。
+ * 调用场景：已持有实际活动/硬件资格的线程端口。
+ * 关键约束：NO_ERROR 只表示命令提交；不延时、不持久化、不重初始化。
+ */
+/* 独立Debug已接受交接的故障可补发一次停止；不授运动资格、不切换ENN，也不确认物理停稳。 */
+uint32_t MotorCtrl_RequestStopNoWait(void);
+
+/*
+ * 函数用途：单轮读取真实 RAMPSTAT/VACTUAL/GSTAT/DRV_STATUS 及统一时钟窗口。
+ * 调用场景：受控线程按当前动作身份消费原始事实，再由上层判定动作完成。
+ * 关键约束：不等待确认、不沿用缓存；失败清零输出，不能据零值判定已停稳。
+ */
+uint32_t MotorCtrl_ReadMotionObservation(
+    MotorCtrlObservationClockFn clock, void *clock_context,
+    MotorCtrlMotionObservation *observation);
+
+/*
+ * 函数用途：只提交显式有符号 VACTUAL/VMAX 原始速度，不读取普通参数或改变普通缓存。
+ * 调用场景：已持有真实活动/硬件资格且已完成机械比例和极性换算的线程端口。
+ * 关键约束：不授予权限、不重初始化、不等待运动成立；NO_ERROR 只表示提交。
+ */
+uint32_t MotorCtrl_SubmitRawVelocity(int32_t signed_raw_velocity);
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 纯值复用原钢带卷筒/速度模型；缆长须取已验收编码器，不能借显示缓存。请求速度零仅反算观察原始速度，无I/O或许可。 */
+uint32_t MotorCtrl_ProjectInterfaceVelocity(uint32_t requested_speed_x100,
+    uint32_t observed_raw_velocity, int32_t cable_length_01mm,
+    uint32_t *out_requested_raw, uint32_t *out_observed_speed_x100);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* INC_MOTOR_CTRL_H_ */
+#endif /* INC_MOTOR_CTRL_H_头文件保护结束。 */

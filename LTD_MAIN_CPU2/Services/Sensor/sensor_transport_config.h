@@ -36,8 +36,8 @@
 #define DSM_CMD_TIMEOUT 1000
 /* 传感器UART6通用临时接收缓冲容量，单位字节。 */
 #define RX_BUF_LEN 128
-/* 启用DSM协议调试编译分支。 */
-#define DEBUG_DSM
+/* 正常收发和解析详情默认关闭；失败重试的原包与原因仍由原异常出口打印。 */
+/* #define DEBUG_DSM */
 /* UART6逐字节调试日志开关，0表示关闭。 */
 #define DEBUG_UART6 0
 

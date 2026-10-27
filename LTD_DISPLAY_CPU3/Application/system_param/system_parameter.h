@@ -30,7 +30,7 @@
 /* 历史有线温度无效哨兵值 0；保留用于旧接口兼容，不能与无线温度无效值 UNVALID_TEMPERATURE_WIRELESS 混用。 */
 #define UNVALID_TEMPERATURE 0
 #define MAX_MEASUREMENT_POINTS 200 /* 密度分布测量最大点数 */
-#define DEVICE_PROTOCOL_VERSION 38u /* 协议38将继电器最终动作屏蔽收口为仅由维护模式控制。 */
+#define DEVICE_PROTOCOL_VERSION 40u /* 协议40追加AO安全界位来源；界位命令仍未准入。 */
 /* 故障自动恢复的默认重试次数 3；仅在参数缺省、越界或旧版本迁移时作为归一化值。 */
 #define FAULT_AUTO_RECOVERY_RETRY_DEFAULT 3u
 /* 故障自动恢复重试次数的配置硬上限 10；CPU3 菜单和参数校验不得允许写入超过该值的重试次数。 */
@@ -158,7 +158,8 @@ typedef enum {
     RELAY_ALARM_SOURCE_LIQUID_TEMP = 1u,       /* 液相温度 */
     RELAY_ALARM_SOURCE_WATER_LEVEL = 2u,       /* 水位 */
     RELAY_ALARM_SOURCE_DISPLACER_POS = 3u,     /* 浮子位置 */
-    RELAY_ALARM_SOURCE_NONE = 4u               /* 无 */
+    RELAY_ALARM_SOURCE_NONE = 4u,              /* 无；保留旧编号 */
+    RELAY_ALARM_SOURCE_SAFE_INTERFACE = 5u     /* 安全界位；无安全结果时报警 */
 } RelayAlarmSource;
 
 typedef enum {
@@ -209,7 +210,8 @@ typedef enum {
     /* AO 过程量来源选择，决定 0%～100% 量程换算使用的输入值。 */
     AO_PROCESS_SOURCE_TANK_LEVEL = 0u, /* 以储罐油位作为 AO 过程量。 */
     AO_PROCESS_SOURCE_SENSOR_POSITION = 1u, /* 以传感器位置作为 AO 过程量。 */
-    AO_PROCESS_SOURCE_WATER_LEVEL = 2u /* 以水位作为 AO 过程量。 */
+    AO_PROCESS_SOURCE_WATER_LEVEL = 2u, /* 以水位作为 AO 过程量。 */
+    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3u /* 安全界位专用来源；普通过程输出按初始电流处理。 */
 } AoProcessSource;
 
 /* AO 故障处理动作；决定故障期间输出配置的故障电流，或保持最近一次已经确认有效的输出。 */
@@ -419,6 +421,7 @@ typedef enum {
     AD5421_ACCESS_BUSY = 0x0015000E,              /* 模拟输出访问冲突 */
     AD5421_OVERTEMP_SHUTDOWN = 0x0015000F,        /* 模拟输出芯片过温关断 */
     AD5421_OVERTEMP_WARNING = 0x00150010,         /* 模拟输出芯片过温预警 */
+    RELAY_CONTACT_FEEDBACK_ERROR = 0x00150011,   /* 已启用继电器触点反馈未按时确认 */
 
     /* ==================== 22 系统与软件故障 (0x00160000 - 0x0016FFFF) ==================== */
     SYSTEM_BUFFER_CAPACITY_ERROR = 0x00160001,    /*内部数据空间不足*/
@@ -467,6 +470,7 @@ typedef enum {
     /* --- 参数读取类（新增，放在 15，避免占用你后续密度扩展） --- */
     CMD_READ_PART_PARAMS           = 15,   /* 读取部件参数（新增） */
     CMD_CANCEL_MEASUREMENT         = 16,   /* 取消当前测量并进入待机 */
+    CMD_MEASURE_INTERFACE_LEVEL    = 17,   /* 安全界位；离线集成阶段禁止启动 */
 
     /* 普通指令预留 */
     CMD_SI_PROFILE             = 20,
@@ -652,7 +656,7 @@ typedef struct {
 
 	/* ---- 标志位 ---- */
 	uint32_t zero_point_status; /* 零点状态（0-正常 1-需要回零） */
-	uint32_t parameter_update_flag; /* 参数持久化完成代次，FRAM A/B 确认一致后递增 */
+	uint32_t parameter_update_flag; /* 普通参数完成代次，同值双槽已确认或至少一槽写后读回成功即递增；安全资格另判 */
     uint32_t loading_unloading_active;        /* /< 当前是否处于装卸液过程 */
     uint32_t manual_alarm_inhibit;            /* /< 协议兼容保留字段，固定为0，当前无业务消费者 */
     uint32_t maintenance_mode_active;         /* /< 非阻塞维护模式，非持久化且不覆盖主运行状态 */

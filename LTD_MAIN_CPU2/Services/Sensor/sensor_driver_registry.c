@@ -11,6 +11,8 @@
 #include "Protocols/Dm4/V4/multiparam_v4_communication.h"
 #include "Protocols/Dm4/V4/multiparam_v4_measurement.h"
 #include "system_parameter.h"
+#include "error_log.h"
+#include <stdio.h>
 
 /*
  * 函数用途：把统一的密度模式操作适配到DSM协议实现。
@@ -129,6 +131,10 @@ static uint32_t SensorDriverV4_RunModeCommand(uint32_t (*command)(void))
     command_result = command();
     /* 即使模式命令失败也恢复主动上发，避免诊断失败后UART6长期停在交互态。 */
     restore_result = MULTIPARAM_V4_EnterActive();
+    if ((restore_result != NO_ERROR) && (restore_result != STATE_SWITCH)) {
+        printf("DM4模式事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
+            (unsigned long)command_result, (unsigned long)restore_result, ErrorLog_GetReasonByCode(restore_result));
+    }
     return (command_result != NO_ERROR) ? command_result : restore_result;
 }
 
@@ -145,7 +151,7 @@ static uint32_t SensorDriverV4_EnableDensityMode(void)
 /*
  * 函数用途：通过V4交互窗口切换DM4到液位模式。
  * 调用场景：统一服务层请求DM4液位模式时。
- * 关键约束：进入液位模式时传感器会关闭水位和零点霍尔功能，服务层随后等待稳定。
+ * 关键约束：D/S只调整测量模式；测水和零点霍尔仍由各自独立开关维护。
  */
 static uint32_t SensorDriverV4_EnableLevelMode(void)
 {
@@ -154,7 +160,7 @@ static uint32_t SensorDriverV4_EnableLevelMode(void)
 
 /*
  * 函数用途：根据最新主动快照判断指定独立功能是否已经处于期望状态。
- * 调用场景：发送L/M功能命令前避免重复翻转非幂等开关。
+ * 调用场景：发送L/C功能命令前避免重复翻转非幂等开关。
  * 关键约束：快照必须新鲜且通信处于主动模式；功能开关不依赖当前测量模式。
  */
 static uint8_t SensorDriverV4_ActiveFeatureMatches(uint8_t water_feature,
@@ -205,13 +211,17 @@ static uint32_t SensorDriverV4_RunFeatureCommand(uint32_t (*command)(uint8_t),
     command_result = command(enabled);
     /* 功能开关在传感器端保持；这里只恢复通信方式，不在读取完成后关闭功能。 */
     restore_result = MULTIPARAM_V4_EnterActive();
+    if ((restore_result != NO_ERROR) && (restore_result != STATE_SWITCH)) {
+        printf("DM4功能事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
+            (unsigned long)command_result, (unsigned long)restore_result, ErrorLog_GetReasonByCode(restore_result));
+    }
     return (command_result != NO_ERROR) ? command_result : restore_result;
 }
 
 /*
  * 函数用途：把DM4测水功能调整为明确状态并避免无效重复命令。
  * 调用场景：读取水位电容前或维护调试显式设置功能时。
- * 关键约束：目标状态先由主动快照确认；互斥功能和密度模式由协议层保证。
+ * 关键约束：目标状态先由主动快照确认；不改变测量模式或另一个独立功能。
  */
 static uint32_t SensorDriverV4_SetWaterEnabled(uint8_t enabled)
 {
@@ -226,7 +236,7 @@ static uint32_t SensorDriverV4_SetWaterEnabled(uint8_t enabled)
 /*
  * 函数用途：把DM4零点霍尔功能调整为明确状态并避免无效重复命令。
  * 调用场景：读取磁零点电压前或维护调试显式设置功能时。
- * 关键约束：目标状态先由主动快照确认；互斥功能和密度模式由协议层保证。
+ * 关键约束：目标状态先由主动快照确认；不改变测量模式或另一个独立功能。
  */
 static uint32_t SensorDriverV4_SetMagneticZeroEnabled(uint8_t enabled)
 {

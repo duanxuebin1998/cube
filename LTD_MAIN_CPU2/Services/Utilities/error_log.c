@@ -413,6 +413,8 @@ const char *ErrorLog_GetReasonByCode(uint32_t code)
         return "AD5421过温并停止输出";
     case AD5421_OVERTEMP_WARNING:
         return "AD5421温度接近保护值";
+    case RELAY_CONTACT_FEEDBACK_ERROR:
+        return "已启用继电器的NC/NO触点反馈未按时与命令一致";
     case COMM_UART_TRANSFER_ERROR:
         return "串口或DMA传输异常";
     case SLIPRING_COMM_FAIL:
@@ -726,6 +728,8 @@ const char *ErrorLog_GetCodeName(uint32_t code)
         return "模拟输出过温关断";
     case AD5421_OVERTEMP_WARNING:
         return "模拟输出过温预警";
+    case RELAY_CONTACT_FEEDBACK_ERROR:
+        return "继电器反馈异常";
     case COMM_UART_TRANSFER_ERROR:
         return "串口传输异常";
     case SLIPRING_COMM_FAIL:
@@ -949,15 +953,22 @@ void ErrorLog_ReportDetail(const char *module,
                            const char *action,
                            const char *detail)
 {
+    int printed;
+
     /* 正常结果和命令切换都不是故障，避免进入“错误”打印链路。 */
     if ((code == NO_ERROR) || (code == STATE_SWITCH)) {
         return;
     }
 
-    ErrorLog_MarkRecentReport(code);
+    /* 禁止上下文的底层输出会按约定丢弃，不能据此登记已成功打印。 */
+    if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U) {
+        return;
+    }
+    /* 隔离以前的stdio错误位；不清缓冲、不重发旧日志。 */
+    clearerr(stdout);
 
     if (detail != NULL) {
-        printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\t详情：%s\r\n",
+        printed = printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\t详情：%s\r\n",
                    ErrorLog_ModuleText(module),
                ErrorLog_NonNull(op),
                ErrorLog_ReasonText(reason),
@@ -965,16 +976,19 @@ void ErrorLog_ReportDetail(const char *module,
                ErrorLog_GetCodeName(code),
                ErrorLog_ActionText(action),
                detail);
-        return;
-    }
-
-    printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\r\n",
+    } else {
+        printed = printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\r\n",
            ErrorLog_ModuleText(module),
            ErrorLog_NonNull(op),
            ErrorLog_ReasonText(reason),
            (unsigned long)code,
            ErrorLog_GetCodeName(code),
            ErrorLog_ActionText(action));
+    }
+    /* printf可能只接受了缓冲；本次刷新且错误位正常才登记去重，失败不重试。 */
+    if ((printed >= 0) && (fflush(stdout) == 0) && (ferror(stdout) == 0)) {
+        ErrorLog_MarkRecentReport(code);
+    }
 }
 
 /**

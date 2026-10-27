@@ -28,6 +28,7 @@
           <outline text="SI Profile" />
         </outline>
         <outline text="浮子运行到高度（输入高度）" />
+        <outline text="界位测量 [只读，未准入，禁止启动]" />
       </outline>
       <outline text="参数配置（密码进入）">
         <outline text="测量参数">

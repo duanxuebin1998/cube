@@ -58,6 +58,8 @@ typedef enum {
  * @note 关键约束：Point0 前保留旧结果；Point0 后清除不完整载荷且不增加完成计数。
  */
 void SiProfile_HandleCancel(void);
+/* 执行相同 SI 取消清理但不打印，供显式取消命令在慢停后汇总。 */
+void SiProfile_HandleCancelSilent(void);
 /**
  * @brief 按当前 SI Profile 阶段处理真实测量失败。
  *

@@ -26,6 +26,7 @@ void CMD_CalibrateTankHeight(void)
 {
     uint32_t ret = 0;
     uint32_t raw_real_height;
+    SafetyOutputAccessLease mutation;
 
 
     if (DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT) == 0) {
@@ -38,6 +39,7 @@ void CMD_CalibrateTankHeight(void)
     ret = SearchBottom();
     if (ret == STATE_SWITCH) {
         /* 命令切换属于正常退出，不继续使用旧的罐高数据。 */
+        printf("实高标定\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -49,13 +51,24 @@ void CMD_CalibrateTankHeight(void)
         SET_ERROR(MEASUREMENT_TANK_HEIGHT_RESULT_INVALID);
     }
 
+    mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("实高标定\t参数写入登记未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
+        SET_ERROR(SYSTEM_CALL_CONDITION_ERROR);
+    }
     g_deviceParams.initialTankHeight = raw_real_height;
     g_deviceParams.currentTankHeight = DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT);
     g_measurement.height_measurement.current_real_height =
             g_deviceParams.currentTankHeight;
-    save_device_params();
+    ret = DeviceParams_SaveInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        ret = SYSTEM_CALL_CONDITION_ERROR;
+    }
+    SET_ERROR(ret);
 
     g_measurement.device_status.device_state = STATE_CALIBRATE_TANKHEIGHT_OVER;
+    printf("实高标定\t参数事务已完成\t原始实高=%lu(0.1mm)\t标定实高=%lu(0.1mm)\r\n",
+        (unsigned long)raw_real_height, (unsigned long)g_deviceParams.currentTankHeight);
 }
 
 /**
@@ -108,6 +121,7 @@ void CMD_MeasurWater(void) {
 	ret = SearchWaterLevel();
 	if (ret == STATE_SWITCH) {
 		/* 新命令接管后续周期，不发布本次无效的找水完成状态。 */
+		printf("水位搜索命令\t命令切换，结束当前阶段\r\n");
 		return;
 	}
 	SET_ERROR(ret);
@@ -128,12 +142,14 @@ void CMD_FollowWaterLevel(void)
     if (g_deviceParams.water_level_mode == 0) {
         ret = SearchWaterLevel();
         if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
             return;
         }
         SET_ERROR(ret);
     } else {
         ret = FindWaterLevel_FastByStateFlip_StableExit(0);
         if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
             return;
         }
         SET_ERROR(ret);
@@ -143,6 +159,7 @@ void CMD_FollowWaterLevel(void)
         uint8_t switched_to_motor = 0U;
         ret = EnsureMotorPositionSourceBeforeFollow("水位跟随", &switched_to_motor);
         if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
             return;
         }
         SET_ERROR(ret);
@@ -153,12 +170,14 @@ void CMD_FollowWaterLevel(void)
             if (g_deviceParams.water_level_mode == 0) {
                 ret = SearchWaterLevel();
                 if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
                     return;
                 }
                 SET_ERROR(ret);
             } else {
                 ret = FindWaterLevel_FastByStateFlip_StableExit(0);
                 if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
                     return;
                 }
                 SET_ERROR(ret);
@@ -171,12 +190,14 @@ void CMD_FollowWaterLevel(void)
     if (g_deviceParams.water_level_mode == 0) {
         ret = FollowWaterLevel();
         if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
             return;
         }
         SET_ERROR(ret);
     } else {
         ret = FollowWaterLevel_fast();
         if (ret == STATE_SWITCH) {
+        printf("水位跟随准备\t命令切换，结束当前阶段\r\n");
             return;
         }
         SET_ERROR(ret);
@@ -193,6 +214,7 @@ void CMD_MeasureZero(void) {
 	/* 开始回零点 */
 	ret = SearchZero();
 	if (ret == STATE_SWITCH) {
+        printf("回零命令\t命令切换，结束当前阶段\r\n");
 		return;
 	}
 	SET_ERROR(ret);
@@ -213,6 +235,7 @@ void CMD_CalibrateZeroPoint(void) {
     /* 开始回零点 */
     ret = SearchZero();
     if (ret == STATE_SWITCH) {
+        printf("零点标定\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -221,6 +244,7 @@ void CMD_CalibrateZeroPoint(void) {
     }
     ret = MotorCtrl_CalibrateFirstLoopCircumferenceAtZero();
     if (ret == STATE_SWITCH) {
+        printf("零点标定\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -248,6 +272,7 @@ void CMD_MeasureBottom(void) {
 	/* 开始测量罐高 */
 	ret = SearchBottom();
 	if (ret == STATE_SWITCH) {
+        printf("罐底测量命令\t命令切换，结束当前阶段\r\n");
 		return;
 	}
 
@@ -365,6 +390,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
         ret = SearchZero();
         if (ret == STATE_SWITCH) {
             SiProfile_HandleCancel();
+            printf("液位测量命令\t命令切换，结束当前阶段\r\n");
             return;
         }
         if (ret != NO_ERROR) {
@@ -378,6 +404,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
     ret = SearchOilLevel();
     if (ret == STATE_SWITCH) {
         SiProfile_HandleCancel();
+        printf("液位测量命令\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -390,6 +417,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
         ret = EnsureMotorPositionSourceBeforeFollow("液位跟随", &switched_to_motor);
         if (ret == STATE_SWITCH) {
             SiProfile_HandleCancel();
+            printf("液位测量命令\t命令切换，结束当前阶段\r\n");
             return;
         }
         if (ret != NO_ERROR) {
@@ -403,6 +431,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
             ret = SearchOilLevel();
             if (ret == STATE_SWITCH) {
                 SiProfile_HandleCancel();
+                printf("液位测量命令\t命令切换，结束当前阶段\r\n");
                 return;
             }
             if (ret != NO_ERROR) {
@@ -416,6 +445,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
     ret = SiProfile_CompleteAfterReturnToLevel();
     if (ret == STATE_SWITCH) {
         SiProfile_HandleCancel();
+        printf("液位测量命令\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -427,6 +457,7 @@ void CMD_MeasureAndFollowOilLevel(void) {
     ret = FollowOilLevel();
     if (ret == STATE_SWITCH) {
         SiProfile_HandleCancel();
+        printf("液位测量命令\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -446,10 +477,12 @@ void CMD_CalibrateOilLevel(void) {
 
     if (g_measurement.device_status.device_state == STATE_FLOWOIL) {
 		printf("当前处于液位跟随状态，执行液位修正操作\r\n");
-		CorrectOilLevelProcess();
+		ret = CorrectOilLevelProcess();
+		SET_ERROR(ret);
 		/* 继续液位跟随 */
 		ret = FollowOilLevel();
 		if (ret == STATE_SWITCH) {
+        printf("液位标定\t命令切换，结束当前阶段\r\n");
 			return;
 		}
 		SET_ERROR(ret);
@@ -463,14 +496,17 @@ void CMD_CalibrateOilLevel(void) {
         {
             ret = SearchBottom();
 			if (ret == STATE_SWITCH) {
+        printf("液位标定\t命令切换，结束当前阶段\r\n");
 				return;
 			}
             SET_ERROR(ret);
-            save_device_params(); /* 把修正后的罐高保存到参数 */
+            ret = save_device_params(); /* 独立保存结果也必须传播，不能继续伪报本次流程成功。 */
+            SET_ERROR(ret);
             g_measurement.device_status.device_state = STATE_FINDOIL;
         }
         ret = SearchAndFollowOilLevel();
 		if (ret == STATE_SWITCH) {
+        printf("液位标定\t命令切换，结束当前阶段\r\n");
 			return;
 		}
         SET_ERROR(ret);
@@ -489,10 +525,12 @@ void CMD_CorrectOilLevel(void) {
 	/* 如果当前正在跟随液位，则直接执行修正 */
 	if (g_measurement.device_status.device_state == STATE_FLOWOIL) {
 		printf("当前处于液位跟随状态，执行液位修正操作\r\n");
-		CorrectOilLevelProcess();
+		ret = CorrectOilLevelProcess();
+		SET_ERROR(ret);
 		/* 继续液位跟随 */
 		ret = FollowOilLevel();
 		if (ret == STATE_SWITCH) {
+        printf("液位修正\t命令切换，结束当前阶段\r\n");
 			return;
 		}
 		SET_ERROR(ret);

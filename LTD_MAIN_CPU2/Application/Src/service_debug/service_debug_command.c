@@ -1,3 +1,4 @@
+#include "Relay/relay_output.h"
 /**
  * @file service_debug_command.c
  * @brief CPU2 串口维护命令解析、状态接管和各诊断模块分发入口。
@@ -75,10 +76,10 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void);
  * @brief 处理 AO 正式回读电流命令。
  *
  * @details 调用场景：串口发送 AO400、AO1200、AO2000 或 AOS 时验证正式回读和物理电流输出。
- * @note 关键约束：命令在 MeasureStart 前处理，避免被 A 电机测试路径截获。
+ * @note 关键约束：仅在自动电流输出关闭时允许测试，且在 MeasureStart 前处理。
  *
  * @param command 已经通过语法分类的 AO 输出测试或回读命令文本。
- * @return 1 表示当前命令已由 AO 回读电流测试处理；不是该命令或参数非法时返回 0。
+ * @return 1 表示已识别 AO 命令（包括拒绝或参数非法），不表示测试成功；非 AO 命令返回 0。
  */
 static uint8_t TestCommand_HandleAoOutputTest(const uint8_t *command);
 
@@ -134,10 +135,9 @@ static void Test_ProcessCommandWarnFailure(const char *operation, uint32_t error
         return;
     }
 
-    ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
-                  operation,
-                  ErrorLog_GetReasonByCode(error_code),
-                  "仅记录");
+    printf("错误\t阶段：错误报警\t模块：通信\t操作：%s\t原因：%s\t错误码：0x%08lX\t后续：仅记录\r\n",
+        (operation != NULL) ? operation : "未指定", ErrorLog_GetReasonByCode(error_code),
+        (unsigned long)error_code);
 }
 
 
@@ -334,17 +334,22 @@ static uint8_t TestCommand_HandleJogMotorTest(const uint8_t *command)
  * @brief 执行一次 AO 正式电流下发，并在短时间内重复写入同一电流值。
  *
  * @details 调用场景：串口 AO 命令现场验证 AD5421 控制寄存器回读、故障寄存器回读和电流环输出。
- * @note 关键约束：使用正式 Ad5421Init() 初始化路径；诊断失败只提示，不提前结束电流保持。
+ * @note 关键约束：仅在直接测试租约内调用；每次硬件操作前检查当前开关，诊断失败仍按原规则提示。
  *
  * @param current_mA_x100 本次设置、限制或测试使用的模拟输出电流，单位 0.01 mA。
+ * @return 1 表示观察到模式变化或输出控制权切换，必须结束整次测试；0 不代表硬件测试通过。
  */
-static void TestCommand_RunAoOutputPoint(uint32_t current_mA_x100)
+static uint8_t TestCommand_RunAoOutputPoint(uint32_t current_mA_x100)
 {
     uint32_t init_ret;
     uint32_t write_ret;
     uint32_t diag_ret;
     uint32_t elapsed_ms = 0U;
 
+    /* 通信可以在测试中改开关；观察到开启后不再初始化芯片或写入测试电流。 */
+    if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_DISABLED) {
+        return 1U;
+    }
     init_ret = Ad5421Init();
     printf("AO FORMAL\tformal init=0x%08lX\tfault=0x%04lX\tflags=0x%08lX\tcurrent_x100=%lu\r\n",
            (unsigned long)init_ret,
@@ -353,13 +358,20 @@ static void TestCommand_RunAoOutputPoint(uint32_t current_mA_x100)
            (unsigned long)current_mA_x100);
     if (init_ret != NO_ERROR) {
         printf("AO FORMAL\tinit failed, skip write\r\n");
-        return;
+        return (init_ret == STATE_SWITCH) ? 1U : 0U;
     }
 
     while (elapsed_ms < TEST_AO_HOLD_MS) {
+        if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_DISABLED) {
+            return 1U;
+        }
         write_ret = AD5421_SetCurrentX100(current_mA_x100);
         if (write_ret == NO_ERROR) {
             HAL_Delay(TEST_AO_DIAG_DELAY_MS);
+            /* 等待期间可能重新开启 AO，交接时不再执行测试诊断。 */
+            if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_DISABLED) {
+                return 1U;
+            }
             diag_ret = AD5421_PollDiagnostics();
         } else {
             diag_ret = write_ret;
@@ -372,23 +384,57 @@ static void TestCommand_RunAoOutputPoint(uint32_t current_mA_x100)
                (unsigned long)AD5421_GetFaultFlags(),
                (unsigned long)elapsed_ms);
         if (write_ret != NO_ERROR) {
-            return;
+            return (write_ret == STATE_SWITCH) ? 1U : 0U;
+        }
+        if (diag_ret == STATE_SWITCH) {
+            return 1U;
         }
         if (diag_ret != NO_ERROR) {
             printf("AO FORMAL\tdiag warning, keep current for meter check\r\n");
         }
         if (Test_ProcessCommandSwitchRequested() != 0U) {
-            return;
+            return 0U;
         }
         HAL_Delay(TEST_AO_REFRESH_MS);
         elapsed_ms += TEST_AO_REFRESH_MS;
     }
+    return 0U;
+}
+/*
+ * 函数用途：结束直接电流测试，并在恢复后台刷新前交回普通 AO 服务。
+ * 调用场景：线程态 AO 单点或扫描测试的所有已取得租约的出口。
+ * 关键约束：不重新初始化业务状态；模式切换不是故障，交接失败也不伪报恢复成功。
+ * 返回值：1 表示模式变化、控制权切换或交接未就绪；0 不代表电流测试通过。
+ */
+static uint8_t TestCommand_FinishAoOutputTest(uint8_t stop_requested)
+{
+    uint32_t ret;
+
+    if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_DISABLED) {
+        stop_requested = 1U;
+    }
+    ret = AoOutput_EndDirectTest();
+    AoOutput_ResumeTimerRefresh();
+
+    if (stop_requested != 0U) {
+        printf("电流输出测试\t输出模式或控制权已改变，测试已终止\r\n");
+    }
+    if (ret == STATE_SWITCH) {
+        /* 输出控制权关闭或切换不提升为正式测量故障。 */
+        stop_requested = 1U;
+        printf("电流输出测试\t普通输出控制权已切换\r\n");
+    } else if (ret != NO_ERROR) {
+        stop_requested = 1U;
+        printf("电流输出测试\t交回普通自动输出尚未就绪\t错误码=0x%08lX\r\n",
+               (unsigned long)ret);
+    }
+    return stop_requested;
 }
 /**
  * @brief 处理 AO 正式回读电流命令。
  *
  * @details 调用场景：串口发送 AO400、AO1200、AO2000 或 AOS 时验证正式回读和物理电流输出。
- * @note 关键约束：命令在 MeasureStart 前处理，避免被 A 电机测试路径截获。
+ * @note 关键约束：仅在自动输出关闭时取得测试租约；中途重新开启时结束测试并交回普通 AO。
  *
  * @param command 已经通过语法分类的 AO 输出测试或回读命令文本。
  * @return 1 表示当前命令已由 AO 回读电流测试处理；不是该命令或参数非法时返回 0。
@@ -398,39 +444,68 @@ static uint8_t TestCommand_HandleAoOutputTest(const uint8_t *command)
     const uint32_t scan_points[] = {400U, 1200U, 2000U, 2200U};
     const char *arg;
     char *endptr;
-    unsigned long current_mA_x100;
+    unsigned long current_mA_x100 = 0UL;
+    uint32_t work_mode;
+    uint32_t ret;
+    uint8_t is_scan;
+    uint8_t stop_requested;
 
     if ((command == NULL) || (command[0] != 'A') || (command[1] != 'O')) {
         return 0U;
     }
 
+    work_mode = g_deviceParams.ao_output.work_mode;
+    if (work_mode != AO_WORK_MODE_DISABLED) {
+        /* 开启或未知模式都先拒绝，避免测试暂停正常输出或复位芯片关闭保护。 */
+        printf("电流输出测试\t已拒绝：仅允许在自动电流输出关闭时执行\t工作模式=%lu\r\n",
+               (unsigned long)work_mode);
+        return 1U;
+    }
+
     AoOutput_SuspendTimerRefresh();
 
-    if ((command[2] == 'S') && (command[3] == '\0')) {
+    is_scan = ((command[2] == 'S') && (command[3] == '\0')) ? 1U : 0U;
+    if (is_scan == 0U) {
+        arg = (const char *)&command[2];
+        current_mA_x100 = strtoul(arg, &endptr, 10);
+        if ((endptr == arg) || (*endptr != '\0') ||
+            (current_mA_x100 < TEST_AO_CURRENT_MIN_X100) ||
+            (current_mA_x100 > TEST_AO_CURRENT_MAX_X100)) {
+            printf("AO FORMAL\tusage: AO400/AO1200/AO2000/AO2200 or AOS, unit=0.01mA\r\n");
+            AoOutput_ResumeTimerRefresh();
+            return 1U;
+        }
+    }
+
+    /* 使用原服务租约阻止后台改写测试电流，退出时仍由原服务接管当前目标。 */
+    ret = AoOutput_BeginDirectTest();
+    if (ret != NO_ERROR) {
+        AoOutput_ResumeTimerRefresh();
+        printf("电流输出测试\t未取得测试控制权，已拒绝\t结果=0x%08lX\r\n",
+               (unsigned long)ret);
+        return 1U;
+    }
+
+    if (is_scan != 0U) {
         for (uint32_t i = 0U; i < (sizeof(scan_points) / sizeof(scan_points[0])); i++) {
             if (Test_ProcessCommandSwitchRequested() != 0U) {
-                AoOutput_ResumeTimerRefresh();
+                (void)TestCommand_FinishAoOutputTest(0U);
                 return 1U;
             }
-            TestCommand_RunAoOutputPoint(scan_points[i]);
+            stop_requested = TestCommand_RunAoOutputPoint(scan_points[i]);
+            if (stop_requested != 0U) {
+                (void)TestCommand_FinishAoOutputTest(stop_requested);
+                return 1U;
+            }
         }
-        printf("AO FORMAL\tscan done\r\n");
-        AoOutput_ResumeTimerRefresh();
+        if (TestCommand_FinishAoOutputTest(0U) == 0U) {
+            printf("AO FORMAL\tscan done\r\n");
+        }
         return 1U;
     }
 
-    arg = (const char *)&command[2];
-    current_mA_x100 = strtoul(arg, &endptr, 10);
-    if ((endptr == arg) || (*endptr != '\0') ||
-        (current_mA_x100 < TEST_AO_CURRENT_MIN_X100) ||
-        (current_mA_x100 > TEST_AO_CURRENT_MAX_X100)) {
-        printf("AO FORMAL\tusage: AO400/AO1200/AO2000/AO2200 or AOS, unit=0.01mA\r\n");
-        AoOutput_ResumeTimerRefresh();
-        return 1U;
-    }
-
-    TestCommand_RunAoOutputPoint((uint32_t)current_mA_x100);
-    AoOutput_ResumeTimerRefresh();
+    stop_requested = TestCommand_RunAoOutputPoint((uint32_t)current_mA_x100);
+    (void)TestCommand_FinishAoOutputTest(stop_requested);
     return 1U;
 }
 /**
@@ -551,7 +626,11 @@ static void Test_RunMeasureZeroOnce(void)
 {
     uint32_t ret;
 
-    (void)MeasureStart();
+    ret = (uint32_t)MeasureStart();
+    if (ret != NO_ERROR) {
+        printf("业务流程返回\t阶段：Test_RunMeasureZeroOnce测量初始化\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：继续测试后续阶段，初始化未确认成功\t位置：%s:%u\r\n",
+            (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+    }
     g_measurement.device_status.device_state = STATE_BACKZEROING;
     ret = (uint32_t)SearchZero();
     SET_ERROR(ret);
@@ -565,14 +644,19 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void)
 {
     uint32_t ret;
 
-    (void)MeasureStart();
+    ret = (uint32_t)MeasureStart();
+    if (ret != NO_ERROR) {
+        printf("业务流程返回\t阶段：Test_RunMeasureAndFollowOilLevelOnce测量初始化\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：继续测试后续阶段，初始化未确认成功\t位置：%s:%u\r\n",
+            (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+    }
     g_measurement.device_status.device_state = STATE_FINDOIL;
     if ((g_measurement.device_status.zero_point_status == 1) &&
         (g_deviceParams.error_auto_back_zero == 1)) {
-        printf("Oil measure\tback zero required\r\n");
+        printf("液位维护\t需要先回零\r\n");
         ret = (uint32_t)SearchZero();
         SET_ERROR(ret);
-        printf("Oil measure\tback zero done\r\n");
+        printf("液位维护\t回零子流程返回\t性质：%s\t返回=0x%08lX\t错误名=%s\r\n",
+            ret == STATE_SWITCH ? "命令切换或取消" : "正常结束", (unsigned long)ret, ErrorLog_GetCodeName(ret));
     }
 
     ret = SearchOilLevel();
@@ -580,7 +664,7 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void)
 
     if (!MotorCtrl_IsPositionSourceMotor()) {
         uint8_t switched_to_motor = 0U;
-        ret = Test_EnsureMotorPositionSourceBeforeFollow("Oil follow", &switched_to_motor);
+        ret = Test_EnsureMotorPositionSourceBeforeFollow("液位跟随维护", &switched_to_motor);
         SET_ERROR(ret);
         if (switched_to_motor != 0U) {
             g_measurement.device_status.device_state = STATE_FINDOIL;
@@ -595,6 +679,44 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void)
 }
 
 /*
+ * 函数用途：让实际测量、手动运动和会运动的维护调试命令复用普通 AO 启动条件。
+ * 调用场景：严格语法校验后的串口线程入口，以及重复测量的下一段开始前。
+ * 关键约束：command 必须是已校验的完整命令；停止、查询、清编码及不运动拟合不增加限制。
+ * 错误边界：原样返回就绪检查结果并告警，不清故障、不初始化电机、不授予安全权限。
+ */
+static uint32_t Test_CheckBusinessMeasurementStart(const uint8_t *command)
+{
+    uint32_t ret = NO_ERROR;
+
+    if ((command[0] == 'B') || (command[0] == 'C') || (command[0] == 'D') ||
+        (command[0] == 'E') || (command[0] == 'F') || (command[0] == 'H') ||
+        (command[0] == 'J') || (command[0] == 'M') || (command[0] == 'N') ||
+        ((command[0] == 'A') && ((command[1] == '+') || (command[1] == '-'))) ||
+        ((command[0] == 'Y') && (command[1] == 'M')) ||
+        ((command[0] == 'L') && (command[1] == 'F') && (command[2] != '?'))) {
+        ret = AoOutput_CheckMeasurementStart();
+        if (ret == NO_ERROR) {
+            ret = RelayOutput_CheckMeasurementStart();
+            if (ret == STATE_SWITCH) {
+                /* 命令已识别不代表动作已执行；暂未就绪使用普通拒绝提示。 */
+                printf("继电器反馈尚未确认，本次串口命令未执行，请待稳定后重发。\r\n");
+            }
+        }
+        if ((ret != NO_ERROR) && (ret != STATE_SWITCH)) {
+            char detail[32];
+
+            (void)snprintf(detail, sizeof(detail), "错误码=0x%08lX", (unsigned long)ret);
+            /* 打印测量或运动启动被输出就绪条件拒绝的告警，保留具体错误码而不改全局故障。 */
+            ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
+                          "串口测量或运动启动",
+                          ErrorLog_GetReasonByCode(ret),
+                          detail);
+        }
+    }
+    return ret;
+}
+
+/*
  * 处理多参数V4传感器串口调试命令，不启动电机且不修改整机全局故障状态。
  * V4P会显式重建V4通信上下文；其余交互操作保持当前模式并通过原包跟踪输出每次事务。
  */
@@ -602,6 +724,7 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void)
  * @brief 校验并分派 CPU2 串口维护测试命令。
  *
  * 空缓冲区或未被 SerialCommandParser 严格识别为测试类的命令立即返回，避免仅凭首字符前缀误启动电机或维护动作。
+ * 实际测量和会运动的维护先检查 AO 就绪；重复动作下一段开始前复核，停止、查询及不运动维护保持原行为。
  * 传感器与无线通信、蓝牙配对、模拟量输出、B/BE 电机往返等无需通用测量初始化的命令优先处理；除 A 手动运动和 X 展示模拟外，其余后续测试在分派前调用 MeasureStart。
  * 支持固定频率找液位、电机步进与重复性试验、卷筒参数拟合、位置源切换和静态 SPI 等维护入口；需要 OLED 调试状态的分支会保存并恢复原显示状态。
  * 长时间循环测试会反复检查新命令切换请求，并在需要时慢停电机后退出；这些命令会真实操作传感器、电机、模拟量输出或参数，不得在中断上下文调用。
@@ -623,6 +746,14 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
     /* 只有通过严格校验的测试命令才能进入旧动作分发器，避免前缀误执行。 */
     if (SerialCommandParser_Parse(command).kind != SERIAL_COMMAND_KIND_TEST) {
         return 0U;
+    }
+
+    printf("串口维护\t已识别命令=%s\t进入命令分派\r\n", (const char *)command);
+
+    /* 必须在通用初始化及任何调试动作前拒绝，不能只在测量函数内部返回失败。 */
+    ret = Test_CheckBusinessMeasurementStart(command);
+    if (ret != NO_ERROR) {
+        return 1U;
     }
 
     if ((command[0] == 'L') && (command[1] == 'F') &&
@@ -788,6 +919,11 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             if (Test_ProcessCommandSwitchRequested()) {
                 return 1U;
             }
+            /* 每轮都要复核，不能沿用进入循环时的 AO 就绪状态。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
+                return 1U;
+            }
             ret = SearchBottom();
             if ((ret == STATE_SWITCH) || Test_ProcessCommandSwitchRequested()) {
                 return 1U;
@@ -800,8 +936,18 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             if (Test_ProcessCommandSwitchRequested()) {
                 return 1U;
             }
+            /* H 是完整的零点/罐底测量测试；下一轮不满足条件时不先启动回零。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
+                return 1U;
+            }
             Test_RunMeasureZeroOnce();
             if (Test_ProcessCommandSwitchRequested()) {
+                return 1U;
+            }
+            /* 回零可能耗时较长，开始罐底测量前再次读取已经更新的 AO 状态。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
                 return 1U;
             }
             ret = SearchBottom();
@@ -815,6 +961,11 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
         while (1) {
             if (Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
+                return 1U;
+            }
+            /* 检查在内部 MeasureStart 之前完成，拒绝后直接结束而非继续重复调用。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
                 return 1U;
             }
             Test_RunMeasureAndFollowOilLevelOnce();
@@ -838,6 +989,12 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
         while (1) {
             if (Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
+                Test_RestoreDebugDisplayState(&debug_display);
+                return 1U;
+            }
+            /* 下一次运动开始前复核，不在当前运动的等待轮询中新增 AO 急停检查。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
                 Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
             }
@@ -868,6 +1025,13 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             if (Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
+                printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+                return 1U;
+            }
+            /* 下行新段准入先于驱动使能，取消继续优先处理。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
+                Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
             }
             stpr_enableDriver(&stepper);
@@ -875,15 +1039,31 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             if ((ret == STATE_SWITCH) || Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
+                printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
                 return 1U;
             }
+            if (ret != NO_ERROR) {
+                printf("业务流程返回\t阶段：N测试下行指令\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+            }
             HAL_Delay(1000);
-            printf("电机往返测试\t下行开始\r\n");
+            printf("电机往返测试\t下行指令已返回，继续原等待流程\r\n");
             HAL_Delay(1000);
             printf("电机往返测试\t下行指令已等待\r\n");
             ret = stpr_waitMove(&stepper);
             if ((ret == STATE_SWITCH) || Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
+                Test_RestoreDebugDisplayState(&debug_display);
+                printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
+                return 1U;
+            }
+            if (ret != NO_ERROR) {
+                printf("业务流程返回\t阶段：N测试下行等待\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+            }
+            /* 下行等待返回后，上行新段不得沿用下行开始时的 AO 就绪状态。 */
+            ret = Test_CheckBusinessMeasurementStart(command);
+            if (ret != NO_ERROR) {
                 Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
             }
@@ -891,17 +1071,28 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             if ((ret == STATE_SWITCH) || Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
+                printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
                 return 1U;
             }
-            printf("电机往返测试\t上行回零开始\r\n");
+            if (ret != NO_ERROR) {
+                printf("业务流程返回\t阶段：N测试上行指令\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+            }
+            printf("电机往返测试\t上行返回开始\r\n");
             HAL_Delay(1000);
             ret = stpr_waitMove(&stepper);
             if ((ret == STATE_SWITCH) || Test_ProcessCommandSwitchRequested()) {
                 MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
+                printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (unsigned int)__LINE__);
                 return 1U;
             }
-            printf("电机往返测试\t上行回零完成\r\n");
+            if (ret == NO_ERROR) {
+                printf("电机往返测试\t上行运动等待正常结束\r\n");
+            } else {
+                printf("业务流程返回\t阶段：N测试上行等待\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次上行未确认完成\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
+            }
             HAL_Delay(1000);
             stpr_disableDriver(&stepper);
         }

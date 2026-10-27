@@ -7,9 +7,13 @@
 #include <string.h>
 #include <ctype.h>
 #include "system_parameter.h"
+#include "motor_ctrl.h"
 #include "AoOutput/ao_output.h"
 #include "Relay/relay_alarm_config.h"
 #include "fault_recovery.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_main.h"
+#endif
 
 /* 从机地址 */
 int SlaveAddress = 1; /* 主板通信地址配置，影响协议寻址或硬件访问。 */
@@ -241,6 +245,12 @@ void UpdateRcvPara(int funccode, int startadd, int registercnt) {
  */
 int Response03Process(uint8_t  *revframe, uint8_t  *sendframe) {
 	int length;
+	if (DeviceParams_IsHostParameterAccessBlocked()) {
+		sendframe[0] = (uint8_t)SlaveAddress;
+		sendframe[1] = (uint8_t)(readholdingregisterfuncode | 0x80);
+		sendframe[2] = (uint8_t)slavedevicebusy;
+		return 3;
+	}
 	/* 重置保持寄存器 */
 	WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
 	/* 组包 */
@@ -311,6 +321,26 @@ static int Compose04Package(uint8_t  *revframe, uint8_t  *sendframe) {
 }
 
 
+/*
+ * 函数用途：所有已登记FC10出口先确认归还，再返回原成功或异常响应。
+ * 调用场景：参数/仿真/清锁存/命令写入以及各级校验拒绝的统一收尾。
+ * 关键约束：关门不取消已登记事务；归还失败覆盖ACK为忙，不伪称事务成功，
+ *           不声称已经回滚可能完成的CPU2写入；账本故障继续保持关闭。
+ */
+static int Response10FinishParameterWrite(SafetyOutputAccessLease lease,
+                                          uint8_t *sendframe,
+                                          int response_length)
+{
+    const SafetyOutputAccessResult released = DeviceParams_EndMutation(lease);
+    if (released != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        sendframe[0] = (uint8_t)SlaveAddress;
+        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
+        sendframe[2] = (uint8_t)slavedevicebusy;
+        return 3;
+    }
+    return response_length;
+}
+
 /**
  * @brief 功能码 0x10：写多个保持寄存器处理。
  *
@@ -327,16 +357,45 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
     uint16_t regCount;
     uint32_t command_value = 0U;
     uint32_t previous_tank_height;
-    uint32_t previous_simulation_enabled;
+    uint32_t apply_result;
     uint32_t candidate_simulation_enabled;
     uint32_t candidate_simulation_raw;
     int64_t sensor_position_01mm;
     int need_save = 0;
     int persist_write = 0;
     int command_arguments_only = 0;
+    SafetyOutputAccessLease param_write_lease;
 
     startAddr = ((uint16_t)revframe[2] << 8) | revframe[3];
     regCount  = ((uint16_t)revframe[4] << 8) | revframe[5];
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 精确命令16先登记当前安全活动的取消；ACK只表示登记，不表示停稳，也不写普通参数槽。 */
+    if (startAddr == HOLDREGISTER_DEVICEPARAM_COMMAND && regCount == REG_STRIDE &&
+        revframe[6] == 4U &&
+        (((uint32_t)revframe[7] << 24) | ((uint32_t)revframe[8] << 16) |
+         ((uint32_t)revframe[9] << 8) | (uint32_t)revframe[10]) == CMD_CANCEL_MEASUREMENT &&
+        App_QueueInterfaceLevelCancel() != 0U) {
+        sendframe[0] = (uint8_t)SlaveAddress;
+        sendframe[1] = (uint8_t)presetmultipleregisterfuncode;
+        (void)memcpy(&sendframe[2], &revframe[2], 4U);
+        return 6;
+    }
+#endif
+    /* 普通参数访问仍须已开放且不在整体重载中。 */
+    if (DeviceParams_IsHostParameterAccessBlocked()) {
+        sendframe[0] = (uint8_t)SlaveAddress;
+        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
+        sendframe[2] = (uint8_t)slavedevicebusy;
+        return 3;
+    }
+    /* 其余FC10仍走普通写入准入；命令17及普通参数不能借取消路径越过关门。 */
+    param_write_lease = DeviceParams_BeginHostMutation();
+    if (param_write_lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        sendframe[0] = (uint8_t)SlaveAddress;
+        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
+        sendframe[2] = (uint8_t)slavedevicebusy;
+        return 3;
+    }
     if (LtdModbus_RangeContains(startAddr, regCount,
                                 HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE)) {
         command_value = ((uint32_t)revframe[7] << 24) |
@@ -349,7 +408,7 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
             sendframe[0] = (uint8_t)SlaveAddress;
             sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
             sendframe[2] = (uint8_t)illegaldatavalue;
-            return 3;
+            return Response10FinishParameterWrite(param_write_lease, sendframe, 3);
         }
     }
     /* 重复不可自中断命令只返回ACK，不得覆盖此前已确认的其他待执行命令。 */
@@ -366,7 +425,7 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         sendframe[3] = revframe[3];
         sendframe[4] = revframe[4];
         sendframe[5] = revframe[5];
-        return 6;
+        return Response10FinishParameterWrite(param_write_lease, sendframe, 6);
     }
     persist_write = IsPersistentDeviceParamWrite(startAddr, regCount) ? 1 : 0;
     command_arguments_only =
@@ -379,7 +438,7 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         sendframe[0] = (uint8_t)SlaveAddress;
         sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
         sendframe[2] = (uint8_t)slavedevicebusy;
-        return 3;
+        return Response10FinishParameterWrite(param_write_lease, sendframe, 3);
     }
     if ((persist_write != 0) &&
         (command_arguments_only == 0) &&
@@ -387,11 +446,10 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         sendframe[0] = (uint8_t)SlaveAddress;
         sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
         sendframe[2] = (uint8_t)slavedevicebusy;
-        return 3;
+        return Response10FinishParameterWrite(param_write_lease, sendframe, 3);
     }
     previous_params = g_deviceParams;
     previous_tank_height = previous_params.tankHeight;
-    previous_simulation_enabled = AoOutput_IsSimulationEnabled();
 
     /* 先发布当前镜像，再叠加主站本次写入。 */
     WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
@@ -407,59 +465,36 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         /* 0只表示未配置；拒绝有符号称重差无法表示的值，保留原参数镜像。 */
         if ((refresh_enable > 1U) || (refresh_interval < 60U) || (refresh_interval > 10080U) ||
             (bottom_drop > INT32_MAX)) {
-            WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-            sendframe[0] = (uint8_t)SlaveAddress;
-            sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-            sendframe[2] = (uint8_t)illegaldatavalue;
-            return 3;
+            goto invalid_candidate;
         }
     }
     if (!EncoderCircumferenceCandidateIsValid(HoldingRegisterArray)) {
-        WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-        sendframe[0] = (uint8_t)SlaveAddress;
-        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-        sendframe[2] = (uint8_t)illegaldatavalue;
-        return 3;
+        goto invalid_candidate;
     }
     candidate_simulation_raw =
             ((uint32_t)HoldingRegisterArray[HOLDREGISTER_AO_SIMULATION_ENABLE] << 16) |
             (uint32_t)HoldingRegisterArray[HOLDREGISTER_AO_SIMULATION_ENABLE + 1U];
     if (candidate_simulation_raw > 1U) {
         /* 仿真开关仅接受0/1，解析运行态前拒绝非法值并恢复原寄存器镜像。 */
-        WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-        sendframe[0] = (uint8_t)SlaveAddress;
-        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-        sendframe[2] = (uint8_t)illegaldatavalue;
-        return 3;
+        goto invalid_candidate;
     }
-    ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray);
-    candidate_params = g_deviceParams;
-    candidate_simulation_enabled = AoOutput_IsSimulationEnabled();
+    candidate_params = previous_params;
+    apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, &candidate_params);
+    if (apply_result != NO_ERROR) { goto apply_rejected; }
+    candidate_simulation_enabled = candidate_simulation_raw;
 
     /* AO配置必须严格校验；源切换或当前源上限变化时成对加载默认量程。 */
     if (prepare_ao_params_for_write(&previous_params,
                                     &candidate_params,
                                     startAddr,
                                     regCount) != 0) {
-        g_deviceParams = previous_params;
-        AoOutput_SetSimulationEnabled(previous_simulation_enabled);
-        WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-        sendframe[0] = (uint8_t)SlaveAddress;
-        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-        sendframe[2] = (uint8_t)illegaldatavalue;
-        return 3;
+        goto invalid_candidate;
     }
 
     /* 继电器候选按实际写字段校验；禁用通道可逐项配置，启用后仍保持完整约束。 */
     if (!RelayAlarmConfig_WriteCandidateIsValid(
             &candidate_params, startAddr, regCount)) {
-        g_deviceParams = previous_params;
-        AoOutput_SetSimulationEnabled(previous_simulation_enabled);
-        WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-        sendframe[0] = (uint8_t)SlaveAddress;
-        sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-        sendframe[2] = (uint8_t)illegaldatavalue;
-        return 3;
+        goto invalid_candidate;
     }
 
     /* AO禁用时拒绝开启仿真；由输出模式切到禁用时清除潜伏的非持久化仿真状态。 */
@@ -467,20 +502,29 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         (candidate_simulation_enabled != 0U)) {
         if (LtdModbus_RangeContains(startAddr, regCount,
                                     HOLDREGISTER_AO_SIMULATION_ENABLE, REG_STRIDE)) {
-            g_deviceParams = previous_params;
-            AoOutput_SetSimulationEnabled(previous_simulation_enabled);
-            WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
-            sendframe[0] = (uint8_t)SlaveAddress;
-            sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
-            sendframe[2] = (uint8_t)illegaldatavalue;
-            return 3;
+            goto invalid_candidate;
         }
         candidate_simulation_enabled = 0U;
+    }
+    /* 候选全部通过后才发布并应用；实际I/O仍核同一参数写票。 */
+    if (!DeviceParams_IsMutationActive(param_write_lease)) {
+        apply_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto apply_rejected;
+    }
+    g_deviceParams = candidate_params;
+    apply_result = (candidate_params.motor_current != previous_params.motor_current) ?
+        MotorCtrl_SetCurrentInMutation(candidate_params.motor_current, param_write_lease) : NO_ERROR;
+    if (apply_result == NO_ERROR) {
+        apply_result = MotorCtrl_ApplyPositionSourceParamsInMutation(param_write_lease);
+    }
+    if (apply_result != NO_ERROR) {
+        /* 仅恢复RAM；不把失败或不确定的硬件应用宣称为已回滚。 */
+        g_deviceParams = previous_params;
+        goto apply_rejected;
     }
     if (persist_write != 0) {
         DeviceParams_CaptureWriteSnapshot(&previous_params);
     }
-    g_deviceParams = candidate_params;
     DeviceCommandArguments_RecordWrite(startAddr, regCount);
     if (LtdModbus_RangeContains(startAddr, regCount,
                                 HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE)) {
@@ -505,9 +549,26 @@ int Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         need_save = 1;
     }
     if (need_save != 0) {
-        request_device_params_save();
+        const uint32_t save_request_result = DeviceParams_RequestSaveInMutation(param_write_lease);
+        if (save_request_result != NO_ERROR) {
+            sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
+            sendframe[2] = (uint8_t)slavedevicebusy;
+            length = 3;
+        }
     }
-    return length;
+    return Response10FinishParameterWrite(param_write_lease, sendframe, length);
+
+apply_rejected:
+    /* 不登记命令或排队保存。 */
+    sendframe[2] = (uint8_t)slavedevicebusy;
+    goto reject_candidate;
+invalid_candidate:
+    sendframe[2] = (uint8_t)illegaldatavalue;
+reject_candidate:
+    WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
+    sendframe[0] = (uint8_t)SlaveAddress;
+    sendframe[1] = (uint8_t)(presetmultipleregisterfuncode | 0x80);
+    return Response10FinishParameterWrite(param_write_lease, sendframe, 3);
 }
 
 /**

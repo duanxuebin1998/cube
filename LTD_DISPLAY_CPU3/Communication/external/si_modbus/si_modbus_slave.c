@@ -1,6 +1,7 @@
 #include "si_modbus_slave.h"
 
 #include <string.h>
+#include <stdio.h>
 
 #include "address.h"
 #include "cpu2_communicate.h"
@@ -871,6 +872,8 @@ static void si_profile_publish_candidate(void)
         s_profile_projection.candidate_key.complete_counter;
     s_profile_projection.complete_baseline_valid = 1U;
     s_profile_projection.cycle_established = 0U;
+    printf("CPU3 SI剖面\t完整候选已发布\t点数：%lu\t完成计数：%lu\r\n",
+        (unsigned long)s_profile_projection.final_points, (unsigned long)s_profile_projection.cycle_complete_baseline);
 }
 
 /**
@@ -1638,6 +1641,7 @@ static void si_auto_profile_refresh_schedule_config(void)
  */
 void si_modbus_periodic_task(void)
 {
+    static uint32_t automatic_start_failures;
     Cpu3DateTime now;
     uint32_t interval;
     uint32_t now_minute;
@@ -1726,6 +1730,16 @@ void si_modbus_periodic_task(void)
 
     if (si_profile_request_start()) {
         s_si_auto_last_trigger_minute = now_minute;
+        printf("CPU3 SI自动剖面\t计划请求已受理，不代表测量完成\t计划分钟：%lu\t此前失败：%lu\r\n",
+            (unsigned long)now_minute, (unsigned long)automatic_start_failures);
+        automatic_start_failures = 0U;
+    } else {
+        if (automatic_start_failures != UINT32_MAX) { ++automatic_start_failures; }
+        /* 保持原5秒重试策略；日志仅首个及每12次(约一分钟)报告失败，不改变触发分钟。 */
+        if (automatic_start_failures == 1U || (automatic_start_failures % 12U) == 0U) {
+            printf("错误\t阶段：错误重试\t模块：CPU3 SI自动剖面\t原因：CPU2未接受计划命令\t异常码：0x%02X\t连续失败：%lu\t后续：按原5秒策略重试\r\n",
+                (unsigned int)CPU2_CommGetLastModbusException(), (unsigned long)automatic_start_failures);
+        }
     }
 }
 

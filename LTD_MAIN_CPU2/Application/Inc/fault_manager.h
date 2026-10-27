@@ -14,6 +14,36 @@
 #include <string.h>   /* 兼容仍依赖本头传递 memcpy 声明的既有服务文件。 */
 #include "error_log.h"
 
+/* 使用具名快照声明，避免公共错误头反向依赖外设硬件头。 */
+struct TMC5130DiagnosticSnapshot;
+
+/*
+ * 函数用途：打印调用者在真实检查点返回错误后、后续停机或恢复之前保存的TMC原故障快照。
+ * 调用场景：调用者已经完成原停机处理，但原入口不再承担第二次停机。
+ * 关键约束：不改变故障上下文或执行停机；NULL只表示出口最近事件，不能宣称首因。
+ */
+void FaultManager_ReportErrorExitWithTmcSnapshot(uint32_t error_code,
+                                                const char *file, uint32_t line, const char *func,
+                                                const struct TMC5130DiagnosticSnapshot *snapshot);
+
+/*
+ * 函数用途：沿原CHECK_ERROR停机/返回链使用检测点栈上的原故障快照。
+ * 调用场景：真实I/O检查失败，且调用者尚未执行停止或速度恢复。
+ * 关键约束：原停机次数和返回优先级不变；不能把同码的旧RAM事件伪称原故障。
+ */
+uint32_t FaultManager_HandleCheckErrorWithTmcSnapshot(uint32_t error_code,
+                                                     const char *file, uint32_t line, const char *func,
+                                                     const struct TMC5130DiagnosticSnapshot *snapshot);
+
+/*
+ * 函数用途：沿原RETURN_ERROR链使用调用者已经保存的原故障快照。
+ * 调用场景：底层等待先执行自己的原慢停，再交给原统一错误入口。
+ * 关键约束：只执行该统一入口原有停机，不新增停止；旧无快照API继续兼容。
+ */
+uint32_t FaultManager_HandleReturnErrorWithTmcSnapshot(uint32_t error_code,
+                                                      const char *file, uint32_t line, const char *func,
+                                                      const struct TMC5130DiagnosticSnapshot *snapshot);
+
 /* 故障大类枚举 */
 typedef enum {
 	FAULT_MOTOR = 11,          /* 电机类故障 */
@@ -56,13 +86,15 @@ typedef struct {
 /*
  * 异步故障来源。
  * 枚举值只作为独立槽位下标，不代表发布优先级；实际优先级固定为
- * POWER > ENCODER > STARTUP > V4_QUALITY。
+ * POWER > ENCODER > STARTUP > V4_QUALITY > AO_OUTPUT，原来源顺序不变。
  */
 typedef enum {
     FAULT_ASYNC_SOURCE_STARTUP = 0, /* 上电初始化阶段汇总的硬件故障。 */
     FAULT_ASYNC_SOURCE_POWER,       /* 电源监控及掉电位置保存故障。 */
     FAULT_ASYNC_SOURCE_ENCODER,     /* 编码器连续异常或位置可信度故障。 */
     FAULT_ASYNC_SOURCE_V4_QUALITY,  /* V4 主动帧连续异常或超时故障。 */
+    FAULT_ASYNC_SOURCE_AO_OUTPUT,   /* 普通自动电流运行故障；仅由 AO 健康确认解除。 */
+    FAULT_ASYNC_SOURCE_RELAY_OUTPUT, /* 继电器实际触点故障，反馈受检恢复后解除 */
     FAULT_ASYNC_SOURCE_COUNT        /* 异步槽位数量，不是有效来源。 */
 } FaultAsyncSource;
 
@@ -74,7 +106,7 @@ typedef enum {
 void FaultManager_ReportErrorExit(uint32_t error_code);
 /**
  * @brief CHECK_ERROR 宏的统一处理入口。
- * @note 记录文件、行号和函数名后输出最终报错，并执行停机处理。
+ * @note 保存原文件、行号和TMC现场，先执行既有停机，再输出最终报错。
  *
  * @param error_code CHECK_ERROR 捕获的原始整机错误码；函数原样记录、上报并返回。
  * @param file 触发 CHECK_ERROR 的源文件名字符串，保存到全局故障上下文供诊断输出使用。
@@ -120,7 +152,7 @@ uint32_t FaultManager_HandleReturnError(uint32_t error_code,
 uint32_t FaultManager_HandleCommandSwitch(void);
 /**
  * @brief SET_ERROR 宏的统一处理入口。
- * @note 输出最终报错后把设备状态切换为错误态，并标记后续需要回零。
+ * @note 按原规则发布错误态和回零标记，先执行既有停机，再输出最终报错。
  *
  * @param error_code 待记录、转换或判断的错误码。该值使用整机分模块错误码编码，并由故障出口发布、锁存或附加 TMC5130 现场。
  * @param file 诊断输出关联的源文件名称。
@@ -178,6 +210,9 @@ void FaultManager_ClearAsyncError(FaultAsyncSource source);
  */
 uint32_t FaultManager_GetLatchedAsyncError(void);
 
+/* 只查询指定来源，不修改锁存；用于最终使能门禁，非法来源保守返回有故障。 */
+uint8_t FaultManager_HasAsyncError(FaultAsyncSource source);
+
 /* 统一错误检查宏，发现错误后进入故障处理出口。 */
 #define CHECK_ERROR(errorcode)                                                   \
     do {                                                                         \
@@ -198,9 +233,17 @@ uint32_t FaultManager_GetLatchedAsyncError(void);
                 __func__);                                                       \
         }                                                                        \
         /* 命令切换保持原有停机动作，并以 STATE_SWITCH 正常打断当前流程。 */       \
-        if (HasEffectiveCommandSwitchRequest()) {                                \
-            return FaultManager_HandleCommandSwitch();                           \
-        }                                                                        \
+        if (HasEffectiveCommandSwitchRequest()) {                                              \
+            const uint32_t switch_result = FaultManager_HandleCommandSwitch();                 \
+            /* 原停机完成后说明实际退出位置；命令与准入为此时观察值。 */                                                  \
+            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
+                printf("流程中断：%s:%lu %s，返回=0x%08lX，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",             \
+                    GetShortFilename(__FILE__), (unsigned long)__LINE__, __func__,             \
+                    (unsigned long)switch_result, (unsigned long)g_measurement.device_status.current_command, \
+                    (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission()); \
+            }                                                                                  \
+            return switch_result;                                                              \
+        }                                                                                      \
     } while (0)
 
 
@@ -233,26 +276,41 @@ uint32_t FaultManager_GetLatchedAsyncError(void);
 
 
 /* 检查命令切换请求，命中时按指定返回值退出当前流程。 */
-#define CHECK_COMMAND_SWITCH(ret)                                                \
-    do {                                                                         \
-        if (HasEffectiveCommandSwitchRequest()) {                                \
-            printf("检测到命令切换请求，停止当前操作\r\n");                       \
-            HandleError();                                                       \
-            return STATE_SWITCH;                                                 \
-        }                                                                        \
-        if ((ret) == STATE_SWITCH) {                                             \
-            HandleError();                                                       \
-            return STATE_SWITCH;                                                 \
-        }                                                                        \
+#define CHECK_COMMAND_SWITCH(ret)                                                              \
+    do {                                                                                       \
+        if (HasEffectiveCommandSwitchRequest()) {                                              \
+            HandleError();                                                                     \
+            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
+                printf("流程中断：%s:%lu %s，命令或安全准入已变化，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",             \
+                    GetShortFilename(__FILE__), (unsigned long)__LINE__, __func__,             \
+                    (unsigned long)g_measurement.device_status.current_command,                \
+                    (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission()); \
+            }                                                                                  \
+            return STATE_SWITCH;                                                               \
+        }                                                                                      \
+        if ((ret) == STATE_SWITCH) {                                                           \
+            HandleError();                                                                     \
+            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
+                printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu\r\n",              \
+                    GetShortFilename(__FILE__), (unsigned long)__LINE__, __func__,             \
+                    (unsigned long)g_measurement.device_status.current_command, (unsigned long)g_deviceParams.command); \
+            }                                                                                  \
+            return STATE_SWITCH;                                                               \
+        }                                                                                      \
     } while (0)
 
 /* 检查命令切换请求，命中时直接退出 void 流程。 */
-#define CHECK_COMMAND_SWITCH_NO_RETURN()                                          \
-    do {                                                                         \
-        if (HasEffectiveCommandSwitchRequest()) {                                \
-            printf("检测到命令切换请求，停止当前操作\r\n");                   		    \
-            return ;                                                 \
-        }                                                                        \
+#define CHECK_COMMAND_SWITCH_NO_RETURN()                                                       \
+    do {                                                                                       \
+        if (HasEffectiveCommandSwitchRequest()) {                                              \
+            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
+                printf("流程中断：%s:%lu %s，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",                        \
+                    GetShortFilename(__FILE__), (unsigned long)__LINE__, __func__,             \
+                    (unsigned long)g_measurement.device_status.current_command,                \
+                    (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission()); \
+            }                                                                                  \
+            return;                                                                            \
+        }                                                                                      \
     } while (0)
 
 /**

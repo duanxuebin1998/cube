@@ -134,6 +134,15 @@ static volatile uint8_t s_encoder_runtime_resynchronizing = 0U;
 static volatile uint8_t s_encoder_cold_sync_completed = 0U;
 static uint16_t s_encoder_boot_candidate_angle = 0U;
 static uint32_t s_encoder_last_accepted_tick = 0U;
+
+/* 只服务安全快照的附加来源；失败不改变普通计数、故障或持久化流程。 */
+static EncoderSampleClockFn s_encoder_sample_clock = NULL;
+static void *s_encoder_sample_clock_context = NULL;
+static volatile uint8_t s_encoder_sample_source_started = 0U;
+static volatile uint8_t s_encoder_position_sample_valid = 0U;
+static uint8_t s_encoder_sample_clock_seen = 0U;
+static uint64_t s_encoder_last_sample_clock_ms = 0U;
+static EncoderPositionSample s_encoder_position_sample;
 static volatile int16_t s_encoder_last_candidate_delta = 0;
 static volatile uint16_t s_encoder_last_candidate_limit = 0U;
 static volatile uint32_t s_encoder_last_candidate_dt_ms = 0U;
@@ -419,25 +428,45 @@ static bool EncoderPersistSnapshot(int32_t encoder_count,
 
     if (FRAM_Write((const uint8_t *)&record, target_slot, sizeof(record)) != FRAM_STATUS_OK) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=写入记录主体，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
     if (FRAM_Read((uint8_t *)&verify, target_slot, sizeof(verify)) != FRAM_STATUS_OK) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=读回记录主体，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
     if (memcmp(&record, &verify, sizeof(record)) != 0) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=核对记录主体，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
     if (FRAM_Write((const uint8_t *)&marker,
                    target_slot + (uint32_t)offsetof(EncoderPersistRecordV2, commit_marker),
                    sizeof(marker)) != FRAM_STATUS_OK) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=写入提交标记，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
     if (!EncoderReadV2Raw(target_slot, &verify) ||
         !EncoderRecordV2IsValid(&verify)) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=校验提交后记录，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
     if ((verify.generation != record.generation) ||
@@ -446,6 +475,10 @@ static bool EncoderPersistSnapshot(int32_t encoder_count,
         (verify.prev_angle != record.prev_angle) ||
         (verify.sample_sequence != record.sample_sequence)) {
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器保存失败分析：阶段=核对提交后身份，返回=失败，目标槽=0x%08lX，候选计数=%ld，单圈角=%u，候选序号=%lu\r\n",
+               (unsigned long)target_slot, (long)encoder_count, (unsigned int)angle, (unsigned long)sample_sequence);
+        */
         return false;
     }
 
@@ -734,6 +767,106 @@ bool Encoder_HasEmergencyPersistencePending(void)
     return s_encoder_emergency_persist_pending != 0U;
 }
 
+/*
+ * 函数用途：一次绑定真实采样时钟，禁止在采样或初始化后补造时间来源。
+ * 调用场景：应用线程在Initialize_Encoder前调用。
+ * 关键约束：只发布回调及context，不调用回调；未绑定时普通流程仍可运行。
+ */
+uint8_t Encoder_BindSampleClock(EncoderSampleClockFn clock_fn, void *context)
+{
+    uint32_t primask;
+    uint8_t bound = 0U;
+
+    if ((clock_fn == NULL) || (__get_IPSR() != 0U)) {
+        return 0U;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((s_encoder_sample_clock == NULL) &&
+        (s_encoder_sample_source_started == 0U)) {
+        s_encoder_sample_clock_context = context;
+        s_encoder_sample_clock = clock_fn;
+        bound = 1U;
+    }
+    __set_PRIMASK(primask);
+    return bound;
+}
+
+/*
+ * 函数用途：在真实样本被接受的同一调用栈保存一次时钟和对应计数。
+ * 调用场景：PendSV已提交原计数、真实序号及sample_tick后立即调用。
+ * 关键约束：每个接受边沿最多调用一次时钟；失败只撤销附加安全快照，
+ *           不修改普通样本结果；接受时刻不冒充AS5145原始采集tick。
+ */
+static void EncoderPublishPositionSample(void)
+{
+    const int32_t encoder_count = g_encoder_count;
+    const uint32_t sequence = s_encoder_sample_sequence;
+    const uint32_t accepted_tick = s_encoder_last_accepted_tick;
+    uint64_t capture_at_ms = 0U;
+    uint32_t primask;
+
+    if (s_encoder_sample_clock == NULL) { return; }
+    if (s_encoder_sample_clock(s_encoder_sample_clock_context, &capture_at_ms) != 1U) {
+        return;
+    }
+    if ((s_encoder_sample_clock_seen != 0U) &&
+        (capture_at_ms < s_encoder_last_sample_clock_ms)) {
+        return;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((g_encoder_count == encoder_count) &&
+        (s_encoder_sample_sequence == sequence) &&
+        (s_encoder_last_accepted_tick == accepted_tick)) {
+        s_encoder_position_sample.encoder_count = encoder_count;
+        s_encoder_position_sample.sample_sequence = sequence;
+        s_encoder_position_sample.capture_at_ms = capture_at_ms;
+        s_encoder_position_sample.accepted_tick = accepted_tick;
+        s_encoder_last_sample_clock_ms = capture_at_ms;
+        s_encoder_sample_clock_seen = 1U;
+        s_encoder_position_sample_valid = 1U;
+    }
+    __set_PRIMASK(primask);
+}
+
+/*
+ * 函数用途：复制与当前计数和真实序号仍一致的已接受样本。
+ * 调用场景：线程或中断中的短RAM读取，不调用时钟和外设。
+ * 关键约束：调用者后续仍须核验年龄、坐标和会话；手工位置修正、
+ *           拒收、失步同步或时钟失败后不沿用旧快照，失败输出清零。
+ */
+uint8_t Encoder_ReadPositionSample(EncoderPositionSample *out_sample)
+{
+    EncoderPositionSample sample = {0};
+    uint32_t primask;
+    uint8_t valid = 0U;
+
+    if (out_sample == NULL) {
+        return 0U;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((s_encoder_position_sample_valid != 0U) &&
+        (s_encoder_position_valid != 0U) &&
+        (s_encoder_angle_synchronized != 0U) &&
+        (s_encoder_runtime_resynchronizing == 0U) &&
+        (s_encoder_boot_change_latched == 0U) &&
+        (!AS5145_IsFaultLatched()) &&
+        (s_encoder_position_sample.encoder_count == g_encoder_count) &&
+        (s_encoder_position_sample.sample_sequence == s_encoder_sample_sequence) &&
+        (s_encoder_position_sample.accepted_tick == s_encoder_last_accepted_tick)) {
+        sample = s_encoder_position_sample;
+        valid = 1U;
+    }
+    __set_PRIMASK(primask);
+    (void)memset(out_sample, 0, sizeof(*out_sample));
+    if (valid != 0U) {
+        *out_sample = sample;
+    }
+    return valid;
+}
+
 /**
  * @brief 取得编码器运行值、持久化值和活动槽的一致快照。
  *
@@ -857,6 +990,12 @@ uint32_t Encoder_SaveCurrentPosition(void)
     bool emergency_receipt_invalidated = true;
 
     if (s_encoder_position_valid == 0U) {
+        /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+        if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+            printf("编码器保存拒绝：阶段=位置可信性检查，返回=0x%08lX，当前计数=%ld，已保存计数=%ld\r\n",
+                (unsigned long)ENCODER_POWERON_FAIL, (long)g_encoder_count, (long)g_encoder_saved);
+        }
+        /* 异常分析打印结束。 */
         return ENCODER_POWERON_FAIL;
     }
 
@@ -920,6 +1059,15 @@ uint32_t Encoder_SaveCurrentPosition(void)
     }
 
     s_encoder_persist_pending = 1U;
+    /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+    if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+        printf("编码器保存退出分析：返回=0x%08lX，已执行尝试=%lu，记录验证=%u，紧急请求=%u，旧回执失效=%u，新回执验证=%u，候选计数=%ld，单圈角=%u，序号=%lu，仍待保存=%u\r\n",
+            (unsigned long)ENCODER_POWERON_FAIL, (unsigned long)attempt, (unsigned int)commit_success,
+            (unsigned int)emergency_request_active, (unsigned int)emergency_receipt_invalidated,
+            (unsigned int)receipt_committed, (long)encoder_count, (unsigned int)angle,
+            (unsigned long)sample_sequence, (unsigned int)s_encoder_persist_pending);
+    }
+    /* 异常分析打印结束。 */
     return ENCODER_POWERON_FAIL;
 }
 
@@ -978,6 +1126,16 @@ uint32_t Encoder_WaitAngleSynchronized(uint32_t timeout_ms)
         return NO_ERROR;
     }
     error_code = AS5145_GetLatchedError();
+    /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
+    if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+        printf("编码器同步等待退出：阶段=等待窗口结束，返回=0x%08lX，预算=%lums，已同步=%u，启动稳定帧=%u，运行重同步=%u，最近候选增量=%d，允许增量=%u，采样间隔=%lums\r\n",
+            (unsigned long)((error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT),
+            (unsigned long)timeout_ms, (unsigned int)s_encoder_angle_synchronized,
+            (unsigned int)s_encoder_boot_stable_count, (unsigned int)s_encoder_runtime_resynchronizing,
+            (int)s_encoder_last_candidate_delta, (unsigned int)s_encoder_last_candidate_limit,
+            (unsigned long)s_encoder_last_candidate_dt_ms);
+    }
+    /* 异常分析打印结束。 */
     return (error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT;
 }
 
@@ -1195,6 +1353,9 @@ uint32_t Initialize_Encoder(void)
     HAL_StatusTypeDef start_status;
     uint32_t ready_result;
 
+    /* 初始化后不再绑定时钟，也不能继承初始化前的安全快照。 */
+    s_encoder_sample_source_started = 1U;
+    s_encoder_position_sample_valid = 0U;
     s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_NONE;
     s_encoder_boot_power_loss_result = ENCODER_POWER_LOSS_RESULT_NO_RECORD;
     s_encoder_boot_power_loss_save_failed = 0U;
@@ -1295,6 +1456,10 @@ uint32_t Initialize_Encoder(void)
         }
     }
 
+    printf("编码器启动记录：位置可信=%u，A/B活动槽=%c，代次=%lu，累计计数=%ld，旧格式迁移=%u，冗余待修复=%u\r\n",
+        (unsigned int)s_encoder_position_valid, (s_encoder_active_slot == FRAM_ENCODER_A_ADDRESS) ? 'A' : 'B',
+        (unsigned long)s_encoder_generation, (long)g_encoder_count,
+        (unsigned int)migration_required, (unsigned int)repair_required);
     if (s_encoder_position_valid != 0U) {
         update_sensor_height_from_encoder();
     }
@@ -1309,6 +1474,8 @@ uint32_t Initialize_Encoder(void)
 
     start_status = Start_Encoder_Collection_TIM();
     if (start_status != HAL_OK) {
+        printf("编码器采集定时器启动失败：HAL返回=%lu，电机记步模式=%u，保留原定位来源与错误处置\r\n",
+            (unsigned long)start_status, (unsigned int)MotorCtrl_IsPositionSourceMotor());
         if (!MotorCtrl_IsPositionSourceMotor()) {
             g_measurement.device_status.error_code = ENCODER_TIMEOUT;
             init_error = ENCODER_TIMEOUT;
@@ -1439,6 +1606,7 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
         s_encoder_runtime_resynchronizing = 0U;
         s_encoder_last_accepted_tick = sample_tick;
         s_encoder_sample_sequence++;
+        EncoderPublishPositionSample();
         s_encoder_last_candidate_delta = 0;
         s_encoder_last_candidate_limit = 0U;
         s_encoder_last_candidate_dt_ms = 0U;
@@ -1473,6 +1641,7 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
     s_encoder_cold_sync_completed = 1U;
     s_encoder_last_accepted_tick = sample_tick;
     s_encoder_sample_sequence++;
+    EncoderPublishPositionSample();
     s_encoder_last_candidate_delta = delta;
     s_encoder_last_candidate_limit = ENCODER_POWERON_CHANGE_LIMIT_COUNTS;
     s_encoder_last_candidate_dt_ms = 0U;
@@ -1537,6 +1706,7 @@ static uint32_t EncoderProcessRuntimeSample(uint16_t current_angle,
     prev_angle = current_angle;
     s_encoder_last_accepted_tick = sample_tick;
     s_encoder_sample_sequence++;
+    EncoderPublishPositionSample();
     s_encoder_last_candidate_delta = delta;
     s_encoder_last_candidate_limit = limit;
     s_encoder_last_candidate_dt_ms = dt_ms;
@@ -1562,6 +1732,9 @@ uint32_t Encoder_ProcessAngleSample(uint16_t current_angle,
                                     uint32_t sample_tick,
                                     bool *sample_accepted)
 {
+    /* 每个候选先撤销旧附加快照，只有同一接受边沿才能重新发布。 */
+    s_encoder_sample_source_started = 1U;
+    s_encoder_position_sample_valid = 0U;
     if (sample_accepted != NULL) {
         *sample_accepted = false;
     }

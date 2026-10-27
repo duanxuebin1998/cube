@@ -22,20 +22,41 @@
 
 /* USER CODE BEGIN 0 */
 #include "stdio.h"
+#include "error_log.h"
 #include "hostcommu.h"
 #include "serial_command.h"
 #include "Protocols/Dm4/V4/multiparam_v4_communication.h"
 #include "sensor_uart6_owner.h"
+#include "Protocols/SensorSafe/Platform/sensor_safe_uart6.h"
+/*
+ * 函数用途：为printf整段发送提供有总超时的同步串口出口。
+ * 调用场景：线程态标准库_write及单字符兼容入口；中断和屏蔽态沿原约定丢弃输出。
+ * 关键约束：不递归打印错误、不重试、不创建队列；失败返回-1，避免剩余字符逐个超时。
+ */
+int CPU2_DebugUartWrite(const char *data, int length)
+{
+    uint32_t timeout_ms;
+
+    if (length == 0) { return 0; }
+    if ((data == NULL) || (length < 0) || (length > (int)UINT16_MAX)) { return -1; }
+    if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U) {
+        return length;
+    }
+    if ((huart1.Instance != USART1) || (huart1.gState != HAL_UART_STATE_READY) ||
+        (huart1.Init.BaudRate == 0U)) {
+        return -1;
+    }
+    /* USART1采用8N1；正常发送预算为线速耗时加10ms，整段最多等待100ms。 */
+    timeout_ms = (((uint32_t)length * 10000U) + huart1.Init.BaudRate - 1U) / huart1.Init.BaudRate + 10U;
+    if (timeout_ms > 100U) { timeout_ms = 100U; }
+    return HAL_UART_Transmit(&huart1, (const uint8_t *)data, (uint16_t)length, timeout_ms) == HAL_OK ? length : -1;
+}
+
 #ifdef __GNUC__
 #define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
 PUTCHAR_PROTOTYPE {
-	/* 中断上下文禁止阻塞打印，异常细节应由主循环延后输出。 */
-	if (__get_IPSR() != 0U) {
-		return ch;
-	}
-	/* 调试口异常时最多等待10 ms，避免线程态打印永久阻塞业务主循环。 */
-	(void)HAL_UART_Transmit(&huart1, (uint8_t*) &ch, 1, 10U);
-	return ch;
+    const char byte = (char)ch;
+    return CPU2_DebugUartWrite(&byte, 1) == 1 ? ch : EOF;
 }
 #endif
 
@@ -122,6 +143,7 @@ bool CPU2_UartRestartRxDMA(UART_HandleTypeDef *huart)
 	uint8_t *rx_buf;
 	uint16_t rx_buf_size;
 	int8_t recovery_index;
+	HAL_StatusTypeDef rx_status;
 
 	recovery_index = CPU2_UartRecoveryIndex(huart);
 	if (recovery_index < 0) {
@@ -148,7 +170,13 @@ bool CPU2_UartRestartRxDMA(UART_HandleTypeDef *huart)
 	__HAL_UART_DISABLE_IT(huart, UART_IT_IDLE);
 	(void)HAL_UART_DMAStop(huart);
 	__HAL_UART_CLEAR_IDLEFLAG(huart);
-	if (HAL_UART_Receive_DMA(huart, rx_buf, rx_buf_size) != HAL_OK) {
+	rx_status = HAL_UART_Receive_DMA(huart, rx_buf, rx_buf_size);
+	if (rx_status != HAL_OK) {
+		/* 当前可能为ISR/PendSV，仅保留禁用打印；原退避恢复状态机不变。 */
+        /*
+        printf("串口接收DMA重启失败：端口=%ld，HAL返回=%u，硬件错误=0x%08lX，按原退避重试\r\n",
+            (long)recovery_index, (unsigned)rx_status, (unsigned long)huart->ErrorCode);
+        */
 		CPU2_UartScheduleRxRecovery(huart, CPU2_UART_RX_RECOVERY_RETRY_MS);
 		return false;
 	}
@@ -188,6 +216,7 @@ void CPU2_UartRecoveryPollFromTim4Isr(void)
 		if (((huart->Instance->CR3 & USART_CR3_DMAR) == 0U) ||
 			(huart->RxState != HAL_UART_STATE_BUSY_RX)) {
 			if (s_uart_rx_recovery_pending[index] == 0U) {
+				/* 健康检查只登记DMA接收丢失，恢复和日志仍由各自原执行域负责。 */
 				s_uart_rx_recovery_due_tick[index] = now;
 				s_uart_rx_recovery_pending[index] = 1U;
 			}
@@ -281,6 +310,10 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
 /* DMA收满的数据视为溢出垃圾，立即关闭悬空状态并重新开始接收。 */
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
+	if ((huart != NULL) && (huart->Instance == USART6) &&
+		(SensorSafeUart6_OnRxCompleteFromIsr() != 0U)) {
+		return;
+	}
 	if ((huart->Instance == USART1) ||
 		(huart->Instance == USART2) ||
 		(huart->Instance == UART4) ||
@@ -305,6 +338,15 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
 /* UART硬件错误执行一次有界恢复，失败时保持IDLEIE关闭。 */
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
+    /*
+    printf("串口硬件异常：外设=%p，错误=0x%08lX，进入原接收恢复流程\r\n",
+        huart != NULL ? (void *)huart->Instance : NULL,
+        huart != NULL ? (unsigned long)huart->ErrorCode : 0UL);
+    */
+	if ((huart != NULL) && (huart->Instance == USART6) &&
+		(SensorSafeUart6_OnErrorFromIsr() != 0U)) {
+		return;
+	}
 	if ((huart->Instance == USART1) ||
 		(huart->Instance == USART2) ||
 		(huart->Instance == UART4) ||
@@ -320,6 +362,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 /* USART6异步终止完成后由协议层在PendSV中恢复，不依赖阻塞主循环。 */
 void HAL_UART_AbortReceiveCpltCallback(UART_HandleTypeDef *huart)
 {
+	if ((huart != NULL) && (huart->Instance == USART6) &&
+		(SensorSafeUart6_OnAbortCompleteFromIsr() != 0U)) {
+		return;
+	}
 	if ((huart != NULL) && (huart->Instance == USART6) &&
 		(SensorUart6Owner_Is(SENSOR_UART6_OWNER_DM4_V4_ACTIVE) != 0U)) {
 		MULTIPARAM_V4_OnUartAbortReceiveCompleteISR();

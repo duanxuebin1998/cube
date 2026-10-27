@@ -1,4 +1,5 @@
 #include "hgs.h"
+#include <stdio.h>
 #include "stdlib.h"
 #include "math.h"
 #include "spi.h"
@@ -74,6 +75,17 @@ static void OLED_RecordSpiStatus(HAL_StatusTypeDef status)
 {
 	if (status != HAL_OK) {
 		oled_spi_error_count++;
+        /* OLED调用可能很密集；只在前台首个及每秒给出原返回，恢复仍由原显示流程决定。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            static uint32_t last_tick;
+            static uint8_t seen;
+            uint32_t now = HAL_GetTick();
+            if (seen == 0U || (uint32_t)(now - last_tick) >= 1000U) {
+                printf("错误\t阶段：错误报警\t模块：CPU3 OLED\t操作：SPI写入\tHAL返回：%lu\tSPI原错：0x%08lX\t累计：%lu\r\n",
++                    (unsigned long)status, (unsigned long)hspi1.ErrorCode, (unsigned long)oled_spi_error_count);
+                seen = 1U; last_tick = now;
+            }
+        }
 	}
 }
 

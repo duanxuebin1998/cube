@@ -47,7 +47,7 @@ typedef struct {
 static Method5LostStepState s_method5_lost_step;
 static int32_t s_bottom_reference_01mm = -100000000; /* Application 最近同步的罐底尺带参考，单位 0.1 mm；负初值表示尚未建立。 */
 #ifndef NODETECT_LOG_PERIOD_MS
-#define NODETECT_LOG_PERIOD_MS        100u   /* 打印周期：100ms */
+#define NODETECT_LOG_PERIOD_MS        1000u  /* 打印最短间隔：1000ms，阻塞读取和打印可能使实际间隔更长。 */
 #endif
 #ifndef NODETECT_GYRO_PERIOD_MS
 #define NODETECT_GYRO_PERIOD_MS       300u   /* 陀螺仪读取周期：300ms */
@@ -517,6 +517,8 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
     static uint32_t last_den_tick  = 0;
 
     uint32_t now = HAL_GetTick();
+    uint32_t density_ret = NO_ERROR;
+    bool density_read_attempted = false;
 
     /* 1) 位置/尺带/扭力 */
     g_measurement.debug_data.current_weight = weight_parament.current_weight;
@@ -538,6 +540,8 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
     if ((now - last_den_tick) >= NODETECT_DENS_PERIOD_MS) {
         float f = 0.0f, d = 0.0f, t = 0.0f;
         uint32_t ret = SensorService_ReadDensity(&f, &d, &t);
+        density_read_attempted = true;
+        density_ret = ret;
         /* 下一周期从本次阻塞读取结束后计时，避免慢事务结束后立即再次占用 UART6。 */
         last_den_tick = HAL_GetTick();
         (void)f; (void)d; (void)t;
@@ -552,15 +556,20 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
     }
     last_log_tick = now;
 
-    printf("无检测运行 | 方向：%lu 扭力=%lu 距离零点：%ld(0.1mm) 罐底距离=%ld "
-           "| X轴（X100）=%ld Y轴（X100）=%ld | 密度=%lu 温度=%lu 频率=%lu\r\n",
+    /* 摘要使用已有缓存；本次未读取或读取失败时，不能把缓存当成本次实测。 */
+    printf("无检测运行 | 方向：%lu 扭力=%ld 距离零点：%ld(0.1mm) 罐底距离=%ld "
+           "| X轴（X100）=%ld Y轴（X100）=%ld | 单点密度缓存原值=%lu 单点温度缓存原值=%lu 频率缓存=%lu "
+           "| 本次组合读取=%s 返回(仅已执行有效)=0x%08lX 频率缓存有效性=%s\r\n",
            (unsigned long)g_measurement.debug_data.motor_state,
-           (unsigned long)g_measurement.debug_data.current_weight,
+           (long)(int32_t)g_measurement.debug_data.current_weight,
            (long)g_measurement.debug_data.cable_length,
            (long)g_measurement.debug_data.sensor_position,
            (long)g_measurement.debug_data.angle_x,
            (long)g_measurement.debug_data.angle_y,
            (unsigned long)g_measurement.single_point_monitoring.density,
            (unsigned long)g_measurement.single_point_monitoring.temperature,
-           (unsigned long)g_measurement.debug_data.frequency);
+           (unsigned long)g_measurement.debug_data.frequency,
+           !density_read_attempted ? "未执行" : ((density_ret == NO_ERROR) ? "成功" : "失败"),
+           (unsigned long)density_ret,
+           (density_read_attempted && (density_ret == NO_ERROR)) ? "本次已确认" : "本次未确认");
 }

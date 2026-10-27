@@ -82,6 +82,7 @@ void CMD_SyntheticMeasurement(void) {
     ret = Density_MeasureByMode_Exact(density_mode, &temp);
     if (ret == STATE_SWITCH) {
         /* 命令切换属于正常退出，不发布未完成的密度分布结果。 */
+        printf("综合测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     if (ret != NO_ERROR) {
@@ -96,6 +97,9 @@ void CMD_SyntheticMeasurement(void) {
     Print_DensitySpreadResult(&temp);
 /* 测量结束，状态切换为分布测量完成 */
 	g_measurement.device_status.device_state = STATE_SYNTHETICING_OVER;
+    printf("综合测量\t完整结果已发布\t来源=%lu\t点数=%lu\t完成代次=%lu\r\n",
+        (unsigned long)profile_source, (unsigned long)temp.measurement_points,
+        (unsigned long)g_measurement.density_distribution.profile_complete_counter);
 
 	return;
 }

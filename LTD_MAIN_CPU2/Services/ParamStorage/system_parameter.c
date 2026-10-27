@@ -14,9 +14,16 @@
 #include "app_version.h"
 #include "mb85rs2m.h"
 #include "my_crc.h"
+#include "Safety/Public/safety_config_snapshot.h"
+#include "Safety/Public/safety_output_access.h"
+#include "Safety/Public/safety_config_source_integrity.h"
 #include "Relay/relay_alarm_config.h"
 #include "main.h"
 #include "stateformodbus.h"
+#include "serial_command.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_main.h"
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -28,11 +35,339 @@ static volatile uint8_t g_device_params_save_pending = 0; /* Deferred save reque
 /* 参数保存失败后的剩余自动重试次数，由前台有界递减。 */
 static volatile uint8_t g_device_params_save_retry_count = 0U; /* Deferred save retry count */
 static volatile uint32_t g_device_params_save_request_tick = 0; /* Last deferred save request tick */
+/* 前台 FRAM 保存尝试正在使用已经锁存的参数镜像。 */
+static volatile uint8_t g_device_params_save_attempt_in_progress = 0U;
+/* 保存尝试锁存后又收到请求；用于代次饱和时避免 ABA 丢请求。 */
+static volatile uint8_t g_device_params_save_request_during_attempt = 0U;
+/* 普通参数完成通知尚未发布；独立于安全双槽健康资格。 */
+static volatile uint8_t g_device_params_ordinary_update_pending = 0U;
+/* 参数保存请求代次；保存开始时锁存，完成时只允许结束同一代请求。 */
+static volatile uint32_t g_device_params_save_requested_generation = 0U;
+/* 最近一次至少有一份目标镜像通过写后读回的代次。 */
+static volatile uint32_t g_device_params_save_completed_generation = 0U;
+/* 最近一次完成代次实际写入的持久化区 CRC。 */
+static volatile uint32_t g_device_params_persisted_crc = 0U;
+/* 最近一次当前代次保存是否成功；新请求登记时立即失败关闭。 */
+static volatile uint8_t g_device_params_last_save_ok = 0U;
+/* 最近一次当前代次是否确认 A/B 双槽均为同一目标镜像。 */
+static volatile uint8_t g_device_params_redundancy_ok = 0U;
+/* 请求代次达到上限后保持失败关闭，避免代次回绕造成 ABA 误判。 */
+static volatile uint8_t g_device_params_save_generation_exhausted = 0U;
 static volatile uint8_t g_device_params_write_snapshot_valid = 0U; /* 写参前快照是否有效。 */
 static volatile uint8_t g_device_params_factory_restore_in_progress = 0U; /* 恢复出厂覆盖整套参数期间关闭并发写入口。 */
+/* 主机参数访问只有在 HostCommuInit 明确开放后才允许，BSS 零值保持失败关闭。 */
+static volatile uint8_t g_device_params_host_access_ready = 0U;
+/* 运行期参数重载从取得仲裁到双槽确认结束始终置位。 */
+static volatile uint8_t g_device_params_reload_in_progress = 0U;
 static DeviceParameters g_device_params_write_snapshot; /* 写参前快照，供主循环延后打印差异。 */
 /* 最近一次成功装载参数的来源标签，用于启动和迁移诊断日志。 */
 static const char *g_device_params_last_load_source = "UNKNOWN";
+
+/*
+ * 函数用途：在共用短临界区内登记一次普通参数修改，避免各入口重复实现IRQ封装。
+ * 调用场景：FC10、参数加载、恢复默认及普通传感器身份提交开始前。
+ * 关键约束：退出临界区后才运行参数解析或FRAM；已有事务不得通过再次登记隐式嵌套。
+ */
+SafetyOutputAccessLease DeviceParams_BeginMutation(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease lease;
+
+    __disable_irq();
+    lease = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_PARAM_WRITE);
+    __set_PRIMASK(primask);
+    return lease;
+}
+
+/*
+ * 函数用途：将新主机写入的运行准入与参数登记放在同一短临界区。
+ * 调用场景：FC10解析或修改任何参数镜像之前；已进入的原票仍可按原规则完成。
+ * 关键约束：普通活动关闭时不产生新写票，不影响旧普通任务内部的有限收尾事务。
+ */
+SafetyOutputAccessLease DeviceParams_BeginHostMutation(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease lease = {SAFETY_OUTPUT_ACCESS_INVALID, UINT32_MAX, UINT64_C(0)};
+
+    __disable_irq();
+    lease.result = SafetyOutputAccess_CheckOrdinaryAdmission();
+    if (lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) {
+        lease = DeviceParams_BeginMutation();
+    }
+    __set_PRIMASK(primask);
+    return lease;
+}
+
+/*
+ * 函数用途：验证资源类别并在短临界区确认同一参数票据已经归还。
+ * 调用场景：各普通参数写者的所有已登记出口。
+ * 关键约束：错误资源不能释放其它输出访问；恢复原PRIMASK，不进行I/O或错误打印。
+ */
+SafetyOutputAccessResult DeviceParams_EndMutation(SafetyOutputAccessLease lease)
+{
+    uint32_t primask;
+    SafetyOutputAccessResult result;
+
+    if ((lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) ||
+        (lease.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_WRITE)) {
+        return SAFETY_OUTPUT_ACCESS_INVALID;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    result = SafetyOutputAccess_EndOrdinary(lease);
+    __set_PRIMASK(primask);
+    return result;
+}
+
+/*
+ * 函数用途：为跨运动/等待的参数操作登记独立根票。
+ * 调用场景：不能阻塞普通FC10取消、但关闭时必须等待其完整退出的操作。
+ * 关键约束：只在短临界区登记，不做I/O，不占用参数短写入资源。
+ */
+SafetyOutputAccessLease DeviceParams_BeginOperation(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease lease;
+
+    __disable_irq();
+    lease = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_PARAM_OPERATION);
+    __set_PRIMASK(primask);
+    return lease;
+}
+
+/*
+ * 函数用途：按原根票确认整个普通操作已经退出。
+ * 调用场景：包括运动/命令切换/子操作失败在内的所有出口。
+ * 关键约束：不能借用其它资源票，也不能结束仍独立在途的子票；不重开普通域。
+ */
+SafetyOutputAccessResult DeviceParams_EndOperation(SafetyOutputAccessLease operation)
+{
+    uint32_t primask;
+    SafetyOutputAccessResult result;
+
+    if ((operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) ||
+        (operation.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_OPERATION)) {
+        return SAFETY_OUTPUT_ACCESS_INVALID;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    result = SafetyOutputAccess_EndOrdinary(operation);
+    __set_PRIMASK(primask);
+    return result;
+}
+
+/*
+ * 函数用途：受检地为旧根操作登记一次短写入，避免跨运动长期占用FC10资源。
+ * 调用场景：根票持有者在每次修改参数和保存之前调用。
+ * 关键约束：验证与登记同处短临界区；返回后才做I/O，根票和子票分别归还。
+ */
+SafetyOutputAccessLease DeviceParams_BeginMutationInOperation(SafetyOutputAccessLease operation)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease lease;
+
+    __disable_irq();
+    lease = SafetyOutputAccess_TryBeginParameterSuboperation(operation);
+    __set_PRIMASK(primask);
+    return lease;
+}
+
+/*
+ * 函数用途：查询参数重载是否正在替换运行参数。
+ * 调用场景：TIM4 普通继电器服务和主机保持寄存器入口进行无等待仲裁。
+ * 关键约束：只读取单字节易失状态，不访问 FRAM，也不改变重载生命周期。
+ */
+bool DeviceParams_IsReloadInProgress(void)
+{
+    return g_device_params_reload_in_progress != 0U;
+}
+
+/*
+ * 函数用途：查询主机保持寄存器参数访问是否应返回设备忙。
+ * 调用场景：FC03 和 FC10 在读取或改写任何参数镜像之前调用。
+ * 关键约束：恢复出厂仍沿用既有分字段仲裁，本接口只覆盖启动未开放和参数重载。
+ */
+bool DeviceParams_IsHostParameterAccessBlocked(void)
+{
+    return ((g_device_params_host_access_ready == 0U) ||
+            (g_device_params_reload_in_progress != 0U));
+}
+
+/*
+ * 函数用途：在主机通信正式初始化完成后单向开放参数访问。
+ * 调用场景：HostCommuInit 设置从站地址后调用一次。
+ * 关键约束：冷启动参数装载、启动命令清理和通信初始化完成前不得调用。
+ */
+void DeviceParams_EnableHostParameterAccess(void)
+{
+    uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    g_device_params_host_access_ready = 1U;
+    __DMB();
+    __set_PRIMASK(primask);
+}
+
+/*
+ * 函数用途：在中断关闭期间判断当前上下文是否允许整体替换运行参数。
+ * 调用场景：reload begin 与其它保存状态一起完成单点准入。
+ * 关键约束：启动阶段允许装载；运行阶段仅允许待机或已停机的调试维护上下文，安全运行态接入后必须在此追加正式域门禁。
+ */
+static bool device_params_reload_context_allowed_locked(void)
+{
+    if (g_device_params_host_access_ready == 0U) {
+        return true;
+    }
+
+    return (((g_measurement.device_status.device_state == STATE_STANDBY) ||
+             (g_measurement.device_status.device_state == STATE_DEBUG_MODE)) &&
+            (g_measurement.device_status.current_command == CMD_NONE) &&
+            (g_deviceParams.command == CMD_NONE) &&
+            (g_measurement.debug_data.motor_state == 0U));
+}
+
+/*
+ * 函数用途：原子取得一次参数重载所有权并锁存当前保存代次。
+ * 调用场景：公开装载入口在读取任何 FRAM 参数槽之前调用。
+ * 关键约束：不得丢弃已确认但未完成的保存或普通通知；运行期只允许维护空闲上下文；取得所有权后立即撤销旧 Safety 参数源资格。
+ */
+static bool device_params_try_begin_reload(uint32_t *out_generation,
+                                           bool *out_boot_load)
+{
+    uint32_t primask;
+    bool acquired = false;
+
+    if ((out_generation == NULL) || (out_boot_load == NULL)) {
+        return false;
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((g_device_params_reload_in_progress == 0U) &&
+        (g_device_params_factory_restore_in_progress == 0U) &&
+        (g_device_params_save_pending == 0U) &&
+        (g_device_params_save_attempt_in_progress == 0U) &&
+        (g_device_params_save_request_during_attempt == 0U) &&
+        (g_device_params_ordinary_update_pending == 0U) &&
+        (g_device_params_write_snapshot_valid == 0U) &&
+        (g_device_params_save_generation_exhausted == 0U) &&
+        (g_device_params_save_requested_generation ==
+         g_device_params_save_completed_generation) &&
+        device_params_reload_context_allowed_locked() &&
+        (!FRAM_IsEmergencyReserved())) {
+        g_device_params_reload_in_progress = 1U;
+        *out_generation = g_device_params_save_requested_generation;
+        *out_boot_load = (g_device_params_host_access_ready == 0U);
+        g_device_params_last_save_ok = 0U;
+        g_device_params_redundancy_ok = 0U;
+        SafetyConfigSource_Invalidate();
+        __DMB();
+        acquired = true;
+    }
+    __set_PRIMASK(primask);
+    return acquired;
+}
+
+/*
+ * 函数用途：在同一临界区复核重载所有权、保存代次和空闲状态后提交完整候选参数。
+ * 调用场景：FRAM 局部候选完成结构、CRC、迁移和归一化后，只执行一次全局发布。
+ * 关键约束：失败不得改写 g_deviceParams；继电器清锁存命令只保留重载开始前尚未消费的 RAM 请求，不从 FRAM 复活。
+ */
+static bool device_params_commit_reload_candidate(
+    const DeviceParameters *candidate,
+    uint32_t expected_generation)
+{
+    uint32_t primask;
+    uint32_t channel;
+    uint32_t clear_alarm_pending[RELAY_ALARM_CHANNEL_COUNT];
+    bool committed = false;
+
+    if (candidate == NULL) {
+        return false;
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((g_device_params_reload_in_progress != 0U) &&
+        (g_device_params_factory_restore_in_progress == 0U) &&
+        (g_device_params_save_pending == 0U) &&
+        (g_device_params_save_attempt_in_progress == 0U) &&
+        (g_device_params_save_request_during_attempt == 0U) &&
+        (g_device_params_ordinary_update_pending == 0U) &&
+        (g_device_params_write_snapshot_valid == 0U) &&
+        (g_device_params_save_generation_exhausted == 0U) &&
+        (g_device_params_save_requested_generation == expected_generation) &&
+        (g_device_params_save_completed_generation == expected_generation) &&
+        device_params_reload_context_allowed_locked() &&
+        (!FRAM_IsEmergencyReserved())) {
+        for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
+            clear_alarm_pending[channel] =
+                g_deviceParams.relayAlarm[channel].clear_alarm;
+        }
+        g_deviceParams = *candidate;
+        for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
+            g_deviceParams.relayAlarm[channel].clear_alarm =
+                (clear_alarm_pending[channel] == RELAY_ALARM_CLEAR_YES) ?
+                    RELAY_ALARM_CLEAR_YES : RELAY_ALARM_CLEAR_NO;
+        }
+        __DMB();
+        committed = true;
+    }
+    __set_PRIMASK(primask);
+    return committed;
+}
+
+/*
+ * 函数用途：释放本次参数重载所有权。
+ * 调用场景：公开装载包装器在 owned worker 的任意三态结果之后统一调用。
+ * 关键约束：释放 reload 门禁后只激活开始时锁存代次的 Safety 源，不恢复旧镜像或清理新保存请求。
+ */
+static void device_params_end_reload(uint32_t expected_generation)
+{
+    uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    __DMB();
+    g_device_params_reload_in_progress = 0U;
+    (void)SafetyConfigSource_Activate(expected_generation);
+    __DMB();
+    __set_PRIMASK(primask);
+}
+
+/*
+ * 函数用途：登记新的参数保存请求并使旧提交健康状态立即失效。
+ * 调用场景：同步保存入口和通信写参的延迟保存入口。
+ * 关键约束：同步入口不预先创建延迟任务；同步保存未完成或保存期间到达的新请求必须转为有限延迟重试，代次达到上限后安全健康持续失败关闭。
+ *           每个真实请求置位一次普通完成通知闩锁；只有当前尝试成功时才消费。
+ */
+static void device_params_register_save_request(bool queue_deferred_save)
+{
+    uint32_t primask;
+    const uint32_t request_tick = HAL_GetTick();
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (g_device_params_save_requested_generation < UINT32_MAX) {
+        g_device_params_save_requested_generation++;
+    } else {
+        g_device_params_save_generation_exhausted = 1U;
+        /* printf("参数保存请求代次耗尽：临界区禁止打印，原耗尽标志及保存健康查询继续失败关闭\r\n"); */
+    }
+    if (g_device_params_save_attempt_in_progress != 0U) {
+        g_device_params_save_request_during_attempt = 1U;
+        queue_deferred_save = true;
+    }
+    if (queue_deferred_save) {
+        g_device_params_save_pending = 1U;
+        g_device_params_save_retry_count = 0U;
+        g_device_params_save_request_tick = request_tick;
+    }
+    g_device_params_ordinary_update_pending = 1U;
+    g_device_params_last_save_ok = 0U;
+    g_device_params_redundancy_ok = 0U;
+    SafetyConfigSource_Invalidate();
+    __set_PRIMASK(primask);
+}
 #ifndef DEVICE_PARAMS_BOOT_FULL_PRINT_ENABLE
 /* 上电后打印完整设备参数清单的编译开关；1 启用，仅用于启动诊断，打印不得位于中断上下文。 */
 #define DEVICE_PARAMS_BOOT_FULL_PRINT_ENABLE 1U
@@ -79,12 +414,7 @@ bool DeviceParams_IsFactoryRestoreInProgress(void)
     return g_device_params_factory_restore_in_progress != 0U;
 }
 
-/**
- * @brief 返回指定命令前置参数对应的共享保持寄存器起始地址。
- *
- * @param field 待查询或显示的字段枚举值。该枚举指定七个 CPU2 命令前置参数之一，用于计算位掩码并消费对应确认状态。
- * @return 返回按当前映射得到的指定命令前置参数对应的共享保持寄存器起始地址；非法输入使用 @brief 说明的兜底地址或无效值。
- */
+/* 只查七个命令前置参数的寄存器首地址；超出表范围返回HOLDREGISTER_AMOUNT，不写值或持票。 */
 static uint16_t DeviceCommandArguments_RegisterAddress(DeviceCommandArgumentField field)
 {
     static const uint16_t addresses[DEVICE_COMMAND_ARG_COUNT] = {
@@ -188,25 +518,34 @@ static void DeviceCommandArguments_CapturePendingLocked(CommandType command)
  * @details 调用场景：整套默认参数保存完成、重新开放七字段写入口之前。
  * @note 关键约束：按最终出厂值重新绑定参数；重复恢复命令仍按不可自中断规则丢弃。
  */
-static void DeviceCommandArguments_RebindAfterFactoryRestore(void)
+static uint32_t DeviceCommandArguments_RebindAfterFactoryRestore(SafetyOutputAccessLease mutation)
 {
     CommandType pending_command;
+    uint32_t result = SYSTEM_CALL_CONDITION_ERROR;
     uint32_t primask = __get_PRIMASK();
 
     __disable_irq();
-    if (g_pending_command_arguments.valid != 0U) {
-        pending_command = g_pending_command_arguments.command;
-        if (pending_command == CMD_RESTORE_FACTORY) {
-            g_pending_command_arguments.valid = 0U;
-            if (g_deviceParams.command == CMD_RESTORE_FACTORY) {
-                g_deviceParams.command = CMD_NONE;
+    /* 校验与本次参数/命令写入处于同一短临界区，所有分支统一恢复中断。 */
+    if (DeviceParams_IsMutationActive(mutation)) {
+        if (g_pending_command_arguments.valid != 0U) {
+            pending_command = g_pending_command_arguments.command;
+            if (pending_command == CMD_RESTORE_FACTORY) {
+                g_pending_command_arguments.valid = 0U;
+                if (g_deviceParams.command == CMD_RESTORE_FACTORY) {
+                    g_deviceParams.command = CMD_NONE;
+                }
+            } else {
+                g_deviceParams.command = pending_command;
+                DeviceCommandArguments_CapturePendingLocked(pending_command);
             }
-        } else {
-            g_deviceParams.command = pending_command;
-            DeviceCommandArguments_CapturePendingLocked(pending_command);
         }
+        result = NO_ERROR;
     }
     __set_PRIMASK(primask);
+    if (result != NO_ERROR) {
+        return result;
+    }
+    return DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR;
 }
 
 /**
@@ -258,16 +597,45 @@ void DeviceCommandArguments_CapturePending(CommandType command)
  * @note 关键约束：命令值和参数快照在同一短临界区发布。
  *
  * @param command 准备写入内部待执行槽的正式 CommandType 命令。
+ * @return true 表示已发布邮箱和绑定参数；false 表示命令未准入，邮箱和参数保持原值。
  */
-void DeviceCommand_Queue(CommandType command)
+
+bool DeviceCommand_Queue(CommandType command)
 {
-    uint32_t primask = __get_PRIMASK();
+    uint32_t primask;
+
+    /* 未准入命令不得先占 pending 槽，否则可能打断正在运行的普通测量。 */
+    if (command == CMD_MEASURE_INTERFACE_LEVEL) {
+        return false;
+    }
+    primask = __get_PRIMASK();
 
     __disable_irq();
+    if (SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        __set_PRIMASK(primask);
+        return false;
+    }
     g_deviceParams.command = command;
     DeviceCommandArguments_CapturePendingLocked(command);
     __set_PRIMASK(primask);
+    return true;
 }
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/*
+ * 函数用途：真实安全关门后作废尚未执行的普通命令及其pending参数，防止退出后重放。
+ * 调用场景：板级门已关闭新普通准入的同一线程短临界区。
+ * 关键约束：只改RAM待执行槽，不清仍在途活动的active参数，不开放域、不改参数代次或持久值。
+ */
+bool DeviceCommand_DiscardPendingForSafetyHandoverLocked(void)
+{
+    if (__get_PRIMASK() == 0U || __get_IPSR() != 0U ||
+        SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_CLOSED) { return false; }
+    g_deviceParams.command = CMD_NONE;
+    DeviceCommandArguments_CapturePendingLocked(CMD_NONE);
+    return true;
+}
+#endif
 
 /**
  * @brief 原子判断是否存在能够切换当前流程的新命令。
@@ -284,10 +652,22 @@ bool HasEffectiveCommandSwitchRequest(void)
     uint32_t primask = __get_PRIMASK();
     bool switch_requested = false;
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 已知拒绝的17先由原入口回复，不能仅因原始帧到达便中断普通测量；不在临界区打印。 */
+    SerialCommand_PrecheckInterfaceReady();
+#endif
     __disable_irq();
     pending_command = g_deviceParams.command;
     current_command = g_measurement.device_status.current_command;
-    if (pending_command != CMD_NONE) {
+    if (
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+        /* 已实际受理或进入收容时旧流程让出；单纯收到17不能视为已接受。 */
+        App_IsInterfaceLevelActive() != 0U ||
+#endif
+        SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 由已有退出检查返回，不制造新命令，也不把旧邮箱清成已结案。 */
+        switch_requested = true;
+    } else if (pending_command != CMD_NONE) {
         if ((current_command != CMD_NONE) &&
             (pending_command == current_command) &&
             !IsSelfInterruptibleCommand(current_command)) {
@@ -299,8 +679,14 @@ bool HasEffectiveCommandSwitchRequest(void)
         } else {
             switch_requested = true;
         }
-    } else if (new_command_ready != 0U) {
+    } else if ((new_command_ready != 0U) &&
+               (SerialCommand_DeferReadOnlyReadyLocked() == 0U)) {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+        /* 拒绝回复期间新帧可能到达；只读再判，不消费控制帧，也不在临界区调用provider。 */
+        switch_requested = (SerialCommand_InterfaceReadyMaySwitchOrdinary() == 1U);
+#else
         switch_requested = true;
+#endif
     }
     __set_PRIMASK(primask);
     return switch_requested;
@@ -345,7 +731,7 @@ static void DeviceCommandArguments_ActivatePendingLocked(CommandType command)
  * @note 关键约束：命令读取、条件清零和参数提升位于同一短临界区；不消费其它命令的 pending 快照。
  *
  * @param command 命令输出指针；成功取队列时写入待执行 CommandType，队列为空时保持调用方原值。
- * @return true 表示已原子取走一项 pending 正式命令，并把对应 pending 参数提升为 active 参数；false 表示输出指针为空或当前没有待执行命令。
+ * @return true 表示已原子取走一项 pending 正式命令，并把对应 pending 参数提升为 active 参数；false 表示输出指针为空、普通准入已关闭或当前没有待执行命令。
  */
 bool DeviceCommand_TakePending(CommandType *command)
 {
@@ -357,6 +743,10 @@ bool DeviceCommand_TakePending(CommandType *command)
     }
     primask = __get_PRIMASK();
     __disable_irq();
+    if (SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        __set_PRIMASK(primask);
+        return false;
+    }
     captured_command = g_deviceParams.command;
     if (captured_command == CMD_NONE) {
         __set_PRIMASK(primask);
@@ -396,6 +786,9 @@ bool DeviceCommand_PrepareRecoveryExecutionLocked(CommandType retry_command,
      * 保持 CMD_NONE 返回，不能在未受保护的时序下消费 pending 命令。
      */
     if (__get_PRIMASK() == 0U) {
+        return false;
+    }
+    if (SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED) {
         return false;
     }
     if (new_command_ready != 0U) {
@@ -453,29 +846,39 @@ uint32_t DeviceCommandArguments_Get(DeviceCommandArgumentField field)
  *
  * @param field 待查询或显示的字段枚举值。该枚举指定七个 CPU2 命令前置参数之一，用于计算位掩码并消费对应确认状态。
  */
-void DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField field)
+uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField field,
+                                                   SafetyOutputAccessLease mutation)
 {
     uint32_t primask;
+    uint32_t result = SYSTEM_CALL_CONDITION_ERROR;
     uint8_t active_matches;
 
-    if (field >= DEVICE_COMMAND_ARG_COUNT) {
-        return;
+    if ((uint32_t)field >= DEVICE_COMMAND_ARG_COUNT) {
+        return SYSTEM_CALL_CONDITION_ERROR;
     }
     primask = __get_PRIMASK();
     __disable_irq();
-    active_matches =
-        ((g_active_command_arguments.valid != 0U) &&
-         (g_active_command_arguments.command ==
-          g_measurement.device_status.current_command)) ? 1U : 0U;
-    if ((active_matches == 0U) ||
-        ((g_command_argument_generations[field] ==
-          g_active_command_arguments.generations[field]) &&
-         (DeviceCommandArguments_ReadGlobal(field) ==
-          g_active_command_arguments.values[field]))) {
-        DeviceCommandArguments_WriteGlobal(field, 0U);
-        g_command_argument_generations[field]++;
+    /* 校验与本次参数/命令写入处于同一短临界区，所有分支统一恢复中断。 */
+    if (DeviceParams_IsMutationActive(mutation)) {
+        active_matches =
+            ((g_active_command_arguments.valid != 0U) &&
+             (g_active_command_arguments.command ==
+              g_measurement.device_status.current_command)) ? 1U : 0U;
+        if ((active_matches == 0U) ||
+            ((g_command_argument_generations[field] ==
+              g_active_command_arguments.generations[field]) &&
+             (DeviceCommandArguments_ReadGlobal(field) ==
+              g_active_command_arguments.values[field]))) {
+            DeviceCommandArguments_WriteGlobal(field, 0U);
+            g_command_argument_generations[field]++;
+        }
+        result = NO_ERROR;
     }
     __set_PRIMASK(primask);
+    if (result != NO_ERROR) {
+        return result;
+    }
+    return DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR;
 }
 /**
  * @brief 将继电器报警输出枚举值转换成中文打印文本，便于现场调试查看。
@@ -580,6 +983,8 @@ static const char * relay_alarm_source_str(uint32_t value)
         return "水位";
     case RELAY_ALARM_SOURCE_DISPLACER_POS:
         return "浮子位置";
+    case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
+        return "安全界位";
     case RELAY_ALARM_SOURCE_NONE:
         return "无";
     default:
@@ -662,7 +1067,7 @@ static float relay_alarm_raw_to_float(uint32_t raw)
  */
 #define DEVICE_PARAM_PERSIST_OFFSET   (offsetof(DeviceParameters, sensorType)) /* 参数结构中参与持久化校验的起始偏移。 */
 #define DEVICE_PARAM_PERSIST_LEN      (offsetof(DeviceParameters, crc) - DEVICE_PARAM_PERSIST_OFFSET) /* 参数结构中参与持久化校验的字节长度。 */
-#define DEVICE_PARAM_PERSIST_START(p) ((uint8_t *)(p) + DEVICE_PARAM_PERSIST_OFFSET) /* 参数存储配置：设备 参数 持久化 启动。 */
+#define DEVICE_PARAM_PERSIST_START(p) ((const uint8_t *)(p) + DEVICE_PARAM_PERSIST_OFFSET) /* 参数存储配置：设备 参数 持久化 起点。 */
 
 /**
  * @brief 把继电器浮点报警阈值转换为 32 位原始位模式。
@@ -714,9 +1119,10 @@ static void clear_relay_alarm_runtime_commands(DeviceParameters *params)
  *
  * @return 返回由首圈周长换算并限制后的电机本地周长默认值，单位 0.001 mm。
  */
-static uint32_t device_params_default_motor_local_circ_001mm(void)
+static uint32_t device_params_default_motor_local_circ_001mm(
+    const DeviceParameters *params)
 {
-    uint32_t value = g_deviceParams.first_loop_circumference_mm * 100U;
+    uint32_t value = params->first_loop_circumference_mm * 100U;
 
     if ((value < MOTOR_LOCAL_CIRC_MIN_001MM) ||
         (value > MOTOR_LOCAL_CIRC_MAX_001MM)) {
@@ -771,16 +1177,16 @@ static uint32_t density_correction_scale_x10_to_x100(uint32_t raw)
  *
  * @return 1 表示旧协议密度参数已从 x10 迁移为 x100；无需迁移时返回 0。
  */
-static int migrate_density_params_runtime(void)
+static int migrate_density_params_runtime(DeviceParameters *params)
 {
-    if (g_deviceParams.protocolVersion >= DENSITY_X100_PROTOCOL_VERSION) {
+    if (params->protocolVersion >= DENSITY_X100_PROTOCOL_VERSION) {
         return 0;
     }
 
-    g_deviceParams.oilLevelDensity = density_param_scale_x10_to_x100(g_deviceParams.oilLevelDensity);
-    g_deviceParams.oilLevelThreshold = density_param_scale_x10_to_x100(g_deviceParams.oilLevelThreshold);
-    g_deviceParams.oilLevelHysteresisThreshold = density_param_scale_x10_to_x100(g_deviceParams.oilLevelHysteresisThreshold);
-    g_deviceParams.densityCorrection = density_correction_scale_x10_to_x100(g_deviceParams.densityCorrection);
+    params->oilLevelDensity = density_param_scale_x10_to_x100(params->oilLevelDensity);
+    params->oilLevelThreshold = density_param_scale_x10_to_x100(params->oilLevelThreshold);
+    params->oilLevelHysteresisThreshold = density_param_scale_x10_to_x100(params->oilLevelHysteresisThreshold);
+    params->densityCorrection = density_correction_scale_x10_to_x100(params->densityCorrection);
     return 1;
 }
 /**
@@ -788,13 +1194,13 @@ static int migrate_density_params_runtime(void)
  *
  * @return 1 表示 FRAM 中的软件版本已更新为当前 CPU2 固件版本；原值一致时返回 0。
  */
-static int apply_firmware_version_runtime(void)
+static int apply_firmware_version_runtime(volatile DeviceParameters *params)
 {
-    if (g_deviceParams.softwareVersion == CPU2_APP_VERSION_U32) {
+    if (params->softwareVersion == CPU2_APP_VERSION_U32) {
         return 0;
     }
 
-    g_deviceParams.softwareVersion = CPU2_APP_VERSION_U32;
+    params->softwareVersion = CPU2_APP_VERSION_U32;
     return 1;
 }
 /**
@@ -804,36 +1210,36 @@ static int apply_firmware_version_runtime(void)
  *
  * @return 1 表示 FRAM 中的协议版本已更新为当前固件版本；原值一致时返回 0。
  */
-static int apply_protocol_version_runtime(void)
+static int apply_protocol_version_runtime(volatile DeviceParameters *params)
 {
-    uint32_t old_protocol = g_deviceParams.protocolVersion;
+    uint32_t old_protocol = params->protocolVersion;
 
     if (old_protocol == DEVICE_PROTOCOL_VERSION) {
         return 0;
     }
 
     if ((old_protocol < 10U) || (old_protocol > DEVICE_PROTOCOL_VERSION)) {
-        g_deviceParams.bottom_encoder_correction_tank_height = 0U;
-        g_deviceParams.fault_auto_recovery_retry_limit = FAULT_AUTO_RECOVERY_RETRY_DEFAULT;
+        params->bottom_encoder_correction_tank_height = 0U;
+        params->fault_auto_recovery_retry_limit = FAULT_AUTO_RECOVERY_RETRY_DEFAULT;
     }
 
     if ((old_protocol < 14U) || (old_protocol > DEVICE_PROTOCOL_VERSION)) {
-        g_deviceParams.si_profile_first_point = 5000U;
-        g_deviceParams.si_profile_increment = 10000U;
-        g_deviceParams.si_profile_dwell_time = 10U;
-        g_deviceParams.si_profile_bottom_detect_interval = 1U;
+        params->si_profile_first_point = 5000U;
+        params->si_profile_increment = 10000U;
+        params->si_profile_dwell_time = 10U;
+        params->si_profile_bottom_detect_interval = 1U;
     }
 
     if ((old_protocol < 25U) || (old_protocol > DEVICE_PROTOCOL_VERSION)) {
         /* 协议25首次赋予reserved3水位滞后时间语义，旧槽位不得直接作为有效秒数。 */
-        g_deviceParams.water_level_hysteresis_time_s = 0U;
+        params->water_level_hysteresis_time_s = 0U;
     }
     /* 协议36复用两个保留槽；历史值不能解释为已启用刷新，升级不清除其它现场参数。 */
     if ((old_protocol < 36U) || (old_protocol > DEVICE_PROTOCOL_VERSION)) {
-        g_deviceParams.liquidLevelReferenceRefreshEnable = 0U;
-        g_deviceParams.liquidLevelReferenceRefreshIntervalMin = 1440U;
+        params->liquidLevelReferenceRefreshEnable = 0U;
+        params->liquidLevelReferenceRefreshIntervalMin = 1440U;
     }
-    g_deviceParams.protocolVersion = DEVICE_PROTOCOL_VERSION;
+    params->protocolVersion = DEVICE_PROTOCOL_VERSION;
     return 1;
 }
 
@@ -862,7 +1268,8 @@ typedef struct {
  * @param source AO 过程量来源；水位来源优先使用水罐高，其他来源使用主罐高。
  * @return 返回 AO 来源对应的正向量程上限，单位 0.1 mm；水位优先使用水罐高并回退主罐高，空指针或零高度返回 1，过大值饱和为 INT32_MAX。
  */
-static int32_t ao_source_range_max_01mm(const DeviceParameters *params, uint32_t source)
+static int32_t ao_source_range_max_01mm(const volatile DeviceParameters *params,
+                                        uint32_t source)
 {
     uint32_t max_01mm;
 
@@ -894,7 +1301,8 @@ static int32_t ao_source_range_max_01mm(const DeviceParameters *params, uint32_t
  * @param params 完整设备参数只读快照；包含版本、结构长度、测量与协议配置、AO、继电器以及 CRC 等持久字段，函数不会修改该快照。
  * @param config 可写 AO 输出配置对象；函数按职责填充默认值或当前快照，字段覆盖模式、来源、量程、电流修正、阻尼、故障动作、上电电流和仿真电流。
  */
-static void ao_load_default_range(const DeviceParameters *params, AoOutputConfig *config)
+static void ao_load_default_range(const volatile DeviceParameters *params,
+                                  volatile AoOutputConfig *config)
 {
     if (config == NULL) {
         return;
@@ -909,13 +1317,14 @@ static void ao_load_default_range(const DeviceParameters *params, AoOutputConfig
  * @param params 完整设备参数只读快照；包含版本、结构长度、测量与协议配置、AO、继电器以及 CRC 等持久字段，函数不会修改该快照。
  * @param config 可写 AO 输出配置对象；函数按职责填充默认值或当前快照，字段覆盖模式、来源、量程、电流修正、阻尼、故障动作、上电电流和仿真电流。
  */
-static void ao_load_default_config(const DeviceParameters *params, AoOutputConfig *config)
+static void ao_load_default_config(const volatile DeviceParameters *params,
+                                   volatile AoOutputConfig *config)
 {
     if (config == NULL) {
         return;
     }
 
-    memset(config, 0, sizeof(*config));
+    *config = (AoOutputConfig){0};
     config->work_mode = AO_WORK_MODE_DISABLED;
     config->current_mode = AO_CURRENT_MODE_NE;
     config->output_source = AO_PROCESS_SOURCE_TANK_LEVEL;
@@ -946,7 +1355,7 @@ static int ao_config_is_valid(const DeviceParameters *params, const AoOutputConf
     }
     if ((config->work_mode > AO_WORK_MODE_HART_SLAVE_OUTPUT) ||
         (config->current_mode > AO_CURRENT_MODE_FIXED) ||
-        (config->output_source > AO_PROCESS_SOURCE_WATER_LEVEL) ||
+        (config->output_source > AO_PROCESS_SOURCE_SAFE_INTERFACE) ||
         (config->current_correction_mA_x1000 < AO_CURRENT_CORRECTION_MIN_MA_X1000) ||
         (config->current_correction_mA_x1000 > AO_CURRENT_CORRECTION_MAX_MA_X1000) ||
         (config->fault_mode > AO_FAULT_ACTION_HOLD_LAST_VALID) ||
@@ -981,24 +1390,24 @@ static int ao_config_is_valid(const DeviceParameters *params, const AoOutputConf
  *
  * @return 1 表示检测到协议版本早于 20，旧 AO 字段已迁移为当前配置；0 表示协议版本已是 20 或更高，无需迁移，并不表示执行失败。
  */
-static int migrate_ao_params_runtime(void)
+static int migrate_ao_params_runtime(DeviceParameters *params)
 {
     AoOutputLegacyV19 legacy;
     AoOutputConfig migrated;
-    uint32_t old_protocol = g_deviceParams.protocolVersion;
+    uint32_t old_protocol = params->protocolVersion;
     int32_t range_max_01mm;
 
     if (old_protocol >= 20U) {
         return 0;
     }
 
-    memcpy(&legacy, (const void *)&g_deviceParams.ao_output, sizeof(legacy));
-    ao_load_default_config((const DeviceParameters *)&g_deviceParams, &migrated);
+    memcpy(&legacy, &params->ao_output, sizeof(legacy));
+    ao_load_default_config(params, &migrated);
     if ((old_protocol >= 10U) && (legacy.output_enable != 0U)) {
         migrated.work_mode = AO_WORK_MODE_CURRENT_OUTPUT;
     }
 
-    range_max_01mm = ao_source_range_max_01mm((const DeviceParameters *)&g_deviceParams,
+    range_max_01mm = ao_source_range_max_01mm(params,
                                               AO_PROCESS_SOURCE_TANK_LEVEL);
     if ((old_protocol >= 11U) &&
         (legacy.range_start_01mm <= (uint32_t)range_max_01mm) &&
@@ -1020,7 +1429,7 @@ static int migrate_ao_params_runtime(void)
         migrated.simulation_current_mA_x100 = legacy.debug_current_mA_x100;
     }
 
-    g_deviceParams.ao_output = migrated;
+    params->ao_output = migrated;
     return 1;
 }
 
@@ -1064,10 +1473,10 @@ static uint32_t ao_legacy_fault_boundary_mA_x100(uint32_t current_mode, uint8_t 
  *
  * @return 1 表示旧故障模式、电流或保留字段已迁移为协议 23 运行态；无需修改时返回 0。
  */
-static int migrate_ao_fault_action_runtime(void)
+static int migrate_ao_fault_action_runtime(DeviceParameters *params)
 {
-    AoOutputConfig *config = (AoOutputConfig *)&g_deviceParams.ao_output;
-    uint32_t old_protocol = g_deviceParams.protocolVersion;
+    AoOutputConfig *config = &params->ao_output;
+    uint32_t old_protocol = params->protocolVersion;
     uint32_t old_action = config->fault_mode;
     uint32_t old_fault_current = config->fault_current_mA_x100;
     uint32_t old_reserved = config->error_level;
@@ -1123,11 +1532,11 @@ static int migrate_ao_fault_action_runtime(void)
  *
  * @return 1 表示旧倍率、旧预留或未知新版本值已转换或归零；当前协议值无需修改时返回0。
  */
-static int migrate_ao_current_correction_scale_runtime(void)
+static int migrate_ao_current_correction_scale_runtime(DeviceParameters *params)
 {
-    AoOutputConfig *config = (AoOutputConfig *)&g_deviceParams.ao_output;
+    AoOutputConfig *config = &params->ao_output;
     int32_t old_value = config->current_correction_mA_x1000;
-    uint32_t old_protocol = g_deviceParams.protocolVersion;
+    uint32_t old_protocol = params->protocolVersion;
 
     if (old_protocol == DEVICE_PROTOCOL_VERSION) {
         return 0;
@@ -1150,20 +1559,20 @@ static int migrate_ao_current_correction_scale_runtime(void)
  *
  * @return 1 表示启动加载时至少一个 AO 非法旧值已归一化；配置原本合法时返回 0。
  */
-static int normalize_ao_params_runtime(void)
+static int normalize_ao_params_runtime(DeviceParameters *params)
 {
-    AoOutputConfig normalized = g_deviceParams.ao_output;
+    AoOutputConfig normalized = params->ao_output;
     AoOutputConfig defaults;
     int changed = 0;
 
-    ao_load_default_config((const DeviceParameters *)&g_deviceParams, &defaults);
+    ao_load_default_config(params, &defaults);
     if (normalized.work_mode > AO_WORK_MODE_HART_SLAVE_OUTPUT) {
         normalized.work_mode = defaults.work_mode;
     }
     if (normalized.current_mode > AO_CURRENT_MODE_FIXED) {
         normalized.current_mode = defaults.current_mode;
     }
-    if (normalized.output_source > AO_PROCESS_SOURCE_WATER_LEVEL) {
+    if (normalized.output_source > AO_PROCESS_SOURCE_SAFE_INTERFACE) {
         normalized.output_source = defaults.output_source;
     }
     if ((normalized.current_correction_mA_x1000 < AO_CURRENT_CORRECTION_MIN_MA_X1000) ||
@@ -1196,12 +1605,12 @@ static int normalize_ao_params_runtime(void)
         (normalized.simulation_current_mA_x100 > AO_SIMULATION_CURRENT_MAX_MA_X100)) {
         normalized.simulation_current_mA_x100 = defaults.simulation_current_mA_x100;
     }
-    if (ao_config_is_valid((const DeviceParameters *)&g_deviceParams, &normalized) == 0) {
-        ao_load_default_range((const DeviceParameters *)&g_deviceParams, &normalized);
+    if (ao_config_is_valid(params, &normalized) == 0) {
+        ao_load_default_range(params, &normalized);
     }
 
-    if (memcmp(&normalized, (const void *)&g_deviceParams.ao_output, sizeof(normalized)) != 0) {
-        g_deviceParams.ao_output = normalized;
+    if (memcmp(&normalized, &params->ao_output, sizeof(normalized)) != 0) {
+        params->ao_output = normalized;
         changed = 1;
     }
     return changed;
@@ -1284,17 +1693,17 @@ int prepare_ao_params_for_write(const DeviceParameters *current,
 
 /*
  * 函数用途：把协议32至34曾使用的DM4类型15迁移为统一物理类型14。
- * 调用场景：FRAM参数加载到运行态后、通用参数归一化之前调用。
+ * 调用场景：FRAM局部候选完成校验后、通用参数归一化之前调用。
  * 关键约束：只修改既有sensorType槽位，不改变结构大小、参数版本或CRC范围。
  */
-static int migrate_dm4_sensor_type_runtime(void)
+static int migrate_dm4_sensor_type_runtime(DeviceParameters *params)
 {
     const uint32_t legacy_dm4_sensor_type = 15U;
 
-    if (g_deviceParams.sensorType != legacy_dm4_sensor_type) {
+    if (params->sensorType != legacy_dm4_sensor_type) {
         return 0;
     }
-    g_deviceParams.sensorType = (uint32_t)DM4_SENSOR;
+    params->sensorType = (uint32_t)DM4_SENSOR;
     return 1;
 }
 
@@ -1303,118 +1712,116 @@ static int migrate_dm4_sensor_type_runtime(void)
  *
  * reserved6/reserved7 复用为position_count_mode和motor_count_first_loop_circumference_mm后，旧 FRAM 里可能残留任意非
  * 0 值。
- * 这里既修正 RAM，又把是否修正返回给 load_device_params()，由加载流程决定是否写回 FRAM。
+ * 这里修正局部候选，并把是否修正返回给 load_device_params()，由加载流程决定是否写回 FRAM。
  *
  * @return 1 表示至少一个新增设备参数非法值已修正；全部合法时返回 0。
  */
 
-static int normalize_device_params_runtime(void)
+static int normalize_device_params_runtime(DeviceParameters *params)
 {
     int changed = 0;
     uint32_t relay_changed_mask;
     uint32_t relay_invalid_mask;
 
     /* 当前协议的损坏值保守恢复为关闭和默认周期，不允许短周期反复离面。 */
-    if ((g_deviceParams.liquidLevelReferenceRefreshEnable > 1U) ||
-        (g_deviceParams.liquidLevelReferenceRefreshIntervalMin < 60U) ||
-        (g_deviceParams.liquidLevelReferenceRefreshIntervalMin > 10080U)) {
-        g_deviceParams.liquidLevelReferenceRefreshEnable = 0U;
-        g_deviceParams.liquidLevelReferenceRefreshIntervalMin = 1440U;
+    if ((params->liquidLevelReferenceRefreshEnable > 1U) ||
+        (params->liquidLevelReferenceRefreshIntervalMin < 60U) ||
+        (params->liquidLevelReferenceRefreshIntervalMin > 10080U)) {
+        params->liquidLevelReferenceRefreshEnable = 0U;
+        params->liquidLevelReferenceRefreshIntervalMin = 1440U;
         changed = 1;
     }
 
-    if ((g_deviceParams.position_count_mode != POSITION_COUNT_MODE_ENCODER) &&
-        (g_deviceParams.position_count_mode != POSITION_COUNT_MODE_MOTOR)) {
-        g_deviceParams.position_count_mode = POSITION_COUNT_MODE_ENCODER;
+    if ((params->position_count_mode != POSITION_COUNT_MODE_ENCODER) &&
+        (params->position_count_mode != POSITION_COUNT_MODE_MOTOR)) {
+        params->position_count_mode = POSITION_COUNT_MODE_ENCODER;
         changed = 1;
     }
 
-    if (g_deviceParams.encoder_wheel_circumference_mm == 0U) {
+    if (params->encoder_wheel_circumference_mm == 0U) {
         /* 零周长会同时破坏位置换算和20m/min动态门限，上电时恢复为既有出厂值。 */
-        g_deviceParams.encoder_wheel_circumference_mm =
+        params->encoder_wheel_circumference_mm =
             ENCODER_WHEEL_CIRC_FALLBACK_001MM;
         changed = 1;
     }
 
-    if ((g_deviceParams.position_source_auto_switch != POSITION_SOURCE_AUTO_SWITCH_DISABLE) &&
-        (g_deviceParams.position_source_auto_switch != POSITION_SOURCE_AUTO_SWITCH_ENABLE)) {
-        g_deviceParams.position_source_auto_switch = POSITION_SOURCE_AUTO_SWITCH_DISABLE;
+    if ((params->position_source_auto_switch != POSITION_SOURCE_AUTO_SWITCH_DISABLE) &&
+        (params->position_source_auto_switch != POSITION_SOURCE_AUTO_SWITCH_ENABLE)) {
+        params->position_source_auto_switch = POSITION_SOURCE_AUTO_SWITCH_DISABLE;
         changed = 1;
     }
 
-    if ((g_deviceParams.bottom_encoder_correction_enable != BOTTOM_ENCODER_CORRECTION_DISABLE) &&
-        (g_deviceParams.bottom_encoder_correction_enable != BOTTOM_ENCODER_CORRECTION_ENABLE)) {
-        g_deviceParams.bottom_encoder_correction_enable = BOTTOM_ENCODER_CORRECTION_DISABLE;
+    if ((params->bottom_encoder_correction_enable != BOTTOM_ENCODER_CORRECTION_DISABLE) &&
+        (params->bottom_encoder_correction_enable != BOTTOM_ENCODER_CORRECTION_ENABLE)) {
+        params->bottom_encoder_correction_enable = BOTTOM_ENCODER_CORRECTION_DISABLE;
         changed = 1;
     }
 
-    if (g_deviceParams.bottom_detect_mode > 1U) {
-        g_deviceParams.bottom_detect_mode = 0U;
+    if (params->bottom_detect_mode > 1U) {
+        params->bottom_detect_mode = 0U;
         changed = 1;
     }
 
-    if ((g_deviceParams.motor_current < MOTOR_CURRENT_MIN) ||
-        (g_deviceParams.motor_current > MOTOR_CURRENT_MAX)) {
-        g_deviceParams.motor_current = MOTOR_CURRENT_DEFAULT;
+    if ((params->motor_current < MOTOR_CURRENT_MIN) ||
+        (params->motor_current > MOTOR_CURRENT_MAX)) {
+        params->motor_current = MOTOR_CURRENT_DEFAULT;
         changed = 1;
     }
 
-    if (normalize_ao_params_runtime() != 0) {
+    if (normalize_ao_params_runtime(params) != 0) {
         changed = 1;
     }
 
     /* 自动恢复次数超过固件允许上限时恢复默认值并标记参数已归一化，后续由保存流程修复持久化记录。 */
-    if (g_deviceParams.fault_auto_recovery_retry_limit > FAULT_AUTO_RECOVERY_RETRY_MAX) {
-        g_deviceParams.fault_auto_recovery_retry_limit = FAULT_AUTO_RECOVERY_RETRY_DEFAULT;
+    if (params->fault_auto_recovery_retry_limit > FAULT_AUTO_RECOVERY_RETRY_MAX) {
+        params->fault_auto_recovery_retry_limit = FAULT_AUTO_RECOVERY_RETRY_DEFAULT;
         changed = 1;
     }
 
-    if ((g_deviceParams.motor_count_first_loop_circumference_mm < MOTOR_LOCAL_CIRC_MIN_001MM) ||
-        (g_deviceParams.motor_count_first_loop_circumference_mm > MOTOR_LOCAL_CIRC_MAX_001MM)) {
-        g_deviceParams.motor_count_first_loop_circumference_mm =
-            device_params_default_motor_local_circ_001mm();
+    if ((params->motor_count_first_loop_circumference_mm < MOTOR_LOCAL_CIRC_MIN_001MM) ||
+        (params->motor_count_first_loop_circumference_mm > MOTOR_LOCAL_CIRC_MAX_001MM)) {
+        params->motor_count_first_loop_circumference_mm =
+            device_params_default_motor_local_circ_001mm(params);
         changed = 1;
     }
 
     /* 旧版本该位置为 reserved17，可能读到 0；这里补默认值，避免监测阈值过小。 */
-    if (g_deviceParams.water_lag_cap_threshold == 0U) {
-        g_deviceParams.water_lag_cap_threshold = 15000U;
+    if (params->water_lag_cap_threshold == 0U) {
+        params->water_lag_cap_threshold = 15000U;
         changed = 1;
     }
 
     /* Out-of-range old reserved22 values fall back to the new default: no bottom detect. */
-    if (g_deviceParams.wartsila_bottom_detect_interval > 100U) {
-        g_deviceParams.wartsila_bottom_detect_interval = 0U;
+    if (params->wartsila_bottom_detect_interval > 100U) {
+        params->wartsila_bottom_detect_interval = 0U;
         changed = 1;
     }
 
 
-    if (g_deviceParams.si_profile_first_point == 0U) {
-        g_deviceParams.si_profile_first_point = 5000U;
+    if (params->si_profile_first_point == 0U) {
+        params->si_profile_first_point = 5000U;
         changed = 1;
     }
-    if (g_deviceParams.water_level_hysteresis_time_s > 3600U) {
-        g_deviceParams.water_level_hysteresis_time_s = 0U;
+    if (params->water_level_hysteresis_time_s > 3600U) {
+        params->water_level_hysteresis_time_s = 0U;
         changed = 1;
     }
 
-    if (g_deviceParams.si_profile_increment == 0U) {
-        g_deviceParams.si_profile_increment = 10000U;
+    if (params->si_profile_increment == 0U) {
+        params->si_profile_increment = 10000U;
         changed = 1;
     }
-    if ((g_deviceParams.si_profile_dwell_time == 0U) ||
-        (g_deviceParams.si_profile_dwell_time > 3600U)) {
-        g_deviceParams.si_profile_dwell_time = 10U;
+    if ((params->si_profile_dwell_time == 0U) ||
+        (params->si_profile_dwell_time > 3600U)) {
+        params->si_profile_dwell_time = 10U;
         changed = 1;
     }
-    if ((g_deviceParams.si_profile_bottom_detect_interval == 0U) ||
-        (g_deviceParams.si_profile_bottom_detect_interval > 1000U)) {
-        g_deviceParams.si_profile_bottom_detect_interval = 1U;
+    if ((params->si_profile_bottom_detect_interval == 0U) ||
+        (params->si_profile_bottom_detect_interval > 1000U)) {
+        params->si_profile_bottom_detect_interval = 1U;
         changed = 1;
     }
-    relay_changed_mask = RelayAlarmConfig_Normalize(
-        (DeviceParameters *)&g_deviceParams,
-        &relay_invalid_mask);
+    relay_changed_mask = RelayAlarmConfig_Normalize(params, &relay_invalid_mask);
     if (relay_changed_mask != 0U) {
         changed = 1;
     }
@@ -1432,11 +1839,21 @@ static int normalize_device_params_runtime(void)
  * @details 调用场景：0x10 写保持寄存器后，保存 FRAM 前调用。
  * @note 关键约束：不处理继电器清报警等一次性命令；调用方负责同步保持寄存器和触发延后保存。
  *
- * @return 1 表示 Modbus 写入后至少一个 AO 参数被归一化；无需修正时返回 0。
+ * @param mutation 调用者已经持有的参数写票；本函数不申请或归还外层票。
+ * @return 1表示至少一个AO参数被归一化；无需修正返回0，票据未确认返回-1。
  */
-int normalize_ao_params_after_write(void)
+int normalize_ao_params_after_write(SafetyOutputAccessLease mutation)
 {
-    return normalize_ao_params_runtime();
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        return -1;
+    }
+    DeviceParameters params = g_deviceParams;
+    int changed = normalize_ao_params_runtime(&params);
+
+    if (changed != 0) {
+        g_deviceParams.ao_output = params.ao_output;
+    }
+    return DeviceParams_IsMutationActive(mutation) ? changed : -1;
 }
 
 /* 单个参数存储槽的装载判定；区分有效记录、未初始化、结构/版本不兼容、CRC 错误和底层读写错误。 */
@@ -1447,8 +1864,69 @@ typedef enum {
     DEVICE_PARAM_SLOT_SIZE_MISMATCH, /* 槽位记录的结构长度与当前固件不一致。 */
     DEVICE_PARAM_SLOT_VERSION_MISMATCH, /* 槽位记录版本不受当前迁移逻辑支持。 */
     DEVICE_PARAM_SLOT_CRC_ERROR, /* 槽位记录 CRC 校验失败。 */
+    DEVICE_PARAM_SLOT_BUSY, /* FRAM 已被紧急保存或另一个事务占用，应稍后重试。 */
     DEVICE_PARAM_SLOT_IO_ERROR /* 读取槽位时底层 FRAM 操作失败。 */
 } DeviceParamSlotLoadResult;
+
+/* reload 修复必须先写非源槽，只有新镜像验证成功后才允许更新原始有效源槽。 */
+typedef enum {
+    DEVICE_PARAM_SOURCE_NONE = 0,
+    DEVICE_PARAM_SOURCE_A,
+    DEVICE_PARAM_SOURCE_B
+} DeviceParamSourceSlot;
+
+typedef struct {
+    DeviceParamSourceSlot first;
+    DeviceParamSourceSlot second;
+    bool allow_second_after_first_failure;
+} DeviceParamWritePlan;
+
+/*
+ * 函数用途：为两个都不匹配目标的参数槽生成保留旧有效镜像的写入顺序。
+ * 调用场景：普通保存和reload确认共用；调用方仍负责逐槽写后完整读回。
+ * 关键约束：明确源槽或唯一旧有效槽必须最后写；存在任何旧有效槽时第一槽失败后禁止触碰第二槽。
+ */
+static DeviceParamWritePlan device_params_build_write_plan(
+    DeviceParamSourceSlot protected_source,
+    int slot_a_valid,
+    int slot_b_valid)
+{
+    DeviceParamWritePlan plan;
+
+    if ((protected_source == DEVICE_PARAM_SOURCE_A) ||
+        ((protected_source == DEVICE_PARAM_SOURCE_NONE) &&
+         (slot_a_valid != 0) && (slot_b_valid == 0))) {
+        plan.first = DEVICE_PARAM_SOURCE_B;
+        plan.second = DEVICE_PARAM_SOURCE_A;
+    } else {
+        plan.first = DEVICE_PARAM_SOURCE_A;
+        plan.second = DEVICE_PARAM_SOURCE_B;
+    }
+    plan.allow_second_after_first_failure =
+        ((protected_source == DEVICE_PARAM_SOURCE_NONE) &&
+         (slot_a_valid == 0) && (slot_b_valid == 0));
+    return plan;
+}
+
+/*
+ * 函数用途：判断普通保存是否必须保留两个当前均无法确认有效性的槽。
+ * 调用场景：A/B 初始读取完成、任何写入开始之前。
+ * 关键约束：只有无明确reload源、两槽均未确认有效且至少一槽因BUSY或I/O故障状态未知时返回true；确定损坏的双槽允许重建。
+ */
+static bool device_params_should_preserve_unknown_slots(
+    DeviceParamSourceSlot protected_source,
+    int slot_a_valid,
+    int slot_b_valid,
+    DeviceParamSlotLoadResult slot_a_result,
+    DeviceParamSlotLoadResult slot_b_result)
+{
+    return ((protected_source == DEVICE_PARAM_SOURCE_NONE) &&
+            (slot_a_valid == 0) && (slot_b_valid == 0) &&
+            ((slot_a_result == DEVICE_PARAM_SLOT_BUSY) ||
+             (slot_a_result == DEVICE_PARAM_SLOT_IO_ERROR) ||
+             (slot_b_result == DEVICE_PARAM_SLOT_BUSY) ||
+             (slot_b_result == DEVICE_PARAM_SLOT_IO_ERROR)));
+}
 
 /**
  * @brief 读取并校验一个 FRAM 参数槽的魔术字、结构大小、版本和 CRC。
@@ -1469,11 +1947,16 @@ static DeviceParamSlotLoadResult load_device_params_from_slot_impl(uint32_t base
                                                                    int verbose)
 {
     DeviceParameters temp;
+    FRAM_Status fram_status;
     char detail[128];
 
-    if (FRAM_Read((uint8_t *)&temp,
-                  base_addr,
-                  sizeof(DeviceParameters)) != FRAM_STATUS_OK) {
+    fram_status = FRAM_Read((uint8_t *)&temp,
+                            base_addr,
+                            sizeof(DeviceParameters));
+    if (fram_status == FRAM_STATUS_BUSY) {
+        return DEVICE_PARAM_SLOT_BUSY;
+    }
+    if (fram_status != FRAM_STATUS_OK) {
         if (verbose) {
             printf("参数[%s]FRAM读取失败\r\n", slot_name);
         }
@@ -1609,23 +2092,298 @@ static uint32_t device_param_error_from_slot_results(DeviceParamSlotLoadResult s
     return PARAM_EEPROM_FAIL;
 }
 
+/* 一次保存尝试锁存的代次和实际持久化结果。 */
+typedef struct {
+    uint32_t generation;
+    uint32_t persisted_crc;
+    uint32_t oil_level_frequency_hz;
+    uint32_t oil_level_hysteresis_threshold_hz_x10;
+    uint32_t max_motor_speed_m_min_x100;
+    uint32_t tank_height_01mm;
+    uint32_t blind_zone_01mm;
+    uint32_t source_integrity_crc32c;
+    uint32_t source_integrity_crc32c_inverse;
+    uint8_t redundancy_ok;
+    uint8_t generation_exhausted;
+    uint8_t publish_ordinary_update;
+    uint8_t attempt_started;
+    SafetyOutputSourceValues output;
+} DeviceParamSaveOutcome;
+
+/*
+ * 函数用途：从本次已锁存的持久化镜像复制 AO 和四路继电器原始配置值。
+ * 调用场景：保存镜像清除瞬时继电器命令后，封印本次安全参数源之前。
+ * 关键约束：只读取独立镜像，不补读运行参数，不转换浮点位或裁决安全准入。
+ */
+static void device_params_capture_output_source_values(
+    const DeviceParameters *params,
+    SafetyOutputSourceValues *out_output)
+{
+    uint32_t channel;
+
+    _Static_assert(RELAY_ALARM_CHANNEL_COUNT == SAFETY_CONFIG_OUTPUT_RELAY_COUNT,
+                   "safety output relay count mismatch");
+    out_output->ao.work_mode = params->ao_output.work_mode;
+    out_output->ao.current_mode = params->ao_output.current_mode;
+    out_output->ao.output_source = params->ao_output.output_source;
+    out_output->ao.current_correction_mA_x1000 =
+        params->ao_output.current_correction_mA_x1000;
+    out_output->ao.fixed_current_mA_x100 = params->ao_output.fixed_current_mA_x100;
+    out_output->ao.range_0_01mm = params->ao_output.range_0_01mm;
+    out_output->ao.range_100_01mm = params->ao_output.range_100_01mm;
+    out_output->ao.damping_x10_s = params->ao_output.damping_x10_s;
+    out_output->ao.fault_mode = params->ao_output.fault_mode;
+    out_output->ao.fault_current_mA_x100 = params->ao_output.fault_current_mA_x100;
+    out_output->ao.error_level = params->ao_output.error_level;
+    out_output->ao.power_on_current_mA_x100 =
+        params->ao_output.power_on_current_mA_x100;
+    out_output->ao.simulation_current_mA_x100 =
+        params->ao_output.simulation_current_mA_x100;
+
+    for (channel = 0U; channel < SAFETY_CONFIG_OUTPUT_RELAY_COUNT; channel++) {
+        out_output->relay[channel].operating_mode =
+            params->relayAlarm[channel].operating_mode;
+        out_output->relay[channel].digital_source =
+            params->relayAlarm[channel].digital_source;
+        out_output->relay[channel].contact_type =
+            params->relayAlarm[channel].contact_type;
+        out_output->relay[channel].alarm_mode =
+            params->relayAlarm[channel].alarm_mode;
+        out_output->relay[channel].error_value =
+            params->relayAlarm[channel].error_value;
+        out_output->relay[channel].alarm_source =
+            params->relayAlarm[channel].alarm_source;
+        out_output->relay[channel].HH_alarm_value =
+            params->relayAlarm[channel].HH_alarm_value;
+        out_output->relay[channel].H_alarm_value =
+            params->relayAlarm[channel].H_alarm_value;
+        out_output->relay[channel].L_alarm_value =
+            params->relayAlarm[channel].L_alarm_value;
+        out_output->relay[channel].LL_alarm_value =
+            params->relayAlarm[channel].LL_alarm_value;
+        out_output->relay[channel].alarm_hysteresis =
+            params->relayAlarm[channel].alarm_hysteresis;
+        out_output->relay[channel].damping_factor =
+            params->relayAlarm[channel].damping_factor;
+        out_output->relay[channel].clear_alarm =
+            params->relayAlarm[channel].clear_alarm;
+    }
+}
+
+/*
+ * 函数用途：在写后校验得出最终冗余结果后封印本次安全参数源。
+ * 调用场景：同值双槽确认或至少一槽新镜像写后验证成功时。
+ * 关键约束：封印绑定请求/完成代次、持久化 CRC、双槽健康和代次耗尽状态。
+ */
+static void device_params_seal_save_outcome(DeviceParamSaveOutcome *outcome)
+{
+    SafetyConfigSourceIntegrityPayload integrity_payload;
+
+    integrity_payload.oil_level_frequency_hz =
+        outcome->oil_level_frequency_hz;
+    integrity_payload.oil_level_hysteresis_threshold_hz_x10 =
+        outcome->oil_level_hysteresis_threshold_hz_x10;
+    integrity_payload.max_motor_speed_m_min_x100 =
+        outcome->max_motor_speed_m_min_x100;
+    integrity_payload.tank_height_01mm = outcome->tank_height_01mm;
+    integrity_payload.blind_zone_01mm = outcome->blind_zone_01mm;
+    integrity_payload.requested_generation = outcome->generation;
+    integrity_payload.completed_generation = outcome->generation;
+    integrity_payload.persisted_crc = outcome->persisted_crc;
+    integrity_payload.redundancy_ok =
+        (uint32_t)outcome->redundancy_ok;
+    integrity_payload.generation_exhausted =
+        (uint32_t)outcome->generation_exhausted;
+    integrity_payload.output = outcome->output;
+    outcome->source_integrity_crc32c =
+        SafetyConfigSourceIntegrity_Calculate(&integrity_payload);
+    outcome->source_integrity_crc32c_inverse =
+        ~outcome->source_integrity_crc32c;
+}
+
 /**
  * @brief 把当前内存里的 g_deviceParams 整理成“准备写入 FRAM 的完整镜像”。
  *
  * 这一步会顺手补齐 version/size/magic/crc，保证后面的“判断是否需要保存”与“真正写入的内容”完全一致。
  *
  * @param out 准备写入 FRAM 的完整 DeviceParameters 输出镜像；函数从当前运行参数复制并补齐版本、长度和 CRC 字段。
+ * @param outcome 与参数镜像在同一临界区锁存的请求代次及安全参数源字段。
+ * @return true 表示取得本次保存尝试所有权并完成镜像锁存；false 表示已有保存尝试在途。
  */
-static void build_saved_device_params(DeviceParameters *out)
+static bool build_saved_device_params(DeviceParameters *out,
+                                      DeviceParamSaveOutcome *outcome)
 {
-    apply_firmware_version_runtime();
-    apply_protocol_version_runtime();
+    uint32_t primask;
+
+    (void)apply_firmware_version_runtime(&g_deviceParams);
+    (void)apply_protocol_version_runtime(&g_deviceParams);
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (g_device_params_save_attempt_in_progress != 0U) {
+        __set_PRIMASK(primask);
+        return false;
+    }
+    g_device_params_save_attempt_in_progress = 1U;
+    g_device_params_save_request_during_attempt = 0U;
     *out = g_deviceParams;
+    outcome->generation = g_device_params_save_requested_generation;
+    outcome->generation_exhausted =
+        g_device_params_save_generation_exhausted;
+    outcome->attempt_started = 1U;
+    __set_PRIMASK(primask);
+
     clear_relay_alarm_runtime_commands(out);
     out->param_version = DEVICE_PARAM_VERSION;
     out->struct_size   = (uint32_t)sizeof(DeviceParameters);
     out->magic         = DEVICE_PARAM_MAGIC;
     out->crc           = device_param_crc(out);
+    outcome->persisted_crc = out->crc;
+    outcome->oil_level_frequency_hz = out->oilLevelFrequency;
+    outcome->oil_level_hysteresis_threshold_hz_x10 = out->oilLevelHysteresisThreshold;
+    outcome->max_motor_speed_m_min_x100 = out->max_motor_speed;
+    outcome->tank_height_01mm = out->tankHeight;
+    outcome->blind_zone_01mm = out->blindZone;
+    device_params_capture_output_source_values(out, &outcome->output);
+    return true;
+}
+
+/*
+ * 函数用途：按保存开始时锁存的代次发布一次保存尝试结果。
+ * 调用场景：同步保存、延迟保存和启动双槽修复完成后调用。
+ * 关键约束：旧代次或锁存后到达的新请求不得被清除；同步保存不得丢失既有延迟任务。
+ *           普通完成通知不依赖安全双槽健康；安全资格仍由独立健康字段判定。
+ *           存储 BUSY 不消耗确定失败重试预算，保持待处理直到资源恢复。
+ */
+static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *outcome,
+                                                bool save_ok,
+                                                bool storage_busy,
+                                                bool retry_on_failure,
+                                                bool preserve_deferred_on_incomplete)
+{
+    SafetyConfigSourceSnapshot safety_source;
+    uint32_t primask;
+    uint32_t retry_tick = 0U;
+    bool current_attempt;
+    bool ordinary_update_ready = false;
+
+    if ((outcome == NULL) || (outcome->attempt_started != 1U)) {
+        return;
+    }
+    if ((!save_ok) && retry_on_failure) {
+        retry_tick = HAL_GetTick();
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+
+    if (save_ok) {
+        g_device_params_save_completed_generation = outcome->generation;
+        g_device_params_persisted_crc = outcome->persisted_crc;
+    }
+
+    current_attempt =
+        ((g_device_params_save_requested_generation == outcome->generation) &&
+         (g_device_params_save_request_during_attempt == 0U));
+    ordinary_update_ready =
+        (current_attempt && save_ok &&
+         (outcome->publish_ordinary_update != 0U) &&
+         (g_device_params_ordinary_update_pending != 0U));
+    if (current_attempt) {
+        if (save_ok) {
+            if (g_device_params_save_generation_exhausted == 0U) {
+                g_device_params_last_save_ok = 1U;
+                g_device_params_redundancy_ok = outcome->redundancy_ok;
+            } else {
+                g_device_params_last_save_ok = 0U;
+                g_device_params_redundancy_ok = 0U;
+            }
+            g_deviceParams.param_version = DEVICE_PARAM_VERSION;
+            g_deviceParams.struct_size = (uint32_t)sizeof(DeviceParameters);
+            g_deviceParams.magic = DEVICE_PARAM_MAGIC;
+            g_deviceParams.crc = outcome->persisted_crc;
+            if ((!preserve_deferred_on_incomplete) ||
+                (g_device_params_save_pending == 0U) ||
+                (outcome->redundancy_ok != 0U)) {
+                g_device_params_save_pending = 0U;
+                g_device_params_save_retry_count = 0U;
+            }
+        } else {
+            g_device_params_last_save_ok = 0U;
+            g_device_params_redundancy_ok = 0U;
+            if (storage_busy && retry_on_failure) {
+                g_device_params_save_pending = 1U;
+                g_device_params_save_request_tick = retry_tick;
+            } else if ((!preserve_deferred_on_incomplete) ||
+                (g_device_params_save_pending == 0U)) {
+                if (retry_on_failure &&
+                    (g_device_params_save_retry_count <
+                     DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT)) {
+                    g_device_params_save_retry_count++;
+                    if (g_device_params_save_retry_count <
+                        DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT) {
+                        g_device_params_save_pending = 1U;
+                        g_device_params_save_request_tick = retry_tick;
+                    } else {
+                        g_device_params_save_pending = 0U;
+                    }
+                } else {
+                    g_device_params_save_pending = 0U;
+                }
+            }
+        }
+    }
+
+    g_device_params_save_attempt_in_progress = 0U;
+    g_device_params_save_request_during_attempt = 0U;
+    if (ordinary_update_ready) {
+        g_device_params_ordinary_update_pending = 0U;
+        g_measurement.device_status.parameter_update_flag++;
+    }
+
+    /*
+     * 只有当前代次、双槽健康且没有后续保存时才向 Safety 暂存值副本。
+     * 受控重载在释放 reload 门禁后再激活，普通保存则在同一临界区内激活。
+     */
+    if (current_attempt && save_ok &&
+        (g_device_params_save_pending == 0U) &&
+        (g_device_params_last_save_ok == 1U) &&
+        (g_device_params_redundancy_ok == 1U) &&
+        (g_device_params_save_generation_exhausted == 0U) &&
+        (g_device_params_save_requested_generation ==
+         g_device_params_save_completed_generation)) {
+        safety_source.oil_level_frequency_hz =
+            outcome->oil_level_frequency_hz;
+        safety_source.oil_level_hysteresis_threshold_hz_x10 =
+            outcome->oil_level_hysteresis_threshold_hz_x10;
+        safety_source.max_motor_speed_m_min_x100 =
+            outcome->max_motor_speed_m_min_x100;
+        safety_source.tank_height_01mm = outcome->tank_height_01mm;
+        safety_source.blind_zone_01mm = outcome->blind_zone_01mm;
+        safety_source.source_integrity_crc32c =
+            outcome->source_integrity_crc32c;
+        safety_source.source_integrity_crc32c_inverse =
+            outcome->source_integrity_crc32c_inverse;
+        safety_source.output = outcome->output;
+        safety_source.commit.requested_generation =
+            g_device_params_save_requested_generation;
+        safety_source.commit.completed_generation =
+            g_device_params_save_completed_generation;
+        safety_source.commit.persisted_crc = g_device_params_persisted_crc;
+        safety_source.commit.save_pending = 0U;
+        safety_source.commit.last_save_ok = g_device_params_last_save_ok;
+        safety_source.commit.redundancy_ok = g_device_params_redundancy_ok;
+        safety_source.commit.generation_exhausted =
+            g_device_params_save_generation_exhausted;
+        if (SafetyConfigSource_Stage(&safety_source) &&
+            (g_device_params_reload_in_progress == 0U) &&
+            (g_device_params_factory_restore_in_progress == 0U)) {
+            (void)SafetyConfigSource_Activate(
+                safety_source.commit.requested_generation);
+        }
+    }
+
+    __set_PRIMASK(primask);
 }
 
 /**
@@ -1716,18 +2474,40 @@ static int write_and_verify_device_param_slot(uint32_t address,
                                               DeviceParamSlotLoadResult *verify_result)
 {
     uint32_t attempt;
+    FRAM_Status write_status;
 
     *verify_result = DEVICE_PARAM_SLOT_IO_ERROR;
     for (attempt = 0U; attempt < DEVICE_PARAM_SAVE_RETRY_LIMIT; attempt++) {
-        if (FRAM_Write((const uint8_t *)params,
-                       address,
-                       sizeof(DeviceParameters)) != FRAM_STATUS_OK) {
+        write_status = FRAM_Write((const uint8_t *)params,
+                                  address,
+                                  sizeof(DeviceParameters));
+        if (write_status == FRAM_STATUS_BUSY) {
+            *verify_result = DEVICE_PARAM_SLOT_BUSY;
+            return 0;
+        }
+        if (write_status != FRAM_STATUS_OK) {
+            if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("参数保存重试	阶段：FRAM实际写入失败	槽地址：0x%08lX	尝试：%lu/%u	原返回：%u\r\n",
+                    (unsigned long)address, (unsigned long)(attempt + 1U),
+                    (unsigned int)DEVICE_PARAM_SAVE_RETRY_LIMIT, (unsigned int)write_status);
+            } else {
+                /* printf("参数FRAM写入失败：中断或屏蔽态禁止打印，原返回仍逐层传递\r\n"); */
+            }
             continue;
         }
         *verify_result = load_device_params_from_slot_impl(address, verify, "", 0);
+        if (*verify_result == DEVICE_PARAM_SLOT_BUSY) {
+            return 0;
+        }
         if ((*verify_result == DEVICE_PARAM_SLOT_VALID) &&
             (memcmp(verify, params, sizeof(DeviceParameters)) == 0)) {
             return 1;
+        }
+        if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+            printf("参数保存重试	阶段：写后回读验证失败	槽地址：0x%08lX	尝试：%lu/%u	回读类别：%u	原因：%s\r\n",
+                (unsigned long)address, (unsigned long)(attempt + 1U),
+                (unsigned int)DEVICE_PARAM_SAVE_RETRY_LIMIT, (unsigned int)*verify_result,
+                *verify_result == DEVICE_PARAM_SLOT_VALID ? "CRC有效但内容与目标镜像不同" : "读取或参数格式、版本、CRC校验未通过");
         }
     }
     return 0;
@@ -1741,11 +2521,21 @@ static int write_and_verify_device_param_slot(uint32_t address,
  *
  * @param mark_updated =1：说明这是一次“真正的参数变更”，写入并回读校验成功后递增。
  * @param force_write =1：忽略判重，强制回写 FRAM，主要用于 A/B 分区自修复这种场景。
- * @return true 表示 A/B 原已与目标一致而完成同值确认，或新参数已写入并通过双槽读回校验；false 表示结构超过槽容量、FRAM 写入/读回失败、两个槽均无有效目标镜像，或最终内容校验不一致。
+ * @param retry_on_failure 保存失败时是否按延迟保存策略安排重试。
+ * @param preserve_deferred_on_incomplete 同步保存单槽降级时是否保留已有延迟请求。
+ * @param protected_source reload 时装载候选的原始有效槽；非源槽验证成功前不得改写该槽。
+ * @param report_operational_failure true 表示确定的双槽 I/O 失败进入整机故障；reload 确认只关闭 Safety 资格并记录诊断。
+ * @return true 表示 A/B 原已与目标一致，或至少一份新参数镜像已通过写后读回；false 表示结构超过槽容量、FRAM 写入/读回失败、两个槽均无有效目标镜像，或最终内容校验不一致。
  */
-static bool save_device_params_internal(int mark_updated, int force_write)
+static bool save_device_params_internal(int mark_updated,
+                                        int force_write,
+                                        bool retry_on_failure,
+                                        bool preserve_deferred_on_incomplete,
+                                        DeviceParamSourceSlot protected_source,
+                                        bool report_operational_failure)
 {
     DeviceParameters params;
+    DeviceParamSaveOutcome outcome;
     DeviceParameters slot_a;
     DeviceParameters slot_b;
     DeviceParameters verify_a;
@@ -1754,11 +2544,40 @@ static bool save_device_params_internal(int mark_updated, int force_write)
     DeviceParamSlotLoadResult slot_b_result;
     DeviceParamSlotLoadResult verify_a_result;
     DeviceParamSlotLoadResult verify_b_result;
+    DeviceParamWritePlan write_plan;
     int slot_a_valid;
     int slot_b_valid;
+    int slot_a_matches;
+    int slot_b_matches;
     int verify_a_valid;
     int verify_b_valid;
+    int first_write_valid;
+    bool storage_busy;
+    bool preserve_unknown_slots;
     char detail[128];
+
+    outcome.generation = 0U;
+    outcome.persisted_crc = 0U;
+    outcome.oil_level_frequency_hz = 0U;
+    outcome.oil_level_hysteresis_threshold_hz_x10 = 0U;
+    outcome.max_motor_speed_m_min_x100 = 0U;
+    outcome.tank_height_01mm = 0U;
+    outcome.blind_zone_01mm = 0U;
+    outcome.source_integrity_crc32c = 0U;
+    outcome.source_integrity_crc32c_inverse = 0U;
+    outcome.redundancy_ok = 0U;
+    outcome.generation_exhausted = 0U;
+    outcome.publish_ordinary_update = (mark_updated != 0) ? 1U : 0U;
+    outcome.attempt_started = 0U;
+    (void)memset(&outcome.output, 0, sizeof(outcome.output));
+    if (!build_saved_device_params(&params, &outcome)) {
+        device_params_finalize_save_attempt(&outcome,
+                                            false,
+                                            false,
+                                            retry_on_failure,
+                                            preserve_deferred_on_incomplete);
+        return false;
+    }
 
     if (sizeof(DeviceParameters) > FRAM_PARAM_SLOT_SIZE)
     {
@@ -1767,72 +2586,145 @@ static bool save_device_params_internal(int mark_updated, int force_write)
                (unsigned long)FRAM_PARAM_SLOT_SIZE);
         g_measurement.device_status.error_code = SYSTEM_BUFFER_CAPACITY_ERROR;
         clear_device_params_write_snapshot();
+        device_params_finalize_save_attempt(&outcome,
+                                            false,
+                                            false,
+                                            retry_on_failure,
+                                            preserve_deferred_on_incomplete);
         return false;
     }
-
-    build_saved_device_params(&params);
-    /* 保存镜像里的元信息也回填到全局参数，避免后续参数打印显示旧 CRC。 */
-    g_deviceParams.param_version = params.param_version;
-    g_deviceParams.struct_size = params.struct_size;
-    g_deviceParams.magic = params.magic;
-    g_deviceParams.crc = params.crc;
 
     slot_a_result = load_device_params_from_slot_impl(FRAM_PARAM_A_ADDRESS, &slot_a, "A", 0);
     slot_b_result = load_device_params_from_slot_impl(FRAM_PARAM_B_ADDRESS, &slot_b, "B", 0);
     slot_a_valid = (slot_a_result == DEVICE_PARAM_SLOT_VALID) ? 1 : 0;
     slot_b_valid = (slot_b_result == DEVICE_PARAM_SLOT_VALID) ? 1 : 0;
+    slot_a_matches = ((!force_write) && slot_a_valid &&
+                      device_param_persist_equal(&slot_a, &params)) ? 1 : 0;
+    slot_b_matches = ((!force_write) && slot_b_valid &&
+                      device_param_persist_equal(&slot_b, &params)) ? 1 : 0;
+    verify_a_valid = slot_a_matches;
+    verify_b_valid = slot_b_matches;
+    verify_a_result = slot_a_result;
+    verify_b_result = slot_b_result;
+    preserve_unknown_slots = device_params_should_preserve_unknown_slots(
+        protected_source,
+        slot_a_valid,
+        slot_b_valid,
+        slot_a_result,
+        slot_b_result);
 
-    /* 仅当 A/B 两份 FRAM 都有效，且持久化区和本次待保存内容完全一致时，
-     * 才真正跳过写入。
-     * 只要 A/B 有一份异常或内容不一致，就仍然要重写，避免错过自修复机会。 */
-    if (!force_write
-        && slot_a_valid
-        && slot_b_valid
-        && device_param_persist_equal(&slot_a, &params)
-        && device_param_persist_equal(&slot_b, &params))
+    /* 两槽都已是目标镜像时只确认，不消耗写寿命。 */
+    if ((slot_a_matches != 0) && (slot_b_matches != 0))
     {
         /* A/B已与请求值一致也属于持久化确认完成，保证同值写入仍有可等待的完成标志。 */
-        if (mark_updated) {
-            g_measurement.device_status.parameter_update_flag++;
-        }
         clear_device_params_write_snapshot();
+        outcome.redundancy_ok = 1U;
+        device_params_seal_save_outcome(&outcome);
+        device_params_finalize_save_attempt(&outcome,
+                                            true,
+                                            false,
+                                            retry_on_failure,
+                                            preserve_deferred_on_incomplete);
         print_device_params_event(PARAM_PRINT_SAVE_SKIP, &params, NULL, NULL);
         return true;
     }
 
-    verify_a_valid = write_and_verify_device_param_slot(FRAM_PARAM_A_ADDRESS,
-                                                        &params,
-                                                        &verify_a,
-                                                        &verify_a_result);
-    verify_b_valid = write_and_verify_device_param_slot(FRAM_PARAM_B_ADDRESS,
-                                                        &params,
-                                                        &verify_b,
-                                                        &verify_b_result);
+    /*
+     * 已匹配目标的槽保持零写。两个槽都需更新时，先写非源或原本无效的槽；
+     * 只有第一槽的新镜像完整回读成功，才允许触碰仍保存旧有效镜像的第二槽。
+     */
+    if (preserve_unknown_slots) {
+        /* 任一槽只是不确定可读时不得覆盖潜在最后有效副本；等待重试或报告确定I/O故障。 */
+    } else if ((verify_a_valid == 0) && (verify_b_valid == 0)) {
+        write_plan = device_params_build_write_plan(protected_source,
+                                                    slot_a_valid,
+                                                    slot_b_valid);
+        if (write_plan.first == DEVICE_PARAM_SOURCE_A) {
+            verify_a_valid = write_and_verify_device_param_slot(
+                FRAM_PARAM_A_ADDRESS, &params, &verify_a, &verify_a_result);
+            first_write_valid = verify_a_valid;
+        } else if (write_plan.first == DEVICE_PARAM_SOURCE_B) {
+            verify_b_valid = write_and_verify_device_param_slot(
+                FRAM_PARAM_B_ADDRESS, &params, &verify_b, &verify_b_result);
+            first_write_valid = verify_b_valid;
+        } else {
+            first_write_valid = 0;
+        }
+
+        if ((first_write_valid != 0) ||
+            write_plan.allow_second_after_first_failure) {
+            if (write_plan.second == DEVICE_PARAM_SOURCE_A) {
+                verify_a_valid = write_and_verify_device_param_slot(
+                    FRAM_PARAM_A_ADDRESS, &params, &verify_a, &verify_a_result);
+            } else if (write_plan.second == DEVICE_PARAM_SOURCE_B) {
+                verify_b_valid = write_and_verify_device_param_slot(
+                    FRAM_PARAM_B_ADDRESS, &params, &verify_b, &verify_b_result);
+            } else {
+                /* 写入计划只允许 A/B；异常枚举保持不写。 */
+            }
+        }
+    } else if (verify_a_valid == 0) {
+        verify_a_valid = write_and_verify_device_param_slot(
+            FRAM_PARAM_A_ADDRESS, &params, &verify_a, &verify_a_result);
+    } else if (verify_b_valid == 0) {
+        verify_b_valid = write_and_verify_device_param_slot(
+            FRAM_PARAM_B_ADDRESS, &params, &verify_b, &verify_b_result);
+    } else {
+        /* 上方双匹配分支已经返回；保留显式穷尽分支便于静态分析。 */
+    }
 
     /*
      * 一份新镜像已验证有效时允许降级继续，同一保存轮次已对另一槽完成有限修复尝试。
      * 只有两槽经过写入、读回和修复尝试后仍全部失败，才锁存 0x0011000C。
      */
 
-    if ((!verify_a_valid) && (!verify_b_valid)) {
-        snprintf(detail, sizeof(detail),
-                 "A读取结果：%u,B读取结果：%u,每槽尝试：%u次",
-                 (unsigned int)verify_a_result,
-                 (unsigned int)verify_b_result,
-                 (unsigned int)DEVICE_PARAM_SAVE_RETRY_LIMIT);
-        ErrorLog_WarnDetail(ERROR_LOG_MODULE_PARAM,
-                            ERROR_LOG_OP_PARAM_VALIDATE,
-                            ErrorLog_GetReasonByCode(PARAM_STORAGE_WRITE_VERIFY_FAILED),
-                            ERROR_LOG_ACTION_STOP_MEASURE,
-                            detail);
-        if (g_measurement.device_status.error_code == NO_ERROR) {
-            g_measurement.device_status.error_code = PARAM_STORAGE_WRITE_VERIFY_FAILED;
+    if ((verify_a_valid == 0) && (verify_b_valid == 0)) {
+        storage_busy = ((verify_a_result == DEVICE_PARAM_SLOT_BUSY) ||
+                        (verify_b_result == DEVICE_PARAM_SLOT_BUSY));
+        if (preserve_unknown_slots) {
+            snprintf(detail, sizeof(detail),
+                     "A读取结果：%u,B读取结果：%u,存在未知槽，本轮零写",
+                     (unsigned int)verify_a_result,
+                     (unsigned int)verify_b_result);
+        } else {
+            snprintf(detail, sizeof(detail),
+                     "A读取结果：%u,B读取结果：%u,每槽尝试：%u次",
+                     (unsigned int)verify_a_result,
+                     (unsigned int)verify_b_result,
+                     (unsigned int)DEVICE_PARAM_SAVE_RETRY_LIMIT);
+        }
+        if (storage_busy) {
+            ErrorLog_WarnDetail(ERROR_LOG_MODULE_PARAM,
+                                ERROR_LOG_OP_PARAM_VALIDATE,
+                                "参数存储仲裁忙，保存未完成",
+                                ERROR_LOG_ACTION_CONTINUE,
+                                detail);
+        } else if (report_operational_failure) {
+            ErrorLog_WarnDetail(ERROR_LOG_MODULE_PARAM,
+                                ERROR_LOG_OP_PARAM_VALIDATE,
+                                ErrorLog_GetReasonByCode(PARAM_STORAGE_WRITE_VERIFY_FAILED),
+                                ERROR_LOG_ACTION_STOP_MEASURE,
+                                detail);
+            if (g_measurement.device_status.error_code == NO_ERROR) {
+                g_measurement.device_status.error_code = PARAM_STORAGE_WRITE_VERIFY_FAILED;
+            }
+        } else {
+            ErrorLog_WarnDetail(ERROR_LOG_MODULE_PARAM,
+                                ERROR_LOG_OP_PARAM_VALIDATE,
+                                "参数重载后的冗余确认失败，Safety资格保持关闭",
+                                ERROR_LOG_ACTION_CONTINUE,
+                                detail);
         }
         clear_device_params_write_snapshot();
+        device_params_finalize_save_attempt(&outcome,
+                                            false,
+                                            storage_busy,
+                                            retry_on_failure,
+                                            preserve_deferred_on_incomplete);
         return false;
     }
 
-    if ((!verify_a_valid) || (!verify_b_valid)) {
+    if ((verify_a_valid == 0) || (verify_b_valid == 0)) {
         snprintf(detail, sizeof(detail),
                  "A有效：%u,B有效：%u,已保留单槽新镜像并完成修复尝试",
                  (unsigned int)verify_a_valid,
@@ -1849,16 +2741,21 @@ static bool save_device_params_internal(int mark_updated, int force_write)
         g_measurement.device_status.error_code = NO_ERROR;
     }
 
-    /* 至少一份本次新镜像写后回读一致才发布完成；A/B 都失败时 CPU3 不能向外应答成功。 */
-    if (mark_updated) {
-        g_measurement.device_status.parameter_update_flag++;
-    }
-
+    /* 至少一份新镜像写后回读一致即完成普通通知；安全资格仍单独要求双槽一致。 */
+    outcome.redundancy_ok =
+        ((verify_a_valid != 0) && (verify_b_valid != 0)) ? 1U : 0U;
+    device_params_seal_save_outcome(&outcome);
+    device_params_finalize_save_attempt(&outcome,
+                                        true,
+                                        false,
+                                        retry_on_failure,
+                                        preserve_deferred_on_incomplete);
     print_device_params_save_diff(&params, &slot_a, slot_a_valid, &slot_b, slot_b_valid, mark_updated);
     print_device_params_event(PARAM_PRINT_SAVE_META,
                               &params,
                               NULL,
-                              (verify_a_valid && verify_b_valid) ? "FRAM A/B" : "FRAM 单槽降级");
+                              ((verify_a_valid != 0) &&
+                               (verify_b_valid != 0)) ? "FRAM A/B" : "FRAM 单槽降级");
     return true;
 }
 
@@ -1877,23 +2774,322 @@ static DeviceParamSlotLoadResult load_device_params_from_slot(uint32_t base_addr
     return load_device_params_from_slot_impl(base_addr, out, slot_name, 1);
 }
 
-/**
- * @brief 对外的默认保存入口：表示“用户或业务逻辑确实修改了系统参数”，因此需要同时进行判重 + 必要时写 FRAM + 递增参数更新标志。
+/*
+ * 函数用途：核验调用者显式传入的参数票据，避免把其它资源或旧票当作嵌套权限。
+ * 调用场景：已登记事务内的同步保存与延后保存请求。
+ * 关键约束：只在短临界区核验账本；不复制所有权、不做I/O，不依赖隐式全局嵌套计数。
  */
-void save_device_params(void)
+bool DeviceParams_IsMutationActive(SafetyOutputAccessLease mutation)
 {
-    (void)save_device_params_internal(1, 0);
+    uint32_t primask;
+    SafetyOutputAccessResult result;
+
+    if ((mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) ||
+        (mutation.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_WRITE)) {
+        return false;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    result = SafetyOutputAccess_CheckOrdinary(mutation);
+    __set_PRIMASK(primask);
+    return result == SAFETY_OUTPUT_ACCESS_GRANTED;
+}
+
+/*
+ * 函数用途：为独立持久化轮次取得专用登记，保留普通主机写入的原并发策略。
+ * 调用场景：公共保存或延后worker尚未开始构造保存镜像时。
+ * 关键约束：与参数写入资源独立但同受关闭/排空；短临界区不执行I/O。
+ */
+static SafetyOutputAccessLease device_params_begin_persistence(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease lease;
+
+    __disable_irq();
+    lease = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_PARAM_SAVE);
+    __set_PRIMASK(primask);
+    return lease;
+}
+
+/*
+ * 函数用途：确认专用持久化轮次结束，不借用或释放参数写者票据。
+ * 调用场景：独立公共保存和延后保存的所有已登记出口。
+ * 关键约束：错误类别不能清除其它在途记录，关闭后旧票仍须确认归还。
+ */
+static SafetyOutputAccessResult device_params_end_persistence(SafetyOutputAccessLease lease)
+{
+    uint32_t primask;
+    SafetyOutputAccessResult result;
+
+    if ((lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) ||
+        (lease.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_SAVE)) {
+        return SAFETY_OUTPUT_ACCESS_INVALID;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    result = SafetyOutputAccess_EndOrdinary(lease);
+    __set_PRIMASK(primask);
+    return result;
+}
+
+/*
+ * 函数用途：执行原同步保存策略，避免在两个所有权入口复制存储策略。
+ * 调用场景：已核验的参数子操作，或已取得独立持久化登记的公共包装。
+ * 关键约束：私有函数不取得嵌套票据；调用者保持对应登记直至尝试结束。
+ */
+static void device_params_save_registered(void)
+{
+    device_params_register_save_request(false);
+    (void)save_device_params_internal(1,
+                                      0,
+                                      true,
+                                      true,
+                                      DEVICE_PARAM_SOURCE_NONE,
+                                      true);
+}
+
+/* 只保留最终SAVE票；普通活动的关闭及持久化意图仍由特权协调器负责。 */
+SafetyOutputAccessLease DeviceParams_BeginFinalDrain(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    SafetyOutputAccessLease persistence;
+
+    __disable_irq();
+    persistence = SafetyOutputAccess_TryBeginFinalPersistence();
+    __set_PRIMASK(primask);
+    return persistence;
+}
+
+/* 归还调用方一直持有的SAVE票，不把归还结果当作双槽或硬件证明。 */
+SafetyOutputAccessResult DeviceParams_EndFinalDrain(SafetyOutputAccessLease persistence)
+{
+    return device_params_end_persistence(persistence);
+}
+
+/* 复制后在临界区外整理完整持久镜像，CRC外设沿用原串行保护；不写全局参数。 */
+static bool device_params_capture_final_crc(SafetyOutputAccessLease persistence, uint32_t *crc)
+{
+    DeviceParameters params;
+    const uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    if (SafetyOutputAccess_CheckFinalPersistence(persistence) != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        __set_PRIMASK(primask);
+        return false;
+    }
+    params = g_deviceParams;
+    __set_PRIMASK(primask);
+
+    (void)apply_firmware_version_runtime(&params);
+    (void)apply_protocol_version_runtime(&params);
+    clear_relay_alarm_runtime_commands(&params);
+    params.param_version = DEVICE_PARAM_VERSION;
+    params.struct_size = (uint32_t)sizeof(DeviceParameters);
+    params.magic = DEVICE_PARAM_MAGIC;
+    *crc = device_param_crc(&params);
+    return true;
+}
+
+/* 失败时撤销本轮参数源资格；不清请求、代次、重试计数或具体硬件故障。 */
+static void device_params_invalidate_final_drain(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    g_device_params_last_save_ok = 0U;
+    g_device_params_redundancy_ok = 0U;
+    SafetyConfigSource_Invalidate();
+    __set_PRIMASK(primask);
+}
+
+/*
+ * 函数用途：只推进原代次的一轮最终保存，保留原A/B写后校验和最后有效槽保护策略。
+ * 关键约束：不自行循环、不重建请求、不借CRC生成权限；调用者在返回前不得归还原票。
+ */
+DeviceParamDrainResult DeviceParams_ProcessFinalDrain(SafetyOutputAccessLease persistence)
+{
+    uint32_t primask;
+    uint32_t generation;
+    uint32_t completed;
+    uint32_t committed_crc;
+    uint32_t target_crc;
+    uint32_t after_crc;
+    SafetyOutputAccessResult access;
+    bool saved;
+    bool complete;
+    bool changed;
+
+    if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U)) {
+        return DEVICE_PARAM_DRAIN_REJECTED;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    access = SafetyOutputAccess_CheckFinalPersistence(persistence);
+    if (access != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        __set_PRIMASK(primask);
+        return (access == SAFETY_OUTPUT_ACCESS_BUSY) ? DEVICE_PARAM_DRAIN_WAITING : DEVICE_PARAM_DRAIN_REJECTED;
+    }
+    if ((g_device_params_reload_in_progress != 0U) ||
+        (g_device_params_factory_restore_in_progress != 0U) ||
+        (g_device_params_save_attempt_in_progress != 0U) ||
+        (g_device_params_save_request_during_attempt != 0U) || FRAM_IsEmergencyReserved()) {
+        __set_PRIMASK(primask);
+        return DEVICE_PARAM_DRAIN_WAITING;
+    }
+    generation = g_device_params_save_requested_generation;
+    completed = g_device_params_save_completed_generation;
+    committed_crc = g_device_params_persisted_crc;
+    if ((g_device_params_save_generation_exhausted != 0U) || (generation < completed)) {
+        __set_PRIMASK(primask);
+        device_params_invalidate_final_drain();
+        return DEVICE_PARAM_DRAIN_CHANGED;
+    }
+    __set_PRIMASK(primask);
+
+    if (!device_params_capture_final_crc(persistence, &target_crc)) {
+        device_params_invalidate_final_drain();
+        return DEVICE_PARAM_DRAIN_REJECTED;
+    }
+    if ((generation == completed) && (target_crc != committed_crc)) {
+        device_params_invalidate_final_drain();
+        return DEVICE_PARAM_DRAIN_CHANGED;
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    access = SafetyOutputAccess_CheckFinalPersistence(persistence);
+    complete = (access == SAFETY_OUTPUT_ACCESS_GRANTED) &&
+               (g_device_params_save_requested_generation == generation) &&
+               (g_device_params_save_completed_generation == completed) &&
+               (g_device_params_save_generation_exhausted == 0U) &&
+               (g_device_params_save_attempt_in_progress == 0U) &&
+               (g_device_params_reload_in_progress == 0U) &&
+               (g_device_params_factory_restore_in_progress == 0U) && !FRAM_IsEmergencyReserved();
+    __set_PRIMASK(primask);
+    if (!complete) {
+        device_params_invalidate_final_drain();
+        return DEVICE_PARAM_DRAIN_CHANGED;
+    }
+
+    saved = save_device_params_internal(1, 0, false, true, DEVICE_PARAM_SOURCE_NONE, false);
+    if (!device_params_capture_final_crc(persistence, &after_crc)) {
+        device_params_invalidate_final_drain();
+        return DEVICE_PARAM_DRAIN_REJECTED;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    changed = (after_crc != target_crc) ||
+              (g_device_params_save_requested_generation != generation) ||
+              (g_device_params_save_generation_exhausted != 0U) ||
+              (saved && (g_device_params_persisted_crc != target_crc));
+    complete = saved && !changed && (after_crc == target_crc) &&
+               (SafetyOutputAccess_CheckFinalPersistence(persistence) == SAFETY_OUTPUT_ACCESS_GRANTED) &&
+               (g_device_params_save_requested_generation == generation) &&
+               (g_device_params_save_completed_generation == generation) &&
+               (g_device_params_persisted_crc == target_crc) &&
+               (g_device_params_save_pending == 0U) &&
+               (g_device_params_last_save_ok == 1U) && (g_device_params_redundancy_ok == 1U) &&
+               (g_device_params_save_generation_exhausted == 0U) &&
+               (g_device_params_save_attempt_in_progress == 0U) &&
+               (g_device_params_save_request_during_attempt == 0U) &&
+               (g_device_params_ordinary_update_pending == 0U) &&
+               (g_device_params_write_snapshot_valid == 0U) &&
+               (g_device_params_reload_in_progress == 0U) &&
+               (g_device_params_factory_restore_in_progress == 0U) && !FRAM_IsEmergencyReserved();
+    __set_PRIMASK(primask);
+    if (!complete) {
+        device_params_invalidate_final_drain();
+        return changed ? DEVICE_PARAM_DRAIN_CHANGED : DEVICE_PARAM_DRAIN_INCOMPLETE;
+    }
+    return DEVICE_PARAM_DRAIN_PERSISTED;
+}
+
+/*
+ * 函数用途：在同一有效参数事务内执行原同步保存策略。
+ * 调用场景：独立保存包装、恢复默认及身份提交。
+ * 关键约束：被拒绝时不登记保存请求；允许主动关闭前的在途事务完成，不把尝试当作双槽成功。
+ */
+uint32_t DeviceParams_SaveInMutation(SafetyOutputAccessLease mutation)
+{
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 只在线程且恢复中断后补原因，通信中断的拒绝由原消费者报告。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作拒绝\t原因：保存参数：原写入事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    device_params_save_registered();
+    return NO_ERROR;
+}
+
+/*
+ * 函数用途：独立保存入口取得一次普通参数登记并确认归还。
+ * 调用场景：尚未持有事务的普通业务保存；已有票据的调用者必须使用显式子操作接口。
+ * 关键约束：保存失败仍按原有限重试策略处理，返回值只报告事务拒绝或归还失败。
+ */
+uint32_t save_device_params(void)
+{
+    SafetyOutputAccessLease mutation = device_params_begin_persistence();
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 只在线程且恢复中断后补原因，通信中断的拒绝由原消费者报告。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作拒绝\t原因：保存参数：未取得持久化许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    device_params_save_registered();
+    if (device_params_end_persistence(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作失败\t阶段：完成或归还原事务\t函数：%s\t行：%u\t处理：保留原失败返回\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    return NO_ERROR;
 }
 
 
 /**
  * @brief 登记一次延迟参数保存请求，不在通信中断路径写 FRAM。
  */
-void request_device_params_save(void)
+uint32_t DeviceParams_RequestSaveInMutation(SafetyOutputAccessLease mutation)
 {
-    g_device_params_save_pending = 1;
-    g_device_params_save_retry_count = 0U;
-    g_device_params_save_request_tick = HAL_GetTick();
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 只在线程且恢复中断后补原因，通信中断的拒绝由原消费者报告。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作拒绝\t原因：登记延迟保存：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    device_params_register_save_request(true);
+    return NO_ERROR;
+}
+
+/*
+ * 函数用途：独立登记延迟保存请求并核验事务归还。
+ * 调用场景：未持有参数票据的普通业务；FC10使用显式在途子操作。
+ * 关键约束：关闭时不新登记请求，拒绝不清除既有请求，不把投递成功当作保存成功。
+ */
+uint32_t request_device_params_save(void)
+{
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    uint32_t result;
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 只在线程且恢复中断后补原因，通信中断的拒绝由原消费者报告。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作拒绝\t原因：登记延迟保存：未取得参数许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    result = DeviceParams_RequestSaveInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作失败\t阶段：完成或归还原事务\t函数：%s\t行：%u\t处理：保留原失败返回\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    return result;
 }
 
 
@@ -1903,6 +3099,8 @@ void request_device_params_save(void)
 void process_device_params_deferred_tasks(void)
 {
     uint32_t now;
+    SafetyOutputAccessLease mutation;
+    static uint8_t waiting_reason;
 
     if (!g_device_params_save_pending)
     {
@@ -1917,53 +3115,83 @@ void process_device_params_deferred_tasks(void)
 
     if (FRAM_IsEmergencyReserved()) {
         /* 掉电紧急保存优先；等待期间不累计参数保存失败次数。 */
+        if (waiting_reason != 1U) {
+            printf("延迟保存等待\t原因：掉电紧急保存优先\t处理：保留原请求，不累计介质失败\r\n");
+            waiting_reason = 1U;
+        }
         return;
     }
 
-    if (save_device_params_internal(1, 0)) {
-        g_device_params_save_pending = 0U;
-        g_device_params_save_retry_count = 0U;
+    mutation = device_params_begin_persistence();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 关闭或忙时保留原请求和重试计数，未来协调器仍须受控处理最终存储排空。 */
+        if (waiting_reason != 2U) {
+            printf("延迟保存等待\t原因：参数保存许可未取得\t返回：%u\t处理：保留原请求和重试计数\r\n", (unsigned int)mutation.result);
+            waiting_reason = 2U;
+        }
         return;
     }
-
-    if (g_device_params_save_retry_count < UINT8_MAX) {
-        g_device_params_save_retry_count++;
+    if (waiting_reason != 0U) {
+        printf("延迟保存继续\t原因：已重新取得原保存许可\t说明：尚不代表保存已完成\r\n");
+        waiting_reason = 0U;
     }
-    if (g_device_params_save_retry_count >=
-        DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT) {
-        g_device_params_save_pending = 0U;
-    } else {
-        g_device_params_save_request_tick = now;
+    (void)save_device_params_internal(1,
+                                      0,
+                                      true,
+                                      false,
+                                      DEVICE_PARAM_SOURCE_NONE,
+                                      true);
+    if (device_params_end_persistence(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        const uint32_t primask = __get_PRIMASK();
+
+        /* 检查与写入同处短临界区，避免覆盖中断刚发布的其它业务错误。 */
+        __disable_irq();
+        if (g_measurement.device_status.error_code == NO_ERROR) {
+            g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
+        }
+        __set_PRIMASK(primask);
+        printf("延迟保存失败\t阶段：归还保存事务\t错误码：0x%08lX\t处理：保留原故障状态\r\n",
+            (unsigned long)g_measurement.device_status.error_code);
     }
 }
-/**
- * @brief 校验 FRAM A/B 参数槽，选择最新有效副本并修复冗余槽。
- * @return 1 表示已从 FRAM A 或 B 槽加载、归一化并按需修复冗余副本；容量超限或两个槽均无效时返回 0。
+/*
+ * 函数用途：在已经取得 reload 所有权后读取、提交并确认设备参数。
+ * 调用场景：load_device_params 的受控 worker；调用方统一负责释放 reload 门禁。
+ * 关键约束：BUSY 或 FAILED 必须发生在整体提交之前；普通装载成功不依赖 Safety 双槽修复成功。
  */
-int load_device_params(void)
+static DeviceParamLoadResult device_params_load_owned(uint32_t expected_generation,
+                                                      bool boot_load)
 {
     DeviceParameters temp;
     DeviceParamSlotLoadResult slot_a_result;
     DeviceParamSlotLoadResult slot_b_result;
+    DeviceParamSourceSlot source_slot = DEVICE_PARAM_SOURCE_NONE;
     int loaded_from_a = 0;
-    int params_normalized = 0;
 
     if (sizeof(DeviceParameters) > FRAM_PARAM_SLOT_SIZE)
     {
         printf("设备参数超出单分区容量: 大小=%lu, 分区：%lu\r\n", (unsigned long)sizeof(DeviceParameters), (unsigned long)FRAM_PARAM_SLOT_SIZE);
         g_measurement.device_status.error_code = SYSTEM_BUFFER_CAPACITY_ERROR;
-        return 0;
+        return DEVICE_PARAM_LOAD_FAILED;
     }
 
     slot_a_result = load_device_params_from_slot(FRAM_PARAM_A_ADDRESS, &temp, "A");
+    if (slot_a_result == DEVICE_PARAM_SLOT_BUSY) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
     if (slot_a_result == DEVICE_PARAM_SLOT_VALID)
     {
         loaded_from_a = 1;
+        source_slot = DEVICE_PARAM_SOURCE_A;
     }
     else
     {
         slot_b_result = load_device_params_from_slot(FRAM_PARAM_B_ADDRESS, &temp, "B");
+        if (slot_b_result == DEVICE_PARAM_SLOT_BUSY) {
+            return DEVICE_PARAM_LOAD_BUSY;
+        }
         if (slot_b_result == DEVICE_PARAM_SLOT_VALID) {
+            source_slot = DEVICE_PARAM_SOURCE_B;
             ErrorLog_Recover(ERROR_LOG_MODULE_PARAM,
                              ERROR_LOG_OP_FRAM_FALLBACK,
                              ERROR_LOG_REASON_FRAM_FALLBACK,
@@ -1972,51 +3200,122 @@ int load_device_params(void)
         } else {
             g_measurement.device_status.error_code =
                 device_param_error_from_slot_results(slot_a_result, slot_b_result);
-            return 0;
+            if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+                printf("参数装载失败	原因：A/B槽均无可用镜像	A/B读取类别：%u/%u	原错误码：0x%08lX\r\n",
+                    (unsigned int)slot_a_result, (unsigned int)slot_b_result,
+                    (unsigned long)g_measurement.device_status.error_code);
+            }
+            return DEVICE_PARAM_LOAD_FAILED;
         }
     }
 
-    /* 参数槽校验和版本迁移完成后，把临时结构整体复制到运行态参数；随后再覆盖启动命令并执行固件相关归一化。 */
-    memcpy((void * volatile)&g_deviceParams, &temp, sizeof(DeviceParameters));
+    temp.command = boot_load ? temp.powerOnDefaultCommand : CMD_NONE;
+    uint32_t migrated_fields = 0U;
+    if (migrate_density_params_runtime(&temp) != 0) { migrated_fields |= (1UL << 0U); }
+    if (migrate_ao_params_runtime(&temp) != 0) { migrated_fields |= (1UL << 1U); }
+    if (migrate_ao_fault_action_runtime(&temp) != 0) { migrated_fields |= (1UL << 2U); }
+    if (migrate_ao_current_correction_scale_runtime(&temp) != 0) { migrated_fields |= (1UL << 3U); }
+    if (migrate_dm4_sensor_type_runtime(&temp) != 0) { migrated_fields |= (1UL << 4U); }
+    if (normalize_device_params_runtime(&temp) != 0) { migrated_fields |= (1UL << 5U); }
+    if (apply_firmware_version_runtime(&temp) != 0) { migrated_fields |= (1UL << 6U); }
+    if (apply_protocol_version_runtime(&temp) != 0) { migrated_fields |= (1UL << 7U); }
+    temp.param_version = DEVICE_PARAM_VERSION;
+    temp.struct_size = (uint32_t)sizeof(DeviceParameters);
+    temp.magic = DEVICE_PARAM_MAGIC;
+    temp.crc = device_param_crc(&temp);
 
-    g_deviceParams.command = g_deviceParams.powerOnDefaultCommand;
-    params_normalized = migrate_density_params_runtime();
-    params_normalized |= migrate_ao_params_runtime();
-    params_normalized |= migrate_ao_fault_action_runtime();
-    params_normalized |= migrate_ao_current_correction_scale_runtime();
-    params_normalized |= migrate_dm4_sensor_type_runtime();
-    params_normalized |= normalize_device_params_runtime();
+    if (!device_params_commit_reload_candidate(&temp, expected_generation)) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
 
-    params_normalized |= apply_firmware_version_runtime();
-    params_normalized |= apply_protocol_version_runtime();
-
-    /* 上电时如果 A 分区损坏、但 B 分区有效，
-     * 这里只做“存储介质自修复”，不视为用户修改参数，
-     * 所以不递增 parameter_update_flag，避免 CPU3 在上电后被平白触发一次“参数变更”。 */
-    /* repair A from B without bumping update flag */
-    if ((!loaded_from_a) || params_normalized) {
-        (void)save_device_params_internal(0, 1);
+    if (migrated_fields != 0U) {
+        printf("参数迁移已应用\t变更掩码：0x%02lX\t位0-7：密度/AO模式/故障动作/电流校正/传感器类型/范围归一化/固件版本/协议版本\r\n",
+            (unsigned long)migrated_fields);
+    }
+    /*
+     * 同值双槽只执行读取确认；单槽、差异或归一化结果才写入修复。
+     * mark_updated=0 保证启动和维护重载均不发布普通参数更新通知。
+     */
+    if (!FRAM_IsEmergencyReserved()) {
+        (void)save_device_params_internal(0,
+                                          0,
+                                          false,
+                                          false,
+                                          source_slot,
+                                          false);
     }
 
     g_device_params_last_load_source = loaded_from_a ? "FRAM A" : "FRAM B";
-    printf("[参数][上电][加载] 设备参数加载成功 | 来源=%s\r\n", g_device_params_last_load_source);
-    return 1;
+    printf("[参数][%s][加载] 设备参数加载成功 | 来源=%s\r\n",
+        boot_load ? "上电" : "维护重载", g_device_params_last_load_source);
+    return DEVICE_PARAM_LOAD_SUCCESS;
+}
+
+/*
+ * 函数用途：在已核验的外层参数事务内执行原私有reload轮次。
+ * 调用场景：公开装载包装或复合存储维护显式传入尚在途的原票据。
+ * 关键约束：不取新票也不归还外层票；原仲裁拒绝和三态返回保持，不把BUSY当介质失败。
+ */
+DeviceParamLoadResult DeviceParams_LoadInMutation(SafetyOutputAccessLease mutation)
+{
+    DeviceParamLoadResult result;
+    uint32_t expected_generation = 0U;
+    bool boot_load = false;
+
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
+    if (!device_params_try_begin_reload(&expected_generation, &boot_load)) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
+    result = device_params_load_owned(expected_generation, boot_load);
+    device_params_end_reload(expected_generation);
+    return result;
+}
+
+/*
+ * 函数用途：独立取得参数事务后调用原装载内核并确认归还。
+ * 调用场景：启动及未持有参数票据的普通装载请求。
+ * 关键约束：所有已登记出口均归还，失败返回BUSY；不改变SUCCESS/FAILED/BUSY含义。
+ */
+DeviceParamLoadResult load_device_params(void)
+{
+    DeviceParamLoadResult result;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
+    result = DeviceParams_LoadInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        return DEVICE_PARAM_LOAD_BUSY;
+    }
+    return result;
 }
 
 /* ========================= 参数初始化 ========================= */
 
+/* 启动期连续仲裁忙达到100次；非终止轮次按100ms节拍重试，名义约10秒后保持主机参数门禁关闭并硬停。 */
+#define DEVICE_PARAM_BOOT_BUSY_RETRY_LIMIT 100U
+#define DEVICE_PARAM_BOOT_RETRY_DELAY_MS 100U
+
 /**
- * @brief 初始化设备参数模块：连续 3 次读取失败才恢复出厂。
+ * @brief 初始化设备参数模块：累计 3 次确定读取失败才恢复出厂；仲裁忙不计入该失败次数。
  */
 void init_device_params(void)
 {
     const int MAX_RETRY = 3;
     uint32_t load_error_code = PARAM_EEPROM_FAIL;
+    DeviceParamLoadResult load_result;
+    int storage_failure_count = 0;
+    uint32_t consecutive_busy_count = 0U;
     int ok = 0;
+    char detail[192];
 
-    for (int attempt = 1; attempt <= MAX_RETRY; attempt++)
+    while ((ok == 0) && (storage_failure_count < MAX_RETRY))
     {
-        if (load_device_params())
+        load_result = load_device_params();
+        if (load_result == DEVICE_PARAM_LOAD_SUCCESS)
         {
             ok = 1;
             /* 上电成功读取参数后固定打印一次完整参数表，
@@ -2024,20 +3323,70 @@ void init_device_params(void)
             print_device_params_event(PARAM_PRINT_BOOT_FULL, NULL, "上电参数加载完成", g_device_params_last_load_source);
             break;
         }
-        load_error_code = g_measurement.device_status.error_code;
-        ErrorLog_Retry(ERROR_LOG_MODULE_PARAM,
-                       ERROR_LOG_OP_FRAM_FALLBACK,
-                       ErrorLog_GetReasonByCode(load_error_code),
-                       (uint32_t)attempt,
-                       (uint32_t)MAX_RETRY,
-                       load_error_code);
-        HAL_Delay(100);
+        if (load_result == DEVICE_PARAM_LOAD_FAILED) {
+            consecutive_busy_count = 0U;
+            storage_failure_count++;
+            load_error_code = g_measurement.device_status.error_code;
+            ErrorLog_Retry(ERROR_LOG_MODULE_PARAM,
+                           ERROR_LOG_OP_FRAM_FALLBACK,
+                           ErrorLog_GetReasonByCode(load_error_code),
+                           (uint32_t)storage_failure_count,
+                           (uint32_t)MAX_RETRY,
+                           load_error_code);
+        } else {
+            consecutive_busy_count++;
+            if (consecutive_busy_count == 1U) {
+                printf("参数启动装载等待\t原因：存储或参数仲裁忙\t重试间隔：%lums\t上限：%lu次\r\n",
+                    (unsigned long)DEVICE_PARAM_BOOT_RETRY_DELAY_MS, (unsigned long)DEVICE_PARAM_BOOT_BUSY_RETRY_LIMIT);
+            }
+            if (consecutive_busy_count >= DEVICE_PARAM_BOOT_BUSY_RETRY_LIMIT) {
+                g_measurement.device_status.error_code = PARAM_EEPROM_FAIL;
+                g_measurement.device_status.device_state = STATE_ERROR;
+                (void)snprintf(detail, sizeof(detail),
+                    "阶段：上电参数装载,连续仲裁忙：%lu/%lu,读取失败次数：%u",
+                    (unsigned long)consecutive_busy_count,
+                    (unsigned long)DEVICE_PARAM_BOOT_BUSY_RETRY_LIMIT,
+                    (unsigned int)storage_failure_count);
+                /* 最终报错：上电参数装载持续忙达到上限，保持通信门禁并进入故障停机，附阶段和等待次数。 */
+                printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\t详情：%s\r\n",
+            ERROR_LOG_MODULE_PARAM,
+            "上电装载参数",
+            "参数或存储仲裁持续忙，等待次数已达上限",
+            (unsigned long)(PARAM_EEPROM_FAIL),
+            ErrorLog_GetCodeName(PARAM_EEPROM_FAIL),
+            "保持通信门禁，进入故障停机",
+            detail);
+                Error_Handler();
+                return;
+            }
+        }
+        /* BUSY 只等待当前保存或紧急事务结束，不得累计为介质损坏或触发恢复出厂。 */
+        HAL_Delay(DEVICE_PARAM_BOOT_RETRY_DELAY_MS);
     }
 
     if (!ok)
     {
-        /* 连续失败 3 次 -> 恢复出厂参数并保存 */
-        RestoreFactoryParamsConfig(); /* 内部会调用 save_device_params() */
+        /* 累计确定失败 3 次 -> 恢复出厂参数并保存 */
+        const uint32_t factory_result = RestoreFactoryParamsConfig();
+        if (factory_result != NO_ERROR) {
+            g_measurement.device_status.error_code = factory_result;
+            g_measurement.device_status.device_state = STATE_ERROR;
+            (void)snprintf(detail, sizeof(detail),
+                "阶段：上电读取失败后的恢复出厂,读取失败次数：%u,原读取故障码：0x%08lX,本次恢复故障码：0x%08lX",
+                (unsigned int)storage_failure_count,
+                (unsigned long)load_error_code, (unsigned long)factory_result);
+            /* 最终报错：上电读取失败后的恢复出厂失败，附本次真实故障码、原读取故障码和阶段，随后进入故障停机。 */
+            printf("错误\t阶段：最终报错\t模块：%s\t操作：%s\t原因：%s\t错误码：0x%08lX\t错误名：%s\t处理：%s\t详情：%s\r\n",
+            ERROR_LOG_MODULE_PARAM,
+            "上电恢复出厂参数",
+            ErrorLog_GetReasonByCode(factory_result),
+            (unsigned long)(factory_result),
+            ErrorLog_GetCodeName(factory_result),
+            "进入故障停机",
+            detail);
+            Error_Handler();
+            return;
+        }
 
         g_measurement.device_status.error_code = load_error_code;
         ErrorLog_Warn(ERROR_LOG_MODULE_PARAM,
@@ -2060,12 +3409,29 @@ void init_device_params(void)
  * @note 这里设置的是默认值, 可根据实际项目需要调整。
  * @note 恢复期间发生复位或 FRAM 保存失败可能留下默认值写入未完成的镜像；调用场景必须允许后续启动校验和双槽回退处理。
  */
-void RestoreFactoryParamsConfig(void)
+uint32_t RestoreFactoryParamsConfig(void)
 {
+    uint32_t primask;
+    uint32_t save_result;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 只在线程且恢复中断后补原因，通信中断的拒绝由原消费者报告。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作拒绝\t原因：恢复出厂：未取得参数许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+
     /* 先关闭七个命令参数写入口，避免已ACK的新值随后被整体默认值覆盖。 */
+    primask = __get_PRIMASK();
+    __disable_irq();
     g_device_params_factory_restore_in_progress = 1U;
+    SafetyConfigSource_Invalidate();
+    __DMB();
+    __set_PRIMASK(primask);
     /* 整体清零, 保证保留字段等为 0 */
-    memset((void * volatile)&g_deviceParams, 0, sizeof(DeviceParameters));
+    g_deviceParams = (DeviceParameters){0};
 
     /* ---------------- 指令类字段 ---------------- */
     g_deviceParams.command               = CMD_NONE;
@@ -2201,7 +3567,7 @@ void RestoreFactoryParamsConfig(void)
     }
 
     /* ---------------- 4~20mA 输出 ---------------- */
-    ao_load_default_config((const DeviceParameters *)&g_deviceParams, (AoOutputConfig *)&g_deviceParams.ao_output);
+    ao_load_default_config(&g_deviceParams, &g_deviceParams.ao_output);
 
     /* ---------------- 指令参数 ---------------- */
     g_deviceParams.calibrateOilLevel                      = 0;
@@ -2225,11 +3591,36 @@ void RestoreFactoryParamsConfig(void)
     g_deviceParams.magic         = DEVICE_PARAM_MAGIC;
     g_deviceParams.crc           = 0; /* save_device_params 内更新 */
 
-    save_device_params();
-    DeviceCommandArguments_RebindAfterFactoryRestore();
-    /* 默认参数及FRAM保存均已完成，重新开放七个命令参数写入口。 */
-    g_device_params_factory_restore_in_progress = 0U;
+    save_result = DeviceParams_SaveInMutation(mutation);
+    if (save_result == NO_ERROR) {
+        save_result = DeviceCommandArguments_RebindAfterFactoryRestore(mutation);
+    }
+    /* 默认值已写入RAM且保存已尝试；清除覆盖标志，持久化健康仍单独判定。 */
+    primask = __get_PRIMASK();
+    __disable_irq();
+    /* 重绑定恢复中断后可能被打断，重开写入口和激活源前再次确认。 */
+    if ((save_result == NO_ERROR) && DeviceParams_IsMutationActive(mutation)) {
+        g_device_params_factory_restore_in_progress = 0U;
+        if (save_result == NO_ERROR) {
+            (void)SafetyConfigSource_Activate(
+                g_device_params_save_requested_generation);
+        }
+    } else if (save_result == NO_ERROR) {
+        save_result = SYSTEM_CALL_CONDITION_ERROR;
+    }
+    __DMB();
+    __set_PRIMASK(primask);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("参数操作失败\t阶段：完成或归还原事务\t函数：%s\t行：%u\t处理：保留原失败返回\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (save_result != NO_ERROR) {
+        return save_result;
+    }
     print_device_params_event(PARAM_PRINT_FACTORY_RESET_FULL, NULL, "恢复出厂默认参数", NULL);
+    return NO_ERROR;
 }
 
 /* ========================= 参数打印 ========================= */
@@ -3366,9 +4757,9 @@ static void print_device_params_full(const DeviceParameters *snapshot,
 {
     DeviceParameters params;
     if (snapshot != NULL) {
-        memcpy(&params, snapshot, sizeof(DeviceParameters));
+        params = *snapshot;
     } else {
-        memcpy(&params, (void *)&g_deviceParams, sizeof(DeviceParameters));
+        params = g_deviceParams;
     }
 
     printf("\r\n========================================\r\n");
@@ -3399,7 +4790,7 @@ static void print_device_params_save_meta(const DeviceParameters *params, const 
     const DeviceParameters *print_params = params;
 
     if (print_params == NULL) {
-        memcpy(&snapshot, (void *)&g_deviceParams, sizeof(DeviceParameters));
+        snapshot = g_deviceParams;
         print_params = &snapshot;
     }
 

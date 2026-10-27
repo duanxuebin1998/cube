@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include "../Safety/Public/safety_output_access.h"
 /* 无效值 */
 #define UNVALID_LEVEL 999999u /* 液位无效值 */
 #define UNVALID_CURRENT 3.5 /* 无效电流哨兵值，单位 mA。 */
@@ -29,7 +30,7 @@
 #define UNVALID_GSW 0                      /* 质量无效值 */
 
 #define MAX_MEASUREMENT_POINTS 200 /* 密度分布测量最大点数。 */
-#define DEVICE_PROTOCOL_VERSION 38u /* 协议38将继电器最终动作屏蔽收口为仅由维护模式控制。 */
+#define DEVICE_PROTOCOL_VERSION 40u /* 协议40追加AO安全界位来源；界位命令仍未准入。 */
 #define FAULT_AUTO_RECOVERY_RETRY_DEFAULT 3u /* 故障自动恢复默认重试次数。 */
 #define FAULT_AUTO_RECOVERY_RETRY_MAX 10u /* 故障自动恢复最大重试次数。 */
 
@@ -82,7 +83,8 @@ typedef enum {
     /* AO 过程量来源选择，决定 0%～100% 量程换算使用的输入值。 */
     AO_PROCESS_SOURCE_TANK_LEVEL = 0U, /* 以储罐油位作为 AO 过程量。 */
     AO_PROCESS_SOURCE_SENSOR_POSITION = 1U, /* 以传感器位置作为 AO 过程量。 */
-    AO_PROCESS_SOURCE_WATER_LEVEL = 2U /* 以水位作为 AO 过程量。 */
+    AO_PROCESS_SOURCE_WATER_LEVEL = 2U, /* 以水位作为 AO 过程量。 */
+    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3U /* 安全界位专用来源；普通过程输出按初始电流处理。 */
 } AoProcessSource;
 
 typedef enum {
@@ -181,7 +183,8 @@ typedef enum {
     RELAY_ALARM_SOURCE_LIQUID_TEMP = 1u,       /* 液相温度 */
     RELAY_ALARM_SOURCE_WATER_LEVEL = 2u,       /* 水位 */
     RELAY_ALARM_SOURCE_DISPLACER_POS = 3u,     /* 浮子位置 */
-    RELAY_ALARM_SOURCE_NONE = 4u               /* 无 */
+    RELAY_ALARM_SOURCE_NONE = 4u,              /* 无；保留旧编号 */
+    RELAY_ALARM_SOURCE_SAFE_INTERFACE = 5u     /* 安全界位；无安全结果时报警 */
 } RelayAlarmSource;
 
 typedef enum {
@@ -389,6 +392,7 @@ typedef enum {
     AD5421_ACCESS_BUSY = 0x0015000E,              /* 模拟输出访问冲突 */
     AD5421_OVERTEMP_SHUTDOWN = 0x0015000F,        /* 模拟输出芯片过温关断 */
     AD5421_OVERTEMP_WARNING = 0x00150010,         /* 模拟输出芯片过温预警 */
+    RELAY_CONTACT_FEEDBACK_ERROR = 0x00150011,   /* 已启用继电器触点反馈未按时确认 */
 
     /* ==================== 22 系统与软件故障 (0x00160000 - 0x0016FFFF) ==================== */
     SYSTEM_BUFFER_CAPACITY_ERROR = 0x00160001,    /*内部数据空间不足*/
@@ -439,6 +443,7 @@ typedef enum {
     /* --- 参数读取类（新增，放在 15，避免占用你后续密度扩展） --- */
     CMD_READ_PART_PARAMS           = 15,   /* 读取部件参数（新增） */
     CMD_CANCEL_MEASUREMENT         = 16,   /* 取消当前测量并进入待机 */
+    CMD_MEASURE_INTERFACE_LEVEL    = 17,   /* 安全界位；离线集成阶段禁止启动 */
 
     /* 普通指令预留 */
     CMD_SI_PROFILE             = 20,
@@ -655,7 +660,7 @@ typedef struct {
 
 	/* ---- 标志位 ---- */
 	uint32_t zero_point_status; /* 零点状态（0-正常 1-需要回零） */
-	uint32_t parameter_update_flag; /* 参数持久化完成代次；FRAM A/B确认一致后递增 */
+	uint32_t parameter_update_flag; /* 普通参数完成代次，同值双槽已确认或至少一槽写后读回成功即递增；安全资格另判 */
     uint32_t loading_unloading_active;        /* /< 装卸液过程标志，供 CPU3/SI 判断工况 */
     uint32_t manual_alarm_inhibit;            /* /< 协议兼容保留字段，固定为0，当前无业务消费者 */
     uint32_t maintenance_mode_active;         /* /< 非阻塞维护模式，非持久化且不覆盖主运行状态 */
@@ -1020,6 +1025,16 @@ typedef enum {
 
 /* **************** 全局变量 *************************** */
 
+/*
+ * 参数装载结果必须显式区分介质失败和暂时仲裁冲突。
+ * BUSY 的数值不是 false，调用方禁止把该枚举直接作为布尔条件使用。
+ */
+typedef enum {
+    DEVICE_PARAM_LOAD_FAILED = 0,
+    DEVICE_PARAM_LOAD_SUCCESS = 1,
+    DEVICE_PARAM_LOAD_BUSY = 2
+} DeviceParamLoadResult;
+
 extern volatile MeasurementResult g_measurement; /* 测量结果 */
 extern volatile DeviceParameters g_deviceParams; /* 设备参数 */
 extern volatile uint8_t new_command_ready;       /* 串口原始命令就绪标志 */
@@ -1061,7 +1076,11 @@ void DeviceCommandArguments_CapturePending(CommandType command);
  *
  * @param command 准备写入内部待执行槽的正式 CommandType 命令。
  */
-void DeviceCommand_Queue(CommandType command);
+bool DeviceCommand_Queue(CommandType command);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 已真实关闭准入的线程短临界区内作废旧pending；不清在途active参数、不改持久参数。 */
+bool DeviceCommand_DiscardPendingForSafetyHandoverLocked(void);
+#endif
 /**
  * @brief 原子取走一个待执行正式命令，并同步把其 pending 参数提升为 active 参数。
  *
@@ -1102,7 +1121,8 @@ uint32_t DeviceCommandArguments_Get(DeviceCommandArgumentField field);
  *
  * @param field 待查询或显示的字段枚举值。该枚举指定七个 CPU2 命令前置参数之一，用于计算位掩码并消费对应确认状态。
  */
-void DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField field);
+uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField field,
+                                                   SafetyOutputAccessLease mutation);
 /**
  * @brief 仅对白名单命令开放“自身打断自身”，其他命令仍保持重复下发无效。
  *
@@ -1129,19 +1149,93 @@ static inline bool IsSelfInterruptibleCommand(CommandType cmd)
  * @note 关键约束：保持原自中断白名单和重复命令规则，只防止条件清零覆盖并发到达的新命令。
  */
 bool HasEffectiveCommandSwitchRequest(void);
+/*
+ * 函数用途：串行化一次普通参数修改并纳入普通域的关闭/排空。
+ * 调用场景：主机镜像事务和直接内部写者在读取或修改受管参数前取得同一资源。
+ * 关键约束：只有GRANTED可继续；不执行I/O，不开放安全权限，不支持隐式嵌套。
+ */
+SafetyOutputAccessLease DeviceParams_BeginMutation(void);
+SafetyOutputAccessLease DeviceParams_BeginHostMutation(void);
+
+/*
+ * 函数用途：确认同一参数事务归还，保留调用者原中断屏蔽状态。
+ * 调用场景：已取得参数lease的成功、拒绝和失败出口。
+ * 关键约束：只接受参数资源票据；归还失败不得宣称事务成功或已回滚。
+ */
+SafetyOutputAccessResult DeviceParams_EndMutation(SafetyOutputAccessLease lease);
+
+/*
+ * 函数用途：登记跨运动/等待的普通参数操作，不长期占用主机短写入资源。
+ * 调用场景：参数临时修改、移动和提交需要在同一排空范围内的维护操作。
+ * 关键约束：不授予安全权限；所有已登记出口均归还，普通关闭后不新发根票。
+ */
+SafetyOutputAccessLease DeviceParams_BeginOperation(void);
+SafetyOutputAccessResult DeviceParams_EndOperation(SafetyOutputAccessLease operation);
+
+/*
+ * 函数用途：在同一仍在途的操作内取得短参数写入票。
+ * 调用场景：跨运动操作的有限写入、持久化和恢复阶段。
+ * 关键约束：原票必须有效，关闭后只完成旧操作；子票用EndMutation归还，不得隐式借用其它资源。
+ */
+SafetyOutputAccessLease DeviceParams_BeginMutationInOperation(SafetyOutputAccessLease operation);
+
+/*
+ * 函数用途：核验调用者显式保留的参数票据，不新建或归还访问。
+ * 调用场景：复合维护在下一次直接改写前确认原事务仍有效。
+ * 关键约束：主动关闭允许旧事务完成，旧票、错资源及故障关闭返回false。
+ */
+bool DeviceParams_IsMutationActive(SafetyOutputAccessLease mutation);
+
 /**
  * @brief 保存系统参数中的 save_device_params 逻辑。
  */
-void save_device_params(void); /* Save device parameters to FRAM immediately */
+uint32_t save_device_params(void); /* 先取得普通事务再尝试保存；返回值不代替持久化健康。 */
+
+/* 最终排空只报告本轮持久化，不授予参数范围、输出、时限或生产准入资格。 */
+typedef enum {
+    DEVICE_PARAM_DRAIN_PERSISTED = 0,
+    DEVICE_PARAM_DRAIN_WAITING,
+    DEVICE_PARAM_DRAIN_REJECTED,
+    DEVICE_PARAM_DRAIN_INCOMPLETE,
+    DEVICE_PARAM_DRAIN_CHANGED
+} DeviceParamDrainResult;
+
+/*
+ * 函数用途：关闭活动且旧写者结束后保留原SAVE票，再由协调器关闭输出并等待其它资源。
+ * 关键约束：本入口不改变门状态；未确认持久化交接意图时不得调用协调器关闭接口。
+ */
+SafetyOutputAccessLease DeviceParams_BeginFinalDrain(void);
+
+/*
+ * 函数用途：凭同一原SAVE票执行一次有限保存/回读，只有双槽同代一致才返回PERSISTED。
+ * 关键约束：仅线程且中断开放；调用方全程持有原票，不重入、不重发代次、不清失败请求。
+ * 不回滚已经发生的I/O；返回后仍须捕获Safety自有参数源并执行全部进入资格检查。
+ */
+DeviceParamDrainResult DeviceParams_ProcessFinalDrain(SafetyOutputAccessLease persistence);
+SafetyOutputAccessResult DeviceParams_EndFinalDrain(SafetyOutputAccessLease persistence);
+
+/*
+ * 函数用途：在调用者尚未归还的参数事务内尝试保存，不再次取得同一资源。
+ * 调用场景：恢复默认及身份提交已经持有参数lease时显式传递原票据。
+ * 关键约束：只接受仍在途的参数票据；返回NO_ERROR只表示已尝试，FRAM成功资格沿用原状态。
+ */
+uint32_t DeviceParams_SaveInMutation(SafetyOutputAccessLease mutation);
+
+/*
+ * 函数用途：在同一已登记事务内投递保存请求，不访问FRAM。
+ * 调用场景：FC10提交修改后仍持有原票据，先登记请求再归还事务。
+ * 关键约束：仅核验活跃参数票据，不延长所有权；NO_ERROR不表示已经持久化。
+ */
+uint32_t DeviceParams_RequestSaveInMutation(SafetyOutputAccessLease mutation);
 /**
  * @brief 保存系统参数中的 request_device_params_save 逻辑。
  */
-void request_device_params_save(void); /* Queue one deferred save request */
+uint32_t request_device_params_save(void); /* 独立取得事务后投递；关闭/忙/归还失败返回条件错误。 */
 /**
  * @brief Modbus写参后归一化AO运行期参数。
  * @return 1表示参数被修正，0表示未变化。
  */
-int normalize_ao_params_after_write(void); /* 启动兼容路径归一化 AO 参数 */
+int normalize_ao_params_after_write(SafetyOutputAccessLease mutation); /* 启动兼容路径归一化 AO 参数 */
 /**
  * @brief 对候选 AO 配置执行源切换、非法旧量程回退和严格范围校验。
  *
@@ -1157,18 +1251,43 @@ int prepare_ao_params_for_write(const DeviceParameters *current,
  */
 void process_device_params_deferred_tasks(void); /* Run deferred save tasks in the main loop */
 /**
- * @brief 校验 FRAM A/B 参数槽，选择最新有效副本并修复冗余槽。
- * @return 1 表示已从 FRAM A 或 B 槽加载、归一化并按需修复冗余副本；容量超限或两个槽均无效时返回 0。
+ * @brief 在启动或维护空闲上下文校验 FRAM A/B 参数槽，选择有效副本并修复冗余槽。
+ * @details 主机访问开放后仅允许待机或已停机的调试维护上下文调用；普通命令、运动和未来安全运行态均不得直接复用。成功装载后按需确认或修复双槽，但不发布普通参数更新通知。
+ * @return SUCCESS 表示普通 RAM 运行参数已整体装载；FAILED 表示提交前确定的参数槽错误；BUSY 表示上下文不空闲、已有保存/重载/恢复出厂或 FRAM 紧急事务，应稍后重试。提交后的确认或修复失败不改返 BUSY，Safety 参数源资格保持关闭。
  */
-int load_device_params(void); /* 加载设备参数 */
+DeviceParamLoadResult load_device_params(void);
+
+/*
+ * 函数用途：在同一有效参数事务内执行原三态装载及reload仲裁。
+ * 调用场景：复合维护已经持有参数票据，不得隐式再次登记同一资源。
+ * 关键约束：不归还外层票据；拒绝返回BUSY，私有装载仲裁和存储资格保持原规则。
+ */
+DeviceParamLoadResult DeviceParams_LoadInMutation(SafetyOutputAccessLease mutation); /* 加载设备参数 */
 /**
- * @brief 初始化系统参数中的 init_device_params 逻辑。
+ * @brief 查询参数重载是否正在替换和归一化运行参数。
+ * @note 该只读标志供异步普通服务跳过本轮参数访问，不等待、不访问 FRAM。
+ */
+bool DeviceParams_IsReloadInProgress(void);
+/**
+ * @brief 查询主机保持寄存器访问是否尚未开放或正被参数重载占用。
+ * @note 恢复出厂的既有分字段仲裁保持独立，不由本接口扩大语义。
+ */
+bool DeviceParams_IsHostParameterAccessBlocked(void);
+/**
+ * @brief 在主机通信正式初始化完成后单向开放保持寄存器参数访问。
+ * @note 仅由 HostCommuInit 调用；冷启动零值保持失败关闭。
+ */
+void DeviceParams_EnableHostParameterAccess(void);
+/**
+ * @brief 初始化系统参数；累计三次确定失败才恢复出厂，连续100次 BUSY 按100ms节拍重试并在名义约十秒后保持通信门禁关闭、进入硬故障停机。
  */
 void init_device_params(void); /* 初始化设备参数 */
 /**
- * @brief 保存系统参数中的 RestoreFactoryParamsConfig 逻辑。
+ * @brief 按既有保存策略恢复默认值，拒绝关闭域或未确认归还的事务。
+ * @return NO_ERROR表示本次事务完成；SYSTEM_CALL_CONDITION_ERROR表示拒绝或归还失败。
+ * @note 返回成功不新增FRAM写入成功保证，保存资格仍由原保存状态独立报告。
  */
-void RestoreFactoryParamsConfig(void); /* 恢复出厂默认参数配置 */
+uint32_t RestoreFactoryParamsConfig(void); /* 恢复出厂默认参数配置 */
 /**
  * @brief 查询恢复出厂是否正在整体覆盖运行参数。
  *

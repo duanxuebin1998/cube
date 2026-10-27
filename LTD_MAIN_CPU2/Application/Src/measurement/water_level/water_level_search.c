@@ -148,6 +148,7 @@ uint32_t SearchWaterLevel(void)
         if (ret == STATE_SWITCH)
         {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+            printf("水位粗找或精找\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
 
@@ -197,6 +198,7 @@ uint32_t SearchWaterLevel(void)
         if (ret == STATE_SWITCH)
         {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+            printf("水位粗找或精找\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
 

@@ -143,12 +143,25 @@ uint32_t read_zero_capacitance(void)
     if (ret != NO_ERROR) {
         return ret;
     }
+    /* 采样完成后才登记；保留原电容值和倍率，不增加阈值归一化。 */
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("零点电容采集\t样本已读取但参数写入未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     g_deviceParams.zero_cap = 10*cap;
     g_measurement.water_measurement.zero_capacitance = cap;
 
     printf("零点电容 = %.1f\r\n", cap);
     /* 参数存储 */
-    save_device_params();
+    ret = DeviceParams_SaveInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        printf("零点电容采集\t参数事务归还未确认\r\n");
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (ret != NO_ERROR) {
+        return ret;
+    }
     return NO_ERROR;
 }
 /**

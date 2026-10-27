@@ -548,6 +548,7 @@ uint32_t SearchBottom(void)
         if (ret == STATE_SWITCH)
         {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+            printf("罐底搜索\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
 
@@ -556,6 +557,8 @@ uint32_t SearchBottom(void)
         /* 称重只重试未找到候选，入口/释放及真实保护错误立即结束本轮。 */
         if ((g_deviceParams.bottom_detect_mode == BOTTOM_DET_BY_WEIGHT) &&
             (ret != NO_ERROR) && (ret != MEASUREMENT_WEIGHT_DOWN_FAIL)) {
+            printf("业务流程返回\t阶段：罐底粗找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
@@ -608,12 +611,15 @@ uint32_t SearchBottom(void)
         if (ret == STATE_SWITCH)
         {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+            printf("罐底搜索\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
 
         /* 不能通过重复上提、重新建基准绕过释放或真实保护失败。 */
         if ((g_deviceParams.bottom_detect_mode == BOTTOM_DET_BY_WEIGHT) &&
             (ret != NO_ERROR) && (ret != MEASUREMENT_WEIGHT_DOWN_FAIL)) {
+            printf("业务流程返回\t阶段：罐底第一次精找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
         if (ret == NO_ERROR)
@@ -660,12 +666,15 @@ uint32_t SearchBottom(void)
         if (ret == STATE_SWITCH)
         {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
+            printf("罐底搜索\t命令切换，结束当前阶段\r\n");
             return STATE_SWITCH;
         }
 
         /* 第二次精找沿用同一错误分类，只有未找到候选可以重试。 */
         if ((g_deviceParams.bottom_detect_mode == BOTTOM_DET_BY_WEIGHT) &&
             (ret != NO_ERROR) && (ret != MEASUREMENT_WEIGHT_DOWN_FAIL)) {
+            printf("业务流程返回\t阶段：罐底第二次精找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
         if (ret == NO_ERROR)
@@ -790,14 +799,28 @@ uint32_t SearchBottom(void)
 
     if (pending_calibration_tank_height_valid != 0U)
     {
+        /* 仅在释放成功后的有限写回登记，不跨探底或释放运动持有参数票。 */
+        SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+        if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+            printf("罐底标定\t参数写入登记未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
+            return SYSTEM_CALL_CONDITION_ERROR;
+        }
         g_measurement.height_measurement.calibrated_liquid_level =
                 pending_calibration_tank_height;
         g_deviceParams.tankHeight = pending_calibration_tank_height;
         /* 安全抬升成功后再提交罐高并同步归一化 AO 量程。 */
-        (void)normalize_ao_params_after_write();
+        if (normalize_ao_params_after_write(mutation) < 0) {
+            printf("罐底标定\t模拟量量程同步失败，不报告标定完成\r\n");
+            (void)DeviceParams_EndMutation(mutation);
+            return SYSTEM_CALL_CONDITION_ERROR;
+        }
+        MotorCtrl_RefreshPositionFromActiveSource();    /* 罐高变化后按当前记步源刷新当前位置 */
+        if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+            printf("罐底标定\t参数事务归还未确认，不报告标定完成\r\n");
+            return SYSTEM_CALL_CONDITION_ERROR;
+        }
         printf("罐底测量\t罐高标定完成，罐高=%ld(0.1mm)\r\n",
                g_deviceParams.tankHeight);
-        MotorCtrl_RefreshPositionFromActiveSource();    /* 罐高变化后按当前记步源刷新当前位置 */
     }
 
     g_measurement.height_measurement.bottom_reference_valid = 1U;
@@ -837,7 +860,16 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
 
         /* 称重门控仅限制减重量候选，保留窗口外相对碰撞保护；角度流程保持原行为。 */
         if (g_deviceParams.bottom_detect_mode == BOTTOM_DET_BY_WEIGHT) {
-            ret = CheckWeightCollision();
+            WeightCollisionSnapshot collision_snapshot = { 0 };
+            ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
+            if (ret != NO_ERROR) {
+                /* 复用原CHECK_ERROR故障处理，停机后输出本次碰撞现场。 */
+                const uint32_t exit_ret = FaultManager_HandleCheckError(ret, GetShortFilename(__FILE__), __LINE__, __func__);
+                if (ret == WEIGHT_COLLISION_DETECTED) {
+                    Weight_PrintCollisionSnapshot(&collision_snapshot);
+                }
+                return exit_ret;
+            }
             CHECK_ERROR(ret);
         }
 
@@ -1004,7 +1036,16 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
 
         /* 称重门控仅限制减重量候选，保留窗口外相对碰撞保护；角度流程保持原行为。 */
         if (g_deviceParams.bottom_detect_mode == BOTTOM_DET_BY_WEIGHT) {
-            ret = CheckWeightCollision();
+            WeightCollisionSnapshot collision_snapshot = { 0 };
+            ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
+            if (ret != NO_ERROR) {
+                /* 复用原CHECK_ERROR故障处理，停机后输出本次碰撞现场。 */
+                const uint32_t exit_ret = FaultManager_HandleCheckError(ret, GetShortFilename(__FILE__), __LINE__, __func__);
+                if (ret == WEIGHT_COLLISION_DETECTED) {
+                    Weight_PrintCollisionSnapshot(&collision_snapshot);
+                }
+                return exit_ret;
+            }
             CHECK_ERROR(ret);
         }
 
@@ -1071,6 +1112,8 @@ static uint32_t CaptureGyroZeroRefAverage(const char *tag, uint8_t allow_first_s
         ret = SensorService_ReadGyroAngle(&ax, &ay);
         if (ret != NO_ERROR) {
             g_gyro_zero_ref.valid = 0;
+            printf("业务流程返回\t阶段：探底姿态参考采样\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：姿态参考已失效，退出本轮参考采样\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 

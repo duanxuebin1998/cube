@@ -15,6 +15,7 @@
 
 #include "abortable_delay.h"
 #include "fault_manager.h"
+#include "error_log.h"
 #include "measure_tank_height.h"
 #include "motor_ctrl.h"
 #include "sensor_service.h"
@@ -143,7 +144,7 @@ static void SiProfile_UpdateProgress(uint32_t valid_points)
  * @details 调用场景：取消命令入口，以及 SI Profile 相关流程返回 STATE_SWITCH 时。
  * @note 关键约束：Point0 前保留旧结果；Point0 后清除不完整载荷且不增加完成计数。
  */
-void SiProfile_HandleCancel(void)
+static void SiProfile_HandleCancelInternal(uint8_t print_log)
 {
     uint32_t phase = g_measurement.si_profile_runtime.phase;
 
@@ -160,6 +161,21 @@ void SiProfile_HandleCancel(void)
         __DMB();
         g_measurement.si_profile_runtime.phase = SI_PROFILE_PHASE_ABORTED;
     }
+    if ((print_log != 0U) && (g_measurement.si_profile_runtime.phase != phase)) {
+        printf("SI剖面取消\t原阶段=%lu\t当前阶段=%lu\t候选已撤销\r\n",
+            (unsigned long)phase, (unsigned long)g_measurement.si_profile_runtime.phase);
+    }
+}
+
+void SiProfile_HandleCancel(void)
+{
+    SiProfile_HandleCancelInternal(1U);
+}
+
+/* 保留原候选与载荷清理动作，由取消命令在原慢停调用后输出摘要。 */
+void SiProfile_HandleCancelSilent(void)
+{
+    SiProfile_HandleCancelInternal(0U);
 }
 
 /**
@@ -191,6 +207,10 @@ void SiProfile_HandleFailure(void)
         __DMB();
         g_measurement.si_profile_runtime.phase = SI_PROFILE_PHASE_FAILED;
     }
+    if (g_measurement.si_profile_runtime.phase != phase) {
+        printf("SI剖面失败收尾\t原阶段=%lu\t当前阶段=%lu\t候选已撤销\r\n",
+            (unsigned long)phase, (unsigned long)g_measurement.si_profile_runtime.phase);
+    }
 }
 
 /**
@@ -210,13 +230,19 @@ uint32_t SiProfile_CompleteAfterReturnToLevel(void)
         return NO_ERROR;
     }
     if (s_si_profile_candidate_valid == 0U) {
+        printf("SI剖面发布拒绝\t没有完整候选点阵\r\n");
         return MEASUREMENT_DENSITY_NO_VALID_POINT;
     }
     if ((g_measurement.oil_measurement.probe_at_liquid_level == 0U) ||
         (g_measurement.oil_measurement.liquid_stable == 0U)) {
+        printf("SI剖面发布拒绝\t液位尚未稳定恢复\t探头到位=%lu\t稳定=%lu\r\n",
+            (unsigned long)g_measurement.oil_measurement.probe_at_liquid_level,
+            (unsigned long)g_measurement.oil_measurement.liquid_stable);
         return MEASUREMENT_OILLEVEL_NOTFOUND;
     }
     if (g_measurement.debug_data.motor_state != 0U) {
+        printf("SI剖面发布拒绝\t电机尚未停稳\t电机状态=%lu\r\n",
+            (unsigned long)g_measurement.debug_data.motor_state);
         return POSITION_MOTOR_NOT_STOPPED;
     }
 
@@ -246,6 +272,8 @@ uint32_t SiProfile_CompleteAfterReturnToLevel(void)
     g_measurement.density_distribution.profile_complete_counter =
             previous_complete_counter + 1U;
 
+    printf("SI剖面\t回液位确认后完整发布\t点数=%lu\t代次=%lu\r\n",
+        (unsigned long)final_points, (unsigned long)g_measurement.density_distribution.profile_complete_counter);
     return NO_ERROR;
 }
 
@@ -629,6 +657,7 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
         now = HAL_GetTick();
         if ((now - start_tick) >= SI_PROFILE_DENSITY_MAX_WAIT_MS) {
             if (have_last_liquid != 0U) {
+                printf("SI剖面测点\t稳定等待预算到期，按既有策略采用最后液体样本\r\n");
                 SiProfile_FillPointSample(sample,
                                           last_liquid_freq,
                                           last_liquid_density,
@@ -638,8 +667,10 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
                 return NO_ERROR;
             }
             if ((has_valid_frequency == 0U) || (current_frequency_invalid != 0U)) {
+                printf("SI剖面测点\t等待到期且频率不可用，拒绝生成本测点\r\n");
                 return SONIC_FREQ_ABNORMAL;
             }
+            printf("SI剖面测点\t密度等待到期且无液体样本，按既有策略生成零密度空气候选\r\n");
             SiProfile_FillPointSample(sample,
                                       cur_freq,
                                       0.0f,
@@ -787,20 +818,24 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
 
             ret = MotorCtrl_JogMoveToPosition(pos_mm, MotorCtrl_GetDefaultSpeedX100());
             if (ret == STATE_SWITCH) {
+                printf("业务流程返回\t阶段：SI候选点移动取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
                 return STATE_SWITCH;
             }
             if (ret != NO_ERROR) {
-                printf("SI Profile 电机移动失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (unsigned long)ret);
+                printf("SI候选点移动失败\t测点=%lu\t位置=%.1fmm\t返回=0x%08lX\t错误名=%s\t返回位置=%s:%u\r\n", (unsigned long)i, pos_mm, (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
                 return ret;
             }
         }
 
         ret = SensorService_EnableDensityMode();
         if (ret == STATE_SWITCH) {
+            printf("业务流程返回\t阶段：SI候选点切换密度模式取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return STATE_SWITCH;
         }
         if (ret != NO_ERROR) {
-            printf("SI Profile 切换密度模式失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (unsigned long)ret);
+            printf("SI候选点密度模式失败\t测点=%lu\t位置=%.1fmm\t返回=0x%08lX\t错误名=%s\t返回位置=%s:%u\r\n", (unsigned long)i, pos_mm, (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
 
@@ -811,6 +846,8 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
         if (dwell_ms > 0U) {
             ret = AbortableDelay_CommandSwitch(dwell_ms, 100U);
             if (ret != NO_ERROR) {
+                printf("业务流程返回\t阶段：SI候选点驻留等待\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，结束当前测点\t位置：%s:%u\r\n",
+                    (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
                 return ret;
             }
         }
@@ -818,10 +855,12 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
         ret = SiProfile_ReadPointAndClassify(&sample,
                                              SI_PROFILE_DENSITY_STABLE_WINDOW_MS);
         if (ret == STATE_SWITCH) {
+            printf("业务流程返回\t阶段：SI候选点稳定采样取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
+                (ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return STATE_SWITCH;
         }
         if (ret != NO_ERROR) {
-            printf("SI Profile 单点读取失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (unsigned long)ret);
+            printf("SI候选点采样失败\t测点=%lu\t位置=%.1fmm\t返回=0x%08lX\t错误名=%s\t返回位置=%s:%u\r\n", (unsigned long)i, pos_mm, (unsigned long)ret, ErrorLog_GetCodeName(ret), __func__, (unsigned int)__LINE__);
             return ret;
         }
         if (sample.is_air != 0U) {
@@ -991,8 +1030,11 @@ void CMD_SiProfile(void)
         g_measurement.si_profile_runtime.phase = SI_PROFILE_PHASE_RETURNING_LEVEL;
         __DMB();
         if (g_deviceParams.command == CMD_NONE) {
-            DeviceCommand_Queue(CMD_FIND_OIL);
-            queued_find_oil = 1U;
+            if (DeviceCommand_Queue(CMD_FIND_OIL)) {
+                queued_find_oil = 1U;
+            } else {
+                queue_conflict = 1U;
+            }
         }
     }
     if (primask == 0U) {
@@ -1000,7 +1042,7 @@ void CMD_SiProfile(void)
     }
 
     if (queue_conflict != 0U) {
-        printf("SI Profile 采点结束时已有其他命令，取消未完成候选结果\r\n");
+        printf("SI Profile 采点结束时无法确认回液位命令，取消未完成候选结果\r\n");
         SiProfile_HandleCancel();
         return;
     }

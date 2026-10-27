@@ -9,6 +9,7 @@
 #define INC_SERIAL_COMMAND_H_
 
 #include <stdint.h>
+#include "../../Services/Safety/Public/safety_output_access.h"
 
 #ifndef CPU2_USART1_COMMAND_RX_ENABLED
 #define CPU2_USART1_COMMAND_RX_ENABLED 1U
@@ -28,7 +29,25 @@ void SerialCommand_RxByteFromIsr(uint8_t byte);
  * @details 调用场景：主循环确认 new_command_ready 后调用。
  * @note 关键约束：先复制完整帧再开放下一帧接收，避免执行期间缓冲区被覆盖。
  */
-void SerialCommand_ProcessReady(void);
+/* activity是本轮显式原票；TEST/PWRTEST还需准入开放，查询不借用硬件权限。 */
+void SerialCommand_ProcessReady(SafetyOutputActivityLease activity);
+
+/* 在既有短临界区暂存纯查询并释放收帧槽；不切换测量，回复留到主循环，重复查询合并。 */
+uint8_t SerialCommand_DeferReadOnlyReadyLocked(void);
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 仅在线程尚未持普通活动票时调用；其它命令留给原调度路径。 */
+uint8_t SerialCommand_TryProcessInterfaceReady(void);
+/* 真实安全关门的线程短临界区中标记已收/半帧为旧请求，不清STOP/查询或执行命令。 */
+uint8_t SerialCommand_CloseOrdinaryReadyForHandoverLocked(void);
+/* 安全活动动作前只在线程优先消费完整STOP；仍由原分发器决定取消归属，不直接停机或清债。 */
+uint8_t SerialCommand_TryProcessInterfaceStop(void);
+/* 线程只读观察完整合法STOP，不消费帧、不回复、不请求硬件；动作提交边界可调用。 */
+uint8_t SerialCommand_PeekInterfaceStop(void);
+/* 临界区仅查询当前帧标记/原状态；完整参数预检及拒绝回复只在线程执行。 */
+uint8_t SerialCommand_InterfaceReadyMaySwitchOrdinary(void);
+void SerialCommand_PrecheckInterfaceReady(void);
+#endif
 
 /**
  * @brief 严格解析并分发 CPU2 调试串口命令。
@@ -36,7 +55,8 @@ void SerialCommand_ProcessReady(void);
  * @details 调用场景：主循环取得完整且未超长的命令后调用。
  * @note 关键约束：查询命令只读；正式业务命令只挂到主循环待执行命令。
  */
-void SerialCommand_Process(const uint8_t *command);
+/* activity是本轮显式原票；TEST/PWRTEST还需准入开放，查询不借用硬件权限。 */
+void SerialCommand_Process(const uint8_t *command, SafetyOutputActivityLease activity);
 
 /**
  * @brief 在线程态输出中断或PendSV延后提交的调试快照。

@@ -154,6 +154,7 @@ typedef enum {
     KEYNUM_MENU_SI_AUTO_PROFILE,         /* SI 自动 Profile 参数 */
     KEYNUM_MENU_SI_ALARM,                /* SI 报警限值参数 */
 
+    KEYNUM_MEASURE_INTERFACE_CLOSED,     /* 界位测量未准入说明；只读，不发启动命令 */
     KEYNUM_END
 } keymenuNumber;
 

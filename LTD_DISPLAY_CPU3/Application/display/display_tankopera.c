@@ -148,6 +148,7 @@ static uint8_t *arr_ao_output_source[][2] = {
 	{ (uint8_t*)"储罐液位", (uint8_t*)"Tank Level" },
 	{ (uint8_t*)"传感器位置", (uint8_t*)"Sensor Pos" },
 	{ (uint8_t*)"水位", (uint8_t*)"Water Level" },
+	{ (uint8_t*)"安全界位", (uint8_t*)"Safe Level" },
 	{ (uint8_t*)"非法配置", (uint8_t*)"Illegal CFG" },
 };
 
@@ -379,6 +380,7 @@ static uint8_t *arr_relay_source[][2] = {
     { (uint8_t*)"水位", (uint8_t*)"Water Level" },
     { (uint8_t*)"浮子位置", (uint8_t*)"Displacer" },
     { (uint8_t*)"无", (uint8_t*)"None" },
+    { (uint8_t*)"安全界位", (uint8_t*)"Safe Level" },
     { (uint8_t*)"非法配置", (uint8_t*)"Illegal CFG" },
 };
 
@@ -392,6 +394,7 @@ static uint8_t *arr_relay_source[][2] = {
  */
 static void mainmenu(void);				/* 主菜单 */
 static void measuremenu(void);			/* 测量命令菜单 */
+static void menu_measure_interface_closed(void); /* 安全界位未准入说明 */
 static void menu_measure_water(void);	/* 测量命令 - 水位测量 */
 static void menu_measure_density_single(void); /* 测量命令 - 密度单点测量 */
 static void menu_measure_density_distribution(void); /* 测量命令 - 密度分布测量 */
@@ -651,6 +654,10 @@ struct KeyMenu keymenu[KEYNUM_END] = {
     [KEYNUM_MEASURE_WATER] =
         { menu_measure_water, menu_measure_water, menu_measure_water, menu_measure_water,
           USE_KEY_BACK | USE_KEY_UP | USE_KEY_DOWN | USE_KEY_SURE, menu_measure_water },
+
+    [KEYNUM_MEASURE_INTERFACE_CLOSED] =
+        { measuremenu, NULL, NULL, measuremenu,
+          USE_KEY_BACK | USE_KEY_SURE, menu_measure_interface_closed },
 
     [KEYNUM_MEASURE_DENSITY_SINGLE] =
         { menu_measure_density_single, menu_measure_density_single, menu_measure_density_single, menu_measure_density_single,
@@ -2236,6 +2243,7 @@ static uint8_t *relay_alarm_source_unit(uint32_t source)
 	case RELAY_ALARM_SOURCE_TANK_LEVEL:
 	case RELAY_ALARM_SOURCE_WATER_LEVEL:
 	case RELAY_ALARM_SOURCE_DISPLACER_POS:
+	case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
 		return (uint8_t*)"mm";
 	case RELAY_ALARM_SOURCE_LIQUID_TEMP:
 		return (uint8_t*)"℃";
@@ -2842,6 +2850,7 @@ static void ifsendcmd(void)
 				menu_cmdconfig_main();
 			}
 		} else {
+            printf("CPU3菜单\t密码校验未通过，返回主菜单\r\n");
 			DisplayLangaugeLineWords((uint8_t*)"密码错误!", OLED_LINE8_1, OLED_ROW3_2, 0, (uint8_t*)"Password Error");
 			HAL_Delay(500);
 			mainmenu();
@@ -3279,14 +3288,17 @@ static bool send_cpu2_command(uint32_t cmd)
     uint16_t command_regs[REG_STRIDE];
 
     if (!CPU2_CommCanSendCommand((CommandType)cmd)) {
+        printf("CPU3菜单\t命令未发送\t命令：%lu\t原因：当前链路、协议或状态不允许\r\n", (unsigned long)cmd);
         return false;
     }
     command_regs[0] = (uint16_t)(cmd >> 16);
     command_regs[1] = (uint16_t)(cmd & 0xFFFFU);
-    return CPU2_CommWriteHoldingRegistersEx(
-               HOLDREGISTER_DEVICEPARAM_COMMAND,
-               REG_STRIDE,
-               command_regs) == CPU2_MODBUS_RESULT_OK;
+    {
+        uint8_t result = CPU2_CommWriteHoldingRegistersEx(HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE, command_regs);
+        printf("CPU3菜单\t命令：%lu\tCPU2确认：%s\t原返回：0x%02X\r\n", (unsigned long)cmd,
+            result == CPU2_MODBUS_RESULT_OK ? "已受理，不代表动作已完成" : "失败", (unsigned int)result);
+        return result == CPU2_MODBUS_RESULT_OK;
+    }
 }
 
 /**
@@ -3298,6 +3310,8 @@ static bool send_cpu2_command(uint32_t cmd)
 static void display_cpu2_comm_failure(void)
 {
     uint8_t exception_code = CPU2_CommGetLastModbusException();
+    printf("错误\t阶段：错误报警\t模块：CPU3菜单\t操作：CPU2请求\t操作号：%d\t原因：请求未获得可用确认\t异常码：0x%02X\t协议不匹配：%u\t链路可用：%u\r\n",
+        now_Opera_Num, (unsigned int)exception_code, (unsigned int)CPU2_CommIsProtocolMismatch(), (unsigned int)CPU2_CommIsAvailable());
 
     if ((exception_code != CPU2_MODBUS_RESULT_OK) && CPU2_CommIsAvailable()) {
         display_cpu2_modbus_exception(exception_code);
@@ -3327,6 +3341,7 @@ static void display_cpu2_comm_failure(void)
  */
 static void display_cpu2_modbus_exception(uint8_t exception_code)
 {
+    printf("错误\t阶段：错误报警\t模块：CPU3菜单\t操作号：%d\t原因：CPU2业务拒绝\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)exception_code);
     oled_clear();
     switch (exception_code) {
     case CPU2_MODBUS_EX_ILLEGAL_FUNCTION:
@@ -3567,6 +3582,7 @@ static void cmd_nopara_process(void)
 
     /* 未找到映射：直接退出，避免下发错误命令 */
     if (!found) {
+        printf("CPU3菜单\t操作未下发\t操作号：%d\t原因：未找到命令映射\r\n", now_Opera_Num);
         exitTankOpera();
         return;
     }
@@ -4024,6 +4040,7 @@ static bool ao_write_range_pair(void)
 	bool success;
 
 	if ((index_0 < 0) || (index_100 < 0)) {
+		        printf("CPU3菜单\tAO参数事务失败\t操作号：%d\t原因：元数据缺失、CPU2不可用或写入回读未确认\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)CPU2_CommGetLastModbusException());
 		return false;
 	}
 
@@ -4063,6 +4080,7 @@ static bool ao_write_range_pair(void)
 		}
 		display_cpu2_comm_failure();
 		mainmenu();
+		        printf("CPU3菜单\tAO参数事务失败\t操作号：%d\t原因：元数据缺失、CPU2不可用或写入回读未确认\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)CPU2_CommGetLastModbusException());
 		return false;
 	}
 
@@ -4089,6 +4107,7 @@ static bool ao_write_output_source(void)
 	bool success;
 
 	if ((index_source < 0) || (index_0 < 0) || (index_100 < 0)) {
+		        printf("CPU3菜单\tAO参数事务失败\t操作号：%d\t原因：元数据缺失、CPU2不可用或写入回读未确认\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)CPU2_CommGetLastModbusException());
 		return false;
 	}
 
@@ -4122,6 +4141,7 @@ static bool ao_write_output_source(void)
 		}
 		display_cpu2_comm_failure();
 		mainmenu();
+		        printf("CPU3菜单\tAO参数事务失败\t操作号：%d\t原因：元数据缺失、CPU2不可用或写入回读未确认\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)CPU2_CommGetLastModbusException());
 		return false;
 	}
 
@@ -4159,6 +4179,7 @@ static bool ao_write_simulation_enable(uint32_t enabled)
 		if (write_ok || (CPU2_CommGetLastModbusException() == CPU2_MODBUS_RESULT_OK)) {
 			CPU2_CommRequestParameterRefresh();
 		}
+		        printf("CPU3菜单\tAO参数事务失败\t操作号：%d\t原因：元数据缺失、CPU2不可用或写入回读未确认\t异常码：0x%02X\r\n", now_Opera_Num, (unsigned int)CPU2_CommGetLastModbusException());
 		return false;
 	}
 	return true;
@@ -4221,6 +4242,7 @@ static void parawritecheck(void)
 			selectparaword();
 		}
 	} else {
+        printf("CPU3菜单\t拒绝参数编辑\t操作号：%d\t原因：无写权限、参数无效或当前状态不允许\r\n", now_Opera_Num);
 		oled_clear();
 		DisplayLangaugeLineWords((uint8_t*)"无修改权限!", OLED_LINE8_2, OLED_ROW3_2, 0, (uint8_t*)"No permission");
 		HAL_Delay(800);
@@ -4334,6 +4356,8 @@ static int get_para_data(void)
 			display_cpu2_comm_failure();
 			return -1;
 		}
+        printf("CPU3菜单\tCPU2参数补读成功\t操作号：%d\t起始地址：0x%04X\t寄存器数：%u\r\n",
+            now_Opera_Num, (unsigned int)param_meta[index].startadd, (unsigned int)param_meta[index].rgstcnt);
 		HAL_Delay(150);
 
 		return 0;
@@ -4446,6 +4470,7 @@ static void cmd_configpara_process(void)
 		}
 	    /* CPU3 本机参数只有在FRAM写后校验成功时才允许进入成功反馈。 */
 	    if (!Cpu3Local_WriteValueChecked((OperatingNumber)now_Opera_Num, local_value)) {
+            printf("CPU3菜单\t本机参数保存失败，保持旧值\t操作号：%d\r\n", now_Opera_Num);
 	        param_meta[index].val = Cpu3Local_ReadValue((OperatingNumber)now_Opera_Num);
 	        oled_clear();
 	        DisplayLangaugeLineWords((uint8_t*)"保存失败",
@@ -4550,6 +4575,7 @@ static void cmd_configpara_process(void)
 	        }
 	    }
 	}
+    printf("CPU3菜单\t参数写入及必要回读流程成功\t操作号：%d\r\n", now_Opera_Num);
 	HAL_Delay(800);
 	displaypara();
 }
@@ -5280,6 +5306,7 @@ static void measuremenu(void)
         { (uint8_t*)"密度单点测量", COM_NUM_NOOPERA, menu_measure_density_single, COMMANE_NORW, (uint8_t*)"SingleDensity" },
         { (uint8_t*)"密度分布测量", COM_NUM_NOOPERA, menu_measure_density_distribution, COMMANE_NORW, (uint8_t*)"DistDensity" },
         { (uint8_t*)"浮子运行到高度", COM_NUM_RUN_TO_POSITION, inputcmdpara, COMMANE_NORW, (uint8_t*)"RunToPos" },
+        { (uint8_t*)"界位测量", COM_NUM_NOOPERA, menu_measure_interface_closed, COMMANE_NORW, (uint8_t*)"Safe Level" },
         { (uint8_t*)"退出", COM_NUM_NOOPERA, mainmenu, COMMANE_NORW, (uint8_t*)"Exit" },
     };
 
@@ -5288,6 +5315,25 @@ static void measuremenu(void)
     oled_clear();
     func_index = KEYNUM_MEASURE_MAINMENU;
     menuselect(menu, menulen);
+}
+
+/*
+ * 函数用途：显示界位测量的未准入状态，返回测量菜单。
+ * 调用场景：操作者选择新增界位测量入口；尚未完成实物验证时使用。
+ * 关键约束：无等待、参数写入或启动命令，确认键也只能返回，不影响普通测量。
+ */
+static void menu_measure_interface_closed(void)
+{
+    oled_clear();
+    func_index = KEYNUM_MEASURE_INTERFACE_CLOSED;
+    DisplayLangaugeLineWords((uint8_t*)"界位测量", OLED_LINE8_1, OLED_ROW4_1, 0,
+                            (uint8_t*)"Safe Level");
+    DisplayLangaugeLineWords((uint8_t*)"安全功能未准入", OLED_LINE8_1, OLED_ROW4_2, 0,
+                            (uint8_t*)"Not Admitted");
+    DisplayLangaugeLineWords((uint8_t*)"当前禁止启动", OLED_LINE8_1, OLED_ROW4_3, 0,
+                            (uint8_t*)"Start Disabled");
+    DisplayLangaugeLineWords((uint8_t*)"返回", OLED_LINE8_1, OLED_ROW4_4, 0,
+                            (uint8_t*)"Back");
 }
 
 /**
@@ -5532,6 +5578,7 @@ static void setlanguage(void)
 static void set_display_language(LANGUAGE_TYPE language)
 {
 	if (Cpu3Local_WriteValueChecked(COM_NUM_PARA_LANG, (int32_t)language)) {
+        printf("CPU3菜单\t语言保存成功\t语言编号：%u\r\n", (unsigned int)language);
 		language_save_failed = false;
 		NowKeyPress = 0;
 		timesure = 0;
@@ -5543,6 +5590,7 @@ static void set_display_language(LANGUAGE_TYPE language)
 	/* 底层已回滚运行态；失败页只记录目标值，禁止显示或进入成功路径。 */
 	language_save_retry = language;
 	language_save_failed = true;
+    printf("CPU3菜单\t语言保存失败，保留原语言，可返回或重试\r\n");
 	NowKeyPress = 0;
 	timesure = 0;
 	timeback = 0;
@@ -5583,6 +5631,7 @@ static void setrussian(void)
  */
 void exitTankOpera(void)
 {
+    printf("CPU3菜单\t退出罐上操作，交回普通状态页\r\n");
 	FlagofTankOpera = false;
 	HAL_TIM_Base_Stop_IT(&htim1);
 	/* 退出即结束语言保存失败会话，避免下次进入菜单继承旧重试目标。 */
@@ -5946,20 +5995,32 @@ static void display_relay_status_row(const volatile RelayAlarmRuntimeState *stat
 
     if (!snapshot_valid || (state == NULL)) {
         OledDisplayLineWords("N/A", line, row, shift);
+    } else if (((field == RELAY_STATUS_FIELD_ALARM_VALUE) ||
+                (field == RELAY_STATUS_FIELD_ACTION_INHIBITED)) &&
+               !CPU2_CommIsAvailable()) {
+        /* 这两项依赖来源参数；参数补读期间不得拿旧配置解释新运行态。 */
+        OledDisplayLineWords("N/A", line, row, shift);
     } else if (field == RELAY_STATUS_FIELD_ALARM_VALUE) {
-        OledValueDisplay(relay_status_alarm_value_x10(state->alarm_value),
-                         line,
-                         row,
-                         shift,
-                         1,
-                         NULL);
+        /* 尚未准入，不能把缺少安全结果显示为有效的零界位。 */
+        if (g_deviceParams.relayAlarm[channel].alarm_source == RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+            OledDisplayLineWords("N/A", line, row, shift);
+        } else {
+            OledValueDisplay(relay_status_alarm_value_x10(state->alarm_value),
+                             line,
+                             row,
+                             shift,
+                             1,
+                             NULL);
+        }
     } else if (field == RELAY_STATUS_FIELD_CLEAR_LATCHED) {
         OledDisplayLineWords(relay_clear_state_word(state->clear_alarm),
                              line,
                              row,
                              shift);
     } else if (field == RELAY_STATUS_FIELD_ACTION_INHIBITED) {
-        OledDisplayLineWords((g_measurement.device_status.relay_alarm_inhibit_effective != 0U) ?
+        /* 维护屏蔽只用于普通来源，安全界位不可用报警不受该标志覆盖。 */
+        OledDisplayLineWords(((g_deviceParams.relayAlarm[channel].alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
+                             (g_measurement.device_status.relay_alarm_inhibit_effective != 0U)) ?
                              returnWordType((uint8_t*)"是", (uint8_t*)"YES") :
                              returnWordType((uint8_t*)"否", (uint8_t*)"NO"),
                              line,

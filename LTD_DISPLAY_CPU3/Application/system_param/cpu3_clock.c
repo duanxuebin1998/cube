@@ -1,5 +1,6 @@
 #include "cpu3_clock.h"
 
+#include <stdio.h>
 #include "main.h"
 
 /*
@@ -415,6 +416,7 @@ static uint8_t cpu3_clock_configure_rtc_clock(void)
         cpu3_clock_disable_lse();
         if (cpu3_clock_select_rtc_source(RCC_RTCCLKSOURCE_LSI) != 0U) {
             s_cpu3_clock_source = CPU3_CLOCK_SOURCE_LSI;
+            printf("CPU3时钟\tLSE不可用，已回退LSI内部时钟\t时间精度以实际校时为准\r\n");
             return 1U;
         }
     }
@@ -451,6 +453,7 @@ void Cpu3Clock_Init(void)
     HAL_PWR_EnableBkUpAccess();
 
     if (cpu3_clock_configure_rtc_clock() == 0U) {
+        printf("错误\t阶段：错误报警\t模块：CPU3时钟\t操作：建立RTC\t原因：LSE/LSI时钟均不可用\r\n");
         return;
     }
 
@@ -472,9 +475,11 @@ void Cpu3Clock_Init(void)
     }
 
     if (need_default_time != 0U) {
+        printf("CPU3时钟\t备份标记或时间无效，使用程序默认日期，等待校时\r\n");
         if (cpu3_clock_enter_init_mode() == 0U) {
             cpu3_clock_enable_write_protection();
             s_cpu3_clock_state = CPU3_CLOCK_STATE_ERROR;
+            printf("错误\t阶段：错误报警\t模块：CPU3时钟\t操作：写默认日期\t原因：进入初始化模式超时\r\n");
             return;
         }
 
@@ -489,6 +494,9 @@ void Cpu3Clock_Init(void)
     cpu3_clock_enable_write_protection();
     cpu3_clock_apply_state(calibrated);
     s_cpu3_clock_ready = 1U;
+    printf("CPU3时钟\tRTC就绪\t时钟源：%s\t校时状态：%s\r\n",
+        s_cpu3_clock_source == CPU3_CLOCK_SOURCE_LSE ? "外部LSE" : "内部LSI",
+        calibrated != 0U ? "保留用户设置" : "默认时间，等待校时");
 }
 
 /**
@@ -506,6 +514,9 @@ uint8_t Cpu3Clock_GetDateTime(Cpu3DateTime *out)
     }
 
     if (cpu3_clock_read_datetime_registers(out) == 0U) {
+        if (s_cpu3_clock_state != CPU3_CLOCK_STATE_ERROR) {
+            printf("错误\t阶段：错误报警\t模块：CPU3时钟\t操作：读取时间\t原因：RTC字段无效\r\n");
+        }
         s_cpu3_clock_state = CPU3_CLOCK_STATE_ERROR;
         return 0U;
     }
@@ -524,10 +535,12 @@ uint8_t Cpu3Clock_GetDateTime(Cpu3DateTime *out)
 uint8_t Cpu3Clock_SetDateTime(const Cpu3DateTime *dt)
 {
     if ((dt == NULL) || (s_cpu3_clock_ready == 0U)) {
+        printf("错误\t阶段：错误报警\t模块：CPU3时钟\t操作：设置时间\t原因：时钟未就绪或输入为空\r\n");
         return 0U;
     }
 
     if (cpu3_clock_validate(dt) == 0U) {
+        printf("错误\t阶段：错误报警\t模块：CPU3时钟\t操作：设置时间\t原因：年月日时分秒超出范围\r\n");
         return 0U;
     }
 
@@ -536,6 +549,7 @@ uint8_t Cpu3Clock_SetDateTime(const Cpu3DateTime *dt)
     if (cpu3_clock_enter_init_mode() == 0U) {
         cpu3_clock_enable_write_protection();
         s_cpu3_clock_state = CPU3_CLOCK_STATE_ERROR;
+        printf("错误\t阶段：错误报警\t模块：CPU3时钟\t原因：RTC读取或初始化模式失败\r\n");
         return 0U;
     }
 
@@ -547,6 +561,9 @@ uint8_t Cpu3Clock_SetDateTime(const Cpu3DateTime *dt)
 
     cpu3_clock_enable_write_protection();
     cpu3_clock_apply_state(1U);
+    printf("CPU3时钟\t校时已写入\t日期：%u-%02u-%02u\t时间：%02u:%02u:%02u\r\n",
+        (unsigned int)dt->year, (unsigned int)dt->month, (unsigned int)dt->day,
+        (unsigned int)dt->hour, (unsigned int)dt->minute, (unsigned int)dt->second);
 
     return 1U;
 }

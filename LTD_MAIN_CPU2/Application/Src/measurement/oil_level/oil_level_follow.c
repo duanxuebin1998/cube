@@ -35,6 +35,12 @@ static uint32_t FollowOilLevelConfigured(void) {
 	    OilLevelStrategySelection selection;
 
     OilLevelStrategy_Select(g_deviceParams.liquidLevelMeasurementMethod, &selection);
+    printf("液位跟随\t选择算法\t配置方法=%lu\t算法=%s\t固定频率=%u\r\n",
+        (unsigned long)selection.raw_method,
+        (selection.family == OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP) ? "频率连续闭环" :
+        ((selection.family == OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP) ? "密度连续闭环" :
+         ((selection.family == OIL_LEVEL_ALGORITHM_UNSUPPORTED) ? "预留未支持" : "频率步进")),
+        (unsigned int)selection.fixed_frequency_target);
     switch (selection.family) {
     case OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP:
         if (selection.fixed_frequency_target != 0U) {
@@ -108,5 +114,9 @@ uint32_t FollowOilLevel(void)
     uint32_t ret;
     OilLevelReferenceRefresh_EnterFollow();
     ret = FollowOilLevelConfigured();
-    return OilLevelReferenceRefresh_LeaveFollow(ret);
+    ret = OilLevelReferenceRefresh_LeaveFollow(ret);
+    printf("液位跟随\t本轮跟随退出\t原因=%s\t返回=0x%08lX\r\n",
+        (ret == STATE_SWITCH) ? "命令切换" : ((ret == NO_ERROR) ? "正常结束" : "故障返回"),
+        (unsigned long)ret);
+    return ret;
 }

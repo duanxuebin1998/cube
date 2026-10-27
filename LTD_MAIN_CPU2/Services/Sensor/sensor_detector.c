@@ -428,7 +428,11 @@ static uint32_t Sensor_CompleteV4Detection(const char *communication,
     }
 
     /* R67通信成功即确认DM4身份；sensor_id为0表示未初始化，仍是合法传感器编号。 */
-    SensorRuntime_CommitIdentity(DM4_SENSOR, sensor_id);
+    result = SensorRuntime_CommitIdentity(DM4_SENSOR, sensor_id);
+    if (result != NO_ERROR) {
+        MULTIPARAM_V4_Deinit();
+        return Sensor_RecordDetectionFailure(result, "阶段=提交DM4传感器身份");
+    }
     printf("识别成功：多参数V4传感器 | 通信=%s | 地址=%u | 编号=%lu\r\n",
            (communication != NULL) ? communication : "未知",
            (unsigned int)sensor_address,
@@ -509,7 +513,10 @@ uint32_t SensorService_Detect(void) {
         version_ret = NO_ERROR;
         v3_ret = Sensor_ProbeLtdSensor(&sensor_id);
         if (v3_ret == NO_ERROR) {
-            SensorRuntime_CommitIdentity(LTD_SENSOR, sensor_id);
+            v3_ret = SensorRuntime_CommitIdentity(LTD_SENSOR, sensor_id);
+            if (v3_ret != NO_ERROR) {
+                return Sensor_RecordDetectionFailure(v3_ret, "阶段=提交V3传感器身份");
+            }
             printf("识别成功：LTD传感器 | 协议=多参数V3.0 | 编号=%lu\r\n",
                    (unsigned long)sensor_id);
             printf("====================================\r\n");
@@ -528,7 +535,10 @@ uint32_t SensorService_Detect(void) {
     printf("[6/6] 尝试DSM一代协议并读取CN传感器编号\r\n");
     dsm_ret = Sensor_ProbeDsmSensor(&sensor_id);
     if (dsm_ret == NO_ERROR) {
-        SensorRuntime_CommitIdentity(DSM_SENSOR, sensor_id);
+        dsm_ret = SensorRuntime_CommitIdentity(DSM_SENSOR, sensor_id);
+        if (dsm_ret != NO_ERROR) {
+            return Sensor_RecordDetectionFailure(dsm_ret, "阶段=提交DSM传感器身份");
+        }
         printf("识别成功：DSM传感器 | 编号=%lu | 密度模式握手成功\r\n",
                (unsigned long)sensor_id);
         printf("====================================\r\n");

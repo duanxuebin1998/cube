@@ -1,0 +1,652 @@
+/*
+ * 模块职责：固定内存的 USART6 SensorSafe 软件端口，不拥有生产或交接资格。
+ * 执行边界：ISR只记录字节、取时、重挂接收和锁存错误；组帧及Service均在线程。
+ * 限制：同步 TX 预算由实际资格提供方约束；当前未获准时不执行任何硬件访问。
+ */
+#include "Platform/sensor_safe_uart6.h"
+#include "Platform/sensor_safe_uart6_rx.h"
+
+#include "Core/sensor_safe_frame.h"
+#include "Profiles/sensor_safe_profile.h"
+#include "sensor_uart6_owner.h"
+#include "usart.h"
+
+#include <string.h>
+
+#define SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY 256U
+
+typedef struct {
+    uint64_t captured_at_ms;
+    uint32_t generation;
+    uint8_t byte;
+} SensorSafeUart6CapturedByte;
+
+struct SensorSafeTransportPlatformContext {
+    SensorSafeUart6ClockFn clock;
+    void *clock_context;
+    SensorSafeUart6AuthorityFn authority;
+    void *authority_context;
+    const SensorSafeProfileContract *contract;
+    uint32_t tx_budget_ms;
+    uint32_t generation;
+    uint64_t last_capture_ms;
+    SensorSafeUart6Event event;
+    SensorSafeUart6CapturedByte byte_queue[SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY];
+    volatile uint16_t byte_head;
+    volatile uint16_t byte_tail;
+    volatile uint16_t byte_count;
+    uint32_t wire_baud_rate;
+    SensorSafeUart6RxAssembler receive;
+    uint8_t rx_byte;
+    volatile uint8_t event_ready;
+    volatile uint8_t prepared;
+    volatile uint8_t active;
+    volatile uint8_t rx_armed;
+    volatile uint8_t faulted;
+};
+
+static SensorSafeTransportPlatformContext s_uart6;
+
+/* 线程收发不能在阻断 HAL 时基的执行域内调用。 */
+static uint8_t SensorSafeUart6_IsThread(void)
+{
+    return (uint8_t)((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) &&
+                     (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U));
+}
+
+/* 首先检查不可变生产合同，未准入时不读取 owner 或 UART 寄存器。 */
+static SensorSafeResult SensorSafeUart6_CheckAdmission(void)
+{
+    if ((s_uart6.contract == NULL) ||
+        (s_uart6.contract->production_admitted != 1U)) {
+        return SENSOR_SAFE_PROFILE_NOT_ADMITTED;
+    }
+    return SENSOR_SAFE_OK;
+}
+
+/* 已接管后每次访问都向实际权威复核同一代次，不在此签发权限。 */
+static SensorSafeResult SensorSafeUart6_CheckAccess(void)
+{
+    uint32_t generation = 0U;
+    SensorSafeResult result = SensorSafeUart6_CheckAdmission();
+
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    if ((s_uart6.active == 0U) || (s_uart6.faulted != 0U) ||
+        (s_uart6.authority == NULL) || (s_uart6.generation == 0U)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = s_uart6.authority(s_uart6.authority_context,
+                               s_uart6.generation, &generation);
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    if ((generation != s_uart6.generation) || (generation == 0U) ||
+        (SensorUart6Owner_Is(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) ||
+        (s_uart6.wire_baud_rate != 9600U) ||
+        (huart6.Init.BaudRate != s_uart6.wire_baud_rate) ||
+        (huart6.Init.WordLength != UART_WORDLENGTH_8B) ||
+        (huart6.Init.StopBits != UART_STOPBITS_1) ||
+        (huart6.Init.Parity != UART_PARITY_NONE) ||
+        (s_uart6.active == 0U) || (s_uart6.faulted != 0U)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    return SENSOR_SAFE_OK;
+}
+
+/* 同帧时间只来自共享时钟；失败不拿线程时间反推或填补 SOF。 */
+static uint8_t SensorSafeUart6_CaptureTime(uint64_t *now_ms)
+{
+    uint64_t captured = 0U;
+    uint32_t primask;
+    uint8_t valid = 0U;
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    /* 时钟回调只读RAM且ISR-safe；防止线程取时后被ISR抢占再误判为回退。 */
+    if ((now_ms != NULL) && (s_uart6.clock != NULL) &&
+        (s_uart6.clock(s_uart6.clock_context, &captured) == 1U) &&
+        (captured != UINT64_MAX) && (captured >= s_uart6.last_capture_ms)) {
+        valid = 1U;
+        s_uart6.last_capture_ms = captured;
+        *now_ms = captured;
+    }
+    __set_PRIMASK(primask);
+    return valid;
+}
+
+/* 首错废弃未消费字节；ISR不改线程的半帧对象，也不填补失效时间。 */
+static void SensorSafeUart6_LatchError(SensorSafeResult result, uint64_t now_ms,
+    uint8_t timestamp_valid)
+{
+    const uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    if (s_uart6.faulted == 0U) {
+        (void)memset(&s_uart6.event, 0, sizeof(s_uart6.event));
+        s_uart6.event.kind = SENSOR_SAFE_UART6_EVENT_ERROR;
+        s_uart6.event.result = result;
+        s_uart6.event.generation = s_uart6.generation;
+        s_uart6.event.timestamp_valid = timestamp_valid;
+        if (timestamp_valid == 1U) {
+            s_uart6.event.rx_complete_time_ms = now_ms;
+        }
+        s_uart6.event_ready = 1U;
+    }
+    s_uart6.byte_head = 0U;
+    s_uart6.byte_tail = 0U;
+    s_uart6.byte_count = 0U;
+    /* 故障只关闭访问，不结清已经接管的 owner/RX/TX 收尾义务。 */
+    s_uart6.rx_armed = 0U;
+    s_uart6.faulted = 1U;
+    __set_PRIMASK(primask);
+    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+    printf("安全传感器串口关闭：本次异常=%lu，待取事件结果（仅event_ready=1有效）=%lu，event_ready=%u，代次=%lu，时钟有效=%u，观测时间=%llu，接收已挂接=%u，访问故障=%u\r\n",
+           (unsigned long)result, (unsigned long)s_uart6.event.result, (unsigned int)s_uart6.event_ready, (unsigned long)s_uart6.generation,
+           (unsigned int)timestamp_valid, (unsigned long long)now_ms,
+           (unsigned int)s_uart6.rx_armed, (unsigned int)s_uart6.faulted);
+    */
+}
+
+/* HAL 单字节 IT 已在完成回调前恢复 READY；只有原资格仍有效才重挂。 */
+static SensorSafeResult SensorSafeUart6_ArmReceive(void)
+{
+    SensorSafeResult result = SensorSafeUart6_CheckAccess();
+
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    s_uart6.rx_armed = 1U;
+    if (HAL_UART_Receive_IT(&huart6, &s_uart6.rx_byte, 1U) != HAL_OK) {
+        s_uart6.rx_armed = 0U;
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    return SENSOR_SAFE_OK;
+}
+
+/* 同步发送返回 OK 才表示 HAL 已确认 TC，不把 IT 排队当作真实发送完成。 */
+static SensorSafeResult SensorSafeUart6_Send(
+    SensorSafeTransportPlatformContext *context,
+    const uint8_t *frame, size_t frame_len)
+{
+    SensorSafeResult result;
+    HAL_StatusTypeDef status;
+    uint64_t now_ms = 0U;
+
+    if ((context != &s_uart6) || (frame == NULL) || (frame_len == 0U) ||
+        (frame_len > SENSOR_SAFE_CTRL_MAX_FRAME_LEN)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    result = SensorSafeUart6_CheckAdmission();
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    if ((SensorSafeUart6_IsThread() == 0U) || (s_uart6.tx_budget_ms == 0U) ||
+        (s_uart6.tx_budget_ms == HAL_MAX_DELAY)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = SensorSafeUart6_CheckAccess();
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    status = HAL_UART_Transmit(&huart6, frame, (uint16_t)frame_len,
+                               s_uart6.tx_budget_ms);
+    result = (status == HAL_OK) ? SENSOR_SAFE_OK :
+             ((status == HAL_TIMEOUT) ? SENSOR_SAFE_TIMEOUT : SENSOR_SAFE_STATE_ERROR);
+    if (result == SENSOR_SAFE_OK) {
+        result = SensorSafeUart6_CheckAccess();
+    }
+    if (result != SENSOR_SAFE_OK) {
+        const uint8_t timestamp_valid = SensorSafeUart6_CaptureTime(&now_ms);
+        SensorSafeUart6_LatchError(result, now_ms, timestamp_valid);
+    }
+    return result;
+}
+
+/* 仅消费已经完整封存的事件，不轮询等待，不用调用时刻充当 SOF。 */
+static SensorSafeResult SensorSafeUart6_Receive(
+    SensorSafeTransportPlatformContext *context,
+    uint8_t *frame, size_t frame_capacity, size_t *frame_len,
+    uint32_t timeout_ms)
+{
+    SensorSafeUart6Event event;
+    SensorSafeResult result;
+
+    if (frame_len != NULL) {
+        *frame_len = 0U;
+    }
+    if ((context != &s_uart6) || (frame == NULL) || (frame_len == NULL) ||
+        (frame_capacity == 0U) || (timeout_ms == 0U)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    result = SensorSafeUart6_CheckAdmission();
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    result = SensorSafeUart6_TakeEvent(&event);
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    if (event.kind == SENSOR_SAFE_UART6_EVENT_ERROR) {
+        return event.result;
+    }
+    if ((event.kind != SENSOR_SAFE_UART6_EVENT_FRAME) ||
+        (event.frame_len > frame_capacity)) {
+        return SENSOR_SAFE_BUFFER_TOO_SMALL;
+    }
+    (void)memcpy(frame, event.frame, event.frame_len);
+    *frame_len = event.frame_len;
+    return SENSOR_SAFE_OK;
+}
+
+SensorSafeResult SensorSafeUart6_Prepare(
+    SensorSafeUart6ClockFn clock, void *clock_context,
+    SensorSafeUart6AuthorityFn authority, void *authority_context,
+    uint32_t tx_budget_ms)
+{
+    if ((clock == NULL) || (s_uart6.prepared != 0U)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    (void)memset(&s_uart6, 0, sizeof(s_uart6));
+    s_uart6.clock = clock;
+    s_uart6.clock_context = clock_context;
+    s_uart6.authority = authority;
+    s_uart6.authority_context = authority_context;
+    s_uart6.tx_budget_ms = tx_budget_ms;
+    s_uart6.prepared = 1U;
+    return SENSOR_SAFE_OK;
+}
+
+SensorSafeResult SensorSafeUart6_GetOps(SensorSafeTransportOps *ops)
+{
+    if ((ops == NULL) || (s_uart6.prepared == 0U)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    ops->send = SensorSafeUart6_Send;
+    ops->receive = SensorSafeUart6_Receive;
+    ops->platform_context = &s_uart6;
+    return SENSOR_SAFE_OK;
+}
+
+SensorSafeResult SensorSafeUart6_GetTxBudget(uint32_t *out_budget_ms)
+{
+    if (out_budget_ms == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    *out_budget_ms = 0U;
+    if ((s_uart6.prepared == 0U) || (s_uart6.tx_budget_ms == 0U) ||
+        (s_uart6.tx_budget_ms == HAL_MAX_DELAY)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    *out_budget_ms = s_uart6.tx_budget_ms;
+    return SENSOR_SAFE_OK;
+}
+
+SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_key)
+{
+    const SensorSafeProfileContract *contract = NULL;
+    uint32_t generation = 0U;
+    uint64_t now_ms = 0U;
+    SensorSafeResult result = SensorSafeProfile_Lookup(profile_key, 1U, &contract);
+
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+    if ((SensorSafeUart6_IsThread() == 0U) || (s_uart6.prepared == 0U) ||
+        (s_uart6.active != 0U) || (s_uart6.faulted != 0U) ||
+        (s_uart6.authority == NULL) || (s_uart6.tx_budget_ms == 0U) ||
+        (s_uart6.tx_budget_ms == HAL_MAX_DELAY)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = s_uart6.authority(s_uart6.authority_context, 0U, &generation);
+    if ((result != SENSOR_SAFE_OK) || (generation == 0U)) {
+        return (result == SENSOR_SAFE_OK) ? SENSOR_SAFE_STATE_ERROR : result;
+    }
+    if (SensorSafeUart6_CaptureTime(&now_ms) == 0U) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    /* 当前SensorSafe线合同为USART6 9600/8N1；不重配外设，也不接收未知格式。 */
+    if ((huart6.Instance != USART6) || (huart6.Init.BaudRate != 9600U) ||
+        (huart6.Init.WordLength != UART_WORDLENGTH_8B) ||
+        (huart6.Init.StopBits != UART_STOPBITS_1) ||
+        (huart6.Init.Parity != UART_PARITY_NONE)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = SensorSafeUart6Rx_Init(&s_uart6.receive, huart6.Init.BaudRate, generation);
+    if (result != SENSOR_SAFE_OK) {
+        return result;
+    }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 实际预留交接在深度一提升为安全owner；上方已核Profile准入和权威。 */
+    if (SensorUart6Owner_Transition(SENSOR_UART6_OWNER_ENGINEERING_HANDOVER,
+                                  SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) {
+        return SENSOR_SAFE_BUSY;
+    }
+#else
+    if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) {
+        return SENSOR_SAFE_BUSY;
+    }
+#endif
+    s_uart6.contract = contract;
+    s_uart6.wire_baud_rate = huart6.Init.BaudRate;
+    s_uart6.generation = generation;
+    s_uart6.active = 1U;
+    result = SensorSafeUart6_ArmReceive();
+    if (result != SENSOR_SAFE_OK) {
+        SensorSafeUart6_LatchError(result, now_ms, 1U);
+    }
+    return result;
+}
+
+/* 函数用途：报告尚未结清的接管状态；不做 owner 或硬件访问。 */
+uint8_t SensorSafeUart6_IsActive(void)
+{
+    return (uint8_t)((s_uart6.prepared != 0U) && (s_uart6.active != 0U));
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 应用线程短临界区读取真实UART资源，不消费SR/DR、不取票、不等待或打印。 */
+SensorSafeResult SensorSafeUart6_ReadEngineeringResourceSnapshot(
+    SensorSafeUart6EngineeringResourceSnapshot *out_snapshot)
+{
+    uint32_t primask;
+    if (out_snapshot == NULL) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    (void)memset(out_snapshot, 0, sizeof(*out_snapshot));
+    if (SensorSafeUart6_IsThread() == 0U) { return SENSOR_SAFE_STATE_ERROR; }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((s_uart6.prepared != 1U) || (huart6.Instance != USART6)) {
+        __set_PRIMASK(primask);
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    /* 同时观察IT接收与DMA控制位；无DMA或单次空队列不能证明释放完成。 */
+    out_snapshot->prepared = s_uart6.prepared;
+    out_snapshot->active = s_uart6.active;
+    out_snapshot->rx_armed = s_uart6.rx_armed;
+    out_snapshot->faulted = s_uart6.faulted;
+    out_snapshot->generation = s_uart6.generation;
+    out_snapshot->uart_owner = (uint32_t)SensorUart6Owner_Get();
+    out_snapshot->byte_count = s_uart6.byte_count;
+    out_snapshot->event_ready = s_uart6.event_ready;
+    out_snapshot->partial_length = s_uart6.receive.partial_length;
+    out_snapshot->hal_gstate = (uint32_t)huart6.gState;
+    out_snapshot->hal_rxstate = (uint32_t)huart6.RxState;
+    out_snapshot->usart_cr1 = huart6.Instance->CR1;
+    out_snapshot->usart_cr3 = huart6.Instance->CR3;
+    out_snapshot->observation_valid = 1U;
+    __set_PRIMASK(primask);
+    return SENSOR_SAFE_OK;
+}
+#endif
+
+/* 只读取持有本端口Ops的实际服务；远端静默和本地关闭是分别完成的义务。 */
+static uint8_t SensorSafeUart6_ServiceStopped(const SensorSafeServiceContext *service)
+{
+    size_t index;
+    if ((service == NULL) || (service->initialized == 0U) ||
+        (service->transport.ops.platform_context != &s_uart6) ||
+        (service->transport.ops.send != SensorSafeUart6_Send) ||
+        (service->transport.ops.receive != SensorSafeUart6_Receive) ||
+        ((service->bus.state != SENSOR_SAFE_BUS_CONTROL_READY)
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+         /* Debug沿原STOP完成的OFFLINE静默事实交回；不能单凭枚举值释放资源。 */
+         && (service->bus.state != SENSOR_SAFE_BUS_OFFLINE)
+#endif
+        ) ||
+        (service->bus.active_endpoint_index != SENSOR_SAFE_ENDPOINT_NONE) ||
+        (service->bus.pending.active != 0U) || (service->bus.silence_pending != 0U) ||
+        (service->monitor.valid != 0U) || (service->monitor.armed != 0U)) {
+        return 0U;
+    }
+    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
+        if ((service->bus.endpoints[index].configured != 0U) &&
+            (service->bus.endpoints[index].silent_confirmed == 0U)) {
+            return 0U;
+        }
+    }
+    return 1U;
+}
+
+/* 应用线程在原恢复截止内释放已证明静默的IT接收；不清SR/DR、不伪造普通恢复成功。 */
+SensorSafeResult SensorSafeUart6_DeactivateForService(
+    const SensorSafeServiceContext *service, uint64_t absolute_deadline_ms)
+{
+    const uint32_t receive_flags = USART_SR_RXNE | USART_SR_ORE | USART_SR_NE |
+                                   USART_SR_FE | USART_SR_PE;
+    uint32_t primask;
+    uint64_t now_ms = 0U;
+    HAL_StatusTypeDef hal_result;
+    SensorSafeResult result = SensorSafeUart6_CheckAdmission();
+
+    if (result != SENSOR_SAFE_OK) { return result; }
+    if ((SensorSafeUart6_IsThread() == 0U) || (absolute_deadline_ms == 0U) ||
+        (absolute_deadline_ms == UINT64_MAX) ||
+        (SensorSafeUart6_ServiceStopped(service) == 0U)) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = SensorSafeUart6_CheckAccess();
+    if (result != SENSOR_SAFE_OK) { return result; }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    result = SensorSafeUart6_CheckAccess();
+    if ((result != SENSOR_SAFE_OK) || (s_uart6.event_ready != 0U) ||
+        (s_uart6.byte_count != 0U) ||
+        (s_uart6.receive.partial_length != 0U) ||
+        (SensorSafeUart6_ServiceStopped(service) == 0U)) {
+        __set_PRIMASK(primask);
+        return (result != SENSOR_SAFE_OK) ? result : SENSOR_SAFE_BUSY;
+    }
+    if ((SensorSafeUart6_CaptureTime(&now_ms) == 0U) ||
+        (now_ms >= absolute_deadline_ms)) {
+        __set_PRIMASK(primask);
+        return SENSOR_SAFE_DEADLINE_EXPIRED;
+    }
+    /* 本端口只用IT；发现DMA、发送在途或未消费硬件字节时不尝试清掉证据。 */
+    if (((huart6.Instance->CR3 & (USART_CR3_DMAR | USART_CR3_DMAT)) != 0U) ||
+        (huart6.gState != HAL_UART_STATE_READY) ||
+        ((huart6.Instance->SR & receive_flags) != 0U)) {
+        __set_PRIMASK(primask);
+        return SENSOR_SAFE_BUSY;
+    }
+    /* 在已排除DMA的本IT路径，HAL只关闭接收中断并同步恢复RxState，不清SR/DR。 */
+    hal_result = HAL_UART_AbortReceive(&huart6);
+    if ((hal_result != HAL_OK) || (huart6.RxState != HAL_UART_STATE_READY) ||
+        ((huart6.Instance->CR1 & (USART_CR1_RXNEIE | USART_CR1_PEIE | USART_CR1_IDLEIE)) != 0U) ||
+        ((huart6.Instance->CR3 & (USART_CR3_DMAR | USART_CR3_EIE)) != 0U) ||
+        ((huart6.Instance->SR & receive_flags) != 0U)) {
+        s_uart6.rx_armed = 0U;
+        s_uart6.faulted = 1U;
+        __set_PRIMASK(primask);
+        return (hal_result == HAL_TIMEOUT) ? SENSOR_SAFE_TIMEOUT : SENSOR_SAFE_STATE_ERROR;
+    }
+    if ((SensorSafeUart6_CaptureTime(&now_ms) == 0U) ||
+        (now_ms >= absolute_deadline_ms) ||
+        (SensorSafeUart6_CheckAccess() != SENSOR_SAFE_OK)) {
+        s_uart6.rx_armed = 0U;
+        s_uart6.faulted = 1U;
+        __set_PRIMASK(primask);
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    if ((SensorUart6Owner_Release(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) ||
+        (SensorUart6Owner_Get() != SENSOR_UART6_OWNER_NONE)) {
+        s_uart6.rx_armed = 0U;
+        s_uart6.faulted = 1U;
+        __set_PRIMASK(primask);
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    s_uart6.rx_armed = 0U;
+    s_uart6.active = 0U;
+    __set_PRIMASK(primask);
+    return SENSOR_SAFE_OK;
+}
+
+/* 以下半帧对象只由线程操作；ISR只拥有字节队列及首错槽。 */
+static void SensorSafeUart6_ClearPartial(void)
+{
+    SensorSafeUart6Rx_ClearPartial(&s_uart6.receive);
+}
+
+static SensorSafeResult SensorSafeUart6_TakeLatchedError(SensorSafeUart6Event *event)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (s_uart6.event_ready == 0U) {
+        __set_PRIMASK(primask);
+        SensorSafeUart6_ClearPartial();
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    *event = s_uart6.event;
+    (void)memset(&s_uart6.event, 0, sizeof(s_uart6.event));
+    s_uart6.event_ready = 0U;
+    __set_PRIMASK(primask);
+    SensorSafeUart6_ClearPartial();
+    /* 无真实完成时间时直接让上层锁住服务，不提交一个假的帧尝试时间。 */
+    return (event->timestamp_valid == 1U) ? SENSOR_SAFE_OK : SENSOR_SAFE_STATE_ERROR;
+}
+
+static SensorSafeResult SensorSafeUart6_ThreadError(SensorSafeResult result,
+    uint64_t captured_at_ms, uint8_t timestamp_valid, SensorSafeUart6Event *event)
+{
+    SensorSafeUart6_LatchError(result, captured_at_ms, timestamp_valid);
+    return SensorSafeUart6_TakeLatchedError(event);
+}
+
+/* 返回0表示队列暂空，2表示首错已经使队列失效。 */
+static uint8_t SensorSafeUart6_PopByte(SensorSafeUart6CapturedByte *captured)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (s_uart6.faulted != 0U) {
+        __set_PRIMASK(primask);
+        return 2U;
+    }
+    if (s_uart6.byte_count == 0U) {
+        __set_PRIMASK(primask);
+        return 0U;
+    }
+    *captured = s_uart6.byte_queue[s_uart6.byte_tail];
+    s_uart6.byte_tail = (uint16_t)((s_uart6.byte_tail + 1U) % SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY);
+    s_uart6.byte_count--;
+    __set_PRIMASK(primask);
+    return 1U;
+}
+
+SensorSafeResult SensorSafeUart6_TakeEvent(SensorSafeUart6Event *event)
+{
+    SensorSafeUart6CapturedByte captured = {0};
+    SensorSafeResult result;
+    uint64_t now_ms = 0U;
+    uint32_t primask;
+    uint8_t popped;
+
+    if (event == NULL) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    (void)memset(event, 0, sizeof(*event));
+    if (SensorSafeUart6_IsThread() == 0U) { return SENSOR_SAFE_STATE_ERROR; }
+    result = SensorSafeUart6_CheckAdmission();
+    if (result != SENSOR_SAFE_OK) { return result; }
+    if (s_uart6.faulted != 0U) { return SensorSafeUart6_TakeLatchedError(event); }
+    result = SensorSafeUart6_CheckAccess();
+    if (result != SENSOR_SAFE_OK) {
+        const uint8_t valid = SensorSafeUart6_CaptureTime(&now_ms);
+        return SensorSafeUart6_ThreadError(result, now_ms, valid, event);
+    }
+    while ((popped = SensorSafeUart6_PopByte(&captured)) != 0U) {
+        if (popped == 2U) { return SensorSafeUart6_TakeLatchedError(event); }
+        /* 软件DM4源复用该纯字节接收器。 */
+        result = SensorSafeUart6Rx_PushByte(&s_uart6.receive, captured.byte,
+            captured.captured_at_ms, captured.generation, event);
+        if (result == SENSOR_SAFE_TIMEOUT) { continue; }
+        if (result != SENSOR_SAFE_OK) {
+            return SensorSafeUart6_ThreadError(result,
+                captured.captured_at_ms, 1U, event);
+        }
+        if (event->kind == SENSOR_SAFE_UART6_EVENT_FRAME) {
+            if (SensorSafeUart6_CaptureTime(&now_ms) == 0U) {
+                return SensorSafeUart6_ThreadError(SENSOR_SAFE_STATE_ERROR, 0U, 0U, event);
+            }
+            primask = __get_PRIMASK();
+            __disable_irq();
+            result = SensorSafeUart6_CheckAccess();
+            __set_PRIMASK(primask);
+            if (result != SENSOR_SAFE_OK) {
+                return SensorSafeUart6_ThreadError(result, now_ms, 1U, event);
+            }
+            return SENSOR_SAFE_OK;
+        }
+    }
+    if (SensorSafeUart6_CaptureTime(&now_ms) == 0U) {
+        return SensorSafeUart6_ThreadError(SENSOR_SAFE_STATE_ERROR, 0U, 0U, event);
+    }
+    if (s_uart6.faulted != 0U) { return SensorSafeUart6_TakeLatchedError(event); }
+    result = SensorSafeUart6Rx_Poll(&s_uart6.receive, now_ms, event);
+    if (result != SENSOR_SAFE_TIMEOUT) {
+        return SensorSafeUart6_ThreadError(result, now_ms, 1U, event);
+    }
+    return SENSOR_SAFE_TIMEOUT;
+}
+
+uint8_t SensorSafeUart6_OnRxCompleteFromIsr(void)
+{
+    uint64_t now_ms = 0U;
+    SensorSafeResult result;
+    uint32_t primask;
+
+    if ((SensorSafeUart6_CheckAdmission() != SENSOR_SAFE_OK) ||
+        (s_uart6.active == 0U)) { return 0U; }
+    /* 时间就是本字节真实完成回调的时刻；不补偏移、不延迟到线程取时。 */
+    if (SensorSafeUart6_CaptureTime(&now_ms) == 0U) {
+        SensorSafeUart6_LatchError(SENSOR_SAFE_STATE_ERROR, 0U, 0U);
+        return 1U;
+    }
+    result = SensorSafeUart6_CheckAccess();
+    if ((result != SENSOR_SAFE_OK) || (s_uart6.rx_armed == 0U)) {
+        const uint8_t handled = SensorUart6Owner_Is(SENSOR_UART6_OWNER_SENSOR_SAFE);
+        SensorSafeUart6_LatchError(
+            (result == SENSOR_SAFE_OK) ? SENSOR_SAFE_STATE_ERROR : result, now_ms, 1U);
+        return handled;
+    }
+    s_uart6.rx_armed = 0U;
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (s_uart6.byte_count >= SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY) {
+        __set_PRIMASK(primask);
+        SensorSafeUart6_LatchError(SENSOR_SAFE_BUFFER_TOO_SMALL, now_ms, 1U);
+        return 1U;
+    }
+    s_uart6.byte_queue[s_uart6.byte_head].byte = s_uart6.rx_byte;
+    s_uart6.byte_queue[s_uart6.byte_head].captured_at_ms = now_ms;
+    s_uart6.byte_queue[s_uart6.byte_head].generation = s_uart6.generation;
+    s_uart6.byte_head = (uint16_t)((s_uart6.byte_head + 1U) % SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY);
+    s_uart6.byte_count++;
+    __set_PRIMASK(primask);
+    result = SensorSafeUart6_ArmReceive();
+    if (result != SENSOR_SAFE_OK) { SensorSafeUart6_LatchError(result, now_ms, 1U); }
+    return 1U;
+}
+
+/* 硬件错误和异步终止均废弃当前候选；不借错误回调恢复普通或安全接收。 */
+uint8_t SensorSafeUart6_OnErrorFromIsr(void)
+{
+    uint64_t now_ms = 0U;
+    SensorSafeResult result;
+    uint8_t handled;
+
+    if ((SensorSafeUart6_CheckAdmission() != SENSOR_SAFE_OK) ||
+        (s_uart6.active == 0U)) {
+        return 0U;
+    }
+    result = SensorSafeUart6_CheckAccess();
+    handled = SensorUart6Owner_Is(SENSOR_UART6_OWNER_SENSOR_SAFE);
+    const uint8_t timestamp_valid = SensorSafeUart6_CaptureTime(&now_ms);
+    SensorSafeUart6_LatchError(
+        (result == SENSOR_SAFE_OK) ? SENSOR_SAFE_STATE_ERROR : result, now_ms, timestamp_valid);
+    return handled;
+}
+
+/* 意外 abort 不是成功收帧或交接证明，保持故障关闭。 */
+uint8_t SensorSafeUart6_OnAbortCompleteFromIsr(void)
+{
+    return SensorSafeUart6_OnErrorFromIsr();
+}

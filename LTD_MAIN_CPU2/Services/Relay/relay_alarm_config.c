@@ -82,6 +82,8 @@ static RelayAlarmPhysicalRange RelayAlarmConfig_GetPhysicalRange(
         range.bounded = true;
         break;
     case RELAY_ALARM_SOURCE_DISPLACER_POS:
+    case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
+        /* 安全界位的坐标/阈值严格复核属于安全开始，不在普通写参时推定来源有效。 */
     case RELAY_ALARM_SOURCE_NONE:
     default:
         break;
@@ -112,7 +114,7 @@ static bool RelayAlarmConfig_ThresholdValueIsValid(
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
-    if (config->alarm_source > RELAY_ALARM_SOURCE_NONE) {
+    if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
         return false;
     }
 
@@ -204,7 +206,7 @@ static bool RelayAlarmConfig_HysteresisIsValid(
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
-    if (config->alarm_source > RELAY_ALARM_SOURCE_NONE) {
+    if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
         return false;
     }
 
@@ -242,7 +244,7 @@ bool RelayAlarmConfig_IsValid(const DeviceParameters *params,
         (config->contact_type > RELAY_ALARM_CONTACT_NORMALLY_CLOSED) ||
         (config->alarm_mode > RELAY_ALARM_MODE_LATCHING) ||
         (config->error_value > RELAY_ALARM_ERROR_ALL_ALARMS) ||
-        (config->alarm_source > RELAY_ALARM_SOURCE_NONE) ||
+        (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
         (config->damping_factor != 0U) ||
         (config->clear_alarm > RELAY_ALARM_CLEAR_YES)) {
         return false;
@@ -326,7 +328,7 @@ static bool RelayAlarmConfig_TouchedFieldsAreValid(
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
             HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel)) &&
-        (config->alarm_source > RELAY_ALARM_SOURCE_NONE)) {
+        (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
@@ -507,7 +509,7 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
             changed = true;
             invalid = true;
         }
-        if (config->alarm_source > RELAY_ALARM_SOURCE_NONE) {
+        if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
             config->alarm_source = RELAY_ALARM_SOURCE_NONE;
             changed = true;
             invalid = true;

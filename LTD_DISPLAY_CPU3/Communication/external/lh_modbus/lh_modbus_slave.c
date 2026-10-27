@@ -744,7 +744,8 @@ static bool lh_holding_field_value_is_valid(const LhWritableField *field,
     case LH_HR_AO_CURRENT_MODE:
         return raw <= AO_CURRENT_MODE_FIXED;
     case LH_HR_AO_OUTPUT_SOURCE:
-        return raw <= AO_PROCESS_SOURCE_WATER_LEVEL;
+        /* 与共享参数使用同一来源枚举，旧0/1/2含义保持不变。 */
+        return raw <= AO_PROCESS_SOURCE_SAFE_INTERFACE;
     case LH_HR_AO_CURRENT_CORRECTION_MA_X1000:
         return (signed_value >= AO_CURRENT_CORRECTION_MIN_MA_X1000) &&
                (signed_value <= AO_CURRENT_CORRECTION_MAX_MA_X1000);

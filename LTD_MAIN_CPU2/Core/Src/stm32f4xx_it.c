@@ -125,6 +125,10 @@ static void UART4_UpdateTorqueTemperatureFromFrame(void)
 	                   ((uint32_t)USART4_RX_BUF[UART4_TEMPERATURE_B1_IDX] << 8) |
 	                   (uint32_t)USART4_RX_BUF[UART4_TEMPERATURE_B0_IDX];
 	if ((temperature_bits & 0x7F800000UL) == 0x7F800000UL) {
+        /* 中断调试预留：扭力模块温度非有限值；默认禁用，启用条件及打印时序后续确认。
+        printf("扭力模块温度拒收：非有限浮点数，原始位=0x%08lX\r\n",
+               (unsigned long)temperature_bits);
+        */
 		return;
 	}
 
@@ -137,6 +141,10 @@ static void UART4_UpdateWeightFromFrame(uint16_t rx_len)
 	uint8_t low_byte;
 
 	if (!UART4_NewhallFrameIsValid(rx_len)) {
+        /* 中断调试预留：称重帧拒收；默认禁用，启用条件及打印时序后续确认。
+        printf("扭力帧拒收：固定长度、帧头或BCC校验未通过，长度=%u，期望长度=22\r\n",
+               (unsigned int)rx_len);
+        */
 		return;
 	}
 
@@ -235,6 +243,10 @@ static void CPU2_ProcessDeferredUartFrames(void)
 		if (CPU2_HostModbusFrameShapeIsValid(UART5_RX_BUF, UART5_RX_LEN)) {
 			HostCommuProcess(UART5_RX_BUF, UART5_RX_LEN);
 		} else {
+            /* 中断调试预留：板间请求形状拒绝；默认禁用，启用条件及打印时序后续确认。
+            printf("板间请求拒收：长度或数量不匹配，长度=%u\r\n",
+                   (unsigned int)UART5_RX_LEN);
+            */
 			UART5_RX_LEN = 0U;
 			(void)CPU2_UartRestartRxDMA(&huart5);
 		}
@@ -244,12 +256,28 @@ static void CPU2_ProcessDeferredUartFrames(void)
 		s_hart_frame_pending = 0U;
 		USART2_TX_LEN = 0U;
 		if (CPU2_HartFrameShapeIsValid(USART2_RX_BUF, USART2_RX_LEN)) {
-			(void)HartCommunicationProcess(USART2_RX_BUF, USART2_TX_BUF, &USART2_TX_LEN);
-		}
+            const uint8_t result = HartCommunicationProcess(USART2_RX_BUF, USART2_TX_BUF, &USART2_TX_LEN);
+            if (result != 0U) {
+                /* 中断调试预留：HART解析拒绝；默认禁用，启用条件及打印时序后续确认。
+                printf("HART解析拒绝：返回=%u，长度=%u\r\n",
+                       (unsigned int)result, (unsigned int)USART2_RX_LEN);
+                */
+            }
+		} else {
+            /* 中断调试预留：HART帧形状拒绝；默认禁用，启用条件及打印时序后续确认。
+            printf("HART帧拒收：声明长度与实际不符或定界符非法，长度=%u\r\n",
+                   (unsigned int)USART2_RX_LEN);
+            */
+        }
 
 		if (USART2_TX_LEN > 0U) {
 			HAL_GPIO_WritePin(HART_RTS_GPIO_Port, HART_RTS_Pin, GPIO_PIN_RESET);
-			if (HAL_UART_Transmit_DMA(&huart2, USART2_TX_BUF, USART2_TX_LEN) != HAL_OK) {
+            const HAL_StatusTypeDef tx_result = HAL_UART_Transmit_DMA(&huart2, USART2_TX_BUF, USART2_TX_LEN);
+            if (tx_result != HAL_OK) {
+                /* 中断调试预留：HART响应DMA启动失败；默认禁用，启用条件及打印时序后续确认。
+                printf("HART响应DMA启动失败：HAL=%lu，长度=%u，UART错误=0x%08lX\r\n",
+                       (unsigned long)tx_result, (unsigned int)USART2_TX_LEN, (unsigned long)huart2.ErrorCode);
+                */
 				(void)CPU2_UartRestartRxDMA(&huart2);
 			}
 		} else {
@@ -290,6 +318,10 @@ extern UART_HandleTypeDef huart6;
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
+  /* 中断调试预留：NMI异常入口；默认禁用，启用条件及打印时序后续确认。
+  printf("CPU异常：NMI，HFSR=0x%08lX，CFSR=0x%08lX，BFAR=0x%08lX，MMFAR=0x%08lX\r\n",
+         (unsigned long)SCB->HFSR, (unsigned long)SCB->CFSR, (unsigned long)SCB->BFAR, (unsigned long)SCB->MMFAR);
+  */
 
   /* USER CODE END NonMaskableInt_IRQn 0 */
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
@@ -304,6 +336,10 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+  /* 中断调试预留：HardFault异常入口；默认禁用，启用条件及打印时序后续确认。
+  printf("CPU异常：HardFault，HFSR=0x%08lX，CFSR=0x%08lX，BFAR=0x%08lX，MMFAR=0x%08lX\r\n",
+         (unsigned long)SCB->HFSR, (unsigned long)SCB->CFSR, (unsigned long)SCB->BFAR, (unsigned long)SCB->MMFAR);
+  */
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
@@ -319,6 +355,10 @@ void HardFault_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+  /* 中断调试预留：MemManage异常入口；默认禁用，启用条件及打印时序后续确认。
+  printf("CPU异常：MemManage，HFSR=0x%08lX，CFSR=0x%08lX，BFAR=0x%08lX，MMFAR=0x%08lX\r\n",
+         (unsigned long)SCB->HFSR, (unsigned long)SCB->CFSR, (unsigned long)SCB->BFAR, (unsigned long)SCB->MMFAR);
+  */
 
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
@@ -334,6 +374,10 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
+  /* 中断调试预留：BusFault异常入口；默认禁用，启用条件及打印时序后续确认。
+  printf("CPU异常：BusFault，HFSR=0x%08lX，CFSR=0x%08lX，BFAR=0x%08lX，MMFAR=0x%08lX\r\n",
+         (unsigned long)SCB->HFSR, (unsigned long)SCB->CFSR, (unsigned long)SCB->BFAR, (unsigned long)SCB->MMFAR);
+  */
 
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
@@ -349,6 +393,10 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
+  /* 中断调试预留：UsageFault异常入口；默认禁用，启用条件及打印时序后续确认。
+  printf("CPU异常：UsageFault，HFSR=0x%08lX，CFSR=0x%08lX，BFAR=0x%08lX，MMFAR=0x%08lX\r\n",
+         (unsigned long)SCB->HFSR, (unsigned long)SCB->CFSR, (unsigned long)SCB->BFAR, (unsigned long)SCB->MMFAR);
+  */
 
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)
@@ -389,8 +437,9 @@ void DebugMon_Handler(void)
   */
 void PendSV_Handler(void)
 {
-  uint32_t v4_quality_error;
   /* USER CODE BEGIN PendSV_IRQn 0 */
+
+  uint32_t v4_quality_error;
 
   /* USER CODE END PendSV_IRQn 0 */
   /* USER CODE BEGIN PendSV_IRQn 1 */
@@ -427,6 +476,10 @@ void SysTick_Handler(void)
 
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+  /* RAM-only registration; deferred thread/PendSV service owns all SPI I/O. */
+  AoOutput_EngineeringMaintenanceTickFromSysTickIsr();
+#endif
   /* USER CODE BEGIN SysTick_IRQn 1 */
   /* 1ms周期只检查寄存器和RAM状态、执行硬门禁及挂起延后任务。 */
   PowerMonitor_TickFromISR();
@@ -540,6 +593,11 @@ void TIM4_IRQHandler(void)
 	if ((SCB->ICSR & SCB_ICSR_RETTOBASE_Msk) != 0U) {
 		HAL_IWDG_Refresh(&hiwdg);
 	}
+
+	/* 通信维护只投递原普通域登记，不运行目标计算或阻尼。 */
+	AoOutput_RequestCommunicationFromTim4Isr();
+	/* 每250 ms读取实际触点并推进有界确认，不等待机械动作。 */
+	RelayOutput_PollFeedbackFromTim4Isr();
 
 	/* 原继电器、AO和UART恢复任务保持2 s周期，避免改变既有业务时序。 */
 	s_tim4_business_tick_count++;

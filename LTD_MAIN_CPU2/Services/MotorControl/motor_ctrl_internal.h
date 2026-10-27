@@ -12,6 +12,7 @@
 #define MOTOR_CTRL_INTERNAL_H_
 
 #include "motor_ctrl.h"
+#include "system_parameter.h"
 #include "fault_manager.h"
 #include "spi.h"
 #include "sensor_service.h"
@@ -388,6 +389,13 @@ double MotorPosition_GetLocalCircumferenceFromParams(void);
  * @return 写入成功返回 true，参数非法返回 false。
  */
 bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm);
+/*
+ * 函数用途：在调用者的有效参数票内写入局部周长，不隐式重取资源。
+ * 调用场景：跨运动参数操作中的有限写入阶段。
+ * 关键约束：原编码范围和单位不变，拒绝或非法值返回false，不归还外层票。
+ */
+bool MotorPosition_SetLocalCircumferenceInMutation(double circumference_mm,
+                                                  SafetyOutputAccessLease mutation);
 
 /**
  * @brief 获取卷筒输出轴每圈对应的电机 ticks。
@@ -481,7 +489,7 @@ void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum);
  *
  * 电机记步模式下优先恢复持久化基准；编码轮模式下保留基准用于诊断。
  */
-void MotorPosition_RestorePositionSourceFromParams(void);
+uint32_t MotorPosition_RestorePositionSourceInOperation(SafetyOutputAccessLease operation);
 
 /**
  * @brief 运动过程中按电机步数间隔自动采样 TFIT。

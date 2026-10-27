@@ -976,6 +976,8 @@ static const char *Display_GetErrorReasonByCode(uint32_t code)
         return "模拟输出过温停止";
     case AD5421_OVERTEMP_WARNING:
         return "模拟输出过温预警";
+    case RELAY_CONTACT_FEEDBACK_ERROR:
+        return "继电器反馈异常";
     case COMM_UART_TRANSFER_ERROR:
         return "通信传输异常";
     case SLIPRING_COMM_FAIL:
@@ -1378,7 +1380,7 @@ static const uint8_t StockMap[] = /* 000-031 */ "通讯尝试中液位跟随密�
                                    /* 384-415 */ "已碰撞寄存次菜忽略志构魔术望全过收为裁剪准除以跳飞频声稳记局切匹"
                                    /* 416-447 */ "馈被荷泵欠驱丢溢性弱响应格快越漂移饱和系统因尼组跑锁隔策亮控扭持"
                                    /* 448-479 */ "身代会话需要握拒绝允许尚忙采样果名站普求震足按录建立升没可振批答"
-                                   /* 480-493 */ "的所受陀螺键块现处理及意续矫";
+                                   /* 480-494 */ "的所受陀螺键块现处理及意续矫安";
 static const int StockmapLength = (sizeof(StockMap) - 1) / OLED_HANZI_UTF8_BYTES;
 static const uint8_t WordStock[] =
 {
@@ -1887,6 +1889,8 @@ static const uint8_t WordStock2[] =
     0x02,0x00,0x7F,0xF0,0x10,0x40,0x08,0x80,0xFF,0xF8,0x00,0x00,0x3F,0xE0,0x20,0x20,0x3F,0xE0,0x20,0x20,0x3F,0xE0,0x52,0x10,0x50,0x48,0x8F,0xC8, /* "意",491 */
     0x20,0x80,0x20,0x80,0x43,0xF0,0x90,0x80,0xF7,0xF8,0x22,0x08,0x41,0x50,0x84,0x40,0xF2,0x40,0x07,0xF8,0x00,0x80,0x31,0x20,0xC2,0x10,0x04,0x10, /* "续",492 */
     0x40,0x70,0x43,0x80,0x70,0x80,0xA0,0x80,0x27,0xF8,0x21,0x20,0x22,0x10,0xF4,0x08,0x21,0x20,0x21,0x20,0x51,0x20,0x51,0x20,0x42,0x20,0x84,0x20, /* "矫",493 */
+    /* 沿用现有每行高位在左、14 行共 28 字节格式；追加不移动旧字形索引。 */
+    0x04,0x00,0x02,0x00,0xFF,0xF8,0x80,0x08,0x84,0x08,0x04,0x00,0xFF,0xF8,0x08,0x40,0x10,0x40,0x3C,0x80,0x03,0x00,0x04,0xC0,0x18,0x20,0xE0,0x10, /* "安",494 */
 };
 static const int WordStockGlyphCount = sizeof(WordStock) / OLED_HANZI_GLYPH_BYTES;
 _Static_assert(((sizeof(StockMap) - 1U) % OLED_HANZI_UTF8_BYTES) == 0U,
@@ -2574,6 +2578,7 @@ static bool Display_PerformRecovery(void)
     /* 本次恢复产生的 SPI 错误已经在底层累计，立即确认计数，避免同一错误绕过重试上限。 */
     display_last_spi_error_count = OLED_GetSpiErrorCount();
     if (status == HAL_OK) {
+        printf("CPU3显示\tOLED恢复及清屏成功\t先前恢复尝试：%lu\r\n", (unsigned long)display_recover_attempt_count);
         display_recover_attempt_count = 0U;
         display_recover_requested = false;
         return true;
@@ -2585,6 +2590,9 @@ static bool Display_PerformRecovery(void)
     display_last_recover_tick = HAL_GetTick();
     display_recover_requested =
         (display_recover_attempt_count < DISPLAY_RECOVER_MAX_ATTEMPTS);
+    printf("错误\t阶段：错误重试\t模块：CPU3显示\t操作：OLED恢复清屏\tHAL返回：%lu\t尝试：%lu/%u\t后续：%s\r\n",
+        (unsigned long)status, (unsigned long)display_recover_attempt_count, (unsigned int)DISPLAY_RECOVER_MAX_ATTEMPTS,
+        display_recover_requested ? "按原策略继续恢复" : "本轮恢复次数耗尽，等待原恢复条件");
     return false;
 }
 
@@ -2690,6 +2698,7 @@ static void Display_ProcessLongPressAction(uint8_t long_press_key)
             return;
         }
         FlagofTankOpera = true;
+        printf("CPU3菜单\t收到长按确认，进入菜单确认页\r\n");
         Display_RecordMenuActivity(HAL_GetTick());
         useKey();
         keymenu[KEYNUM_IF_ENTER_MAINMENU].execute_opera();
@@ -2778,6 +2787,7 @@ static void Display_ProcessMenuIdleExit(void)
         return;
     }
 
+    printf("CPU3菜单\t空闲超时，按原流程退出菜单\r\n");
     exitTankOpera();
     Display_ClearPendingKeys();
     Display_RecordMenuActivity(now);
@@ -2787,8 +2797,32 @@ static void Display_ProcessMenuIdleExit(void)
 /**
  * @brief 处理显示刷新、按键事件和状态页增量更新。
  */
+/* 函数用途：只在已确认快照的状态/故障变化时打印；不循环打印测量数值。 */
+static void Display_LogRuntimeChanges(void)
+{
+    static uint8_t seen, was_valid;
+    static uint16_t last_state;
+    static uint32_t last_error;
+    uint8_t valid = CPU2_CommHasRuntimeSnapshot() ? 1U : 0U;
+    uint16_t state = (uint16_t)g_measurement.device_status.device_state;
+    uint32_t error = g_measurement.device_status.error_code;
+    if (valid == 0U) {
+        if (was_valid != 0U) { printf("CPU3运行快照\tCPU2快照失效，旧状态不再作为当前正常运行证明\r\n"); }
+        was_valid = 0U;
+        return;
+    }
+    if (seen == 0U || was_valid == 0U || last_state != state || last_error != error) {
+        printf("CPU3运行快照\t设备状态：%s(0x%04X)\t故障码：0x%08lX\t原因：%s\r\n",
+            GetStateString(state, 0U), (unsigned int)state, (unsigned long)error,
+            error == NO_ERROR ? "无故障" : Display_GetErrorReasonByCode(error));
+        seen = 1U; last_state = state; last_error = error;
+    }
+    was_valid = 1U;
+}
+
 void Display_Task(void)
 {
+    Display_LogRuntimeChanges();
     Display_UpdateLongPressReleaseGuard();
     Display_ProcessPendingInput();
     Display_ProcessMenuIdleExit();
@@ -2805,6 +2839,10 @@ void Display_Task(void)
         /* 完整刷新耗时超过门限时累计超时次数，供显示性能诊断；该统计不在此处中断当前页面流程。 */
         if (display_last_refresh_ms > DISPLAY_REFRESH_TIMEOUT_MS) {
             display_refresh_timeout_count++;
+            if (display_refresh_timeout_count == 1U || (display_refresh_timeout_count % 60U) == 0U) {
+                printf("CPU3显示\t刷新耗时超门限\t耗时毫秒：%lu\t累计：%lu\r\n",
+                    (unsigned long)display_last_refresh_ms, (unsigned long)display_refresh_timeout_count);
+            }
         }
     }
 }

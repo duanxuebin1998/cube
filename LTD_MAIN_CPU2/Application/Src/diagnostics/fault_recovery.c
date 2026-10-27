@@ -715,14 +715,20 @@ static void FaultRecovery_Start(CommandType command, uint32_t error_code)
     }
     /* 确定性硬件、配置和边界错误必须人工处理，自动重跑没有意义。 */
     if (FaultRecovery_IsNonRecoverableError(error_code) != 0U) {
+        printf("自动恢复\t本次不重跑\t原因：当前故障需要人工处理\t命令=%lu\t原故障=0x%08lX\r\n",
+            (unsigned long)command, (unsigned long)error_code);
         return;
     }
     /* 参数为 0 明确表示关闭自动恢复，不能偷偷套用默认次数。 */
     if (FaultRecovery_GetRetryLimit() == 0U) {
+        printf("自动恢复\t本次不重跑\t原因：配置已关闭自动恢复\t命令=%lu\t原故障=0x%08lX\r\n",
+            (unsigned long)command, (unsigned long)error_code);
         return;
     }
     /* 只有经过评审的测量命令白名单允许自动重跑。 */
     if (FaultRecovery_IsRecoverableCommand(command) == 0U) {
+        printf("自动恢复\t本次不重跑\t原因：命令不在允许重跑范围\t命令=%lu\t原故障=0x%08lX\r\n",
+            (unsigned long)command, (unsigned long)error_code);
         return;
     }
 
@@ -802,6 +808,11 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
         return;
     }
     if (retry_limit == 0U) {
+        if ((s_fault_recovery.active != 0U) ||
+            ((error_code != NO_ERROR) && (error_code != STATE_SWITCH))) {
+            printf("自动恢复\t不建立或继续重跑\t原因：配置已关闭自动恢复\t命令=%lu\t本次故障=0x%08lX\r\n",
+                (unsigned long)command, (unsigned long)error_code);
+        }
         if (s_fault_recovery.active != 0U) {
             FaultRecovery_ClearContext();
         }
@@ -911,21 +922,34 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
  *
  * @param reason 用于诊断输出的 NUL 结尾只读原因文字；该文字补充错误发生背景，不代替函数另行记录或返回的数值错误码。
  */
-void FaultRecovery_Cancel(const char *reason)
+static void FaultRecovery_CancelInternal(const char *reason, uint8_t print_log)
 {
     /* 无活动事务时保持幂等，也避免普通查询命令产生无意义打印。 */
     if (s_fault_recovery.active == 0U) {
         return;
     }
-    /* 用户命令切换属于正常控制动作，只打印关联提示，不写错误日志。 */
-    printf("auto_recovery cancel recovery_id=%lu reason=%s trigger=0x%08lX command=%lu business_retry=%lu check_failure=%lu\r\n",
-           (unsigned long)s_fault_recovery.recovery_id,
-           (reason != NULL) ? reason : "unknown",
-           (unsigned long)s_fault_recovery.trigger_error_code,
-           (unsigned long)s_fault_recovery.command,
-           (unsigned long)s_fault_recovery.command_retry_count,
-           (unsigned long)s_fault_recovery.check_failure_count);
+    /* 显式取消测量由调用者在慢停后汇总；其他调用保留原取消提示。 */
+    if (print_log != 0U) {
+        printf("自动恢复取消\t事务=%lu\t原因=%s\t首次故障=0x%08lX\t命令=%lu\t已重跑=%lu\t检查失败=%lu\r\n",
+               (unsigned long)s_fault_recovery.recovery_id,
+               (reason != NULL) ? reason : "unknown",
+               (unsigned long)s_fault_recovery.trigger_error_code,
+               (unsigned long)s_fault_recovery.command,
+               (unsigned long)s_fault_recovery.command_retry_count,
+               (unsigned long)s_fault_recovery.check_failure_count);
+    }
     FaultRecovery_ClearContext();
+}
+
+void FaultRecovery_Cancel(const char *reason)
+{
+    FaultRecovery_CancelInternal(reason, 1U);
+}
+
+/* 保留原恢复清理动作，由取消命令在原慢停调用后输出摘要。 */
+void FaultRecovery_CancelSilent(void)
+{
+    FaultRecovery_CancelInternal(NULL, 0U);
 }
 
 /**
@@ -970,7 +994,7 @@ FaultRecoveryResult FaultRecovery_Poll(void)
     retry_limit = FaultRecovery_GetRetryLimit();
     /* 运行期把配置改为 0 时立即停止旧恢复事务。 */
     if (retry_limit == 0U) {
-        printf("auto_recovery disabled recovery_id=%lu trigger=0x%08lX command=%lu\r\n",
+        printf("自动恢复停止\t原因：运行期配置关闭\t事务=%lu\t首次故障=0x%08lX\t命令=%lu\r\n",
                (unsigned long)s_fault_recovery.recovery_id,
                (unsigned long)s_fault_recovery.trigger_error_code,
                (unsigned long)s_fault_recovery.command);
@@ -1004,6 +1028,8 @@ FaultRecoveryResult FaultRecovery_Poll(void)
         }
         if (check_ret == STATE_SWITCH) {
             /* 命令切换不是部件检查失败，不增加检查失败计数。 */
+            printf("业务流程返回\t阶段：自动恢复电机初始化\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
+                (check_ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (unsigned int)__LINE__);
             return result;
         }
         if (check_ret != NO_ERROR) {
@@ -1024,6 +1050,8 @@ FaultRecoveryResult FaultRecovery_Poll(void)
     }
     if (check_ret == STATE_SWITCH) {
         /* 用户切换流程不计为恢复检查失败。 */
+        printf("业务流程返回\t阶段：自动恢复部件检查\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
+            (check_ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (unsigned int)__LINE__);
         return result;
     }
     if (check_ret != NO_ERROR) {

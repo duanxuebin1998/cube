@@ -305,9 +305,14 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
             return DensityLevel_StopAndReturn(ret, "位置越界");
         }
 
-        ret = CheckWeightCollision();
+        WeightCollisionSnapshot collision_snapshot = { 0 };
+        ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
         if (ret != NO_ERROR) {
-            return DensityLevel_StopAndReturn(ret, "扭力碰撞");
+            const uint32_t exit_ret = DensityLevel_StopAndReturn(ret, "扭力碰撞");
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            return exit_ret;
         }
 
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);

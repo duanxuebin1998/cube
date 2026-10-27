@@ -18,6 +18,32 @@
  */
 extern volatile int32_t g_encoder_count;
 
+/* 采样接受边沿使用的只读时钟；成功返回1，不得阻塞、打印或修改编码器。 */
+typedef uint8_t (*EncoderSampleClockFn)(void *context, uint64_t *capture_at_ms);
+
+/* 同一真实接受样本的原始计数、序号、接受时钟和原始采样tick，不是工程位置。 */
+typedef struct {
+    int32_t encoder_count;
+    uint32_t sample_sequence;
+    uint64_t capture_at_ms;
+    uint32_t accepted_tick;
+} EncoderPositionSample;
+
+/*
+ * 函数用途：在初始化和首个样本前一次绑定真实采样时钟。
+ * 调用场景：应用初始化在Initialize_Encoder前调用，context及回调保持有效。
+ * 关键约束：回调须可由PendSV调用；未绑定不影响普通编码器，不能重绑清历史。
+ */
+uint8_t Encoder_BindSampleClock(EncoderSampleClockFn clock_fn, void *context);
+
+/*
+ * 函数用途：读取同一接受样本的一致原始位置快照。
+ * 调用场景：安全输入适配器在后续资格、年龄和坐标复核前取得真实来源。
+ * 关键约束：只复制已提交RAM，不在读取时调用时钟；位置、同步、锁存或时钟
+ *           任一无效均返回0并清零输出；不授予运动或安全结果发布权限。
+ */
+uint8_t Encoder_ReadPositionSample(EncoderPositionSample *out_sample);
+
 /* 最近一次FRAM编码器快照提交结果；NONE表示本次上电尚未尝试。 */
 typedef enum {
     ENCODER_PERSIST_RESULT_NONE = 0, /* 未执行提交。 */

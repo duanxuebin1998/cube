@@ -24,8 +24,9 @@ int MeasureStart(void);
  * @brief 处理测量流程中的 ProcessMeasureCmd 逻辑。
  *
  * @param command 命令值。
+ * @param command_processed 非空输出；0表示暂未就绪、本次未启动，1表示按原全局错误状态结算，不代表测量成功。
  */
-void ProcessMeasureCmd(CommandType command);
+void ProcessMeasureCmd(CommandType command, uint8_t *command_processed);
 /**
  * @brief 判断正式命令是否依赖本次运行期确认的传感器身份。
  * @param command 待执行的正式命令。

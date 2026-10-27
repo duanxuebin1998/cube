@@ -29,6 +29,7 @@
 #include <time.h>
 #include <sys/time.h>
 #include <sys/times.h>
+#include "usart.h"
 
 
 /* Variables */
@@ -79,14 +80,16 @@ __attribute__((weak)) int _read(int file, char *ptr, int len)
 
 __attribute__((weak)) int _write(int file, char *ptr, int len)
 {
+  int written;
   (void)file;
-  int DataIdx;
-
-  for (DataIdx = 0; DataIdx < len; DataIdx++)
-  {
-    __io_putchar(*ptr++);
+  if ((len < 0) || ((ptr == NULL) && (len != 0))) {
+    errno = EINVAL;
+    return -1;
   }
-  return len;
+  /* 整段只调用一次HAL发送，失败立即交还标准库，不逐字符累计超时。 */
+  written = CPU2_DebugUartWrite(ptr, len);
+  if (written < 0) { errno = EIO; }
+  return written;
 }
 
 int _close(int file)

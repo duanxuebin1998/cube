@@ -697,21 +697,26 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
 
 uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistribution *out_dist)
 {
-    if (!out_dist) return SYSTEM_CALL_CONDITION_ERROR;
+    if (!out_dist) {
+        printf("密度分布流程\t结果对象缺失，未执行测量\r\n");
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     uint32_t ret;
 
     /* 1) 先液位搜索 */
     ret = SearchOilLevel();
     if (ret != NO_ERROR) {
-        printf("密度测量\t液位搜索失败，错误码=0x%08lX\r\n", (unsigned long)ret);
+        printf("密度测量\t液位搜索%s，返回=0x%08lX\r\n",
+               (ret == STATE_SWITCH) ? "被命令切换打断" : "未完成", (unsigned long)ret);
         return ret;
     }
 
     /* 2) 切密度模式；模式切换失败时不能继续规划测点或读取旧模式数据。 */
     ret = SensorService_EnableDensityMode();
     if (ret != NO_ERROR) {
-        printf("密度测量\t切换密度模式失败，错误码=0x%08lX\r\n", (unsigned long)ret);
+        printf("密度测量\t切换密度模式%s，返回=0x%08lX\r\n",
+               (ret == STATE_SWITCH) ? "被命令切换打断" : "未完成", (unsigned long)ret);
         return ret;
     }
 
@@ -724,17 +729,28 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
     /* 3) 按模式取点 */
     if (mode == DENS_MODE_SPREAD) {
         ret = BuildPoints_Spread_Exact(oil_level_01mm, points01, &n);
-        if (ret != NO_ERROR) return ret;
+        if (ret != NO_ERROR) {
+            printf("密度分布流程\t阶段：普通分布取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+            return ret;
+        }
         DensityInternal_PrintPoints01mm("普通分布测", points01, n);
     }
     else if (mode == DENS_MODE_GB) {
         BuildPoints_GB4575_Exact((uint32_t)oil_level_01mm, points01, &n);
-        if (n == 0) return MEASUREMENT_DENSITY_PLAN_INVALID;
+        if (n == 0) {
+            printf("密度分布流程\t国标取点为空\t液位=%ld(0.1mm)\r\n", (long)oil_level_01mm);
+            return MEASUREMENT_DENSITY_PLAN_INVALID;
+        }
         DensityInternal_PrintPoints01mm("国标测", points01, n);
     }
     else if (mode == DENS_MODE_METER) {
         ret = BuildPoints_Meter_Exact(oil_level_01mm, points01, &n);
-        if (ret != NO_ERROR) return ret;
+        if (ret != NO_ERROR) {
+            printf("密度分布流程\t阶段：每米取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+            return ret;
+        }
         DensityInternal_PrintPoints01mm("每米测", points01, n);
     }
     else if (mode == DENS_MODE_INTERVAL) {
@@ -743,16 +759,23 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
             points01,
             (uint32_t)(sizeof(points01) / sizeof(points01[0])),
             &n);
-        if (ret != NO_ERROR) return ret;
+        if (ret != NO_ERROR) {
+            printf("密度分布流程\t阶段：区间取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+            return ret;
+        }
         DensityInternal_PrintPoints01mm("区间测", points01, n);
     }
     else {
+        printf("密度分布流程\t测量模式不支持\t模式=%u\r\n", (unsigned int)mode);
         return MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
     /* 4) 统一执行测量 */
     ret = Density_RunPoints01mm(points01, n, oil_level_01mm, out_dist);
-    if (ret != NO_ERROR) return ret;
+    if (ret != NO_ERROR) {
+        return ret;
+    }
 
     /* 5) 国标后处理：按标密差值阈值过滤点，并重算平均值
      *
@@ -767,6 +790,8 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
         DensityInternal_FilterGbPointsByDensity20(out_dist, oil_level_01mm, g_deviceParams.spreadMeasurementOrder, oil_standard_th);
     }
 
+    printf("密度分布流程\t采点与后处理完成\t模式=%u\t有效点数=%lu\r\n",
+        (unsigned int)mode, (unsigned long)out_dist->measurement_points);
     return NO_ERROR;
 }
 

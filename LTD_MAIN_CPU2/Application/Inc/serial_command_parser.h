@@ -28,7 +28,8 @@ typedef enum {
     SERIAL_COMMAND_KIND_ERROR, /* 命令要求打印当前故障和诊断状态。 */
     SERIAL_COMMAND_KIND_POWER_STATUS,   /* PWR?：只读24V监控RAM快照。 */
     SERIAL_COMMAND_KIND_ENCODER_STATUS, /* ENC?：只读编码器持久化RAM快照。 */
-    SERIAL_COMMAND_KIND_POWER_TEST      /* PWRTEST：投递软件紧急保存，不伪造低压。 */
+    SERIAL_COMMAND_KIND_POWER_TEST,     /* PWRTEST：投递软件紧急保存，不伪造低压。 */
+    SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START /* 17：独立安全开始请求，不进入普通命令队列。 */
 } SerialCommandKind;
 
 typedef struct {

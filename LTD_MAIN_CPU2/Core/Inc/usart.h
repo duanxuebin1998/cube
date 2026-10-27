@@ -75,6 +75,8 @@ void MX_USART3_UART_Init(void);
 void MX_USART6_UART_Init(void);
 
 /* USER CODE BEGIN Prototypes */
+/* printf同步发送整段数据；ISR或屏蔽态丢弃，线程发送失败返回-1，不递归打印。 */
+int CPU2_DebugUartWrite(const char *data, int length);
 
 /* 统一按“DMA启动成功后再开启IDLEIE”的顺序恢复指定接收端口。 */
 bool CPU2_UartRestartRxDMA(UART_HandleTypeDef *huart);
@@ -84,6 +86,7 @@ void CPU2_UartRecoveryPollFromTim4Isr(void);
 
 /* PendSV在不依赖CPU2主循环的前提下执行到期的UART接收恢复。 */
 void CPU2_UartServicePendingRecovery(void);
+
 
 /* USER CODE END Prototypes */
 

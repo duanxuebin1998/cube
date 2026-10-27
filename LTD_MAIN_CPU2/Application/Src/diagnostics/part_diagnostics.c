@@ -361,4 +361,10 @@ void PartDiagnostics_HandleCommand(void)
         ret = PartDiagnostics_CheckAll();
         SET_ERROR(ret);
     }
+    /* 首次读取或周期等待的取消都由原出口返回，只解释中断而不置新故障。 */
+    if ((ret == STATE_SWITCH) && ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+        printf("部件参数读取中断：返回=STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            (unsigned long)g_measurement.device_status.current_command,
+            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    }
 }

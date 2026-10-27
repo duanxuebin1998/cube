@@ -204,13 +204,18 @@ static bool PowerMonitor_TryStartAdcDma(void)
 {
     ADC_AnalogWDGConfTypeDef watchdog = {0};
     uint32_t start_tick;
+    HAL_StatusTypeDef hal_result;
 
     /*
      * 先关闭模拟看门狗并停止旧DMA，确保清标志和哨兵值不会与旧转换并发。
      * 恢复过程只在线程态执行，因此允许等待有限的首样本超时。
      */
     __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
-    (void)HAL_ADC_Stop_DMA(&hadc1);
+    hal_result = HAL_ADC_Stop_DMA(&hadc1);
+    if (hal_result != HAL_OK) {
+        printf("电源监测重启	阶段：停止旧ADC/DMA	HAL返回：%u	ADC错误：0x%08lX	说明：仍按原流程尝试重启\r\n",
+            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
+    }
     s_power_adc_dma_sample = POWER_MONITOR_INVALID_ADC_SAMPLE;
     hadc1.ErrorCode = HAL_ADC_ERROR_NONE;
     __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD | ADC_FLAG_EOC | ADC_FLAG_OVR);
@@ -221,12 +226,16 @@ static bool PowerMonitor_TryStartAdcDma(void)
     watchdog.LowThreshold = POWER_MONITOR_24V_FAIL_ADC_COUNTS;
     watchdog.Channel = ADC_CHANNEL_12;
     watchdog.ITMode = DISABLE;
-    if (HAL_ADC_AnalogWDGConfig(&hadc1, &watchdog) != HAL_OK) {
+    hal_result = HAL_ADC_AnalogWDGConfig(&hadc1, &watchdog);
+    if (hal_result != HAL_OK) {
+        printf("电源监测启动失败	阶段：配置模拟看门狗	HAL返回：%u	ADC错误：0x%08lX\r\n",
+            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
         return false;
     }
-    if (HAL_ADC_Start_DMA(&hadc1,
-                          (uint32_t *)&s_power_adc_dma_sample,
-                          1U) != HAL_OK) {
+    hal_result = HAL_ADC_Start_DMA(&hadc1, (uint32_t *)&s_power_adc_dma_sample, 1U);
+    if (hal_result != HAL_OK) {
+        printf("电源监测启动失败	阶段：启动ADC循环DMA	HAL返回：%u	ADC错误：0x%08lX\r\n",
+            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
         return false;
     }
 
@@ -243,6 +252,9 @@ static bool PowerMonitor_TryStartAdcDma(void)
         if ((HAL_GetTick() - start_tick) >=
             POWER_MONITOR_SAMPLE_TIMEOUT_MS) {
             (void)HAL_ADC_Stop_DMA(&hadc1);
+            printf("电源监测启动失败	阶段：等待首个DMA样本超时	等待毫秒：%lu	样本：%lu	ADC错误：0x%08lX\r\n",
+                (unsigned long)(HAL_GetTick() - start_tick), (unsigned long)s_power_adc_dma_sample,
+                (unsigned long)hadc1.ErrorCode);
             return false;
         }
     }
@@ -250,6 +262,8 @@ static bool PowerMonitor_TryStartAdcDma(void)
     if ((PowerMonitor_IsDmaRunning() == 0U) ||
         (PowerMonitor_HasAdcOverrun() != 0U)) {
         (void)HAL_ADC_Stop_DMA(&hadc1);
+        printf("电源监测启动失败	阶段：首样本后DMA或ADC健康检查	样本：%lu	ADC错误：0x%08lX\r\n",
+            (unsigned long)s_power_adc_dma_sample, (unsigned long)hadc1.ErrorCode);
         return false;
     }
     s_last_24v_adc_sample = s_power_adc_dma_sample;
@@ -428,10 +442,12 @@ void PowerMonitor_TickFromISR(void)
     if ((s_power_monitor_ready != 0U) &&
         (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) {
         if (PowerMonitor_HasAdcOverrun() != 0U) {
+            /* printf("电源ADC溢出：ISR仅按原路径申请恢复，禁止打印\r\n"); */
             PowerMonitor_RequestRecovery(POWER_MONITOR_ADC_OVERRUN);
             return;
         }
         if (PowerMonitor_IsDmaRunning() == 0U) {
+            /* printf("电源DMA停止：ISR仅按原路径申请恢复，禁止打印\r\n"); */
             PowerMonitor_RequestRecovery(POWER_MONITOR_DMA_STOPPED);
             return;
         }
@@ -529,6 +545,12 @@ uint32_t PowerMonitor_ProcessDeferred(void)
     }
     if (primask == 0U) {
         __enable_irq();
+    }
+    if ((report_code != NO_ERROR) && (__get_IPSR() == 0U) &&
+        ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+        printf("电源保护中断测量	错误码：0x%08lX	24V原始ADC：%lu	监测状态：%u	恢复尝试：%u	说明：原来源故障已锁存\r\n",
+            (unsigned long)report_code, (unsigned long)s_last_24v_adc_sample,
+            (unsigned int)s_monitor_state, (unsigned int)s_recovery_attempts);
     }
     return report_code;
 }

@@ -424,7 +424,8 @@ static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
     }
     if ((command[2] == 'W') && (command[3] == '=')) {
         cursor = (const char *)&command[4];
-        if ((SerialCommandParser_ParseUnsigned(&cursor, 66UL, 159UL, &parameter) == 0U) ||
+        /* 新版读写区延伸到160，保留原串口命令语法与写入下界。 */
+        if ((SerialCommandParser_ParseUnsigned(&cursor, 66UL, 160UL, &parameter) == 0U) ||
             (*cursor != ',')) {
             return 0U;
         }
@@ -440,7 +441,7 @@ static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
     }
 
     cursor = (const char *)&command[4];
-    if ((SerialCommandParser_ParseUnsigned(&cursor, 0UL, 159UL, &parameter) == 0U) ||
+    if ((SerialCommandParser_ParseUnsigned(&cursor, 0UL, 160UL, &parameter) == 0U) ||
         (*cursor != '\0')) {
         return 0U;
     }
@@ -538,6 +539,12 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
 
     if ((command == NULL) || (command[0] == '\0')) {
         result.kind = SERIAL_COMMAND_KIND_INVALID;
+        return result;
+    }
+
+    /* 安全开始只识别完整文本17，不借用普通正式命令编号或参数。 */
+    if (SerialCommandParser_IsExact(command, "17") != 0U) {
+        result.kind = SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START;
         return result;
     }
 

@@ -290,6 +290,7 @@ void CMD_SinglePointMeasurement(void)
     ret = MotorCtrl_JogMoveToPosition((float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION) / 10.0f,
                                               MotorCtrl_GetDefaultSpeedX100());
     if (ret == STATE_SWITCH) {
+        printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -298,12 +299,14 @@ void CMD_SinglePointMeasurement(void)
 
     ret = SensorService_EnableDensityMode();
     if (ret == STATE_SWITCH) {
+        printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
 
     ret = SinglePoint_ReadSensor(&candidate);
     if (ret == STATE_SWITCH) {
+        printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -311,9 +314,13 @@ void CMD_SinglePointMeasurement(void)
     if (SinglePoint_PublishStableResult(&g_measurement.single_point_measurement,
                                         &candidate,
                                         &g_measurement.measurement_complete_counter) == 0U) {
+        printf("单点测量\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
         return;
     }
     g_measurement.device_status.device_state = STATE_SINGLEPOINTOVER;
+    printf("单点测量\t完整结果已发布\t位置=%lu(0.1mm)\t密度原始值=%lu\t代次=%lu\r\n",
+        (unsigned long)candidate.temperature_position, (unsigned long)candidate.density,
+        (unsigned long)g_measurement.measurement_complete_counter);
 }
 
 /**
@@ -375,6 +382,7 @@ void CMD_SinglePointMonitoring(void)
         if (SinglePoint_PublishStableResult(&g_measurement.single_point_monitoring,
                                             &candidate,
                                             &g_measurement.monitoring_sample_counter) == 0U) {
+            printf("固定点监测\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
             return;
         }
         /* 真实固定点六字段已原子发布，完整有效样本才可作为自动重跑成功证据。 */

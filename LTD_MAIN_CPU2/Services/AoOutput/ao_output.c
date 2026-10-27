@@ -5,6 +5,8 @@
 #include "error_log.h"
 #include "main.h"
 #include "motor_ctrl.h"
+#include "fault_manager.h"
+#include "../Safety/Public/safety_output_access.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +22,7 @@
 #define AO_OUTPUT_RECOVERY_VERIFY_DELAY_MS AO_OUTPUT_DIAG_INTERVAL_MS
 /* AO 驱动故障后的最小恢复尝试间隔 1000 ms。 */
 #define AO_OUTPUT_RECOVER_INTERVAL_MS  1000U
-/* AO 可选择的过程量来源数量 3；用于来源枚举边界和运行值映射表长度校验。 */
+/* 普通样本槽只容纳原三种来源，禁止通过普通发布接口注入安全界位结果。 */
 #define AO_PROCESS_SOURCE_COUNT        3U
 
 /* 不同 AO 电流制式的过程输出和故障输出边界，所有值均以 0.01 mA 定点数保存。 */
@@ -57,14 +59,28 @@ static AoProcessSample ao_process_samples[AO_PROCESS_SOURCE_COUNT] = {0};
 static uint8_t ao_output_initialized = 0U;
 /* AO 更新流程正在执行的互斥标志，防止定时器与前台重入。 */
 static volatile uint8_t ao_output_update_busy = 0U;
-/* 定时器要求前台补做一次 AO 刷新的挂起标志。 */
-static volatile uint8_t ao_output_timer_refresh_pending = 0U;
+/* 直接电流测试占有既有整次服务登记，不能与前台或 PendSV 更新并行。 */
+static uint8_t ao_output_direct_test_active = 0U;
+/* 测试改变芯片后必须成功重写业务目标，旧实发历史不能证明当前芯片仍保持该值。 */
+static uint8_t ao_output_direct_test_rewrite_pending = 0U;
+/* 整次 AO 初始化或刷新使用同一登记，帧间计算和运行态提交也属于在途访问。 */
+static SafetyOutputAccessLease ao_output_update_lease;
 /* AO 定时刷新被临界流程暂停的嵌套计数。 */
 static volatile uint32_t ao_output_timer_suspend_count = 0U;
 /* AO 仿真输出当前是否生效的运行态开关。 */
 static volatile uint32_t ao_simulation_enabled = 0U;
 /* AD5421 驱动已经初始化并可接受输出请求的标志。 */
 static uint8_t ao_output_driver_ready = 0U;
+/* 保护可能已经写入时即登记；只有关闭写入与回读均成功才能结清。 */
+static volatile uint8_t ao_output_protection_pending = 0U;
+/* 一旦已有普通输出健康会话或活动命令，运行故障必须停测，不能靠初始化清除。 */
+static uint8_t ao_output_runtime_monitor_armed = 0U;
+/* 独立保存本来源首故障；关闭参数或清普通日志不能替代开启后的健康复验。 */
+static volatile uint32_t ao_output_runtime_fault_code = NO_ERROR;
+/* 健康与目标已提交后，仍须等整次普通服务登记可靠归还才能解除锁存。 */
+static uint8_t ao_output_recovery_release_pending = 0U;
+/* 高频通信与原业务请求共用登记，业务标志只在原 2 s 请求中置位。 */
+static volatile uint8_t ao_output_business_refresh_pending = 0U;
 /* 驱动重试节拍基线已经建立的标志。 */
 static uint8_t ao_output_driver_retry_valid = 0U;
 /* 最近一次 AD5421 诊断结果可用的标志。 */
@@ -124,6 +140,8 @@ static volatile uint8_t ao_output_diag_fault_active = 0U;
 static uint32_t ao_output_diag_active_error_code = NO_ERROR;
 /* 等待前台上报的 AD5421 故障码。 */
 static uint32_t ao_output_diag_pending_error_code = NO_ERROR;
+/* 保存该次故障记录时是否已触发运行来源锁存，避免延后打印把停机描述为继续测量。 */
+static uint8_t ao_output_diag_pending_error_runtime_latched = 0U;
 /* 等待前台恢复处理的 AD5421 故障码。 */
 static uint32_t ao_output_diag_pending_recover_code = NO_ERROR;
 /* 当前活动 AD5421 故障对应的驱动诊断快照。 */
@@ -139,7 +157,7 @@ static AoOutputSourceTransition ao_output_source_transition_snapshot = {0};
 /**
  * @brief 执行AO固定优先级状态机并刷新AD5421。
  *
- * 函数在 AO 子系统尚未初始化时无操作返回；初始化后先取得一致的配置快照并处理配置切换。禁用态只发布软件运行状态并立即返回，不初始化、诊断或写入 AD5421。
+ * 函数在 AO 子系统尚未初始化时无操作返回；初始化后先取得一致的配置快照并处理配置切换。上电禁用态不访问 AD5421；若此前可能已开启保护，先有界关闭并回读，再发布禁用状态。
  * 启用态按固定或上电初始来源计算经电流修正后的 AD5421 初始化目标；驱动未就绪时根据 allow_driver_init 决定是否执行初始化，随后限频读取诊断。非过温故障可按恢复间隔对最近成功目标执行一次 AD5421
  * 恢复，过温告警或关断只等待温度恢复，不周期复位器件。
  * 本轮基础目标严格按禁用、整机故障、仿真、固定电流、有效过程量的优先级选择；过程样本无效时优先保持最近一次已经成功写入的过程目标，没有历史值才回退到上电电流。
@@ -148,10 +166,13 @@ static AoOutputSourceTransition ao_output_source_transition_snapshot = {0};
  *
  * @param allow_driver_init 非 0 允许在 AD5421 尚未就绪时执行初始化并下发初始电流；0 禁止初始化，驱动未就绪时返回 AD5421_INIT_ERROR。
  * @return NO_ERROR 表示本轮无需动作或目标已保持或成功刷新；其他值为 AD5421 初始化、诊断恢复、目标选择或电流写入错误，并已同步记录到 AO 运行快照。
- * @note 本函数不自行获取 AO 重入锁；普通任务调用前通过 AoOutput_TryEnterUpdate，PendSV 延后刷新则在关中断临界区设置
- *       ao_output_update_busy，二者都必须先建立独占更新上下文。
+ * @note 本函数不自行获取 AO 重入锁；普通任务经 AoOutput_TryEnterUpdate，PendSV 经合并请求消费入口，
+ *       两者都先在短临界区取得整次更新登记并设置 ao_output_update_busy，最后提交运行态后才归还。
  */
 static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+static uint32_t AoOutput_EngineeringPollInherited(uint8_t *handled);
+#endif
 
 /**
  * @brief 判断两次 AD5421 故障是否属于同一故障现场。
@@ -193,7 +214,7 @@ static uint8_t AoOutput_IsSameDiagnostic(const AD5421DiagnosticSnapshot *left,
  * @brief 把 AD5421 故障快照放入主循环延后日志槽。
  *
  * @details 调用场景：AO 初始化、诊断、恢复或写电流失败后调用。
- * @note 关键约束：只复制数值并置位，不打印；相同持续故障只保留一次。
+ * @note 关键约束：日志只复制数值；运行来源锁存后仅 GPIO 硬禁止，不打印、不慢停。
  *
  * @param error_code 待记录、转换或判断的错误码。该值是 AD5421 驱动或 AO 运行错误，函数按错误类别决定入队、恢复或诊断升级。
  */
@@ -202,6 +223,7 @@ static void AoOutput_QueueDriverError(uint32_t error_code)
     AD5421DiagnosticSnapshot snapshot;
     uint32_t primask;
     uint8_t same_fault;
+    uint8_t latch_runtime = 0U;
 
     AD5421_GetDiagnosticSnapshot(&snapshot);
     if (snapshot.sequence == 0U) {
@@ -226,16 +248,36 @@ static void AoOutput_QueueDriverError(uint32_t error_code)
         ao_output_diag_active_error_code = error_code;
         ao_output_diag_pending_error_snapshot = snapshot;
         ao_output_diag_pending_error_code = error_code;
+        ao_output_diag_pending_error_runtime_latched = 0U;
         ao_output_diag_error_pending = 1U;
         ao_output_diag_fault_active = 1U;
     }
+    if ((ao_output_runtime_monitor_armed != 0U) ||
+        (g_measurement.device_status.current_command != CMD_NONE)) {
+        /* 只首次保存来源故障；每次真实失败均重启健康复验等待，不提前释放门禁。 */
+        if (ao_output_runtime_fault_code == NO_ERROR) {
+            ao_output_runtime_fault_code = error_code;
+        }
+        ao_output_runtime_monitor_armed = 1U;
+        ao_output_recovery_verify_pending = 1U;
+        ao_output_recovery_verify_tick = HAL_GetTick();
+        ao_output_recovery_verify_error_code = ao_output_runtime_fault_code;
+        latch_runtime = 1U;
+        if (ao_output_diag_error_pending != 0U) {
+            ao_output_diag_pending_error_runtime_latched = 1U;
+        }
+    }
     __set_PRIMASK(primask);
+    if (latch_runtime != 0U) {
+        /* 统一来源槽先发布错误态，再立即拉高 ENN；本路径无日志和慢停。 */
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_AO_OUTPUT, error_code);
+    }
 }
 
 /**
  * @brief 记录 AD5421 故障已恢复，交由主循环统一打印。
  *
- * @details 调用场景：驱动重新初始化、恢复序列或正常电流写入成功后调用。
+ * @details 调用场景：延后健康诊断、当前目标真实写入和运行态提交均成功后调用。
  * @note 关键约束：只有之前记录过有效故障时才生成恢复日志。
  */
 static void AoOutput_QueueDriverRecovery(void)
@@ -250,6 +292,11 @@ static void AoOutput_QueueDriverRecovery(void)
         ao_output_diag_recover_pending = 1U;
         ao_output_diag_fault_active = 0U;
         ao_output_diag_active_error_code = NO_ERROR;
+    }
+    if (ao_output_runtime_fault_code != NO_ERROR) {
+        /* 调用方已提交健康诊断及真实业务目标写入；不重启电机，不清其它来源。 */
+        ao_output_runtime_fault_code = NO_ERROR;
+        FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_AO_OUTPUT);
     }
     __set_PRIMASK(primask);
 }
@@ -272,38 +319,70 @@ static void AoOutput_PendDeferredRefresh(void)
  * @details 调用场景：前台刷新和 PendSV 延后刷新进入 AO 服务前调用。
  * @note 关键约束：只用短临界区保护标志位，不在临界区内访问 SPI。
  *
- * @return 1 表示当前调用已取得 AO 更新窗口；另一任务或中断路径正在更新时返回 0。
+ * @return GRANTED 表示取得窗口；BUSY 保留旧重入行为，CLOSED 表示受控取消，其他结果表示登记失败。
  */
-static uint8_t AoOutput_TryEnterUpdate(void)
+static SafetyOutputAccessResult AoOutput_TryEnterUpdate(void)
 {
     uint32_t primask;
-    uint8_t entered = 0U;
+    SafetyOutputAccessResult result = SAFETY_OUTPUT_ACCESS_BUSY;
 
     primask = __get_PRIMASK();
     __disable_irq();
     if (ao_output_update_busy == 0U) {
-        ao_output_update_busy = 1U;
-        entered = 1U;
+        const SafetyOutputAccessLease lease =
+            SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_AO_SERVICE);
+
+        /* 关闭后不进入普通更新；实际访问从进入到最后运行态提交始终保持登记。 */
+        result = lease.result;
+        if (lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) {
+            ao_output_update_lease = lease;
+            ao_output_update_busy = 1U;
+        }
     }
     __set_PRIMASK(primask);
 
-    return entered;
+    return result;
 }
 
 /**
  * @brief 释放 AO 更新窗口。
  *
  * @details 调用场景：前台刷新和 PendSV 延后刷新退出 AO 服务时调用。
- * @note 关键约束：只清保护标志，真实错误状态已在调用链里保存。
+ * @note 关键约束：正常归还才清保护标志；失败只标记软件错误，不改实发电流或芯片诊断，不打印。
+ * @param result 本轮更新结果，归还正常时原样返回。
+ * @return 归还失败返回 SYSTEM_CALL_CONDITION_ERROR，并保留忙状态。
  */
-static void AoOutput_LeaveUpdate(void)
+static uint32_t AoOutput_LeaveUpdate(uint32_t result)
 {
     uint32_t primask;
 
     primask = __get_PRIMASK();
     __disable_irq();
-    ao_output_update_busy = 0U;
+    /* 归还失败保留忙状态，避免把尚未可靠结束的整次更新当作已经排空。 */
+    if (SafetyOutputAccess_EndOrdinary(ao_output_update_lease) ==
+        SAFETY_OUTPUT_ACCESS_RELEASED) {
+        ao_output_update_busy = 0U;
+        if ((result == NO_ERROR) && (ao_output_recovery_release_pending != 0U)) {
+            /* 只有目标、运行快照和服务归还全成功才对外发布恢复。 */
+            ao_output_recovery_verify_pending = 0U;
+            ao_output_recovery_verify_error_code = NO_ERROR;
+            AoOutput_QueueDriverRecovery();
+        }
+    } else {
+        /* 整次服务的归还异常优先于成功或取消；已有芯片故障现场不受影响。 */
+        result = SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ao_output_recovery_release_pending = 0U;
+    if (result == SYSTEM_CALL_CONDITION_ERROR) {
+        /* 软件条件异常不是可延后恢复的辅助硬件故障；启动期也不能静默忽略。 */
+        ao_output_runtime.last_error_code = result;
+        ao_output_runtime.update_counter++;
+        if (g_measurement.device_status.error_code == NO_ERROR) {
+            g_measurement.device_status.error_code = result;
+        }
+    }
     __set_PRIMASK(primask);
+    return result;
 }
 /**
  * @brief 原子发布AO运行态，避免Modbus与HART读到跨轮次字段。
@@ -433,7 +512,7 @@ void AoOutput_InvalidateProcessSample(AoProcessSource source)
  * @brief 复制指定过程量快照，传感器位置直接读取当前权威位置。
  *
  * @details 调用场景：AO目标选择和运行态查询。
- * @note 关键约束：位置0.0mm允许有效；有效性由当前记步源是否就绪判定。
+ * @note 关键约束：位置0.0mm允许有效；有效性由当前记步源是否就绪判定。安全界位来源只返回零化无效样本。
  *
  * @param source AO 过程量来源枚举；区分储罐液位、传感器位置和水位，用于选择并更新各自独立的过程样本槽。
  * @param sample 待处理的单次测量样本。
@@ -445,7 +524,15 @@ uint32_t AoOutput_ReadProcessSample(AoProcessSource source, AoProcessSample *sam
     uint32_t primask;
     uint8_t position_ready;
 
-    if ((sample == NULL) || ((uint32_t)source >= AO_PROCESS_SOURCE_COUNT)) {
+    if (sample == NULL) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (source == AO_PROCESS_SOURCE_SAFE_INTERFACE) {
+        /* 普通服务没有有效安全结果；查询成功不代表过程值有效。 */
+        memset(sample, 0, sizeof(*sample));
+        return NO_ERROR;
+    }
+    if ((uint32_t)source >= AO_PROCESS_SOURCE_COUNT) {
         return SYSTEM_CALL_CONDITION_ERROR;
     }
 
@@ -490,11 +577,70 @@ static void AoOutput_GetConfigSnapshot(AoOutputConfig *config)
     __set_PRIMASK(primask);
 }
 
+/*
+ * 函数用途：读取一致的开关和驱动状态，阻止电流开启但尚未就绪时开始业务测量。
+ * 调用场景：普通命令线程入口；复用 AO 已有状态，不新建初始化状态机。
+ * 关键约束：只在短临界区读标量，不访问芯片、不触发恢复、不清故障或打印。
+ * 证据边界：检查已记录状态，不代替安全启动所需的新鲜诊断和完整参数准入。
+ */
+uint32_t AoOutput_CheckMeasurementStart(void)
+{
+    uint32_t result = NO_ERROR;
+    uint32_t work_mode;
+    const uint32_t primask = __get_PRIMASK();
+
+    __disable_irq();
+    work_mode = g_deviceParams.ao_output.work_mode;
+    if ((work_mode != AO_WORK_MODE_DISABLED) &&
+        (work_mode != AO_WORK_MODE_CURRENT_OUTPUT) &&
+        (work_mode != AO_WORK_MODE_HART_SLAVE_OUTPUT)) {
+        /* 未知配置不能当作关闭，从而绕过已启用输出的启动条件。 */
+        result = PARAM_RANGE_ERROR;
+    } else if (ao_output_runtime_fault_code != NO_ERROR) {
+        /* 运行故障锁存不能靠关开关、重新初始化或清普通故障绕过。 */
+        result = ao_output_runtime_fault_code;
+    } else if (work_mode != AO_WORK_MODE_DISABLED) {
+        if (ao_output_update_busy != 0U) {
+            /* 更新尚未完整提交时不能读取半更新状态或沿用上轮成功。 */
+            result = SYSTEM_CALL_CONDITION_ERROR;
+        } else if (ao_output_runtime.last_error_code != NO_ERROR) {
+            result = ao_output_runtime.last_error_code;
+        } else if (ao_output_diag_fault_active != 0U) {
+            result = (ao_output_diag_active_error_code != NO_ERROR) ?
+                ao_output_diag_active_error_code : AD5421_INIT_ERROR;
+        } else if (ao_output_recovery_verify_pending != 0U) {
+            /* 初始化或复位返回成功还不等于延后诊断已经确认恢复。 */
+            result = (ao_output_recovery_verify_error_code != NO_ERROR) ?
+                ao_output_recovery_verify_error_code : AD5421_INIT_ERROR;
+        } else if (ao_output_direct_test_rewrite_pending != 0U) {
+            /* 测试后尚未成功重写业务目标，初始化成功不能单独证明输出已经恢复。 */
+            result = AD5421_INIT_ERROR;
+        } else if ((ao_output_initialized != 1U) ||
+                   (ao_output_driver_ready != 1U) ||
+                   (ao_config_snapshot_valid != 1U) ||
+                   (ao_last_config_snapshot.work_mode != work_mode) ||
+                   (ao_output_runtime.source == AO_OUTPUT_SOURCE_DISABLED)) {
+            /* 包括刚从关闭改为开启、服务尚未应用新工作模式的情况。 */
+            result = AD5421_INIT_ERROR;
+        } else {
+            /* 只允许沿用已完整提交且无待决恢复的就绪状态。 */
+        }
+    } else if (ao_output_protection_pending != 0U) {
+        /* 参数关闭不等于芯片已经关闭保护，交接失败或待处理时不能宣称就绪。 */
+        result = (ao_output_runtime.last_error_code != NO_ERROR) ?
+            ao_output_runtime.last_error_code : AD5421_INIT_ERROR;
+    } else {
+        /* 没有运行锁存时，关闭态不因未初始化或普通历史故障阻止其它测量条件检查。 */
+    }
+    __set_PRIMASK(primask);
+    return result;
+}
+
 /**
  * @brief 复制当前配置选中的过程量快照。
  *
  * @param sample 待处理的单次测量样本。
- * @return 返回整机错误码；NO_ERROR 表示已复制当前输出源的有效过程量快照，其他值表示来源或样本无效。
+ * @return NO_ERROR只表示查询完成，过程有效性必须另检查sample->valid；安全界位在普通服务中始终无效。
  */
 uint32_t AoOutput_GetSelectedProcessSample(AoProcessSample *sample)
 {
@@ -764,6 +910,7 @@ static uint8_t AoOutput_IsSelectedProcessFollowing(const AoOutputConfig *config)
  *
  * @details 调用场景：AO初始化及每轮取得一致配置快照后调用。
  * @note 关键约束：禁用、输出源、电流模式或量程变化会清除上次有效过程电流；阻尼变化只重置滤波。
+ *       安全界位来源先原子撤销公开过程有效性，驱动失败或恢复等待不得沿用旧值；保留实发电流证据。
  *
  * @param config 只读 AO 输出配置；包含工作与电流模式、过程量来源、量程、修正、阻尼、故障动作、上电电流、定点输出和仿真电流等持久参数。
  */
@@ -783,6 +930,12 @@ static void AoOutput_HandleConfigTransition(const AoOutputConfig *config)
     __disable_irq();
     position_tank_height_01mm = g_deviceParams.tankHeight;
     position_count_mode = g_deviceParams.position_count_mode;
+    if (config->output_source == AO_PROCESS_SOURCE_SAFE_INTERFACE) {
+        /* 先撤销旧过程结果，避免后续驱动失败、取消或复验等待提前返回时仍对外有效。 */
+        ao_output_runtime.process_valid = 0U;
+        ao_output_runtime.process_value_01mm = 0;
+        ao_output_runtime.percent_x100 = 0;
+    }
     __set_PRIMASK(primask);
 
     if (ao_config_snapshot_valid != 0U) {
@@ -802,7 +955,9 @@ static void AoOutput_HandleConfigTransition(const AoOutputConfig *config)
             reset_filter = 1U;
         }
     }
-    if (config->work_mode == AO_WORK_MODE_DISABLED) {
+    if ((config->work_mode == AO_WORK_MODE_DISABLED) ||
+        (config->output_source == AO_PROCESS_SOURCE_SAFE_INTERFACE)) {
+        /* 安全来源在普通服务中不保留过程历史，退出安全测量后也不得沿用旧结果。 */
         clear_last_valid = 1U;
         reset_filter = 1U;
     }
@@ -966,6 +1121,14 @@ static uint32_t AoOutput_SelectTarget(const AoOutputConfig *config,
         return NO_ERROR;
     }
 
+    if (config->output_source == AO_PROCESS_SOURCE_SAFE_INTERFACE) {
+        /* 普通模式按原初始电流处理；不把旧过程量或上次电流冒充安全结果。 */
+        ao_filter_initialized = 0U;
+        *source = AO_OUTPUT_SOURCE_INITIAL;
+        *base_target_mA_x100 = config->power_on_current_mA_x100;
+        return NO_ERROR;
+    }
+
     (void)AoOutput_ReadProcessSample((AoProcessSource)config->output_source, &sample);
     if ((AoOutput_IsSelectedProcessFollowing(config) == 0U) ||
         (sample.valid == 0U)) {
@@ -1037,6 +1200,7 @@ static void AoOutput_EnterDisabledState(uint32_t now, uint32_t target_mA_x1000)
     ao_output_diag_fault_active = 0U;
     ao_output_diag_active_error_code = NO_ERROR;
     ao_output_diag_pending_error_code = NO_ERROR;
+    ao_output_diag_pending_error_runtime_latched = 0U;
     ao_output_diag_pending_recover_code = NO_ERROR;
     __set_PRIMASK(primask);
 
@@ -1120,7 +1284,7 @@ static uint8_t AoOutput_IsRuntimeDriverError(uint32_t error_code)
 }
 
 /**
- * @brief 记录AO运行期硬件故障，不把后台故障升级为整机最终错误。
+ * @brief 记录AO驱动故障；运行期由来源锁存立即禁止运动，保留后台恢复流程。
  *
  * @details 调用场景：初始化或诊断失败传NULL；写电流失败传本轮待发布快照。
  * @note 关键约束：保留最近成功下发电流，写失败时仍发布本轮过程输入和比例。
@@ -1130,7 +1294,7 @@ static uint8_t AoOutput_IsRuntimeDriverError(uint32_t error_code)
  * @param now 本次判断使用的当前系统节拍，单位 ms；调用方在同一轮处理内复用该快照，避免多次取时造成边界漂移。
  * @param error_code 待记录、转换或判断的错误码。该值是 AD5421 驱动或 AO 运行错误，函数按错误类别决定入队、恢复或诊断升级。
  * @param preserve_driver_ready true 表示记录错误后保留 AO 驱动就绪状态，false 表示同时将驱动标记为不可用。
- * @return 固定返回 NO_ERROR，使可延后恢复的 AD5421 运行期故障不升级为整机最终错误；真实驱动错误保存在 AO 运行态和诊断快照中。
+ * @return 可延后恢复的硬件故障记录后返回 NO_ERROR；STATE_SWITCH 和调用条件错误原样传播，不误记为硬件故障。
  */
 static uint32_t AoOutput_RecordRuntimeDriverError(const AoOutputConfig *config,
                                                    const AoOutputRuntime *runtime_base,
@@ -1141,6 +1305,10 @@ static uint32_t AoOutput_RecordRuntimeDriverError(const AoOutputConfig *config,
     AoOutputRuntime next;
     AoCurrentModeLimits limits = AoOutput_GetModeLimits(config->current_mode);
 
+    if ((error_code == STATE_SWITCH) || (error_code == SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 取消不发布失败目标；登记损坏也不能被后台硬件恢复策略吞掉。 */
+        return error_code;
+    }
     if (runtime_base != NULL) {
         next = *runtime_base;
     } else {
@@ -1161,6 +1329,7 @@ static uint32_t AoOutput_RecordRuntimeDriverError(const AoOutputConfig *config,
     next.update_counter++;
     AoOutput_CommitRuntime(&next);
     AoOutput_QueueDriverError(error_code);
+    /* 详细现场继续由既有诊断出口打印，重试节流返回不再被重复描述为实际驱动访问。 */
     return NO_ERROR;
 }
 
@@ -1206,21 +1375,31 @@ static uint32_t AoOutput_EnsureDriverReady(uint32_t now,
         return AD5421_INIT_ERROR;
     }
 
+    /* 初始化失败也可能已开启保护，保守保留后续关闭义务。 */
+    ao_output_protection_pending = 1U;
+    ret = AD5421_InitProtectedCurrentX1000(AoOutput_ClampHardwareCurrent(initial_mA_x1000));
+    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 没有完成初始化，不能更新重试节拍或宣告先前故障恢复。 */
+        return ret;
+    }
     ao_output_driver_retry_valid = 1U;
     ao_output_last_driver_retry_tick = now;
-    ret = AD5421_InitCurrentX1000(AoOutput_ClampHardwareCurrent(initial_mA_x1000));
     if (ret == NO_ERROR) {
         ao_output_driver_ready = 1U;
+        ao_output_runtime_monitor_armed = 1U;
         ao_output_driver_retry_valid = 0U;
         ao_output_diag_valid = 0U;
         ao_output_last_diag_tick = 0U;
         ao_output_last_diag_error = NO_ERROR;
         AoOutput_ResetRecoverState();
         ao_output_last_recover_target_mA_x1000 = initial_mA_x1000;
-        if (ao_output_diag_fault_active != 0U) {
+        if ((ao_output_diag_fault_active != 0U) ||
+            (ao_output_runtime_fault_code != NO_ERROR)) {
             ao_output_recovery_verify_pending = 1U;
             ao_output_recovery_verify_tick = now;
-            ao_output_recovery_verify_error_code = ao_output_diag_active_error_code;
+            ao_output_recovery_verify_error_code =
+                (ao_output_runtime_fault_code != NO_ERROR) ?
+                ao_output_runtime_fault_code : ao_output_diag_active_error_code;
         }
     } else if (AoOutput_IsOvertemperatureError(ret) != 0U) {
         ao_output_driver_ready = 1U;
@@ -1237,13 +1416,20 @@ static uint32_t AoOutput_EnsureDriverReady(uint32_t now,
  */
 static uint32_t AoOutput_PollDiagnosticsThrottled(uint32_t now)
 {
+    uint32_t ret;
+
     if ((ao_output_diag_valid != 0U) &&
         ((now - ao_output_last_diag_tick) < AO_OUTPUT_DIAG_INTERVAL_MS)) {
         return ao_output_last_diag_error;
     }
+    ret = AD5421_PollDiagnostics();
+    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 未取得故障寄存器结果，保留最近一次实际诊断而不是缓存取消。 */
+        return ret;
+    }
     ao_output_diag_valid = 1U;
     ao_output_last_diag_tick = now;
-    ao_output_last_diag_error = AD5421_PollDiagnostics();
+    ao_output_last_diag_error = ret;
     return ao_output_last_diag_error;
 }
 
@@ -1256,6 +1442,10 @@ static uint32_t AoOutput_PollDiagnosticsThrottled(uint32_t now)
  */
 static uint8_t AoOutput_ShouldWriteCurrent(uint32_t now, uint32_t target_mA_x1000)
 {
+    if (ao_output_direct_test_rewrite_pending != 0U) {
+        /* 即使等于最近实发历史，也要重新写出，不能沿用测试前的保持判断。 */
+        return 1U;
+    }
     if (target_mA_x1000 != ao_output_runtime.last_sent_mA_x1000) {
         if ((ao_output_write_attempt_valid == 0U) ||
             (target_mA_x1000 != ao_output_last_write_attempt_mA_x1000)) {
@@ -1267,10 +1457,35 @@ static uint8_t AoOutput_ShouldWriteCurrent(uint32_t now, uint32_t target_mA_x100
 }
 
 /**
- * @brief 初始化AO；禁用态仅发布软件状态，启用态才初始化AD5421并写入固定或初始电流。
+ * @brief 初始化AO；上电禁用不访问芯片，开启转关闭先确认保护关闭，启用态写入初始目标。
  *
  * @return NO_ERROR 表示禁用态已发布或启用态AO已完成初始化；配置校验失败返回缓存的参数错误，AD5421启动、写电流或诊断失败返回对应驱动错误。
  */
+/*
+ * 函数用途：在发布关闭态或允许关闭态直接测试前结清芯片保护关闭义务。
+ * 调用场景：持有整次普通 AO 登记；每次调用最多尝试一次控制写及回读。
+ * 关键约束：上电即关闭时零 SPI；失败不清待决标志、不伪报关闭成功。
+ */
+static uint32_t AoOutput_StopCommunicationProtection(const AoOutputConfig *config, uint32_t now)
+{
+    uint32_t ret;
+
+    if (ao_output_protection_pending == 0U) {
+        return NO_ERROR;
+    }
+    ret = AD5421_DisableCommunicationProtection();
+    if (ret == NO_ERROR) {
+        ao_output_protection_pending = 0U;
+        ao_output_driver_ready = 0U;
+    } else if ((ret != STATE_SWITCH) && (ret != SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 软件仍持有待关闭义务；器件故障需保留在原运行态与延后日志中。 */
+        (void)AoOutput_RecordRuntimeDriverError(config, NULL, now, ret, 0U);
+    } else {
+        /* 所有权关闭/登记故障不提升为器件故障，仍保留义务以便收容。 */
+    }
+    return ret;
+}
+
 uint32_t AoOutput_Init(void)
 {
     AoOutputConfig config;
@@ -1280,9 +1495,14 @@ uint32_t AoOutput_Init(void)
     uint32_t initial_target_mA_x1000;
     uint32_t ret;
     AoOutputSource initial_source;
+    const SafetyOutputAccessResult access_result = AoOutput_TryEnterUpdate();
 
-    if (AoOutput_TryEnterUpdate() == 0U) {
-        return ao_output_runtime.last_error_code;
+    if (access_result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        if (access_result == SAFETY_OUTPUT_ACCESS_BUSY) {
+            return ao_output_runtime.last_error_code;
+        }
+        /* 只把主动关闭识别为取消；无效或故障登记必须向调用者报告失败。 */
+        return (access_result == SAFETY_OUTPUT_ACCESS_CLOSED) ? STATE_SWITCH : SYSTEM_CALL_CONDITION_ERROR;
     }
     now = HAL_GetTick();
     ao_output_initialized = 1U;
@@ -1311,9 +1531,12 @@ uint32_t AoOutput_Init(void)
                                                              initial_base_mA_x100);
     if (config.work_mode == AO_WORK_MODE_DISABLED) {
         /* 电流环可能开路且AD5421无有效应答，禁用态不得触发任何芯片访问。 */
+        ret = AoOutput_StopCommunicationProtection(&config, now);
+        if (ret != NO_ERROR) {
+            return AoOutput_LeaveUpdate(ret);
+        }
         AoOutput_EnterDisabledState(now, initial_target_mA_x1000);
-        AoOutput_LeaveUpdate();
-        return NO_ERROR;
+        return AoOutput_LeaveUpdate(NO_ERROR);
     }
     next.target_mA_x1000 = initial_target_mA_x1000;
     next.last_sent_mA_x1000 = 0U;
@@ -1324,6 +1547,10 @@ uint32_t AoOutput_Init(void)
     next.dac_readback_valid = 0U;
 
     ret = AoOutput_EnsureDriverReady(now, 1U, initial_target_mA_x1000);
+    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 本轮没有可发布的初始化结果，保留原运行快照并统一归还登记。 */
+        return AoOutput_LeaveUpdate(ret);
+    }
     next.driver_fault_flags = AD5421_GetFaultFlags();
     next.driver_fault_register = AD5421_GetFaultRegister();
     next.last_error_code = ret;
@@ -1332,22 +1559,20 @@ uint32_t AoOutput_Init(void)
         next.last_sent_tick = now;
         next.update_counter = 1U;
         AoOutput_CommitRuntime(&next);
-        AoOutput_LeaveUpdate();
-        return NO_ERROR;
+        return AoOutput_LeaveUpdate(NO_ERROR);
     }
 
     next.source = AO_OUTPUT_SOURCE_DRIVER_ERROR;
     next.update_counter = 1U;
     AoOutput_CommitRuntime(&next);
     AoOutput_QueueDriverError(ret);
-    AoOutput_LeaveUpdate();
-    return ret;
+    return AoOutput_LeaveUpdate(ret);
 }
 
 /**
  * @brief 执行AO固定优先级状态机并刷新AD5421。
  *
- * 函数在 AO 子系统尚未初始化时无操作返回；初始化后先取得一致的配置快照并处理配置切换。禁用态只发布软件运行状态并立即返回，不初始化、诊断或写入 AD5421。
+ * 函数在 AO 子系统尚未初始化时无操作返回；初始化后先取得一致的配置快照并处理配置切换。上电禁用态不访问 AD5421；若此前可能已开启保护，先有界关闭并回读，再发布禁用状态。
  * 启用态按固定或上电初始来源计算经电流修正后的 AD5421 初始化目标；驱动未就绪时根据 allow_driver_init 决定是否执行初始化，随后限频读取诊断。非过温故障可按恢复间隔对最近成功目标执行一次 AD5421
  * 恢复，过温告警或关断只等待温度恢复，不周期复位器件。
  * 本轮基础目标严格按禁用、整机故障、仿真、固定电流、有效过程量的优先级选择；过程样本无效时优先保持最近一次已经成功写入的过程目标，没有历史值才回退到上电电流。
@@ -1356,8 +1581,8 @@ uint32_t AoOutput_Init(void)
  *
  * @param allow_driver_init 非 0 允许在 AD5421 尚未就绪时执行初始化并下发初始电流；0 禁止初始化，驱动未就绪时返回 AD5421_INIT_ERROR。
  * @return NO_ERROR 表示本轮无需动作或目标已保持或成功刷新；其他值为 AD5421 初始化、诊断恢复、目标选择或电流写入错误，并已同步记录到 AO 运行快照。
- * @note 本函数不自行获取 AO 重入锁；普通任务调用前通过 AoOutput_TryEnterUpdate，PendSV 延后刷新则在关中断临界区设置
- *       ao_output_update_busy，二者都必须先建立独占更新上下文。
+ * @note 本函数不自行获取 AO 重入锁；普通任务经 AoOutput_TryEnterUpdate，PendSV 经合并请求消费入口，
+ *       两者都先在短临界区取得整次更新登记并设置 ao_output_update_busy，最后提交运行态后才归还。
  */
 static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
 {
@@ -1376,8 +1601,10 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
     int32_t percent_x100 = 0;
     uint8_t should_send;
     uint8_t process_write_succeeded = 0U;
+    uint8_t recovery_verified = 0U;
     uint32_t previous_source;
 
+    ao_output_recovery_release_pending = 0U;
     if (ao_output_initialized == 0U) {
         return NO_ERROR;
     }
@@ -1394,6 +1621,10 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
             initial_base_mA_x100);
     if (config.work_mode == AO_WORK_MODE_DISABLED) {
         /* 禁用态只发布软件运行状态，不初始化、诊断或写入AD5421。 */
+        ret = AoOutput_StopCommunicationProtection(&config, now);
+        if (ret != NO_ERROR) {
+            return ret;
+        }
         AoOutput_EnterDisabledState(now, initial_target_mA_x1000);
         return NO_ERROR;
     }
@@ -1412,13 +1643,16 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
             return NO_ERROR;
         }
         diag_ret = AD5421_PollDiagnostics();
+        if ((diag_ret == STATE_SWITCH) || (diag_ret == SYSTEM_CALL_CONDITION_ERROR)) {
+            /* 恢复验证尚未完成，不能清掉待验证状态或发出恢复通知。 */
+            return diag_ret;
+        }
         ao_output_diag_valid = 1U;
         ao_output_last_diag_tick = now;
         ao_output_last_diag_error = diag_ret;
-        ao_output_recovery_verify_pending = 0U;
         if (diag_ret == NO_ERROR) {
-            ao_output_recovery_verify_error_code = NO_ERROR;
-            AoOutput_QueueDriverRecovery();
+            /* 健康读回只完成第一步；必须再真实写入当前目标后才能解除运行锁存。 */
+            recovery_verified = 1U;
         } else {
             ao_output_recovery_verify_error_code = NO_ERROR;
             return AoOutput_RecordRuntimeDriverError(
@@ -1431,18 +1665,29 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
     }
 
     diag_ret = AoOutput_PollDiagnosticsThrottled(now);
+    if ((diag_ret == STATE_SWITCH) || (diag_ret == SYSTEM_CALL_CONDITION_ERROR)) {
+        /* 关闭后的诊断取消不进入芯片复位恢复链。 */
+        return diag_ret;
+    }
     if (diag_ret != NO_ERROR) {
         uint32_t recover_target_mA_x1000 = ao_output_runtime.last_sent_mA_x1000;
         uint32_t recover_ret = diag_ret;
 
+        /* 先保存真实诊断并锁存运行故障；立即重初始化成功仍须完成后续健康复验。 */
+        (void)AoOutput_RecordRuntimeDriverError(&config, NULL, now, diag_ret,
+                                                AoOutput_IsOvertemperatureError(diag_ret));
         if (recover_target_mA_x1000 == 0U) {
             recover_target_mA_x1000 = initial_target_mA_x1000;
         }
         if ((AoOutput_IsDiagnosticRecoveryAllowed(diag_ret) != 0U) &&
             (AoOutput_ShouldRecover(now) != 0U)) {
+            recover_ret = AD5421_InitProtectedCurrentX1000(recover_target_mA_x1000);
+            if ((recover_ret == STATE_SWITCH) || (recover_ret == SYSTEM_CALL_CONDITION_ERROR)) {
+                /* 取消只传播控制结果，刚记录的真实故障继续锁存。 */
+                return recover_ret;
+            }
             ao_output_recover_valid = 1U;
             ao_output_last_recover_tick = now;
-            recover_ret = AD5421_RecoverCurrentX1000(recover_target_mA_x1000);
             if (recover_ret == NO_ERROR) {
                 ao_output_driver_ready = 1U;
                 ao_output_diag_valid = 1U;
@@ -1456,16 +1701,14 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
                 return NO_ERROR;
             }
         }
-        if (recover_ret != NO_ERROR) {
-            uint8_t preserve_driver_ready =
-                    (AoOutput_IsOvertemperatureError(diag_ret) != 0U) ? 1U : 0U;
-
+        if (recover_ret != diag_ret) {
             return AoOutput_RecordRuntimeDriverError(&config,
                                                       NULL,
                                                       now,
                                                       recover_ret,
-                                                      preserve_driver_ready);
+                                                      AoOutput_IsOvertemperatureError(diag_ret));
         }
+        return NO_ERROR;
     }
 
     ret = AoOutput_SelectTarget(&config,
@@ -1483,7 +1726,8 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
                                                       source,
                                                       base_target_mA_x100);
     target_mA_x1000 = AoOutput_ClampHardwareCurrent(target_mA_x1000);
-    should_send = AoOutput_ShouldWriteCurrent(now, target_mA_x1000);
+    should_send = (recovery_verified != 0U) ? 1U :
+        AoOutput_ShouldWriteCurrent(now, target_mA_x1000);
     if ((source == AO_OUTPUT_SOURCE_PROCESS) &&
         (ao_last_process_valid == 0U)) {
         /* 首个有效过程目标即使等于初始电流，也要明确写入成功后才能建立保持缓存。 */
@@ -1507,6 +1751,10 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
 
     if (should_send != 0U) {
         ret = AD5421_SetCurrentX1000(target_mA_x1000);
+        if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+            /* 未下发的本轮目标不能进入运行快照、保持缓存或写入重试记录。 */
+            return ret;
+        }
         ao_output_write_attempt_valid = 1U;
         ao_output_last_write_attempt_tick = now;
         ao_output_last_write_attempt_mA_x1000 = target_mA_x1000;
@@ -1515,6 +1763,8 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
         if (ret == NO_ERROR) {
             next.last_sent_mA_x1000 = target_mA_x1000;
             next.last_sent_tick = now;
+            /* 仅本次业务目标实际写入成功，才结清直接测试改变芯片后的重写义务。 */
+            ao_output_direct_test_rewrite_pending = 0U;
             if (source == AO_OUTPUT_SOURCE_PROCESS) {
                 process_write_succeeded = 1U;
             }
@@ -1541,6 +1791,10 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
                                    &config,
                                    base_target_mA_x100);
     AoOutput_CommitRuntime(&next);
+    if (recovery_verified != 0U) {
+        /* 完成诊断、当前配置计算和实际写入后才发布恢复，不放行失败或取消的目标。 */
+        ao_output_recovery_release_pending = 1U;
+    }
     return NO_ERROR;
 }
 
@@ -1552,13 +1806,110 @@ static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init)
 uint32_t AoOutput_Update(void)
 {
     uint32_t ret;
+    const SafetyOutputAccessResult access_result = AoOutput_TryEnterUpdate();
 
-    if (AoOutput_TryEnterUpdate() == 0U) {
-        ret = ao_output_runtime.last_error_code;
-        return (AoOutput_IsRuntimeDriverError(ret) != 0U) ? NO_ERROR : ret;
+    if (access_result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        if (access_result == SAFETY_OUTPUT_ACCESS_BUSY) {
+            ret = ao_output_runtime.last_error_code;
+            return (AoOutput_IsRuntimeDriverError(ret) != 0U) ? NO_ERROR : ret;
+        }
+        /* 取消不是硬件故障；登记异常不能沿用旧 NO_ERROR 隐藏失败。 */
+        return (access_result == SAFETY_OUTPUT_ACCESS_CLOSED) ? STATE_SWITCH : SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = AoOutput_UpdateInternal(1U);
-    AoOutput_LeaveUpdate();
+    return AoOutput_LeaveUpdate(ret);
+}
+
+/*
+ * 函数用途：在自动输出关闭时占有整次服务登记，允许线程态直接电流测试。
+ * 调用场景：串口测试暂停定时刷新后、首次访问 AD5421 前调用。
+ * 关键约束：不访问芯片；不清样本、阻尼、仿真和故障历史；成功后必须配对 End。
+ */
+uint32_t AoOutput_BeginDirectTest(void)
+{
+    AoOutputConfig config;
+    uint32_t ret;
+    uint32_t primask;
+    SafetyOutputAccessResult access_result;
+
+    if (__get_IPSR() != 0U) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    access_result = AoOutput_TryEnterUpdate();
+    if (access_result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 忙或登记异常不能沿用上轮成功，关闭仍是非故障取消。 */
+        return (access_result == SAFETY_OUTPUT_ACCESS_CLOSED) ?
+            STATE_SWITCH : SYSTEM_CALL_CONDITION_ERROR;
+    }
+    AoOutput_GetConfigSnapshot(&config);
+    if (config.work_mode != AO_WORK_MODE_DISABLED) {
+        if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+            printf("模拟量直接测试拒绝	原因：自动输出尚未关闭或模式无效	工作模式：%lu\r\n", (unsigned long)config.work_mode);
+        }
+        ret = ((config.work_mode == AO_WORK_MODE_CURRENT_OUTPUT) ||
+               (config.work_mode == AO_WORK_MODE_HART_SLAVE_OUTPUT)) ?
+            STATE_SWITCH : PARAM_RANGE_ERROR;
+        return AoOutput_LeaveUpdate(ret);
+    }
+
+    ret = AoOutput_StopCommunicationProtection(&config, HAL_GetTick());
+    if (ret != NO_ERROR) {
+        return AoOutput_LeaveUpdate(ret);
+    }
+    ao_output_driver_ready = 0U;
+    ao_output_driver_retry_valid = 0U;
+    ao_output_diag_valid = 0U;
+    ao_output_write_attempt_valid = 0U;
+    AoOutput_ResetRecoverState();
+    ao_output_direct_test_rewrite_pending = 1U;
+    primask = __get_PRIMASK();
+    __disable_irq();
+    ao_output_runtime.dac_readback_valid = 0U;
+    __set_PRIMASK(primask);
+    ao_output_direct_test_active = 1U;
+    return NO_ERROR;
+}
+
+/*
+ * 函数用途：结束已占有的直接测试，并按当前开启配置恢复普通业务电流。
+ * 调用场景：测试的统一退出处，恢复定时请求之前调用；可能执行原驱动初始化和诊断。
+ * 关键约束：关闭时仅归还登记、无 SPI；不全量初始化服务；待重写或复验不返回恢复成功。
+ */
+uint32_t AoOutput_EndDirectTest(void)
+{
+    AoOutputConfig config;
+    uint32_t ret = NO_ERROR;
+
+    if ((__get_IPSR() != 0U) || (ao_output_direct_test_active == 0U) ||
+        (ao_output_update_busy == 0U)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    AoOutput_GetConfigSnapshot(&config);
+    if ((config.work_mode != AO_WORK_MODE_DISABLED) &&
+        (config.work_mode != AO_WORK_MODE_CURRENT_OUTPUT) &&
+        (config.work_mode != AO_WORK_MODE_HART_SLAVE_OUTPUT)) {
+        ret = PARAM_RANGE_ERROR;
+    } else if (config.work_mode != AO_WORK_MODE_DISABLED) {
+        if (ao_output_initialized == 0U) {
+            /* 保留关闭态旧独立测试，不把服务尚未初始化伪装为自动输出已经恢复。 */
+            ret = AD5421_INIT_ERROR;
+        } else {
+            ret = AoOutput_UpdateInternal(1U);
+        }
+    } else {
+        /* 关闭态不运行清业务状态的分支；未来开启仍须结清重写义务。 */
+    }
+    ao_output_direct_test_active = 0U;
+    ret = AoOutput_LeaveUpdate(ret);
+    if (ret == NO_ERROR) {
+        /* 既有内部更新允许记录硬件故障后延后恢复，此处必须报告当前实际就绪状态。 */
+        ret = AoOutput_CheckMeasurementStart();
+    }
+    if ((ret != NO_ERROR) && (__get_IPSR() == 0U) &&
+        ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+        printf("模拟量直接测试退出未就绪	返回：0x%08lX	工作模式：%lu	说明：未确认自动输出恢复\r\n",
+            (unsigned long)ret, (unsigned long)config.work_mode);
+    }
     return ret;
 }
 
@@ -1595,7 +1946,7 @@ void AoOutput_ResumeTimerRefresh(void)
         ao_output_timer_suspend_count--;
     }
     if ((ao_output_timer_suspend_count == 0U) &&
-        (ao_output_timer_refresh_pending != 0U)) {
+        (SafetyOutputAccess_HasPendingOrdinaryAoRefresh() != 0U)) {
         should_pend = 1U;
     }
     __set_PRIMASK(primask);
@@ -1611,29 +1962,113 @@ void AoOutput_ResumeTimerRefresh(void)
  * @details 调用场景：TIM4_IRQHandler 在继电器刷新后调用。
  * @note 关键约束：只置位请求并挂起 PendSV，不访问 AD5421、不打印、不阻塞。
  */
+/*
+ * 函数用途：250 ms 请求只维护通信和诊断，不重新计算过程目标或推进阻尼。
+ * 调用场景：PendSV 已持有普通 AO 服务登记，驱动打印已被抑制。
+ * 关键约束：故障寄存器读的第二帧为 NOP；超时后显式回读，不以 NOP 假称恢复。
+ */
+static uint32_t AoOutput_ProcessCommunicationInternal(void)
+{
+    AoOutputConfig config;
+    uint32_t ret;
+    uint32_t now;
+
+    if (ao_output_initialized == 0U) {
+        return NO_ERROR;
+    }
+    AoOutput_GetConfigSnapshot(&config);
+    now = HAL_GetTick();
+    if (config.work_mode == AO_WORK_MODE_DISABLED) {
+        if (ao_output_protection_pending == 0U) {
+            return NO_ERROR;
+        }
+        /* 只做已批准的开启转关闭交接，不运行过程计算。 */
+        return AoOutput_StopCommunicationProtection(&config, now);
+    }
+    if ((config.work_mode != AO_WORK_MODE_CURRENT_OUTPUT) &&
+        (config.work_mode != AO_WORK_MODE_HART_SLAVE_OUTPUT)) {
+        return PARAM_RANGE_ERROR;
+    }
+    if ((ao_output_driver_ready == 0U) || (ao_output_protection_pending == 0U)) {
+        /* 初始化/恢复仍由原业务节拍负责，不能由后台通信冒充就绪。 */
+        return NO_ERROR;
+    }
+    ret = AD5421_PollDiagnostics();
+    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+        return ret;
+    }
+    if (ret != NO_ERROR) {
+        (void)AoOutput_RecordRuntimeDriverError(&config, NULL, now, ret,
+                                                AoOutput_IsOvertemperatureError(ret));
+    }
+    /* 正常通信不修改业务缓存或恢复待验状态，原业务诊断继续负责确认恢复。 */
+    return ret;
+}
+
+/*
+ * 函数用途：在既有 250 ms TIM4 节拍投递通信维护，与业务请求共用原登记。
+ * 调用场景：TIM4 USER CODE；只操作 RAM 和 PendSV，不打印、不访问 SPI。
+ * 关键约束：暂停或所有权关闭时不投递，不能绕开直接测试和关闭门禁。
+ */
+void AoOutput_RequestCommunicationFromTim4Isr(void)
+{
+    uint32_t primask;
+    uint32_t requested;
+
+    if (ao_output_timer_suspend_count != 0U) {
+        return;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    requested = SafetyOutputAccess_RequestOrdinaryAoRefresh();
+    __set_PRIMASK(primask);
+    if (requested != 0U) {
+        AoOutput_PendDeferredRefresh();
+    }
+}
+
 void AoOutput_RequestTimerRefreshFromTim4Isr(void)
 {
+    uint32_t primask;
+    uint32_t requested;
+
     if (ao_output_timer_suspend_count != 0U) {
         return;
     }
 
-    ao_output_timer_refresh_pending = 1U;
-    AoOutput_PendDeferredRefresh();
+    primask = __get_PRIMASK();
+    __disable_irq();
+    requested = SafetyOutputAccess_RequestOrdinaryAoRefresh();
+    if (requested != 0U) {
+        ao_output_business_refresh_pending = 1U;
+    }
+    __set_PRIMASK(primask);
+    if (requested != 0U) {
+        /* 只挂起已登记的合并请求；关闭后的 TIM4 不再重新投递普通输出工作。 */
+        AoOutput_PendDeferredRefresh();
+    }
 }
 
 /**
  * @brief 处理 TIM4 请求的 AO 延后刷新。
  *
- * @details 调用场景：PendSV_Handler 最低优先级调用，补偿主循环阻塞时 AO 长时间不刷新。
+ * @details 调用场景：PendSV_Handler 最低优先级消费合并请求；250 ms只维护通信，原业务请求才计算并刷新目标。
  * @note 关键约束：会访问 AD5421 SPI；驱动内部打印被抑制，错误只记录到 AO 运行态和全局错误码。
  *
  * @return 返回本次延后刷新结果码；无待处理请求时返回上次运行态错误码，执行刷新时返回实际写入结果。
  */
 uint32_t AoOutput_ProcessPendingTimerRefresh(void)
 {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    uint8_t inherited_handled = 0U;
+    const uint32_t inherited_result = AoOutput_EngineeringPollInherited(&inherited_handled);
+    if (inherited_handled != 0U) { return inherited_result; }
+#endif
     uint32_t primask;
     uint32_t ret;
     uint8_t trace_suppressed;
+    uint8_t refresh_business;
+    SafetyOutputAccessLease lease;
 
     if (ao_output_timer_suspend_count != 0U) {
         return ao_output_runtime.last_error_code;
@@ -1641,7 +2076,7 @@ uint32_t AoOutput_ProcessPendingTimerRefresh(void)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if (ao_output_timer_refresh_pending == 0U) {
+    if (SafetyOutputAccess_HasPendingOrdinaryAoRefresh() == 0U) {
         __set_PRIMASK(primask);
         return ao_output_runtime.last_error_code;
     }
@@ -1650,14 +2085,33 @@ uint32_t AoOutput_ProcessPendingTimerRefresh(void)
         __set_PRIMASK(primask);
         return ao_output_runtime.last_error_code;
     }
-    ao_output_timer_refresh_pending = 0U;
+    lease = SafetyOutputAccess_TakeOrdinaryAoRefresh();
+    if (lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 未取得登记不访问 SPI；正常关闭不报故障，耗尽或损坏必须传播失败。 */
+        __set_PRIMASK(primask);
+        if (lease.result == SAFETY_OUTPUT_ACCESS_CLOSED) {
+            return STATE_SWITCH;
+        }
+        if ((lease.result == SAFETY_OUTPUT_ACCESS_BUSY) ||
+            (lease.result == SAFETY_OUTPUT_ACCESS_INVALID)) {
+            return ao_output_runtime.last_error_code;
+        }
+        if (g_measurement.device_status.error_code == NO_ERROR) {
+            g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ao_output_update_lease = lease;
     ao_output_update_busy = 1U;
+    refresh_business = ao_output_business_refresh_pending;
+    ao_output_business_refresh_pending = 0U;
     __set_PRIMASK(primask);
 
     trace_suppressed = AD5421_SetTraceSuppressed(1U);
-    ret = AoOutput_UpdateInternal(1U);
+    ret = (refresh_business != 0U) ? AoOutput_UpdateInternal(1U) :
+        AoOutput_ProcessCommunicationInternal();
     (void)AD5421_SetTraceSuppressed(trace_suppressed);
-    AoOutput_LeaveUpdate();
+    ret = AoOutput_LeaveUpdate(ret);
 
     if ((ret != NO_ERROR) &&
         (ret != STATE_SWITCH) &&
@@ -1766,6 +2220,7 @@ void AoOutput_ProcessDeferredDiagnostics(void)
     uint8_t error_pending;
     uint8_t recover_pending;
     uint8_t source_pending;
+    uint8_t error_runtime_latched = 0U;
     char detail[256];
 
     primask = __get_PRIMASK();
@@ -1776,6 +2231,7 @@ void AoOutput_ProcessDeferredDiagnostics(void)
     if (error_pending != 0U) {
         error_snapshot = ao_output_diag_pending_error_snapshot;
         error_code = ao_output_diag_pending_error_code;
+        error_runtime_latched = ao_output_diag_pending_error_runtime_latched;
         ao_output_diag_error_pending = 0U;
     }
     if (recover_pending != 0U) {
@@ -1820,11 +2276,15 @@ void AoOutput_ProcessDeferredDiagnostics(void)
                        (unsigned long)error_snapshot.fault_flags,
                        (unsigned long)error_snapshot.expected_value,
                        (unsigned long)error_snapshot.actual_value);
-        ErrorLog_WarnDetail("模拟量输出",
-                            "AD5421故障定位",
-                            ErrorLog_GetReasonByCode(error_code),
-                            "保持主流程并后台恢复",
-                            detail);
+        /* 错误报警：AD5421故障定位；运行来源已锁存时明确已禁止电机，否则说明后台复验及启用电流时的启动复核。 */
+        printf("错误\t阶段：错误报警\t模块：%s\t操作：%s\t原因：%s\t处理：%s\t详情：%s\r\n",
+            "模拟量输出",
+            "AD5421故障定位",
+            ErrorLog_GetReasonByCode(error_code),
+            (error_runtime_latched != 0U) ?
+                                "已锁存输出故障并禁止电机，后台复验输出" :
+                                "后台复验输出，启用电流时测量入口复核",
+            detail);
     }
 
     if (recover_pending != 0U) {
@@ -1835,12 +2295,14 @@ void AoOutput_ProcessDeferredDiagnostics(void)
                        AoOutput_GetDiagnosticStageText(recover_snapshot.stage),
                        (unsigned int)recover_snapshot.reg,
                        (unsigned long)recover_snapshot.fault_register);
-        ErrorLog_RecoverDetail("模拟量输出",
-                               "AD5421自动恢复",
-                               "通信及芯片诊断恢复",
-                               1U,
-                               1U,
-                               detail);
+        /* 重试成功：AD5421通信及芯片诊断恢复；仅确认输出恢复，不表示电机或测量自动重启。 */
+        printf("错误\t阶段：重试成功\t模块：%s\t操作：%s\t原因：%s\t尝试：%lu/%lu\t详情：%s\r\n",
+            "模拟量输出",
+            "AD5421自动恢复",
+            "通信及芯片诊断恢复，不自动重启电机或测量",
+            (unsigned long)(1U),
+            (unsigned long)(1U),
+            detail);
     }
 }
 /**
@@ -1878,3 +2340,338 @@ float AoOutput_GetPercentOfRange(void)
     AoOutput_GetRuntimeSnapshot(&snapshot);
     return ((float)snapshot.percent_x100) / 100.0f;
 }
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "../Safety/Internal/Port/safety_output_access_internal.h"
+
+#define AO_ENGINEERING_MAINTENANCE_STATE_ERROR UINT32_C(0x414F0101)
+#define AO_ENGINEERING_MAINTENANCE_DEADLINE_ERROR UINT32_C(0x414F0102)
+
+typedef struct {
+    AoOutputEngineeringMaintenanceReceipt receipt;
+    uint64_t next_handoff_id;
+    uint64_t last_now_ms;
+    uint32_t next_generation;
+    uint8_t prepared;
+    uint8_t active;
+    uint32_t first_error;
+} AoOutputEngineeringMaintenanceState;
+
+static AoOutputEngineeringMaintenanceState ao_engineering_maintenance = {
+    .next_handoff_id = UINT64_C(1), .next_generation = 1U
+};
+static volatile uint64_t ao_engineering_scheduler_tick_sequence;
+
+/* 比较同一普通维护交回身份，不能跨票继承调度。 */
+static uint8_t AoOutput_EngineeringSameTransfer(
+    const AoOutputEngineeringMaintenanceTransfer *left,
+    const AoOutputEngineeringMaintenanceTransfer *right)
+{
+    return (uint8_t)((left->safety_owner == right->safety_owner) &&
+        (left->safety_ticket == right->safety_ticket) &&
+        (left->safety_generation == right->safety_generation) &&
+        (left->protection_epoch_ms == right->protection_epoch_ms) &&
+        (left->maintenance_sequence == right->maintenance_sequence) &&
+        (left->due_at_ms == right->due_at_ms) && (left->deadline_ms == right->deadline_ms) &&
+        (left->period_ms == right->period_ms) && (left->budget_ms == right->budget_ms) &&
+        (left->final_issued_at_ms == right->final_issued_at_ms) &&
+        (left->final_deadline_ms == right->final_deadline_ms) &&
+        (left->Clock == right->Clock) && (left->clock_context == right->clock_context));
+}
+
+/* 读取实际普通维护状态与调度观察；调用者ready值不能初始化或清这些owner。 */
+static uint8_t AoOutput_EngineeringBaseReadyRam(void)
+{
+    return (uint8_t)((ao_output_initialized == 1U) && (ao_output_driver_ready == 1U) &&
+        (ao_output_protection_pending == 1U) && (ao_output_timer_suspend_count == 0U) &&
+        (ao_output_update_busy == 0U) && (ao_output_direct_test_active == 0U) &&
+        (ao_output_direct_test_rewrite_pending == 0U) &&
+        (ao_output_runtime_fault_code == NO_ERROR) &&
+        (ao_output_runtime.last_error_code == NO_ERROR) &&
+        (ao_output_diag_fault_active == 0U) && (ao_output_recovery_verify_pending == 0U) &&
+        (ao_output_recovery_release_pending == 0U) &&
+        (ao_engineering_scheduler_tick_sequence != UINT64_C(0)) &&
+        (AD5421_IsAccessBusy() == 0U));
+}
+
+/* 只查普通维护真实就绪RAM，不让调用者ready清故障。 */
+static uint8_t AoOutput_EngineeringReadyRam(void)
+{
+    const uint32_t mode = g_deviceParams.ao_output.work_mode;
+    return (uint8_t)(AoOutput_EngineeringBaseReadyRam() &&
+        ((mode == AO_WORK_MODE_CURRENT_OUTPUT) || (mode == AO_WORK_MODE_HART_SLAVE_OUTPUT)));
+}
+
+/* 读原普通维护单调时间，回退或缺失直接拒绝。 */
+static uint32_t AoOutput_EngineeringTime(
+    const AoOutputEngineeringMaintenanceTransfer *transfer, uint64_t *now_ms,
+    uint8_t final_window)
+{
+    if ((transfer->Clock == NULL) || (transfer->Clock(transfer->clock_context, now_ms) != 1U) ||
+        (*now_ms == UINT64_MAX) || (*now_ms < ao_engineering_maintenance.last_now_ms) ||
+        (*now_ms < transfer->protection_epoch_ms) || (*now_ms >= transfer->deadline_ms) ||
+        ((final_window != 0U) && ((*now_ms < transfer->final_issued_at_ms) ||
+         (*now_ms >= transfer->final_deadline_ms)))) { return SYSTEM_CALL_CONDITION_ERROR; }
+    ao_engineering_maintenance.last_now_ms = *now_ms;
+    return NO_ERROR;
+}
+
+/* 关门期间预检继承调度，不重置原保护起点。 */
+uint32_t AoOutput_EngineeringPrepareMaintenance(
+    const AoOutputEngineeringMaintenanceTransfer *transfer,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt)
+{
+    uint64_t now_ms = 0U;
+    uint32_t primask;
+    if ((transfer == NULL) || (out_receipt == NULL) || (__get_IPSR() != 0U) ||
+        (transfer->safety_owner == NULL) || (transfer->safety_ticket == 0U) ||
+        (transfer->safety_generation == 0U) || (transfer->period_ms == 0U) ||
+        (transfer->budget_ms < AD5421_SafetyDiagnosticMinimumBudgetMs()) ||
+        (transfer->due_at_ms > UINT64_MAX - transfer->budget_ms) ||
+        (transfer->deadline_ms != transfer->due_at_ms + transfer->budget_ms) ||
+        (transfer->period_ms >= 1000U) || (transfer->budget_ms >= (1000U - transfer->period_ms)) ||
+        (transfer->final_deadline_ms <= transfer->final_issued_at_ms) ||
+        (ao_engineering_maintenance.active != 0U) ||
+        (ao_engineering_maintenance.first_error != NO_ERROR) ||
+        (ao_engineering_maintenance.next_handoff_id == UINT64_MAX) ||
+        (ao_engineering_maintenance.next_generation == UINT32_MAX) ||
+        (AoOutput_EngineeringTime(transfer, &now_ms, 1U) != NO_ERROR)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (!AoOutput_EngineeringReadyRam() ||
+        (SafetyOutputAccess_GetCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT) ||
+        (SafetyOutputAccess_GetOrdinaryActivityCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT)) {
+        __set_PRIMASK(primask);
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    (void)memset(&ao_engineering_maintenance.receipt, 0, sizeof(ao_engineering_maintenance.receipt));
+    ao_engineering_maintenance.receipt.ordinary_owner = &ao_engineering_maintenance;
+    ao_engineering_maintenance.receipt.handoff_id = ao_engineering_maintenance.next_handoff_id++;
+    ao_engineering_maintenance.receipt.generation = ao_engineering_maintenance.next_generation++;
+    ao_engineering_maintenance.receipt.transfer = *transfer;
+    ao_engineering_maintenance.receipt.captured_at_ms = now_ms;
+    ao_engineering_maintenance.receipt.scheduler_tick_sequence = ao_engineering_scheduler_tick_sequence;
+    ao_engineering_maintenance.receipt.initialized = ao_output_initialized;
+    ao_engineering_maintenance.receipt.driver_ready = ao_output_driver_ready;
+    ao_engineering_maintenance.receipt.protection_pending = ao_output_protection_pending;
+    ao_engineering_maintenance.receipt.scheduler_registered = 1U;
+    ao_engineering_maintenance.prepared = 1U;
+    *out_receipt = ao_engineering_maintenance.receipt;
+    __set_PRIMASK(primask);
+    return NO_ERROR;
+}
+
+/* 读取同一准备交回凭据，不执行芯片I/O。 */
+uint32_t AoOutput_EngineeringReadPreparedMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *receipt)
+{
+    uint64_t now_ms = 0U;
+    uint32_t primask;
+    if ((receipt == NULL) || (ao_engineering_maintenance.prepared != 1U) ||
+        (ao_engineering_maintenance.active != 0U) ||
+        (receipt->ordinary_owner != &ao_engineering_maintenance) ||
+        (receipt->handoff_id != ao_engineering_maintenance.receipt.handoff_id) ||
+        (receipt->generation != ao_engineering_maintenance.receipt.generation) ||
+        !AoOutput_EngineeringSameTransfer(&receipt->transfer, &ao_engineering_maintenance.receipt.transfer) ||
+        (AoOutput_EngineeringTime(&receipt->transfer, &now_ms, 1U) != NO_ERROR)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (!AoOutput_EngineeringReadyRam() ||
+        (ao_engineering_maintenance.first_error != NO_ERROR) ||
+        (SafetyOutputAccess_GetCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT) ||
+        (SafetyOutputAccess_GetOrdinaryActivityCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT)) {
+        __set_PRIMASK(primask);
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    __set_PRIMASK(primask);
+    return NO_ERROR;
+}
+
+/* 共同最终临界区仅发布已预检普通维护RAM，不清独立锁存。 */
+void AoOutput_EngineeringCommitPreparedMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *receipt)
+{
+    /* 共同最终栅栏已核私有准备身份和双门；原到期/截止保持不变，不清故障。 */
+    (void)receipt;
+    ao_engineering_maintenance.active = 1U;
+    ao_engineering_maintenance.prepared = 0U;
+    ao_engineering_maintenance.receipt.active = 1U;
+    AoOutput_PendDeferredRefresh();
+}
+
+/* 只复制实际普通维护状态，不触发诊断或重试。 */
+uint32_t AoOutput_EngineeringReadMaintenance(
+    const AoOutputEngineeringMaintenanceReceipt *identity,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt)
+{
+    uint32_t primask;
+    if ((identity == NULL) || (out_receipt == NULL)) { return SYSTEM_CALL_CONDITION_ERROR; }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((identity->ordinary_owner != &ao_engineering_maintenance) ||
+        (identity->handoff_id != ao_engineering_maintenance.receipt.handoff_id) ||
+        (identity->generation != ao_engineering_maintenance.receipt.generation) ||
+        (identity->transfer.safety_owner != ao_engineering_maintenance.receipt.transfer.safety_owner) ||
+        (identity->transfer.safety_ticket != ao_engineering_maintenance.receipt.transfer.safety_ticket) ||
+        (identity->transfer.safety_generation != ao_engineering_maintenance.receipt.transfer.safety_generation) ||
+        (identity->transfer.protection_epoch_ms != ao_engineering_maintenance.receipt.transfer.protection_epoch_ms)) {
+        __set_PRIMASK(primask);
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    *out_receipt = ao_engineering_maintenance.receipt;
+    out_receipt->initialized = ao_output_initialized;
+    out_receipt->driver_ready = ao_output_driver_ready;
+    out_receipt->protection_pending = ao_output_protection_pending;
+    out_receipt->scheduler_registered = (uint8_t)(ao_engineering_scheduler_tick_sequence != UINT64_C(0));
+    out_receipt->scheduler_tick_sequence = ao_engineering_scheduler_tick_sequence;
+    out_receipt->active = ao_engineering_maintenance.active;
+    out_receipt->fault_code = (ao_engineering_maintenance.first_error != NO_ERROR) ?
+        ao_engineering_maintenance.first_error : ao_output_runtime_fault_code;
+    __set_PRIMASK(primask);
+    return NO_ERROR;
+}
+
+/* SysTick只记真实tick并触发既有PendSV；不等待、不打印、不发SPI。 */
+void AoOutput_EngineeringMaintenanceTickFromSysTickIsr(void)
+{
+    if (ao_engineering_scheduler_tick_sequence != UINT64_MAX) {
+        ao_engineering_scheduler_tick_sequence++;
+    }
+    if (ao_engineering_maintenance.active != 0U) { AoOutput_PendDeferredRefresh(); }
+}
+
+/* 锁存普通AO维护真实错误，禁止用交回成功清除。 */
+static uint32_t AoOutput_EngineeringMaintenanceFault(uint32_t error)
+{
+    AoOutputConfig config;
+    if (ao_engineering_maintenance.first_error == NO_ERROR) {
+        ao_engineering_maintenance.first_error = error;
+    }
+    /* 保留独立普通运行故障锁存；交回不能用新发布成功或定时器ready覆盖。 */
+    if (ao_output_runtime_fault_code == NO_ERROR) { ao_output_runtime_fault_code = error; }
+    AoOutput_GetConfigSnapshot(&config);
+    (void)AoOutput_RecordRuntimeDriverError(&config, NULL, HAL_GetTick(), error, 0U);
+    return error;
+}
+
+/* 在线程内按继承原周期维护AO，迟到或诊断失败锁存停测。 */
+static uint32_t AoOutput_EngineeringPollInherited(uint8_t *handled)
+{
+    AoOutputEngineeringMaintenanceTransfer *transfer = &ao_engineering_maintenance.receipt.transfer;
+    SafetyBoardAoDiagnostic diagnostic = {0};
+    SafetyOutputAccessLease lease;
+    uint64_t now_ms = 0U;
+    uint64_t next_due;
+    uint32_t primask;
+    uint32_t result;
+    uint8_t disabling;
+    *handled = 0U;
+    if (ao_engineering_maintenance.active == 0U) { return NO_ERROR; }
+    if (ao_engineering_maintenance.first_error != NO_ERROR) {
+        *handled = 1U;
+        return ao_engineering_maintenance.first_error;
+    }
+    if (AoOutput_EngineeringTime(transfer, &now_ms, 0U) != NO_ERROR) {
+        *handled = 1U;
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_DEADLINE_ERROR);
+    }
+    disabling = (uint8_t)(g_deviceParams.ao_output.work_mode == AO_WORK_MODE_DISABLED);
+    if ((disabling == 0U) && (now_ms < transfer->due_at_ms)) { return NO_ERROR; }
+    *handled = 1U;
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if ((ao_output_update_busy != 0U) || (AD5421_IsAccessBusy() != 0U)) {
+        __set_PRIMASK(primask);
+        return NO_ERROR;
+    }
+    if ((disabling != 0U) ? !AoOutput_EngineeringBaseReadyRam() : !AoOutput_EngineeringReadyRam()) {
+        __set_PRIMASK(primask);
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_STATE_ERROR);
+    }
+    lease = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_AO_SERVICE);
+    if (lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        __set_PRIMASK(primask);
+        return AoOutput_EngineeringMaintenanceFault(SYSTEM_CALL_CONDITION_ERROR);
+    }
+    ao_output_update_lease = lease;
+    ao_output_update_busy = 1U;
+    __set_PRIMASK(primask);
+    if (disabling != 0U) {
+        uint64_t closed_at_ms = 0U;
+        result = AD5421_OrdinaryDisableProtectionBefore(transfer->deadline_ms,
+            transfer->Clock, transfer->clock_context, &closed_at_ms);
+        result = AoOutput_LeaveUpdate(result);
+        if (result != NO_ERROR) { return AoOutput_EngineeringMaintenanceFault(result); }
+        /* 真实CONTROL回读完成后才停止通信维护责任。 */
+        ao_output_protection_pending = 0U;
+        ao_output_driver_ready = 0U;
+        ao_engineering_maintenance.active = 0U;
+        ao_engineering_maintenance.receipt.active = 0U;
+        ao_engineering_maintenance.receipt.protection_pending = 0U;
+        ao_engineering_maintenance.receipt.last_completed_at_ms = closed_at_ms;
+        return NO_ERROR;
+    }
+    result = AD5421_OrdinaryReadDiagnosticBefore(transfer->deadline_ms,
+        transfer->Clock, transfer->clock_context, &diagnostic);
+    ao_engineering_maintenance.receipt.control_register = diagnostic.control_register;
+    ao_engineering_maintenance.receipt.fault_register = diagnostic.fault_register;
+    ao_engineering_maintenance.receipt.fault_flags = diagnostic.fault_flags;
+    ao_engineering_maintenance.receipt.last_completed_at_ms = diagnostic.captured_at_ms;
+    result = AoOutput_LeaveUpdate(result);
+    if (result != NO_ERROR) { return AoOutput_EngineeringMaintenanceFault(result); }
+    if ((AoOutput_EngineeringTime(transfer, &now_ms, 0U) != NO_ERROR) ||
+        (diagnostic.captured_at_ms < transfer->due_at_ms) ||
+        (diagnostic.captured_at_ms > now_ms)) {
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_DEADLINE_ERROR);
+    }
+    if ((diagnostic.control_register != CUR_SPION_1S_READBACK_COMMAND) ||
+        (diagnostic.fault_flags != 0U)) {
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_STATE_ERROR);
+    }
+    if ((transfer->maintenance_sequence == UINT64_MAX) ||
+        (transfer->due_at_ms > UINT64_MAX - transfer->period_ms)) {
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_STATE_ERROR);
+    }
+    next_due = transfer->due_at_ms + transfer->period_ms;
+    if (next_due > UINT64_MAX - transfer->budget_ms) {
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_STATE_ERROR);
+    }
+    transfer->maintenance_sequence++;
+    transfer->due_at_ms = next_due;
+    transfer->deadline_ms = next_due + transfer->budget_ms;
+    if (now_ms >= transfer->deadline_ms) {
+        return AoOutput_EngineeringMaintenanceFault(AO_ENGINEERING_MAINTENANCE_DEADLINE_ERROR);
+    }
+    return NO_ERROR;
+}
+
+/* 下次安全交接短临界区接回同一维护责任，不另造起点。 */
+uint32_t AoOutput_EngineeringReclaimMaintenance(const void *safety_owner,
+    AoOutputEngineeringMaintenanceReceipt *out_receipt)
+{
+    if ((safety_owner == NULL) || (out_receipt == NULL) || (__get_PRIMASK() == 0U)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    (void)memset(out_receipt, 0, sizeof(*out_receipt));
+    if ((SafetyOutputAccess_GetCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT) ||
+        (SafetyOutputAccess_GetOrdinaryActivityCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT) ||
+        (ao_output_update_busy != 0U) || (AD5421_IsAccessBusy() != 0U)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (ao_engineering_maintenance.active == 0U) { return NO_ERROR; }
+    if ((ao_engineering_maintenance.receipt.transfer.safety_owner != safety_owner) ||
+        (ao_engineering_maintenance.first_error != NO_ERROR) ||
+        (ao_engineering_maintenance.receipt.transfer.maintenance_sequence == UINT64_MAX) ||
+        !AoOutput_EngineeringReadyRam()) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    *out_receipt = ao_engineering_maintenance.receipt;
+    ao_engineering_maintenance.active = 0U;
+    ao_engineering_maintenance.receipt.active = 0U;
+    return NO_ERROR;
+}
+#endif

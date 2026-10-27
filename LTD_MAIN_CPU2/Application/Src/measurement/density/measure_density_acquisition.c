@@ -81,8 +81,6 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
 
     /* 采样周期 */
     const uint32_t SAMPLE_INTERVAL_MS = 200U;
-    const uint32_t density_sample_retry_max = MAX_WAIT_MS / SAMPLE_INTERVAL_MS;
-    uint32_t density_read_retry_count = 0U;
     uint32_t density_zero_retry_count = 0U;
 
     /* ---------- 时间与状态变量 ---------- */
@@ -165,26 +163,12 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             return STATE_SWITCH;
         }
         if (ret != NO_ERROR) {
-            density_read_retry_count++;
-            ErrorLog_Retry(ERROR_LOG_MODULE_SENSOR,
-                           ERROR_LOG_OP_READ_FLOAT_PARAM,
-                           ErrorLog_GetReasonByCode(ret),
-                           1U,
-                           1U,
-                           ret);
+            printf("密度采样\t传感器读取失败，结束本次采样并返回上层\t返回=0x%08lX\t错误名=%s\r\n",
+                   (unsigned long)ret, ErrorLog_GetCodeName(ret));
             /* SensorService_ReadDensity() 底层已经完成协议重试和链路诊断；这里必须向上返回错误码，
              * 让固定点监测外层 SET_ERROR(ret) 置错误状态，而不是在内部循环吞掉故障。 */
             return ret;
         }
-        if (density_read_retry_count > 0U) {
-            ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
-                             ERROR_LOG_OP_READ_FLOAT_PARAM,
-                             ERROR_LOG_REASON_RECOVER_OK,
-                             density_read_retry_count + 1U,
-                             density_sample_retry_max);
-        }
-        density_read_retry_count = 0U;
-
         CHECK_COMMAND_SWITCH(ret);
 
         printf("单点读数: 位置=%.1fmm  频率=%.3f Hz  密度=%.4f  温度=%.3f ℃\r\n",

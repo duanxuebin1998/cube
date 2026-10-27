@@ -112,6 +112,9 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
     printf("水位传感器测试\t开始\r\n");
 
     ret = SearchWaterLevel();
+    if (ret == STATE_SWITCH) {
+        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
@@ -123,6 +126,9 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
     ret = MotorCtrl_MoveAndWait(WATER_SENSOR_TEST_PRE_UP_MM,
                                              MOTOR_DIRECTION_UP,
                                              MotorCtrl_GetDefaultSpeedX100());
+    if (ret == STATE_SWITCH) {
+        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
@@ -134,6 +140,9 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                        MOTOR_DIRECTION_DOWN,
                                        s_water_sensor_test_down_points,
                                        WATER_SENSOR_TEST_POINT_COUNT);
+    if (ret == STATE_SWITCH) {
+        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
@@ -141,6 +150,9 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                        MOTOR_DIRECTION_UP,
                                        s_water_sensor_test_up_points,
                                        WATER_SENSOR_TEST_POINT_COUNT);
+    if (ret == STATE_SWITCH) {
+        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 

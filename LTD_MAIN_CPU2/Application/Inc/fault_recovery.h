@@ -53,6 +53,9 @@ bool FaultRecovery_CommitRetryDispatchLocked(CommandType command);
  */
 void FaultRecovery_Cancel(const char *reason);
 
+/* 执行相同恢复清理但不打印，供取消命令在原慢停调用后汇总结果。 */
+void FaultRecovery_CancelSilent(void);
+
 /**
  * @brief 周期执行自动恢复检查。
  *

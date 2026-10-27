@@ -17,6 +17,34 @@
 #define TEST_ENCODER_A_ADDRESS   FRAM_ANGLE_ADDRESS /* 测试编码器参数 A 分区 FRAM 起始地址。 */
 #define TEST_ENCODER_B_ADDRESS   (TEST_ENCODER_A_ADDRESS + TEST_ENCODER_SLOT_SIZE) /* 测试编码器参数 B 分区 FRAM 起始地址。 */
 
+/*
+ * 函数用途：确认维护事务及归还结果，避免在恢复或归还失败后报告整次完成。
+ * 调用场景：两个复合存储测试的统一出口；所有备份恢复先于本函数。
+ * 关键约束：只补充尚为空的业务错误，保持原PRIMASK；日志在临界区外打印。
+ */
+static bool DebugStorage_EndMutation(SafetyOutputAccessLease mutation, uint32_t operation_result)
+{
+    const SafetyOutputAccessResult released = DeviceParams_EndMutation(mutation);
+    uint32_t primask;
+
+    if ((released == SAFETY_OUTPUT_ACCESS_RELEASED) && (operation_result == NO_ERROR)) {
+        printf("存储维护\t原参数恢复及事务收尾已完成，校验结论见各分项记录\r\n");
+        return true;
+    }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (g_measurement.device_status.error_code == NO_ERROR) {
+        g_measurement.device_status.error_code =
+            (operation_result != NO_ERROR) ? operation_result : SYSTEM_CALL_CONDITION_ERROR;
+    }
+    __set_PRIMASK(primask);
+    printf("存储维护收尾\t操作返回=0x%08lX\t事务归还返回=%lu\r\n",
+        (unsigned long)operation_result, (unsigned long)released);
+    printf("错误\t阶段：错误报警\t模块：参数\t操作：参数维护收尾\t原因：参数维护未完成或事务归还未确认\t错误码：0x%08lX\t后续：保持原故障处理\r\n",
+        (unsigned long)g_measurement.device_status.error_code);
+    return false;
+}
+
 /**
  * @brief 写入测试罐高并回读校验设备参数存储，最后恢复原始参数。
  *
@@ -24,26 +52,45 @@
  */
 void Test_Params_Storage(void) {
 	/* 备份原始参数 */
-	DeviceParameters original = g_deviceParams;
+	DeviceParameters original;
+	uint32_t operation_result = NO_ERROR;
+	SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+	DeviceParamLoadResult load_result;
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("参数存储维护当前不可用\t登记返回=%lu\r\n", (unsigned long)mutation.result);
+        return;
+    }
+    original = g_deviceParams;
 
 	/* 测试写读校验 */
 	g_deviceParams.tankHeight = 1234; /* 测试数据 */
-	save_device_params(); /* 存储 */
+    operation_result = DeviceParams_SaveInMutation(mutation);
+    if (operation_result != NO_ERROR) {
+        goto restore_params;
+    }
 
-	if (load_device_params()) {
+	load_result = DeviceParams_LoadInMutation(mutation);
+	if (load_result == DEVICE_PARAM_LOAD_SUCCESS) {
 		if (g_deviceParams.tankHeight != 1234) {
 			printf("数据加载失败");
 			/* 数据验证失败处理 */
 		} else {
 			printf("数据加载成功: tankHeight = %lu", g_deviceParams.tankHeight);
 		}
+	} else if (load_result == DEVICE_PARAM_LOAD_BUSY) {
+		printf("参数装载仲裁忙，请稍后重试");
 	} else {
 		printf("CRC校验失败");
 	}
 
+restore_params:
 	/* 恢复原始参数 */
 	g_deviceParams = original;
-	save_device_params(); /* 存储 */
+    if (DeviceParams_SaveInMutation(mutation) != NO_ERROR) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+    }
+    (void)DebugStorage_EndMutation(mutation, operation_result);
 }
 
 /**
@@ -58,7 +105,13 @@ void Test_Params_Storage(void) {
  */
 void Test_ParamEncoder_AB_Backup(void)
 {
-    DeviceParameters param_backup = g_deviceParams;
+    DeviceParameters param_backup;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    uint32_t operation_result = NO_ERROR;
+    bool param_changed = false;
+    bool encoder_changed = false;
+    DeviceParamLoadResult load_result;
+    int continue_param_tests = 1;
     /* FRAM 参数区与编码器测试区 A/B 双分区的原始备份缓冲；故障注入结束后按原字节恢复，避免测试破坏现场持久数据。 */
     uint8_t param_a_raw[sizeof(DeviceParameters)] = {0};
     uint8_t param_b_raw[sizeof(DeviceParameters)] = {0};
@@ -68,6 +121,12 @@ void Test_ParamEncoder_AB_Backup(void)
 
     const uint32_t param_magic_offset = (uint32_t)offsetof(DeviceParameters, magic);
 
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("双备份维护当前不可用\t登记返回=%lu\r\n", (unsigned long)mutation.result);
+        return;
+    }
+    param_backup = g_deviceParams;
+
     ReadMultiData(param_a_raw, FRAM_PARAM_A_ADDRESS, sizeof(param_a_raw));
     ReadMultiData(param_b_raw, FRAM_PARAM_B_ADDRESS, sizeof(param_b_raw));
     ReadMultiData(encoder_a_raw, TEST_ENCODER_A_ADDRESS, TEST_ENCODER_SLOT_SIZE);
@@ -75,34 +134,67 @@ void Test_ParamEncoder_AB_Backup(void)
 
     printf("\r\n===== AB双备份回退测试开始 =====\r\n");
 
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto restore_all;
+    }
+    param_changed = true;
     /* Case-1: 参数A损坏，读取应回退到B */
     g_measurement.device_status.error_code = NO_ERROR;
     WriteSingleData(0u, FRAM_PARAM_A_ADDRESS + param_magic_offset);
 
-    if (load_device_params()) {
+    load_result = DeviceParams_LoadInMutation(mutation);
+    if (load_result == DEVICE_PARAM_LOAD_SUCCESS) {
         printf("[通过] 参数区: A损坏后已回退到B\r\n");
+    } else if (load_result == DEVICE_PARAM_LOAD_BUSY) {
+        printf("[中止] 参数区: 装载仲裁忙，停止后续故障注入并恢复备份\r\n");
+        continue_param_tests = 0;
     } else {
         printf("[失败] 参数区: A损坏后未能回退到B\r\n");
     }
 
     /* Case-2: 参数A/B魔术字都损坏，读取应判定为参数未初始化 */
-    g_measurement.device_status.error_code = NO_ERROR;
-    WriteSingleData(0u, FRAM_PARAM_A_ADDRESS + param_magic_offset);
-    WriteSingleData(0u, FRAM_PARAM_B_ADDRESS + param_magic_offset);
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto restore_all;
+    }
+    if (continue_param_tests != 0) {
+        g_measurement.device_status.error_code = NO_ERROR;
+        WriteSingleData(0u, FRAM_PARAM_A_ADDRESS + param_magic_offset);
+        if (!DeviceParams_IsMutationActive(mutation)) {
+            operation_result = SYSTEM_CALL_CONDITION_ERROR;
+            goto restore_all;
+        }
+        WriteSingleData(0u, FRAM_PARAM_B_ADDRESS + param_magic_offset);
 
-    if ((!load_device_params()) && (g_measurement.device_status.error_code == PARAM_UNINITIALIZED)) {
-        printf("[通过] 参数区: A/B魔术字都损坏时已报错 PARAM_UNINITIALIZED\r\n");
-    } else {
-        printf("[失败] 参数区: A/B都损坏时报错不符合预期, 错误码：0x%08lX\r\n",
-               (unsigned long)g_measurement.device_status.error_code);
+        load_result = DeviceParams_LoadInMutation(mutation);
+        if ((load_result == DEVICE_PARAM_LOAD_FAILED) &&
+            (g_measurement.device_status.error_code == PARAM_UNINITIALIZED)) {
+            printf("[通过] 参数区: A/B魔术字都损坏时已报错 PARAM_UNINITIALIZED\r\n");
+        } else if (load_result == DEVICE_PARAM_LOAD_BUSY) {
+            printf("[中止] 参数区: 装载仲裁忙，立即恢复备份\r\n");
+        } else {
+            printf("[失败] 参数区: A/B都损坏时报错不符合预期, 错误码：0x%08lX\r\n",
+                   (unsigned long)g_measurement.device_status.error_code);
+        }
     }
 
-    /* 恢复参数区并回写双分区 */
-    WriteMultiData(param_a_raw, FRAM_PARAM_A_ADDRESS, sizeof(param_a_raw));
-    WriteMultiData(param_b_raw, FRAM_PARAM_B_ADDRESS, sizeof(param_b_raw));
-    g_deviceParams = param_backup;
-    save_device_params();
+restore_all:
+    /* 仅恢复已经开始故障注入的区域，未修改的备份不回写。 */
+    if (param_changed) {
+        WriteMultiData(param_a_raw, FRAM_PARAM_A_ADDRESS, sizeof(param_a_raw));
+        WriteMultiData(param_b_raw, FRAM_PARAM_B_ADDRESS, sizeof(param_b_raw));
+        g_deviceParams = param_backup;
+        if (DeviceParams_SaveInMutation(mutation) != NO_ERROR) {
+            operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        }
+    }
+    if ((operation_result != NO_ERROR) || !DeviceParams_IsMutationActive(mutation)) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto restore_encoder;
+    }
 
+    encoder_changed = true;
     /* Case-3: 编码A损坏，初始化应回退到B */
     g_measurement.device_status.error_code = NO_ERROR;
     WriteSingleData(0u, TEST_ENCODER_A_ADDRESS);
@@ -114,9 +206,17 @@ void Test_ParamEncoder_AB_Backup(void)
         printf("[失败] 编码区: A损坏后未能回退到B\r\n");
     }
 
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto restore_encoder;
+    }
     /* Case-4: 编码A/B都损坏，应报错 */
     g_measurement.device_status.error_code = NO_ERROR;
     WriteSingleData(0u, TEST_ENCODER_A_ADDRESS);
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        operation_result = SYSTEM_CALL_CONDITION_ERROR;
+        goto restore_encoder;
+    }
     WriteSingleData(0u, TEST_ENCODER_B_ADDRESS);
     Initialize_Encoder();
 
@@ -127,10 +227,16 @@ void Test_ParamEncoder_AB_Backup(void)
                (unsigned long)g_measurement.device_status.error_code);
     }
 
-    /* 恢复编码区 */
-    WriteMultiData(encoder_a_raw, TEST_ENCODER_A_ADDRESS, TEST_ENCODER_SLOT_SIZE);
-    WriteMultiData(encoder_b_raw, TEST_ENCODER_B_ADDRESS, TEST_ENCODER_SLOT_SIZE);
-    Initialize_Encoder();
+restore_encoder:
+    /* 只恢复已注入的编码区域，归还后才允许报告整段结束。 */
+    if (encoder_changed) {
+        WriteMultiData(encoder_a_raw, TEST_ENCODER_A_ADDRESS, TEST_ENCODER_SLOT_SIZE);
+        WriteMultiData(encoder_b_raw, TEST_ENCODER_B_ADDRESS, TEST_ENCODER_SLOT_SIZE);
+        Initialize_Encoder();
+    }
+    if (!DebugStorage_EndMutation(mutation, operation_result)) {
+        return;
+    }
 
     printf("===== AB双备份回退测试结束 =====\r\n\r\n");
 }

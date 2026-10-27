@@ -23,7 +23,8 @@ static bool s_motor_restored_base_valid = false; /* 恢复的尺带基准长度和步数通过
 
 /* ===================== 私有函数声明 ===================== */
 
-static void MotorPosition_SavePositionSourceParams(bool force);
+static uint32_t MotorPosition_SavePositionSourceParamsInMutation(bool force,
+                                                                  SafetyOutputAccessLease mutation);
 static bool MotorPosition_IsEncoderErrorCode(uint32_t error_code);
 static bool MotorPosition_TryUpdateDrumStateFromXactual(TMC5130TypeDef *tmc5130,
                                                  MotorDrumState *out);
@@ -59,7 +60,8 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
                                                    int32_t old_base_step,
                                                    int32_t old_base_length_01mm,
                                                    double old_base_turns,
-                                                   uint32_t old_error_code);
+                                                   uint32_t old_error_code,
+                                                   SafetyOutputAccessLease operation);
 
 /* ===================== 对外接口 ===================== */
 
@@ -68,10 +70,17 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
  *
  * 函数会修正非法记步模式和局部周长；若当前使用电机记步，会立即刷新推算位置。
  */
-void MotorCtrl_ApplyPositionSourceParams(void)
+uint32_t MotorCtrl_ApplyPositionSourceParamsInMutation(SafetyOutputAccessLease mutation)
 {
     MotorDrumState drum;
     double local_circumference_mm;
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     if (g_deviceParams.position_count_mode > POSITION_COUNT_MODE_MOTOR) {
         g_deviceParams.position_count_mode = POSITION_COUNT_MODE_ENCODER;
@@ -91,6 +100,31 @@ void MotorCtrl_ApplyPositionSourceParams(void)
         g_measurement.debug_data.motor_distance = drum.motor_distance_01mm;
         MotorPosition_UpdatePositionFromMotorSource(&drum);
     }
+    return DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR;
+}
+
+/* 独立位置参数应用自行取得短票；已有FC10事务必须调用持票接口，
+ * 确认归还后才返回成功，不恢复已经发生的位置模型更新。 */
+uint32_t MotorCtrl_ApplyPositionSourceParams(void)
+{
+    uint32_t ret;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorCtrl_ApplyPositionSourceParamsInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    return ret;
 }
 
 /**
@@ -431,10 +465,29 @@ uint32_t MotorCtrl_SwitchPositionSourceToEncoder(void)
     if (!Encoder_IsReady()) {
         return ENCODER_FIRST_SAMPLE_TIMEOUT;
     }
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    uint32_t ret;
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     g_deviceParams.position_count_mode = POSITION_COUNT_MODE_ENCODER;
     update_sensor_height_from_encoder();
     MotorPosition_SyncDebugDrumState(&stepper);
-    MotorPosition_SavePositionSourceParams(true);
+    ret = MotorPosition_SavePositionSourceParamsInMutation(true, mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (ret != NO_ERROR) {
+        return ret;
+    }
     printf("位置来源已切换为编码轮\r\n");
     return NO_ERROR;
 }
@@ -449,11 +502,12 @@ uint32_t MotorCtrl_SwitchPositionSourceToEncoder(void)
  * 完成采样后无论测量值是否有效都尝试反向运动一圈回到切换位置，并重新读取 XACTUAL；运动、通信或周长校验任一失败都会恢复进入函数前的模式、参数、基准和错误状态。
  * 只有标定有效且返回原位置成功后，才保存位置来源参数和电机持久化快照，使后续电机记步长度以本次编码轮位置为连续起点。
  *
- * @return NO_ERROR 表示一圈实测、原位返回、位置源切换和 FRAM 快照保存均已完成；其他值区分驱动未初始化、TMC5130
- *         通信、运动失败、编码轮丢步或周长差异超限，失败路径已回滚原位置源及基准。
+ * @return NO_ERROR 表示一圈实测、原位返回、位置源切换、保存尝试和事务归还均已完成；其他值区分驱动未初始化、TMC5130
+ *         通信、运动失败、编码轮丢步或周长差异超限，普通失败路径持原操作票回滚；票据损坏或冲突时如实报告回滚未执行或未确认。
  * @note 该接口不是纯参数切换，会驱动电机下行一圈再返回；只能在确认运动路径、罐体空间、扭力保护和编码轮均安全可用时调用。
  */
-uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
+static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease operation,
+                                                        double *completed_circumference_mm)
 {
     MotorDrumState drum;
     double base_length_mm;
@@ -465,7 +519,6 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
     int32_t base_encoder_count;
     int32_t measured_encoder_count;
     int32_t delta_encoder_count;
-    bool measured_circumference_valid = false;
     uint32_t calibration_ret = NO_ERROR;
     uint32_t ret;
     uint32_t old_mode;
@@ -497,6 +550,14 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
         return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     /* 切换到电机记步时，基准尺带长度必须直接来自编码轮。
      * 后续电机源长度 = 切换时编码轮尺带长度 + XACTUAL 相对变化量。 */
     base_encoder_count = g_encoder_count;
@@ -511,11 +572,11 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
     local_circumference_mm = MotorPosition_GetLocalCircumferenceFromParams();
     if (local_circumference_mm <= 0.0) {
         local_circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(base_length_mm);
-        (void)MotorPosition_SetLocalCircumferenceToParams(local_circumference_mm);
+        (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
     }
 
     /* 标定过程中临时切到电机源，用于屏蔽切换窗口内的编码器 SSI 错误。
-     * 成功前不保存参数；任何失败都会回滚到进入函数前的模式和基准。 */
+     * 成功前不保存参数；普通失败持原操作票回滚，票据损坏时如实报告未确认。 */
     g_deviceParams.position_count_mode = POSITION_COUNT_MODE_MOTOR;
     /* 临时切换到电机记步后清除由旧编码器源产生的锁存错误；其他模块故障必须原样保留。 */
     if (MotorPosition_IsEncoderErrorCode(g_measurement.device_status.error_code)) {
@@ -523,6 +584,13 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
     }
     MotorPosition_UpdatePositionFromMotorSource(&drum);
 
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     /* 切换后自动下行一周，用编码轮真实长度变化标定当前位置局部周长。 */
     printf("当前位置周长标定开始 | 基准编码值=%ld | 基准长度：%.1fmm | 一圈步数=%ld | 原局部周长=%.3fmm\r\n",
            (long)base_encoder_count,
@@ -531,7 +599,7 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
            local_circumference_mm);
     ret = MotorCtrl_MoveByTicksAndWait(one_rev_ticks, MotorCtrl_GetDefaultSpeedX100());
     if (ret != NO_ERROR) {
-        return MotorPosition_RollbackPositionSourceSwitch(ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code);
+        return MotorPosition_RollbackPositionSourceSwitch(ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
     }
 
     measured_encoder_count = g_encoder_count;
@@ -550,9 +618,19 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
            measured_circumference_mm);
     if ((measured_circumference_mm >= C0_MIN_MM) &&
         (measured_circumference_mm <= C0_MAX_MM)) {
-        (void)MotorPosition_SetLocalCircumferenceToParams(measured_circumference_mm);
+        mutation = DeviceParams_BeginMutationInOperation(operation);
+        if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+            return MotorPosition_RollbackPositionSourceSwitch(SYSTEM_CALL_CONDITION_ERROR, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
+        }
+        (void)MotorPosition_SetLocalCircumferenceInMutation(measured_circumference_mm, mutation);
+        if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+            /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+            if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+                printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+            }
+            return SYSTEM_CALL_CONDITION_ERROR;
+        }
         local_circumference_mm = measured_circumference_mm;
-        measured_circumference_valid = true;
     } else {
         calibration_ret = (measured_circumference_mm < C0_MIN_MM) ? ENCODER_LOST_STEP : ENCODER_DIFF_EXCESS;
         printf("当前位置周长标定失败 | 测得周长=%.3fmm | 范围=(%.1f, %.1f) | 错误码：0x%08lX\r\n",
@@ -566,31 +644,69 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
     return_ticks = -one_rev_ticks;
     ret = MotorCtrl_MoveByTicksAndWait(return_ticks, MotorCtrl_GetDefaultSpeedX100());
     if (ret != NO_ERROR) {
-        return MotorPosition_RollbackPositionSourceSwitch(ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code);
+        return MotorPosition_RollbackPositionSourceSwitch(ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
     }
 
     if (!MotorPosition_TryUpdateDrumStateFromXactual(&stepper, &drum)) {
-        return MotorPosition_RollbackPositionSourceSwitch(MOTOR_TMC_COMM_ERROR, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code);
+        return MotorPosition_RollbackPositionSourceSwitch(MOTOR_TMC_COMM_ERROR, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
     }
     MotorPosition_UpdatePositionFromMotorSource(&drum);
 
     if (calibration_ret != NO_ERROR) {
-        return MotorPosition_RollbackPositionSourceSwitch(calibration_ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code);
+        return MotorPosition_RollbackPositionSourceSwitch(calibration_ret, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
     }
 
-    MotorPosition_SavePositionSourceParams(true);
+    mutation = DeviceParams_BeginMutationInOperation(operation);
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        return MotorPosition_RollbackPositionSourceSwitch(SYSTEM_CALL_CONDITION_ERROR, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
+    }
+    ret = MotorPosition_SavePositionSourceParamsInMutation(true, mutation);
+    if (ret != NO_ERROR) {
+        (void)DeviceParams_EndMutation(mutation);
+        return ret;
+    }
     /* 此处已经通过 MotorPosition_TryUpdateDrumStateFromXactual() 得到可信 XACTUAL，
      * 直接保存切换基准和当前位置，避免再次 SPI 读取失败时静默跳过电机 FRAM 保存。 */
     MotorPosition_StorePersistSnapshot(drum.motor_step);
 
-    printf("编码切换到电机步进模式 | 切换时尺带长度：%.1fmm | 切换时电机步进XACTUAL=%ld | 切换时的周长=%.3fmm | 实测周长=%.3fmm | 来源=%s\r\n",
-           (double)s_motor_position.count_base_length_01mm * 0.1,
-           (long)s_motor_position.count_base_step,
-           MotorPosition_GetLocalCircumferenceFromParams(),
-           measured_circumference_mm,
-           measured_circumference_valid ? "measured" : "model");
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    *completed_circumference_mm = measured_circumference_mm;
     return NO_ERROR;
+}
 
+/* 位置源切换跨运动持有独立根票，普通取消仍可使用参数写票；
+ * 关闭后仅原操作可派生有限写回。根票归还确认后才报告切换完成。 */
+uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
+{
+    double completed_circumference_mm = 0.0;
+    uint32_t ret;
+    SafetyOutputAccessLease operation = DeviceParams_BeginOperation();
+    if (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorPosition_SwitchToMotorInOperation(operation, &completed_circumference_mm);
+    if (DeviceParams_EndOperation(operation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        return ((ret == NO_ERROR) || (ret == STATE_SWITCH)) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
+    if (ret == NO_ERROR) {
+        printf("编码切换到电机步进模式 | 切换时尺带长度：%.1fmm | 切换时电机步进XACTUAL=%ld | 切换时的周长=%.3fmm | 实测周长=%.3fmm | 来源=%s\r\n",
+               (double)s_motor_position.count_base_length_01mm * 0.1,
+               (long)s_motor_position.count_base_step,
+               MotorPosition_GetLocalCircumferenceFromParams(),
+               completed_circumference_mm,
+               "measured");
+    }
+    return ret;
 }
 
 /**
@@ -643,11 +759,32 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void)
         return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
-    (void)MotorPosition_SetLocalCircumferenceToParams(local_circumference_mm);
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    uint32_t ret;
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
     MotorPosition_UpdatePositionFromMotorSource(&drum);
 
-    MotorPosition_SavePositionSourceParams(true);
-    MotorPosition_MaybePersistRegisters(&stepper, true);
+    ret = MotorPosition_SavePositionSourceParamsInMutation(true, mutation);
+    if (ret == NO_ERROR) {
+        MotorPosition_MaybePersistRegisters(&stepper, true);
+    }
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (ret != NO_ERROR) {
+        return ret;
+    }
 
     printf("电机局部周长已校准 | 周长=%.3fmm | 长度差=%.1fmm | 圈数差=%.6f\r\n",
            MotorPosition_GetLocalCircumferenceFromParams(),
@@ -670,13 +807,20 @@ void MotorCtrl_PersistRegistersFromDriver(void)
  * @brief 零点标定完成后重置电机步数基准、尺带基准和当前位置，并保存新的位置参考。
  * @return NO_ERROR 表示零点步数、尺带基准、当前位置和持久化参考均已重建；周长非法返回 ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR，其他值为驱动读取或 FRAM 保存错误。
  */
-uint32_t MotorCtrl_ResetDrumReferenceForZeroCalibration(void)
+static uint32_t MotorPosition_ResetDrumReferenceInMutation(SafetyOutputAccessLease mutation)
 {
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     /* 回零成功后统一切回编码轮记步，因此这里清除电机记步坐标、基准和旧局部周长。 */
     s_motor_position.count_base_step = 0;
     s_motor_position.count_base_length_01mm = 0;
     s_motor_position.count_base_turns = 0.0;
-    if (!MotorPosition_SetLocalCircumferenceToParams(MotorPosition_TapeC0Mm())) {
+    if (!MotorPosition_SetLocalCircumferenceInMutation(MotorPosition_TapeC0Mm(), mutation)) {
         return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
@@ -698,9 +842,32 @@ uint32_t MotorCtrl_ResetDrumReferenceForZeroCalibration(void)
         }
     }
     MotorPosition_SyncDebugDrumState(&stepper);
-    MotorPosition_SavePositionSourceParams(true);
+    uint32_t ret = MotorPosition_SavePositionSourceParamsInMutation(true, mutation);
+    if (ret != NO_ERROR) {
+        return ret;
+    }
     MotorPosition_MaybePersistRegisters(&stepper, true);
     return NO_ERROR;
+}
+
+/* 回零后的基准重建是有限事务；包括驱动坐标和原保存尝试，
+ * 所有私有出口由外层统一归还，不在已持票时再次申请同类写票。 */
+uint32_t MotorCtrl_ResetDrumReferenceForZeroCalibration(void)
+{
+    uint32_t ret;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorPosition_ResetDrumReferenceInMutation(mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        return ((ret == NO_ERROR) || (ret == STATE_SWITCH)) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
+    return ret;
 }
 
 /* ===================== 内部跨文件接口 ===================== */
@@ -720,16 +887,39 @@ double MotorPosition_GetLocalCircumferenceFromParams(void)
  *
  * 只更新 RAM 中的参数结构，是否保存由调用方决定。
  * @param circumference_mm 局部周长，单位 mm。
- * @return 写入成功返回 true，参数非法返回 false。
+ * @return 参数及外层票据有效、RAM写入完成时返回true；参数非法或票据无效返回false。
  */
-bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm)
+bool MotorPosition_SetLocalCircumferenceInMutation(double circumference_mm,
+                                                  SafetyOutputAccessLease mutation)
 {
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        return false;
+    }
     uint32_t value = MotorPosition_EncodeLocalCircumferenceParam(circumference_mm);
     if (value == 0U) {
         return false;
     }
     g_deviceParams.motor_count_first_loop_circumference_mm = value;
     return true;
+}
+/*
+ * 函数用途：为独立局部周长写入取得并确认一次参数票。
+ * 调用场景：尚未持票的普通位置模型调用者。
+ * 关键约束：已有短票的调用者使用显式InMutation接口；不新增保存，不改变原编码规则。
+ */
+bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm)
+{
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    bool result;
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        return false;
+    }
+    result = MotorPosition_SetLocalCircumferenceInMutation(circumference_mm, mutation);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        return false;
+    }
+    return result;
 }
 
 /**
@@ -1027,18 +1217,25 @@ void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum)
  *
  * 电机记步模式下优先恢复持久化基准；编码轮模式下保留基准用于诊断。
  */
-void MotorPosition_RestorePositionSourceFromParams(void)
+static uint32_t MotorPosition_RestorePositionSourceInMutation(SafetyOutputAccessLease mutation, bool *restored)
 {
     MotorDrumState drum;
     double local_circumference_mm;
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     if (!s_motor_driver.initialized) {
-        return;
+        return NO_ERROR;
     }
 
     if (!MotorPosition_TryUpdateDrumStateFromXactual(&stepper, &drum)) {
         printf("[电机][初始化][跳过] 位置源恢复跳过：XACTUAL读取失败\r\n");
-        return;
+        return NO_ERROR;
     }
     g_measurement.debug_data.motor_step = drum.motor_step;
     g_measurement.debug_data.motor_distance = drum.motor_distance_01mm;
@@ -1047,7 +1244,7 @@ void MotorPosition_RestorePositionSourceFromParams(void)
     if (local_circumference_mm <= 0.0) {
         local_circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(
             (double)drum.motor_distance_01mm * 0.1);
-        (void)MotorPosition_SetLocalCircumferenceToParams(local_circumference_mm);
+        (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
     }
 
     if (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) {
@@ -1063,10 +1260,7 @@ void MotorPosition_RestorePositionSourceFromParams(void)
             MotorPosition_TapeC0Mm(),
             MotorPosition_TapeThicknessMm());
         MotorPosition_UpdatePositionFromMotorSource(&drum);
-        printf("[电机][初始化][位置源] 已恢复为电机记步 | 基准长度=%.1f mm | XACTUAL=%ld | 局部周长=%.3f mm\r\n",
-               (double)s_motor_position.count_base_length_01mm * 0.1,
-               (long)s_motor_position.count_base_step,
-               MotorPosition_GetLocalCircumferenceFromParams());
+
         MotorPosition_MaybePersistRegisters(&stepper, true);
     } else {
         g_deviceParams.position_count_mode = POSITION_COUNT_MODE_ENCODER;
@@ -1083,11 +1277,48 @@ void MotorPosition_RestorePositionSourceFromParams(void)
             s_motor_position.count_base_turns = 0.0;
         }
         update_sensor_height_from_encoder();
-        printf("[电机][初始化][位置源] 已恢复为编码轮 | 电机基准长度=%.1f mm | 电机基准步数=%ld\r\n",
-               (double)s_motor_position.count_base_length_01mm * 0.1,
-               (long)s_motor_position.count_base_step);
+
     }
 
+    *restored = true;
+    return NO_ERROR;
+}
+
+/* 首次初始化的原根操作显式派生恢复子票，关闭后可完成已登记恢复；
+ * 不另取长操作票，不把原XACTUAL读取失败跳过规则改成新的初始化故障。 */
+uint32_t MotorPosition_RestorePositionSourceInOperation(SafetyOutputAccessLease operation)
+{
+    uint32_t ret;
+    bool restored = false;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    ret = MotorPosition_RestorePositionSourceInMutation(mutation, &restored);
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if ((ret == NO_ERROR) && restored) {
+        if (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) {
+            printf("[电机][初始化][位置源] 已恢复为电机记步 | 基准长度=%.1f mm | XACTUAL=%ld | 局部周长=%.3f mm\r\n",
+                   (double)s_motor_position.count_base_length_01mm * 0.1,
+                   (long)s_motor_position.count_base_step,
+                   MotorPosition_GetLocalCircumferenceFromParams());
+        } else {
+            printf("[电机][初始化][位置源] 已恢复为编码轮 | 电机基准长度=%.1f mm | 电机基准步数=%ld\r\n",
+                   (double)s_motor_position.count_base_length_01mm * 0.1,
+                   (long)s_motor_position.count_base_step);
+        }
+    }
+    return ret;
 }
 
 /* ===================== 私有函数实现 ===================== */
@@ -1096,10 +1327,20 @@ void MotorPosition_RestorePositionSourceFromParams(void)
  * @brief 保存位置源模式和电机局部周长参数。
  *
  * @param force 为 true 时即使未检测到修正也强制保存设备参数。
+ * @param mutation 调用者已经持有的参数写票；本函数不另取票或归还外层票。
+ * @return 返回参数事务结果；原存储健康状态独立报告，不承诺掉电持久化成功。
  */
-static void MotorPosition_SavePositionSourceParams(bool force)
+static uint32_t MotorPosition_SavePositionSourceParamsInMutation(bool force,
+                                                                  SafetyOutputAccessLease mutation)
 {
     bool changed = false;
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        }
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
 
     if (g_deviceParams.position_count_mode > POSITION_COUNT_MODE_MOTOR) {
         g_deviceParams.position_count_mode = POSITION_COUNT_MODE_ENCODER;
@@ -1113,8 +1354,20 @@ static void MotorPosition_SavePositionSourceParams(bool force)
     }
 
     if (changed || force) {
-        save_device_params();
+        uint32_t ret = DeviceParams_SaveInMutation(mutation);
+        if (ret != NO_ERROR) {
+            return ret;
+        }
+        /* 存储端口返回后重新确认原票，损坏时禁止追加位置快照写入。 */
+        if (!DeviceParams_IsMutationActive(mutation)) {
+            /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
+            if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
+                printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+            }
+            return SYSTEM_CALL_CONDITION_ERROR;
+        }
     }
+    return NO_ERROR;
 }
 
 /**
@@ -1655,9 +1908,15 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
                                                    int32_t old_base_step,
                                                    int32_t old_base_length_01mm,
                                                    double old_base_turns,
-                                                   uint32_t old_error_code)
+                                                   uint32_t old_error_code,
+                                                   SafetyOutputAccessLease operation)
 {
     MotorDrumState drum;
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        printf("位置来源切换回滚未执行：参数写入未获准\r\n");
+        return (ret == STATE_SWITCH) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
 
     g_deviceParams.position_count_mode = old_mode;
     g_deviceParams.motor_count_first_loop_circumference_mm = old_local_circ_param;
@@ -1678,6 +1937,10 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
         update_sensor_height_from_encoder();
     }
 
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        printf("位置来源切换回滚未确认：参数票据归还失败\r\n");
+        return (ret == STATE_SWITCH) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+    }
     printf("位置来源切换到电机记步失败，已回滚 | 错误码：0x%08lX\r\n", (unsigned long)ret);
     return ret;
 }

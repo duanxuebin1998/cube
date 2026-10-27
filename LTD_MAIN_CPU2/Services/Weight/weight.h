@@ -34,7 +34,7 @@ extern Weight_ParamentTypeDef weight_parament;
  *
  * @return 固定返回 NO_ERROR；当前初始化过程只复制参数并复位运行态，不包含可失败的硬件访问。
  */
-uint32_t weight_init() ;
+uint32_t weight_init(void);
 /**
  * @brief 获取空载扭力
  *        延时5秒后，将当前扭力值记录为空载扭力
@@ -93,6 +93,39 @@ Weight_StateTypeDef check_zero_point_status(void);
  * @return WEIGHT_COLLISION_DETECTED 表示检测到碰撞/到达极限；NO_ERROR 表示正常
  */
 uint32_t CheckWeightCollision(void);
+
+/* 碰撞原因是本次判据的纯值，不作为跨上下文诊断状态。 */
+typedef enum {
+    WEIGHT_COLLISION_NONE = 0,
+    WEIGHT_COLLISION_ZERO_LIMIT,
+    WEIGHT_COLLISION_UPPER_CHANGE,
+    WEIGHT_COLLISION_ABSOLUTE_MIN,
+    WEIGHT_COLLISION_LOWER_CHANGE
+} WeightCollisionReason;
+
+/* 仅由调用者保存在栈上；reason非NONE才表示本次新判据现场。 */
+typedef struct {
+    WeightCollisionReason reason;
+    int32_t current_weight;
+    int32_t stable_weight;
+    int32_t difference;
+    int32_t threshold;
+    uint32_t direction;
+} WeightCollisionSnapshot;
+
+/*
+ * 函数用途：执行原碰撞判据，在碰撞返回时向调用者保存当时现场。
+ * 调用场景：已有停机消费者的线程运动检查点。
+ * 关键约束：不打印、不停机、不改变返回；预有故障或正常返回时reason为NONE。
+ */
+uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot);
+
+/*
+ * 函数用途：直接打印一条碰撞原因与判据现场。
+ * 调用场景：调用者完成原停机处理之后，且本次返回确为碰撞错误。
+ * 关键约束：只在线程且未屏蔽中断时输出；只读栈上现场，不读取新采样替代原现场。
+ */
+void Weight_PrintCollisionSnapshot(const WeightCollisionSnapshot *snapshot);
 /**
  * @brief 更新扭力模块当前扭力并维护稳定/空载/满载状态。
  * @param currWeight 当前扭力采样值。

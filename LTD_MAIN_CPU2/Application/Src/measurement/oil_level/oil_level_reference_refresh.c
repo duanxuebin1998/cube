@@ -29,6 +29,9 @@ void OilLevelReferenceRefresh_EnterFollow(void)
         (void)OilLevelRefresh_InitSchedule(&s_schedule,
                 s_config.liquidLevelReferenceRefreshEnable,
                 s_config.liquidLevelReferenceRefreshIntervalMin);
+        printf("液位定时矫正\t跟随周期配置已重建\t开关=%lu\t间隔=%lu分钟\t调度启用=%u\r\n",
+            (unsigned long)s_config.liquidLevelReferenceRefreshEnable,
+            (unsigned long)s_config.liquidLevelReferenceRefreshIntervalMin, (unsigned int)s_schedule.enabled);
         s_config_valid = true;
         g_oil_level_refresh_debug_request = false;
     }
@@ -133,7 +136,7 @@ uint32_t OilLevelReferenceRefresh_Read(const OilLevelRefreshSearch *search,
 }
 
 /* 位移前后保留位置和碰撞保护；这些调用可能已停机，不在这里判断运动速度。 */
-static uint32_t RefreshCheckSafety(void)
+static uint32_t RefreshCheckSafety(WeightCollisionSnapshot *collision_snapshot)
 {
     uint32_t ret = OilLevel_UpdatePositionAndCheckBounds();
     if (ret != NO_ERROR) { return ret; }
@@ -141,14 +144,14 @@ static uint32_t RefreshCheckSafety(void)
     if ((int64_t)g_measurement.debug_data.sensor_position <= (int64_t)g_deviceParams.blindZone) {
         return MEASUREMENT_OILLEVEL_LOW;
     }
-    return CheckWeightCollision();
+    return Weight_CheckCollisionWithSnapshot(collision_snapshot);
 }
 
 /* 端点离面100mm沿用原搜索幅度；空间不足立即走边界故障，不削减幅度伪称端点成立。 */
-static uint32_t RefreshMoveEndpoint(const OilLevelRefreshSearch *search, int dir)
+static uint32_t RefreshMoveEndpoint(const OilLevelRefreshSearch *search, int dir, WeightCollisionSnapshot *collision_snapshot)
 {
     int64_t target;
-    uint32_t ret = RefreshCheckSafety();
+    uint32_t ret = RefreshCheckSafety(collision_snapshot);
     if (ret != NO_ERROR) { return ret; }
     target = (int64_t)g_measurement.debug_data.sensor_position +
             ((dir == MOTOR_DIRECTION_UP) ? 1000LL : -1000LL);
@@ -156,11 +159,11 @@ static uint32_t RefreshMoveEndpoint(const OilLevelRefreshSearch *search, int dir
     if (target >= (int64_t)g_deviceParams.tankHeight - 1000LL) { return MEASUREMENT_OILLEVEL_HIGH; }
     ret = MotorCtrl_MoveAndWaitUntil(100.0f, dir, MotorCtrl_GetDefaultSpeedX100(), &search->deadline);
     if (ret != NO_ERROR) { return ret; }
-    return RefreshCheckSafety();
+    return RefreshCheckSafety(collision_snapshot);
 }
 
 /* 寻相保留配置的安全中间频率，不用实际跟随目标替代；丢步只检查已下发运动的连续段。 */
-static uint32_t RefreshSeekPhase(const OilLevelRefreshSearch *search, bool air)
+static uint32_t RefreshSeekPhase(const OilLevelRefreshSearch *search, bool air, WeightCollisionSnapshot *collision_snapshot)
 {
     uint32_t sample = 0U;
     uint32_t ret;
@@ -168,7 +171,7 @@ static uint32_t RefreshSeekPhase(const OilLevelRefreshSearch *search, bool air)
     /* 每次寻相独立建窗，隔离上一相位的停止、采样和换向。 */
     MotorCtrl_LostStepInit();
     while (1) {
-        ret = RefreshCheckSafety();
+        ret = RefreshCheckSafety(collision_snapshot);
         if (ret != NO_ERROR) { return ret; }
         if (motion_started) {
             /* 按已下发的运动命令检测，不能因实际不转就跳过，否则会漏检真实堵转。 */
@@ -181,7 +184,7 @@ static uint32_t RefreshSeekPhase(const OilLevelRefreshSearch *search, bool air)
                   (sample < g_deviceParams.oilLevelFrequency)) {
             ret = MotorCtrl_SlowStop();
             if (ret != NO_ERROR) { return ret; }
-            return RefreshMoveEndpoint(search, air ? MOTOR_DIRECTION_UP : MOTOR_DIRECTION_DOWN);
+            return RefreshMoveEndpoint(search, air ? MOTOR_DIRECTION_UP : MOTOR_DIRECTION_DOWN, collision_snapshot);
         }
         ret = air ? MotorCtrl_MoveUp(MotorCtrl_GetDefaultSpeedX100()) :
                     MotorCtrl_MoveDown(MotorCtrl_GetDefaultSpeedX100());
@@ -215,13 +218,13 @@ static uint32_t RefreshAverage(const OilLevelRefreshSearch *search, uint32_t *re
 }
 
 /* 调用原方法对应的定位算法，候选基准显式传递，搜索超时统一受本轮截止限制。 */
-static uint32_t RefreshLocate(OilLevelRefreshSearch *search)
+static uint32_t RefreshLocate(OilLevelRefreshSearch *search, WeightCollisionSnapshot *collision_snapshot)
 {
     uint32_t ret = (s_config.liquidLevelMeasurementMethod <= 1U) ?
             OilLevel_SearchPreciseReference(search) :
             FrequencyLevel_SearchReference(search, s_config.liquidLevelMeasurementMethod == 5U);
     if (ret != NO_ERROR) { return ret; }
-    ret = RefreshCheckSafety();
+    ret = RefreshCheckSafety(collision_snapshot);
     if (ret != NO_ERROR) { return ret; }
     return OilLevelReferenceRefresh_Check(search);
 }
@@ -235,7 +238,7 @@ static uint32_t RefreshPublish(const OilLevelRefreshCandidate *reference)
 }
 
 /* 单轮频率刷新事务：3次含首次共用180秒，失败只允许在剩余总预算内按可用旧目标回退。 */
-static uint32_t RefreshFrequencyRound(void)
+static uint32_t RefreshFrequencyRound(WeightCollisionSnapshot *collision_snapshot)
 {
     OilLevelRefreshBudget budget;
     const OilLevelRefreshLimits limits = {
@@ -254,7 +257,10 @@ static uint32_t RefreshFrequencyRound(void)
     const uint32_t start = HAL_GetTick();
 
     if (!OilLevelRefresh_StartBudget(&budget, &limits, start) ||
-        !OilLevelRefresh_StartHold(&budget, start)) { return SYSTEM_CALL_CONDITION_ERROR; }
+        !OilLevelRefresh_StartHold(&budget, start)) {
+        printf("液位定时矫正\t总预算或保持预算无法建立，本轮未开始\r\n");
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     s_holding = true;
     search.deadline.start_tick = start;
     search.deadline.timeout_ms = OIL_LEVEL_REFRESH_TOTAL_MS - OIL_LEVEL_REFRESH_ROLLBACK_MS;
@@ -263,9 +269,9 @@ static uint32_t RefreshFrequencyRound(void)
 
     for (uint32_t attempt = 1U; attempt <= OIL_LEVEL_REFRESH_ATTEMPTS_MAX; ++attempt) {
         uint32_t air = 0U, oil = 0U;
-        ret = RefreshSeekPhase(&search, false);
+        ret = RefreshSeekPhase(&search, false, collision_snapshot);
         if (ret == NO_ERROR) { ret = RefreshAverage(&search, &oil); }
-        if (ret == NO_ERROR) { ret = RefreshSeekPhase(&search, true); }
+        if (ret == NO_ERROR) { ret = RefreshSeekPhase(&search, true, collision_snapshot); }
         if (ret == NO_ERROR) { ret = RefreshAverage(&search, &air); }
         if (ret != NO_ERROR) { break; }
         printf("液位定时矫正\t尝试=%lu/3\t空气=%lu\t油中=%lu\t空气变化=%ld\t油中变化=%ld\r\n",
@@ -280,8 +286,8 @@ static uint32_t RefreshFrequencyRound(void)
         }
         if (OilLevelRefresh_BuildFrequencyCandidate(method, air, oil,
                 s_config.oilLevelFrequency, &search.reference) == OIL_LEVEL_REFRESH_CANDIDATE_OK) {
-            ret = RefreshMoveEndpoint(&search, MOTOR_DIRECTION_DOWN);
-            if (ret == NO_ERROR) { ret = RefreshLocate(&search); }
+            ret = RefreshMoveEndpoint(&search, MOTOR_DIRECTION_DOWN, collision_snapshot);
+            if (ret == NO_ERROR) { ret = RefreshLocate(&search, collision_snapshot); }
             if (ret != NO_ERROR) { break; }
             /* 定位和最后保护检查全部成功，才一次性提升候选基准。 */
             ret = RefreshPublish(&search.reference);
@@ -317,10 +323,15 @@ static uint32_t RefreshFrequencyRound(void)
         search.deadline.timeout_ms = OIL_LEVEL_REFRESH_ROLLBACK_MS;
     }
     printf("液位定时矫正\t按旧目标回退\t剩余=%lums\r\n", (unsigned long)search.deadline.timeout_ms);
-    ret = RefreshLocate(&search);
-    if (ret == OIL_LEVEL_REFRESH_STAGE_EXPIRED) { return MEASUREMENT_LEVEL_REFERENCE_REFRESH_FAILED; }
+    ret = RefreshLocate(&search, collision_snapshot);
+    if (ret == OIL_LEVEL_REFRESH_STAGE_EXPIRED) {
+        printf("液位定时矫正\t旧目标回退预算到期，不继续发布旧结果\r\n");
+        return MEASUREMENT_LEVEL_REFERENCE_REFRESH_FAILED;
+    }
     if (ret != NO_ERROR) { return ret; }
     if (OilLevelRefresh_DeferAfterRecovery(&s_schedule, HAL_GetTick()) == OIL_LEVEL_REFRESH_FAILURE_EXHAUSTED) {
+        printf("液位定时矫正\t连续失败轮数达到上限=%lu，停止本轮自动矫正\r\n",
+            (unsigned long)s_schedule.failed_rounds);
         return MEASUREMENT_LEVEL_REFERENCE_REFRESH_FAILED;
     }
     ret = RefreshPublish(NULL);
@@ -356,14 +367,19 @@ static uint32_t RefreshPollWindow(bool stable, OilLevelRefreshWindow *window)
 uint32_t OilLevelReferenceRefresh_Poll(bool stable)
 {
     OilLevelRefreshWindow window;
+    WeightCollisionSnapshot collision_snapshot = { 0 };
     uint32_t ret = RefreshPollWindow(stable, &window);
     if (ret != NO_ERROR) { return ret; }
     if (OilLevelRefresh_Begin(&s_schedule, HAL_GetTick(), &window)) {
-        ret = RefreshFrequencyRound();
+        ret = RefreshFrequencyRound(&collision_snapshot);
         if (ret != NO_ERROR) {
             s_holding = false;
             OilLevelRefresh_CancelActive(&s_schedule);
-            return OilLevelRuntime_StopAndInvalidate(ret, "液位定时矫正退出", OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY);
+            const uint32_t exit_ret = OilLevelRuntime_StopAndInvalidate(ret, "液位定时矫正退出", OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY);
+            if (ret == WEIGHT_COLLISION_DETECTED) {
+                Weight_PrintCollisionSnapshot(&collision_snapshot);
+            }
+            return exit_ret;
         }
     }
     return NO_ERROR;

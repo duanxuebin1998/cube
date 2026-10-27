@@ -126,12 +126,22 @@ static void SSI_EnqueueEvent(SSI_EventType type,
     } else {
         ssi_transfer_error_count++;
         ssi_error_count++;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器采集传输异常：事件=%u，HAL=%lu，SPI错误=0x%08lX，传输异常累计=%lu\r\n",
+               (unsigned int)type, (unsigned long)hal_status, (unsigned long)hal_error,
+               (unsigned long)ssi_transfer_error_count);
+        */
     }
     head = ssi_queue_head;
     next = (uint8_t)((head + 1U) % SSI_EVENT_QUEUE_CAPACITY);
     if (ssi_queue_count >= SSI_EVENT_QUEUE_CAPACITY) {
         ssi_queue_overrun_count++;
         ssi_error_count++;
+        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+        printf("编码器采集队列满：事件=%u，HAL=%lu，队列数量=%u，累计溢出=%lu，说明=本事件未入队\r\n",
+               (unsigned int)type, (unsigned long)hal_status, (unsigned int)ssi_queue_count,
+               (unsigned long)ssi_queue_overrun_count);
+        */
         if (primask == 0U) {
             __enable_irq();
         }
@@ -325,6 +335,10 @@ static void SSI_ProcessError(uint32_t error_code)
         break;
     }
 
+    /* 中断调试预留：编码器采集异常；默认禁用，启用条件及打印时序后续确认。
+    printf("编码器采集异常：错误码=0x%08lX，时刻=%lums，奇偶校验累计=%lu，超时累计=%lu\r\n",
+           (unsigned long)error_code, (unsigned long)ssi_last_bad_tick, (unsigned long)ssi_parity_count, (unsigned long)ssi_timeout_count);
+    */
     if (MotorCtrl_IsPositionSourceMotor()) {
         ssi_consecutive_bad_count = 0U;
         ssi_consecutive_error_code = NO_ERROR;

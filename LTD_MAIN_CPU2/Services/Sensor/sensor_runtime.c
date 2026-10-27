@@ -26,11 +26,18 @@ void SensorRuntime_BeginDetection(void)
 /*
  * 函数用途：提交已验证的物理传感器类型和编号，并按需持久化。
  * 调用场景：V4、V3或DSM探测完整成功之后。
- * 关键约束：编号0是合法值；只有身份变化才写FRAM，提交后本次识别立即有效。
+ * 关键约束：编号0合法；仅身份变化保存，沿用先发布识别再保存的普通策略；拒绝或归还失败返回错误。
  */
-void SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
+uint32_t SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
 {
-    uint8_t identity_changed =
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
+    uint8_t identity_changed;
+    uint32_t save_result = NO_ERROR;
+
+    if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    identity_changed =
         ((g_deviceParams.sensorType != sensor_type) ||
          (g_deviceParams.sensorID != sensor_id)) ? 1U : 0U;
 
@@ -39,8 +46,17 @@ void SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
     /* 先发布内存身份和识别成功状态，再按需持久化；编号0是合法的未初始化编号。 */
     s_sensor_detection_result = NO_ERROR;
     if (identity_changed != 0U) {
-        save_device_params();
+        save_result = DeviceParams_SaveInMutation(mutation);
     }
+    if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
+        s_sensor_detection_result = SYSTEM_CALL_CONDITION_ERROR;
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (save_result != NO_ERROR) {
+        s_sensor_detection_result = save_result;
+        return save_result;
+    }
+    return NO_ERROR;
 }
 
 /*

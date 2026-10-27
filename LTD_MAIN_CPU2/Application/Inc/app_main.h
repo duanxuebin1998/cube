@@ -1,3 +1,4 @@
+#include <stdint.h>
 /**
  * @file app_main.h
  * @brief CPU2 Application 初始化和主循环调度入口。
@@ -42,5 +43,36 @@ void App_Init(void);
  * 主循环任务。
  */
 void App_MainLoop(void);
+
+/* 安全请求独立返回原因，当前不具备接受条件时不得先发送 ACK。 */
+typedef enum {
+    APP_INTERFACE_START_NOT_ADMITTED = 0,
+    APP_INTERFACE_START_NOT_READY,
+    APP_INTERFACE_START_BUSY,
+    APP_INTERFACE_START_ACCEPTED
+} AppInterfaceStartResult;
+
+/*
+ * 函数用途：为界位安全开始提供独立于普通 pending 队列的受检请求入口。
+ * 调用场景：主循环线程解析到串口命令 17 后调用，不从中断或临界区调用。
+ * 关键约束：拒绝不改变普通命令、自动恢复和硬件；未具备安全运行资格时不能报告接受。
+ */
+AppInterfaceStartResult App_RequestInterfaceLevelStart(void);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "../../Services/Safety/Public/safety_output_access.h"
+/* 借读线程实际原活动；存在时仍须检查result，调用方不得归还或另造替代票。 */
+uint8_t App_ReadCurrentOrdinaryActivity(SafetyOutputActivityLease *activity);
+/* 只读确定拒绝项；返回0不等于接受、配置合格或取得资源，短临界区内无硬件/日志操作。 */
+uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason);
+/* PendSV只登记当前活动取消；返回1表示请求已登记，真实停止由主循环确认。 */
+uint8_t App_QueueInterfaceLevelCancel(void);
+/* 动作边界只读待处理取消；不消费，不授予运行或恢复权限。 */
+uint8_t App_HasPendingInterfaceLevelCancel(void);
+#endif
+
+/* 只在真实安全活动持有期间接受取消，不冒充停止完成。 */
+uint8_t App_RequestInterfaceLevelCancel(void);
+uint8_t App_IsInterfaceLevelActive(void);
+
 
 #endif
