@@ -97,6 +97,20 @@ file(GLOB BSP_PERIPHERAL_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_LIST_DIR}/BSP/Peripherals/src/*.c
 )
 
+# 保留源码原编码；这些UTF-8源中的执行字符串统一为调试串口既有GBK。
+# 旧CP936源沿用原字节，避免批量转码；本清单同时作用于默认与独立工程目标。
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    set(CPU2_UTF8_STRING_SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/Core/Src/tim.c
+        ${CMAKE_CURRENT_LIST_DIR}/Services/Utilities/my_crc.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_persistence.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_engineering.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_trip_port.c
+    )
+    set_property(SOURCE ${CPU2_UTF8_STRING_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -fexec-charset=GBK)
+endif()
+
 set(STARTUP_SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/Core/Startup/startup_stm32f429zgtx.s
 )
@@ -176,3 +190,67 @@ add_custom_command(TARGET ${TARGET} POST_BUILD
     COMMENT "Generating ${PROJECT_NAME}_${CPU2_VARIANT_SUFFIX}.hex, ${CPU2_VERSIONED_HEX_NAME}, and ${PROJECT_NAME}_${CPU2_VARIANT_SUFFIX}.bin"
     VERBATIM
 )
+
+# 专用工程仅显式构建；默认固件和 Release 不包含此入口及编排源。
+if(CPU2_BUILD_VARIANT_LOWER STREQUAL "debug")
+    set(INTERFACE_LEVEL_ENGINEERING_TARGET LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.elf)
+    add_executable(${INTERFACE_LEVEL_ENGINEERING_TARGET} EXCLUDE_FROM_ALL
+        ${CORE_SOURCES}
+        ${APP_SOURCES}
+        ${SERVICE_SOURCES}
+        ${BSP_PERIPHERAL_SOURCES}
+        ${HAL_SOURCES}
+        ${STARTUP_SOURCE}
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_engineering.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_sensor_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_simulation_peer.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_motion_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_input_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_output_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_restore_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_trip_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_platform.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_owner.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_journal.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_output.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_owner_gate.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_persistence.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/candidate/safety_output_config_candidate.c
+    )
+    get_target_property(INTERFACE_LEVEL_ENGINEERING_INCLUDES ${TARGET} INCLUDE_DIRECTORIES)
+    get_target_property(INTERFACE_LEVEL_ENGINEERING_DEFINITIONS ${TARGET} COMPILE_DEFINITIONS)
+    get_target_property(INTERFACE_LEVEL_ENGINEERING_OPTIONS ${TARGET} COMPILE_OPTIONS)
+    get_target_property(INTERFACE_LEVEL_ENGINEERING_LINK_OPTIONS ${TARGET} LINK_OPTIONS)
+    list(FILTER INTERFACE_LEVEL_ENGINEERING_LINK_OPTIONS EXCLUDE REGEX "^-Wl,-Map=")
+    target_include_directories(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE
+        ${INTERFACE_LEVEL_ENGINEERING_INCLUDES}
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel
+        ${CMAKE_CURRENT_LIST_DIR}/Services/Safety/Public
+    )
+    target_compile_definitions(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE
+        ${INTERFACE_LEVEL_ENGINEERING_DEFINITIONS}
+        CPU2_INTERFACE_LEVEL_ENGINEERING=1
+    )
+    target_compile_options(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE
+        ${INTERFACE_LEVEL_ENGINEERING_OPTIONS}
+    )
+    target_link_options(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE
+        ${INTERFACE_LEVEL_ENGINEERING_LINK_OPTIONS}
+        -Wl,-Map=LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.map
+    )
+    if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        target_link_libraries(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE c m nosys)
+    else()
+        target_link_libraries(${INTERFACE_LEVEL_ENGINEERING_TARGET} PRIVATE c m)
+    endif()
+    add_custom_command(TARGET ${INTERFACE_LEVEL_ENGINEERING_TARGET} POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O ihex
+            $<TARGET_FILE:${INTERFACE_LEVEL_ENGINEERING_TARGET}>
+            ${CMAKE_CURRENT_BINARY_DIR}/LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.hex
+        COMMAND ${CMAKE_OBJCOPY} -O binary
+            $<TARGET_FILE:${INTERFACE_LEVEL_ENGINEERING_TARGET}>
+            ${CMAKE_CURRENT_BINARY_DIR}/LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.bin
+        VERBATIM
+    )
+endif()
