@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "recordType": "CPU2_ASYNC_DOMAIN_UNRESOLVED_CLASSIFICATION_TABLE",
+  "status": "classified_open_gate_neutral",
+  "sourceObservation": {
+    "path": "outputs/safety-comment-compliance-20261011/async_inventory_observation-v3.json",
+    "rawFileSha256": "c9b4db012d1935740f561b622f5e7e266524d9837403db1bca1a9dfe59ef4e98",
+    "reportHash": "5f9c576e3c855e54cf78b5d8a9d491892f72f8da4865df5d1742784df9a3ebd6",
+    "captureReportHash": "58edd6867ae4393b8c5c232060070fa25aa2e728abe85ddfa0b19499add9bdc4",
+    "buildIdentityReceiptHash": "b722775517b81b636d228bb5b4a3ec25701ccbd93f7f8f46eed81d558ab5c868",
+    "sourceHash": "bc5c012e198593f40cfa146395c4dcc567d49695287160bd9853b70ebaf7001d",
+    "compiledSourceCount": 146,
+    "repositoryBuildInputCount": 288,
+    "candidateRelationSourceCount": 18,
+    "candidateRelationSourceProjectionComplete": 0,
+    "blockingUnresolvedCount": 12
+  },
+  "summary": {
+    "observedUnresolvedCount": 12,
+    "mechanicallyRouteClassifiedCount": 12,
+    "locallyClosedCount": 0,
+    "productOrSafetyPolicyDecisionCount": 11,
+    "perIdentityBinaryProvenanceRouteCount": 1,
+    "formalAuthorityApprovalStillRequiredCount": 12,
+    "negativeMutationCount": 20,
+    "byCode": {
+      "DMA_STREAM_IRQ_NOT_OBSERVED": 1,
+      "FUNCTION_POINTER_REQUIRES_BINARY_PROVENANCE": 1,
+      "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS": 8,
+      "VECTOR_HANDLER_POLICY_UNRESOLVED": 2
+    }
+  },
+  "items": [
+    {
+      "code": "DMA_STREAM_IRQ_NOT_OBSERVED",
+      "subject": "DMA2_Stream0",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/adc.c",
+        "ownerSymbol": "HAL_ADC_MspInit",
+        "dmaHandle": "hdma_adc1",
+        "stream": "DMA2_Stream0",
+        "irqHandler": "DMA2_Stream0_IRQHandler",
+        "irqHandlerState": "weak_default_or_unobserved",
+        "irqDispatchCount": 0,
+        "irqEnableCallObserved": 0,
+        "observedPriorityCount": 0,
+        "peripheralLinkCount": 1
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "product_policy_decision_then_target_validation_consistent_with_cubemx_dma2_stream0_family",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "FUNCTION_POINTER_REQUIRES_BINARY_PROVENANCE",
+      "subject": "compiled_identity",
+      "observedEvidence": {
+        "compiledIdentity": "compiled_identity",
+        "assignmentCount": 427,
+        "callCount": 126,
+        "registrationCallCount": 0,
+        "requiredProvenance": "per_identity_object_elf_map_retained_owner"
+      },
+      "closureAuthorityClass": "binary_provenance_after_approval",
+      "closureRoute": "after_decision20_and_approved_inventory_verify_each_identity_object_to_elf_to_map_provenance",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_SPI_ErrorCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/BSP/Peripherals/src/AS5145.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 11,
+        "activationOwnerSymbols": [
+          "HAL_SPI_IRQHandler",
+          "SPI_CloseRxTx_ISR",
+          "SPI_CloseRx_ISR",
+          "SPI_CloseTx_ISR",
+          "SPI_DMAAbortOnError",
+          "SPI_DMAError",
+          "SPI_DMAReceiveCplt",
+          "SPI_DMATransmitCplt",
+          "SPI_DMATransmitReceiveCplt"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_SPI_RxCpltCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/BSP/Peripherals/src/AS5145.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 3,
+        "activationOwnerSymbols": [
+          "SPI_CloseRxTx_ISR",
+          "SPI_CloseRx_ISR",
+          "SPI_DMAReceiveCplt"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_TIM_PeriodElapsedCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/BSP/Peripherals/src/AS5145.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 2,
+        "activationOwnerSymbols": [
+          "HAL_TIM_IRQHandler",
+          "TIM_DMAPeriodElapsedCplt"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_UARTEx_RxEventCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 6,
+        "activationOwnerSymbols": [
+          "HAL_UART_IRQHandler",
+          "UART_DMAReceiveCplt",
+          "UART_DMARxHalfCplt",
+          "UART_Receive_IT"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_UART_AbortReceiveCpltCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 3,
+        "activationOwnerSymbols": [
+          "HAL_UART_AbortReceive_IT",
+          "UART_DMARxOnlyAbortCallback"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_UART_ErrorCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 5,
+        "activationOwnerSymbols": [
+          "HAL_UART_IRQHandler",
+          "UART_DMAAbortOnError",
+          "UART_DMAError"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_UART_RxCpltCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 2,
+        "activationOwnerSymbols": [
+          "UART_DMAReceiveCplt",
+          "UART_Receive_IT"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "HAL_CALLBACK_MULTIPLE_LEXICAL_OWNERS",
+      "subject": "HAL_UART_TxCpltCallback",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "candidateClass": "HAL_CALLBACK_OVERRIDE",
+        "activationKind": "HAL_WEAK_CALLBACK",
+        "lexicalActivationSiteCount": 2,
+        "activationOwnerSymbols": [
+          "UART_DMATransmitCplt",
+          "UART_EndTransmit_IT"
+        ],
+        "activationSourcePaths": [
+          "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c"
+        ],
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_complete_activation_owner_model_side_effect_priority_wcet_and_coverage",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "VECTOR_HANDLER_POLICY_UNRESOLVED",
+      "subject": "DebugMon_Handler",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c",
+        "candidateClass": "STRONG_VECTOR_HANDLER",
+        "activationKind": "VECTOR_SLOT",
+        "activationSourcePath": "LTD_MAIN_CPU2/Core/Startup/startup_stm32f429zgtx.s",
+        "activationOwnerSymbol": "g_pfnVectors",
+        "activationOrdinal": 12,
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_handler_policy_noop_containment_or_exclusion_then_verify_vector_provenance",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    },
+    {
+      "code": "VECTOR_HANDLER_POLICY_UNRESOLVED",
+      "subject": "SVC_Handler",
+      "observedEvidence": {
+        "sourcePath": "LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c",
+        "candidateClass": "STRONG_VECTOR_HANDLER",
+        "activationKind": "VECTOR_SLOT",
+        "activationSourcePath": "LTD_MAIN_CPU2/Core/Startup/startup_stm32f429zgtx.s",
+        "activationOwnerSymbol": "g_pfnVectors",
+        "activationOrdinal": 11,
+        "observedPriorityCount": 0
+      },
+      "closureAuthorityClass": "product_safety_policy",
+      "closureRoute": "approve_handler_policy_noop_containment_or_exclusion_then_verify_vector_provenance",
+      "mechanicallyDerived": 1,
+      "locallyClosableWithoutApproval": 0,
+      "formalAuthorityApprovalRequired": 1,
+      "closureState": "open"
+    }
+  ],
+  "effects": {
+    "changesGateState": 0,
+    "populatesMachineInventorySources": 0,
+    "populatesApprovedHookInventory": 0,
+    "approvesManifestGeneratorOrVerifier": 0,
+    "generatesFormalManifest": 0,
+    "productionAdmitted": 0
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "documentId": "2-19-DSM",
+  "documentVersion": "V1.0",
+  "recordDate": "2026-10-10",
+  "status": "worktree_snapshot_not_approved_release_baseline",
+  "purpose": "为2-20代码审查和后续2-21静态分析固定同一CPU2产品编译单元范围",
+  "repository": ".",
+  "branch": "codex/safety-interface-a0",
+  "gitHead": "e4491cba9fb3b5ab10d66ef50fa7b45fb82a0015",
+  "gitHeadSubject": "fix: 统一故障显示并整理项目资料（CPU2 V1.46.1.0 / CPU3 V1.45.1.0）",
+  "worktreeClean": false,
+  "cpu2Version": "V1.46.1.0",
+  "cpu3Version": "V1.45.1.0",
+  "sharedProtocolVersion": 38,
+  "sourceScope": {
+    "translationUnitCount": 144,
+    "cTranslationUnitCount": 143,
+    "assemblyTranslationUnitCount": 1,
+    "levelCounts": {
+      "S0": 19,
+      "S1": 59,
+      "S2": 59,
+      "S3": 7
+    },
+    "dispositionCounts": {
+      "dev_only": 7,
+      "field_dev": 59,
+      "include_all": 27,
+      "select_for_safety": 21,
+      "split_before_safety": 30
+    },
+    "classificationRuleCounts": {
+      "app-core-s0": 3,
+      "app-debug-s3": 7,
+      "app-existing-measurements-s2": 16,
+      "app-field-s2": 16,
+      "bsp-s1": 4,
+      "core-s0": 3,
+      "core-s1": 9,
+      "core-s2": 3,
+      "hal-dac-s2": 2,
+      "hal-s1": 21,
+      "service-field-s2": 22,
+      "service-s0": 9,
+      "service-safe-protocol-s1": 12,
+      "service-safety-core-s0": 4,
+      "service-safety-support-s1": 6,
+      "service-support-s1": 6,
+      "startup-s1": 1
+    },
+    "gitStateCounts": {
+      "已暂存修改": 25,
+      "相对HEAD未修改": 119
+    }
+  },
+  "integrity": {
+    "scopeMatrixPath": "docs/06_SIL功能安全认证/02_软件架构/CPU2安全代码范围矩阵.json",
+    "scopeMatrixSha256": "A77358E774D7343E80685DA6782ECB1ABEB625F40842C630017486883F748A67",
+    "manifestPath": "docs/06_SIL功能安全认证/06_模板/自编文件/2-19 源代码/2-19-F01 CPU2受控源码清单_DSM_V1.0.csv",
+    "sourceSetSha256": "5C2173EADBF82C7E9B4DD9286D04552E62C9345949CB1C6E1877D866DF6A938F",
+    "canonicalization": "UTF-8 lines path|sha256|level|disposition|rule sorted by path with final LF"
+  },
+  "verification": {
+    "hostCandidateValidation": "部分通过：144个生产源文件分类及多项静态契约检查通过；最终因现有固件ELF文件早于目标文件或仓库输入而退出，需重新构建后复核",
+    "formalMisraStaticAnalysis": "not_executed",
+    "independentCodeReviewSignoff": "not_completed",
+    "targetBoardVerification": "not_completed"
+  },
+  "cpu1Dm4": {
+    "status": "source_not_available_placeholder_reserved",
+    "conclusion": "not_reviewed"
+  },
+  "releaseConditions": [
+    "冻结批准的Git提交或等效源码快照",
+    "冻结安全发布显式源码清单、编译选项、链接脚本和工具链版本",
+    "补齐编译实际使用头文件闭包及生成代码和供应商代码版本",
+    "完成独立代码审查签署、正式静态分析、偏离批准和目标板验证",
+    "DM4 CPU1源码形成后单独补齐清单和审查结论"
+  ]
+}

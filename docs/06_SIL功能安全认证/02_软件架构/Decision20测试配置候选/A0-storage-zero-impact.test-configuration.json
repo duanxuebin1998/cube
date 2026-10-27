@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-storage-zero-impact",
+  "evidence_kind": "paramstorage_fram_r65_persistence_and_zero_impact",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Verify shared parameter storage, A and B FRAM recovery, Busy and I/O handling, power-loss behavior, R65 policy, write budgets, and ordinary zero impact.",
+  "requirements": [
+    "REQ-COMPAT-001",
+    "REQ-INVARIANT-001",
+    "REQ-JOURNAL-001",
+    "REQ-RESOURCE-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "The existing ordinary parameter store and its Safety-owned committed POD mirror; no second persistent safety parameter store is permitted.",
+      "binding": "One ordinary persistence result is projected through the approved Public integrity boundary into one immutable safety-session snapshot."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "The selected candidate image, matching capture report, target board, FRAM identity, parameter layout, and initial A and B slot images.",
+      "binding": "All layout offsets, schema versions, CRC values, generations, and slot hashes are recorded before each vector."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "A controllable FRAM fault and power-cut harness supporting Busy, deterministic I/O failure, partial write, readback corruption, and reset at each write phase.",
+      "binding": "Fault phase and affected byte range are externally recorded and repeatable; unknown commit outcome remains distinct from deterministic failure."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "The approved R65 persistence and lifetime decision, or the approved nonpersistent stop-stream alternative, plus device identity and initial readback.",
+      "binding": "The selected policy fixes read-before-write, equal-value zero-write, ACK and readback, minimum interval, lifetime budget, and reboot treatment."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "Reference ordinary behavior, command traffic, relay scheduling, parameter notifications, logs, and maintenance reload vectors.",
+      "binding": "Reference and candidate use the same parameter images, fault phases, target fixture, timing source, and command ordering."
+    },
+    {
+      "input_id": "CI-06",
+      "source": "The approved FRAM partition ledger, complete persistent-writer inventory, typed-transaction migration report, ordinary inhibit policy, emergency reservation policy, and PendSV arbitration limits.",
+      "binding": "Every raw writer is either removed or explicitly approved, all partitions are statically non-overlapping, and priority plus starvation bounds are fixed before execution."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Capture initial A and B slots, active ordinary parameters, Safety mirror state, generation, pending state, and R65 value and budget state.",
+      "record": "Record raw slot bytes, metadata, CRC values, source selection, target identity, and remote-device identity."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "Execute nominal save, reload, same-value save, single-slot repair, dual-slot rebuild, generation change, and generation-exhaustion vectors.",
+      "record": "Record planned writes, actual writes, readbacks, publication events, final slot states, and Safety capture eligibility."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Inject FRAM Busy, deterministic I/O failure, corruption, and power loss before, during, and after every write and commit phase.",
+      "record": "Record fault phase, write count, preserved source, reboot selection, repair task, terminal state, and ordinary result."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Execute every R65 policy vector including equal value, changed value, ACK timeout, readback mismatch, minimum interval, budget boundary, reset, and device replacement.",
+      "record": "Record permit identity, requested and observed values, physical write attempts, ACK and readback, budget reservation, and reboot recovery."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Repeat ordinary command, notification, relay, reload, and fault-recovery observations and compare them with the approved reference.",
+      "record": "Record raw traces, write counts, timing, outputs, logs, and every observable mismatch."
+    },
+    {
+      "step_id": "STEP-06",
+      "action": "Publish a new valid ordinary parameter generation during an active safety session and exercise every read point before session close and after the next session begins.",
+      "record": "Record the active immutable snapshot, newly published mirror, current-session reads, close event, next-session capture, and both configuration CRC values."
+    },
+    {
+      "step_id": "STEP-07",
+      "action": "Exercise every persistent writer against ordinary inhibit, emergency reservation, PendSV competition, priority inversion, and bounded-starvation limits.",
+      "record": "Record permit ownership, partition range, arbitration decision, wait duration, abort outcome, physical writes, and terminal state for every writer and priority."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "No new persistent safety parameter store or safety-only FRAM write is introduced; the immutable safety-session snapshot is derived only from a valid shared-store publication."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "Matching slots are not rewritten, a confirmed valid source is preserved until replacement readback succeeds, and any unknown slot state prevents destructive dual-slot rewrite."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "Busy does not consume deterministic failure budget, deterministic failures remain bounded, and every power-loss phase restarts to a defined valid, repair-pending, or fail-closed state."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "R65 behavior matches the approved policy, equal values cause zero physical writes, every uncertain attempt is conservatively budgeted, and ACK plus readback are enforced where writing is allowed."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "Ordinary parameter notifications, relay scheduling, command responses, maintenance reload, logs, and fault recovery remain equal to the approved reference outside explicitly approved fault outcomes."
+    },
+    {
+      "criterion_id": "AC-06",
+      "rule": "Every persistent writer is covered by the approved typed transaction or explicit raw-writer boundary, all ranges are non-overlapping, ordinary inhibit and emergency reservation are enforced, and PendSV competition terminates within the approved starvation bound."
+    },
+    {
+      "criterion_id": "AC-07",
+      "rule": "A valid ordinary parameter publication during an active safety session cannot change the current immutable safety-session snapshot; the new generation becomes visible only through a validated capture at the next session start."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "Initial and final raw A and B slot images, parameter and Safety mirror snapshots, metadata, CRC values, and generation records."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Per-vector FRAM operation, Busy, I/O failure, corruption, power-cut, reboot, repair, and publication trace."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "Approved R65 policy input and per-vector permit, physical attempt, ACK, readback, interval, budget, and recovery trace."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "Ordinary zero-impact comparison over command, notification, relay, reload, log, timing, and recovery observations."
+    },
+    {
+      "artifact_id": "ART-05",
+      "content": "Persistent-writer closure, partition non-overlap, inhibit, emergency reservation, PendSV arbitration, starvation-bound, and active-session snapshot immutability report."
+    }
+  ],
+  "pending_approval_inputs": [
+    "An approved FRAM partition ledger, per-writer budget, and emergency-reservation policy.",
+    "The completed typed-transaction and raw-writer migration result for every persistent writer.",
+    "R65 supplier lifetime and readback evidence or an explicitly approved nonpersistent stop-stream policy.",
+    "The disposition of historical R65 writes for installed devices and replacement devices.",
+    "Exact power-cut phases, target and fixture identities, timing limits, and ordinary-behavior tolerances."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}

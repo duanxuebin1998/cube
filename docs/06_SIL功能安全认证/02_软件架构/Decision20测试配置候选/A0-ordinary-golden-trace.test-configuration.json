@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-ordinary-golden-trace",
+  "evidence_kind": "ordinary_measurement_golden_trace",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Compare existing ordinary measurement behavior with the approved reference over methods 0 through 5, commands, outputs, logs, and fault recovery.",
+  "requirements": [
+    "REQ-CLASS-001",
+    "REQ-COMPAT-001",
+    "REQ-METHOD-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "Reference source revision e4491cba9fb3b5ab10d66ef50fa7b45fb82a0015 with CPU2 V1.46.1.0, CPU3 V1.45.1.0, protocol 38, CPU2 parameter version 3, CPU3 parameter version 8, and an independently captured reference BUILD_IDENTITY_RECEIPT for the matching build axes.",
+      "binding": "The pre-safety-integration reference image, receipt, toolchain, and target hardware identity are recorded and never substituted during comparison."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "The candidate image and capture report for one formally selected Decision 20 build identity.",
+      "binding": "The candidate image must match the selected build_identity_receipt_hash and its sealed final artifact hashes."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "A fixed stimulus matrix covering ordinary measurement methods 0, 1, 2, 3, 4, and 5.",
+      "binding": "Each method uses the same physical fixture, parameter snapshot, command ordering, timing source, and sensor stimulus for reference and candidate."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "Command and protocol traffic, measurement states, motor states, AO, relay, HART, logs, and persistent parameter observations.",
+      "binding": "All channels use one monotonic capture clock and retain raw events before normalization."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "Fault scenarios for invalid frames, query traffic, cancellation, timeout, sensor failure, motor failure, and recovery overlap.",
+      "binding": "Fault injection phase, first cause, expected terminal state, and recovery command sequence are fixed per vector."
+    },
+    {
+      "input_id": "CI-06",
+      "source": "docs/06_SIL功能安全认证/02_软件架构/CPU2普通命令生命周期静态清单.json with 16 route identifiers and canonical SHA-256 2a479ded7d7c426810e7ce800d7cbafd2d156379f8de818f7bac41326bee6fa0.",
+      "binding": "Every lifecycle route is mapped to at least one target-board trace vector; the static inventory cannot replace dynamic evidence."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Record the reference and candidate images, receipts, parameter snapshots, target serials, fixture identity, calibration state, and capture-clock identity.",
+      "record": "Record immutable setup manifests and pre-run health checks for both images."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "For each method 0 through 5, execute start, first valid cycle, steady operation, query, stop or cancel, and restart vectors on the reference image.",
+      "record": "Record raw command traffic, states, motion, result, AO, relay, HART, logs, and persistence observations."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Repeat every vector without alteration on the candidate image.",
+      "record": "Record the same raw channels with the same capture clock and vector identifiers."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Execute every fixed fault and recovery vector on both images.",
+      "record": "Record injected phase, first fault, follow-on faults, output transitions, terminal state, and recovery completion."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Normalize only approved nondeterministic fields and compare all observable channels vector by vector.",
+      "record": "Record raw hashes, normalization rules, normalized hashes, timing deltas, and every mismatch."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "All six ordinary methods preserve command acceptance, state transitions, first-valid-cycle behavior, steady output, stop, cancel, and restart semantics."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "Protocol responses, AO, relay, HART, persistent parameter observations, and externally visible logs are equal after only explicitly approved normalization."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "Invalid and query frames do not alter cancellation or measurement ownership outside the approved reference behavior."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "Fault first-cause retention, output inhibition, terminal state, and recovery ordering remain equal for every fixed injection phase."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "No candidate-only safe measurement command, SensorSafe transaction, or safety result becomes reachable during any ordinary vector."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "Reference and candidate setup manifests, image hashes, receipts, target identities, parameter snapshots, and fixture records."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Raw timestamped traces for every method 0 through 5 and every fault or recovery vector on both images."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "Approved normalization rules and deterministic per-vector comparison report."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "Mismatch inventory, final pass or fail summary, operator identity, and independent review record."
+    }
+  ],
+  "pending_approval_inputs": [
+    "Exact stimulus vectors for every ordinary method and command-lifecycle route.",
+    "Reference and candidate firmware artifacts for every approved build identity.",
+    "Target-board, sensor, AO, relay, HART, and communication-fixture identities.",
+    "Approved output tolerances, timing deadlines, normalization rules, and fault-injection instants.",
+    "Approved expected outcomes for the four currently open FC10 semantic risks."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}

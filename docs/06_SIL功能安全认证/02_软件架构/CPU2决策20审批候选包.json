@@ -1,0 +1,179 @@
+{
+  "schema_version": 3,
+  "decision_id": "decision_20",
+  "status": "proposed_unapproved_gate_neutral",
+  "selection_policy": "select_only_current_worktree_bound_observations_with_complete_cmake_observed_object_final_chain_and_planned_cmake_axes",
+  "proposed_identity_selectors": [
+    {
+      "build_system": "CMake-Ninja",
+      "build_configuration_id": "N/A",
+      "cpu2_build_variant": "debug",
+      "cmake_build_type": "Debug",
+      "build_identity_receipt_hash": "b722775517b81b636d228bb5b4a3ec25701ccbd93f7f8f46eed81d558ab5c868"
+    },
+    {
+      "build_system": "CMake-Ninja",
+      "build_configuration_id": "N/A",
+      "cpu2_build_variant": "release",
+      "cmake_build_type": "Release",
+      "build_identity_receipt_hash": "30cee9ca8328ce3348789f4b1f1109ef25a0c9867c6a7615888259fbfe3eddb5"
+    },
+    {
+      "build_system": "STM32CubeIDE",
+      "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
+      "cpu2_build_variant": "N/A",
+      "cmake_build_type": "N/A",
+      "build_identity_receipt_hash": "8bd790708ada223b5dae4109c7a382e64e07513e2464e52d83040724d3fe861f"
+    },
+    {
+      "build_system": "STM32CubeIDE",
+      "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
+      "cpu2_build_variant": "N/A",
+      "cmake_build_type": "N/A",
+      "build_identity_receipt_hash": "7c4a5c9fc222464727ebd3c91e85a783efc90e3f1dfdc48f76e9e7f8b125e33a"
+    },
+    {
+      "build_system": "STM32CubeIDE",
+      "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
+      "cpu2_build_variant": "N/A",
+      "cmake_build_type": "N/A",
+      "build_identity_receipt_hash": "d9a8c50fd73b7e9fa99516ccadf9c6de9d406602634c50ed10f0946949f1a1e0"
+    },
+    {
+      "build_system": "STM32CubeIDE",
+      "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
+      "cpu2_build_variant": "N/A",
+      "cmake_build_type": "N/A",
+      "build_identity_receipt_hash": "76b1c26c7e35ab0f1d6d318f0bc1c47bfa8f770ee9a9529ca6d23cfd0e5c1124"
+    }
+  ],
+  "excluded_observed_identities": [
+    {
+      "selector": {
+        "build_system": "CMake-Ninja",
+        "build_configuration_id": "N/A",
+        "cpu2_build_variant": "debug",
+        "cmake_build_type": "Release",
+        "build_identity_receipt_hash": "c60e6d10453e4693af6ae7cd0cf63a0b8f31e2e9297013b1ddd000749e38c9c7"
+      },
+      "reason": "cross_axis_robustness_observation_not_planned_product_identity"
+    },
+    {
+      "selector": {
+        "build_system": "CMake-Ninja",
+        "build_configuration_id": "N/A",
+        "cpu2_build_variant": "release",
+        "cmake_build_type": "Debug",
+        "build_identity_receipt_hash": "66ccedbec6c8cd292253086e13c89327461eb6237ab2d9339197ae896203dd0e"
+      },
+      "reason": "cross_axis_robustness_observation_not_planned_product_identity"
+    }
+  ],
+  "proposed_evidence_coverage": [
+    {
+      "evidence_id": "A0-async-provenance",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "async_manifest_and_provenance",
+      "requirements": [
+        "REQ-ASYNC-001",
+        "REQ-CALL-001",
+        "REQ-CUBE-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-async-provenance.test-configuration.json",
+      "test_configuration_sha256": "6cf207f664f9197e9d72756ea03df39d6bd615bebd6218b266c3bdfa70669761",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    },
+    {
+      "evidence_id": "A0-build-capture",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "build_capture_and_artifact_identity",
+      "requirements": [
+        "REQ-CALL-001",
+        "REQ-COMPAT-001",
+        "REQ-CUBE-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-build-capture.test-configuration.json",
+      "test_configuration_sha256": "fe258311b599449e079b5ab812ad09c2ccadf164d7ce09191ff6483b818fe944",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    },
+    {
+      "evidence_id": "A0-cubemx-regeneration",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "cubemx_regeneration_equivalence",
+      "requirements": [
+        "REQ-CUBE-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-cubemx-regeneration.test-configuration.json",
+      "test_configuration_sha256": "f3a44ce99de0f0d76eb9cafa2c3c53e7f18e1265ffd1347d1ce09964f366521d",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    },
+    {
+      "evidence_id": "A0-ordinary-golden-trace",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "ordinary_measurement_golden_trace",
+      "requirements": [
+        "REQ-CLASS-001",
+        "REQ-COMPAT-001",
+        "REQ-METHOD-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-ordinary-golden-trace.test-configuration.json",
+      "test_configuration_sha256": "980aa4f4505223b2de2722940e4e54145066d3ad61d832c788c941be633be96a",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    },
+    {
+      "evidence_id": "A0-startup-uart",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "startup_uart_compatibility",
+      "requirements": [
+        "REQ-ASYNC-001",
+        "REQ-BOOT-001",
+        "REQ-COMPAT-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-startup-uart.test-configuration.json",
+      "test_configuration_sha256": "58e40cf22561b5eb21b3fb85750e0ce0a9b02241aaf29c02ad69a43caf2f5cca",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    },
+    {
+      "evidence_id": "A0-storage-zero-impact",
+      "batch": "A0",
+      "gate": "feasibilityGate",
+      "evidence_kind": "paramstorage_fram_r65_persistence_and_zero_impact",
+      "requirements": [
+        "REQ-COMPAT-001",
+        "REQ-INVARIANT-001",
+        "REQ-JOURNAL-001",
+        "REQ-RESOURCE-001"
+      ],
+      "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-storage-zero-impact.test-configuration.json",
+      "test_configuration_sha256": "b47e03a08dcf9b881292db50b7c5c5fc674c0be9be04f153b70d62ae24a8d25a",
+      "test_configuration_status": "unapproved_candidate_open_inputs"
+    }
+  ],
+  "unresolved_approval_inputs": [
+    "candidate_test_configuration_open_inputs",
+    "product_owner_explicit_approval_of_evidence_coverage",
+    "product_owner_explicit_approval_of_excluded_cross_axes",
+    "product_owner_explicit_approval_of_identity_selectors",
+    "responsible_owner_explicit_approval_of_test_configuration_path_and_sha256"
+  ],
+  "known_formalization_gaps": [],
+  "formal_binding_snapshot": {
+    "status": "open_not_approved",
+    "approved_identity_selector_count": 0,
+    "frozen_evidence_coverage_count": 0,
+    "decision20_approval_binding_hash": "fef88e4485bd4e73362cc3710d5ebbead9ba2d9e89c7e9b3698ed1889319c699"
+  },
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "production_admitted": 0
+  },
+  "proposal_hash": "cd1aba1173c367ac2665ec929e2b75d1b4cd44aba37b5826370b13d7b91518f4"
+}

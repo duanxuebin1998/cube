@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-cubemx-regeneration",
+  "evidence_kind": "cubemx_regeneration_equivalence",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Regenerate the CPU2 CubeMX-owned boundary in isolation and prove zero unapproved differences plus deterministic second regeneration.",
+  "requirements": [
+    "REQ-CUBE-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "The source tree identified by the selected BUILD_IDENTITY_RECEIPT, copied to a task-specific isolated project.",
+      "binding": "The baseline aggregate and every compared file hash are captured before regeneration."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "STM32CubeMX 6.16.0, app model STM32CubeMX.6.16.0-RC4, database DB.6.0.160, firmware package STM32Cube FW_F4 V1.28.3.",
+      "binding": "The CubeMX executable must match SHA-256 0372a686b6e2ae92086c07d2fbc638e19e9321ea9388022cce5638ade208c7ff."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "LTD_MAIN_CPU2/LTD_MAIN_CPU2.ioc plus LTD_MAIN_CPU2/.cproject, .mxproject, .project, STM32F429ZGTX_FLASH.ld, Core, and Drivers.",
+      "binding": "The baseline and regenerated managed boundary each contain exactly 134 files unless an approved scope change exists; Application, Services, BSP, build outputs, and other non-generator-owned trees are excluded from replacement."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "docs/06_SIL功能安全认证/02_软件架构/CPU2 CubeMX首轮再生成11项差异闭环表.json.",
+      "binding": "All eleven observed differences require an approved final disposition and closed closureState before acceptance."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "An identity-specific isolated build environment for post-regeneration verification: one CMake build directory for a CMake selector or one CubeIDE project and workspace for a CubeIDE selector.",
+      "binding": "Only the current selector is built; no workspace, output, log, report, or artifact from another selected identity is included."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Copy the selected source snapshot to an isolated project and record the complete pre-regeneration manifest.",
+      "record": "Record CubeMX and firmware package identities, command line, baseline file list, sizes, and SHA-256 values."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "Run one headless CubeMX regeneration and compare every in-scope file with the frozen baseline.",
+      "record": "Record stdout, stderr, exit status, aggregate hashes, and a path-by-path added, deleted, or modified diff."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Apply only the explicitly approved dispositions from the eleven-item closure table to the comparison decision.",
+      "record": "Record the approved disposition and closure evidence for each observed path."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Run a second regeneration from the first generated output.",
+      "record": "Record the second input and output manifests and byte-level idempotence comparison."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Build only the current selector from the isolated accepted-output project using its corresponding CMake axis or CubeIDE configuration id.",
+      "record": "Record the current selector's build log, capture report, final artifacts, and receipt binding."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "Configuration load and project generation both succeed with the exact approved CubeMX and firmware package identities."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "Every first-regeneration difference is explicitly allowed by a closed eleven-item disposition; no unexpected added, deleted, or modified file exists."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "The second regeneration is byte-for-byte idempotent over the complete in-scope manifest."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "No generated operation changes Application, Services, Safety candidate sources, BSP, or another excluded tree."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "The current selector builds and captures successfully from its own isolated environment without importing evidence from another build identity."
+    },
+    {
+      "criterion_id": "AC-06",
+      "rule": "Core/Src/main.c remains strictly decodable using code page 936 before and after regeneration; encoding damage fails the run."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "Pre-regeneration, first-regeneration, and second-regeneration file manifests with sizes and SHA-256 values."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Both CubeMX command records, stdout, stderr, exit statuses, and aggregate comparisons."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "Eleven-item path-level closure report with approved dispositions and zero unexpected differences."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "The current selector's isolated build log, capture report, and final artifact hashes."
+    }
+  ],
+  "pending_approval_inputs": [
+    "An approved baseline and final allowlist that close all eleven observed regeneration differences.",
+    "Target-board load, power-loss timing, periodic-supervision, and DMA or ADC sample-freshness evidence for the confirmed policy that DMA2 Stream0 IRQ remains disabled.",
+    "Target-board startup waveform plus AO and HART regression evidence for the confirmed policy that AD5421 chip select remains HIGH at startup and idle."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}

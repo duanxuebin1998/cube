@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "recordType": "CUBEMX_FIRST_REGENERATION_DIFFERENCE_CLOSURE_TABLE",
+  "status": "product_direction_confirmed_11_of_11_formal_closure_open_gate_neutral",
+  "sourceManifest": {
+    "path": "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+    "sha256": "b882db17bf0596f872843a7acea904adf79a0bae550385ed637577b04ae4659c"
+  },
+  "summary": {
+    "itemCount": 11,
+    "engineeringReviewedItemCount": 6,
+    "productDirectionConfirmedItemCount": 5,
+    "targetEvidencePendingItemCount": 5,
+    "productDecisionPendingItemCount": 0,
+    "openItemCount": 11,
+    "closedItemCount": 0,
+    "dispositionCounts": {
+      "reject_generated_delta": 3,
+      "local_runtime_equivalence_confirmed_retain_baseline": 3,
+      "target_evidence_required": 5
+    }
+  },
+  "items": [
+    {
+      "path": ".cproject",
+      "issueFamily": "cproject_drops_bsp_source_path_only_from_debug_257296503_and_release_1690720285",
+      "reviewDisposition": "reject_generated_delta",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "在获批基线中保持四个CubeIDE configuration ID的BSP source path，重新隔离生成并确认不再丢失，随后完成对应CubeIDE clean build。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/.cproject"
+      ]
+    },
+    {
+      "path": ".mxproject",
+      "issueFamily": "mxproject_trailing_newline_only",
+      "reviewDisposition": "local_runtime_equivalence_confirmed_retain_baseline",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "由基线负责人决定是否接受尾部换行规范化，并在获批基线后重新隔离生成；该项不得单独触发产品树写回。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/.mxproject"
+      ]
+    },
+    {
+      "path": "Core/Inc/adc.h",
+      "issueFamily": "adc_h_removes_hdma_adc1_declaration_required_by_power_monitor",
+      "reviewDisposition": "reject_generated_delta",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "把hdma_adc1可见声明保留在获批且可重生成的位置，重新隔离生成后完成power_monitor.c编译与CPU2 clean build。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Inc/adc.h",
+        "LTD_MAIN_CPU2/Services/power_monitor.c"
+      ]
+    },
+    {
+      "path": "Core/Inc/stm32f4xx_it.h",
+      "issueFamily": "dma2_stream0_irq_priority_0_enablement",
+      "reviewDisposition": "target_evidence_required",
+      "reviewState": "product_direction_confirmed_target_evidence_pending",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "产品方向已确认保持DMA2 Stream0 IRQ禁用；在获批基线中拒绝生成的IRQ声明、优先级0使能、handler和ioc使能，重新隔离生成并完成周期监督、DMA/ADC样本新鲜度、负载、掉电时序、CPU2 clean build和目标板回归。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Inc/stm32f4xx_it.h",
+        "LTD_MAIN_CPU2/Services/power_monitor.c"
+      ]
+    },
+    {
+      "path": "Core/Src/adc.c",
+      "issueFamily": "adc_c_executable_semantics_unchanged_but_project_comments_removed",
+      "reviewDisposition": "local_runtime_equivalence_confirmed_retain_baseline",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "保留项目特有的电源监控设计理由注释，确定其受控生成归属后重新隔离生成；运行语义等价结论不授权删除注释或单文件写回。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/adc.c"
+      ]
+    },
+    {
+      "path": "Core/Src/dma.c",
+      "issueFamily": "dma2_stream0_irq_priority_0_enablement",
+      "reviewDisposition": "target_evidence_required",
+      "reviewState": "product_direction_confirmed_target_evidence_pending",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "产品方向已确认保持DMA2 Stream0 IRQ禁用；在获批基线中拒绝生成的IRQ声明、优先级0使能、handler和ioc使能，重新隔离生成并完成周期监督、DMA/ADC样本新鲜度、负载、掉电时序、CPU2 clean build和目标板回归。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/dma.c",
+        "LTD_MAIN_CPU2/Services/power_monitor.c"
+      ]
+    },
+    {
+      "path": "Core/Src/gpio.c",
+      "issueFamily": "ad5421_chip_select_initial_level_high_to_low",
+      "reviewDisposition": "target_evidence_required",
+      "reviewState": "product_direction_confirmed_target_evidence_pending",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "产品方向已确认AD5421 CS上电和空闲保持HIGH；在获批ioc/生成基线中拒绝生成的LOW初值，并以目标板上电波形及AO/HART回归证明该方向。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/gpio.c",
+        "LTD_MAIN_CPU2/BSP/Peripherals/src/ad5421.c"
+      ]
+    },
+    {
+      "path": "Core/Src/main.c",
+      "issueFamily": "main_c_gbk_comment_corrupted_instead_of_indentation_only",
+      "reviewDisposition": "reject_generated_delta",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "保持main.c的GBK USER CODE中文注释可严格解码，修复生成边界或注释位置后重新隔离生成，并执行GBK严格解码及CPU2 clean build。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/main.c"
+      ]
+    },
+    {
+      "path": "Core/Src/stm32f4xx_it.c",
+      "issueFamily": "dma2_stream0_irq_priority_0_enablement",
+      "reviewDisposition": "target_evidence_required",
+      "reviewState": "product_direction_confirmed_target_evidence_pending",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "产品方向已确认保持DMA2 Stream0 IRQ禁用；在获批基线中拒绝生成的IRQ声明、优先级0使能、handler和ioc使能，重新隔离生成并完成周期监督、DMA/ADC样本新鲜度、负载、掉电时序、CPU2 clean build和目标板回归。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c",
+        "LTD_MAIN_CPU2/Services/power_monitor.c"
+      ]
+    },
+    {
+      "path": "Core/Src/usart.c",
+      "issueFamily": "usart1_gpio_reinitialization_is_locally_equivalent_for_current_pin_map",
+      "reviewDisposition": "local_runtime_equivalence_confirmed_retain_baseline",
+      "reviewState": "engineering_reviewed",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "把TX/RX端口同为GPIOA及重复Mode、Speed、Alternate赋值的等价结论纳入获批基线，重新隔离生成并完成USART1启动回归。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/Core/Src/usart.c",
+        "LTD_MAIN_CPU2/Core/Inc/main.h"
+      ]
+    },
+    {
+      "path": "LTD_MAIN_CPU2.ioc",
+      "issueFamily": "dma2_stream0_irq_priority_0_enablement",
+      "reviewDisposition": "target_evidence_required",
+      "reviewState": "product_direction_confirmed_target_evidence_pending",
+      "closureState": "open_pending_approved_baseline_and_fresh_regeneration",
+      "requiredClosure": "产品方向已确认保持DMA2 Stream0 IRQ禁用；在获批基线中拒绝生成的IRQ声明、优先级0使能、handler和ioc使能，重新隔离生成并完成周期监督、DMA/ADC样本新鲜度、负载、掉电时序、CPU2 clean build和目标板回归。",
+      "evidenceRefs": [
+        "outputs/cubemx-regeneration-a0-v1/validation-manifest.json",
+        "LTD_MAIN_CPU2/LTD_MAIN_CPU2.ioc",
+        "LTD_MAIN_CPU2/Services/power_monitor.c"
+      ]
+    }
+  ],
+  "effects": {
+    "changesGateState": 0,
+    "writesProductTree": 0,
+    "createsBuildArtifactReceipt": 0,
+    "productionAdmitted": 0
+  }
+}

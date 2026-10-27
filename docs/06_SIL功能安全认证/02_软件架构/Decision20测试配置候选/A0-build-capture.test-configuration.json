@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-build-capture",
+  "evidence_kind": "build_capture_and_artifact_identity",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Perform an isolated clean build and bind its recipe, inputs, log, capture report, objects, and final artifacts to one selected build identity.",
+  "requirements": [
+    "REQ-CALL-001",
+    "REQ-COMPAT-001",
+    "REQ-CUBE-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "One formally approved Decision 20 identity selector and the exact BUILD_IDENTITY_RECEIPT selected by that selector.",
+      "binding": "Build system, configuration id, CMake axes, resolved defines, Init2 branch, and receipt hash must all match."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "The approved toolchain package and executable tree identified by the selected receipt.",
+      "binding": "Executable paths, versions, and SHA-256 values are captured before the build and rechecked before sealing."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "The source manifest and canonical build recipe identified by the selected receipt.",
+      "binding": "Every compile and link input and the normalized configure, compile, link, and post-build argv are included."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "An identity-specific isolated build directory and, for CubeIDE, an identity-specific isolated project and workspace.",
+      "binding": "No build output or workspace state may be shared with another selected identity."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "The matching CMake or CubeIDE capture validator and shared receipt contract.",
+      "binding": "Validator and contract source bytes are frozen and authorized before isolated execution."
+    },
+    {
+      "input_id": "CI-06",
+      "source": "CMake candidate top-level argv: clean=[\"$CMAKE\",\"-E\",\"remove_directory\",\"$BUILD\"]; configure=[\"$CMAKE\",\"-S\",\"$REPO/LTD_MAIN_CPU2\",\"-B\",\"$BUILD\",\"-G\",\"Ninja\",\"-DCMAKE_TOOLCHAIN_FILE=$REPO/cmake/toolchain-arm-none-eabi.cmake\",\"-DCMAKE_BUILD_TYPE=$CMAKE_BUILD_TYPE\",\"-DCPU2_BUILD_VARIANT=$CPU2_BUILD_VARIANT\"]; build=[\"$CMAKE\",\"--build\",\"$BUILD\"]; capture=[\"$PYTHON\",\"-I\",\"-B\",\"$REPO/LTD_MAIN_CPU2/SafetyCandidateValidation/host/capture_cmake_build_identity_receipt.py\",\"--repo-root\",\"$REPO\",\"--build-dir\",\"$BUILD\",\"--output-dir\",\"$OUTPUT\",\"--summary-json\"].",
+      "binding": "Use only Debug/debug or Release/release for the two selected CMake identities. Resolve every placeholder to an absolute path before execution, record the resolved argv, and use identity-private BUILD and OUTPUT roots. The generated compile, link, and target-embedded post-build argv remain bound by the capture report rather than duplicated here."
+    },
+    {
+      "input_id": "CI-07",
+      "source": "CubeIDE candidate top-level argv: build=[\"$CUBEIDE\",\"--launcher.suppressErrors\",\"-nosplash\",\"-application\",\"org.eclipse.cdt.managedbuilder.core.headlessbuild\",\"-data\",\"$WORKSPACE\",\"-import\",\"$ISOLATED_PROJECT\",\"-cleanBuild\",\"LTD_MAIN_CPU2/$CONFIGURATION_NAME\"]; capture=[\"$PYTHON\",\"-I\",\"-B\",\"$REPO/LTD_MAIN_CPU2/SafetyCandidateValidation/host/capture_cubeide_build_identity_receipt.py\",\"--configuration-id\",\"$CONFIGURATION_ID\",\"--source-cproject\",\"$REPO/LTD_MAIN_CPU2/.cproject\",\"--isolated-cproject\",\"$ISOLATED_PROJECT/.cproject\",\"--build-directory\",\"$ISOLATED_PROJECT/$CONFIGURATION_NAME\",\"--workspace-directory\",\"$WORKSPACE\",\"--build-evidence-directory\",\"$EVIDENCE\",\"--compiler\",\"$COMPILER\",\"--make\",\"$MAKE\",\"--output-directory\",\"$OUTPUT\",\"--summary-json\"].",
+      "binding": "Resolve placeholders to absolute paths and use a separate isolated project, workspace, evidence root, and output root for each of the four selected configuration IDs. The isolated .cproject must expose exactly that ID. -cleanBuild performs import, clean, and build; validated capture output plus its complete artifact manifest is the export boundary, so no untracked copy command is permitted."
+    },
+    {
+      "input_id": "CI-08",
+      "source": "Current execution-source candidates: capture_cmake_build_identity_receipt.py SHA-256=98fe12138b04c765f9a9d5e132be03c35b56ec3c0e4620ae9722992921735833; capture_cubeide_build_identity_receipt.py SHA-256=eb0cdb4e7380c0a27e200dbe697b6f5097939de2b771bcad026532014079a9e9; build_identity_receipt_contract.py SHA-256=47aede6242e8f05487dcb41d334ef634ef98cba84a5947a9c189c0c2e42979bf.",
+      "binding": "These exact source bytes are candidate authority inputs only. Recompute all three hashes immediately before approval and execution; any mismatch invalidates the candidate and requires a new reviewed configuration hash."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Verify the selected identity, clean the isolated build state, and record the exact clean and configure commands.",
+      "record": "Record command argv, environment allowlist, working directories, tool hashes, and clean outcome."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "Execute the full build for the selected identity and retain the complete build log.",
+      "record": "Record start and completion markers, exit status, diagnostics, and all produced final artifacts."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Run the matching capture validator against the completed isolated build.",
+      "record": "Record the validated capture report, embedded receipt, source manifest, recipe, object manifest, and artifact set."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Recompute every input, recipe, report, object, ELF, MAP, and optional HEX or BIN hash from the retained bytes.",
+      "record": "Record the independent hash comparison and any missing or additional artifact."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Seal the identity-specific artifact set without changing the source tree or formal gate state.",
+      "record": "Record immutable artifact paths and hashes prepared for the later formal BUILD_ARTIFACT_RECEIPT."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "The clean build completes successfully for the exact selected identity and produces the required ELF and MAP."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "The capture report embeds the same BUILD_IDENTITY_RECEIPT and independently reproduces its source_hash and canonical_build_recipe_hash."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "The compiled-object manifest, linker inputs, MAP project objects, and final artifact set are complete, unique, and fresh for this run."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "ELF and MAP are present; every produced HEX or BIN is included, and N/A is used only when neither optional artifact exists."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "No artifact, workspace, log, report, receipt, or hash from another build identity is reused."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "Complete clean, configure, build, and post-build log with exact argv and environment allowlist."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Validated capture report containing the selected BUILD_IDENTITY_RECEIPT, source manifest, canonical recipe, and object manifest."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "ELF, MAP, and every produced HEX or BIN with raw-byte SHA-256 values."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "Independent recomputation report for all receipt, report, object, and final-artifact hashes."
+    }
+  ],
+  "pending_approval_inputs": [
+    "Responsible-owner approval of the CI-06 CMake argv and placeholder contract for both selected CMake axes.",
+    "Responsible-owner approval of the CI-07 CubeIDE argv, isolation contract, and capture-output export boundary for every selected configuration ID.",
+    "Execution-source authority approval for the three exact CI-08 SHA-256 values."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}

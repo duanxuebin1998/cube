@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-startup-uart",
+  "evidence_kind": "startup_uart_compatibility",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Prove startup compatibility for UART4, UART5, USART1, and USART2 from Init2 through first event, marker establishment, spool transfer, and ordinary handoff.",
+  "requirements": [
+    "REQ-ASYNC-001",
+    "REQ-BOOT-001",
+    "REQ-COMPAT-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "Reference source revision e4491cba9fb3b5ab10d66ef50fa7b45fb82a0015, a matching per-axis reference BUILD_IDENTITY_RECEIPT, a validated reference build capture report, and the exact reference firmware artifact.",
+      "binding": "The exact reference firmware artifact, reference BUILD_IDENTITY_RECEIPT, reference build capture report, toolchain, target, stimulus, and capture-clock identities are frozen for the comparison; reference_build_identity_receipt_hash, reference_build_capture_report_hash, and reference_firmware_artifact_sha256 are bound into every trace pair, comparison report, UART receipt, and UART set."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "The candidate image and capture report for one formally selected Decision 20 build identity.",
+      "binding": "The candidate image and all four trace pairs must bind the selected build_identity_receipt_hash."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "The fixed port set UART4, UART5, USART1, and USART2.",
+      "binding": "Exactly one baseline and candidate trace pair is captured for every port; USART1 records the selected identity's enabled or disabled Init2 branch."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "LTD_MAIN_CPU2/SafetyCandidateValidation/host/build_startup_uart_trace_receipt.py with tool id a0_startup_uart_trace_receipt_builder and version 2, together with LTD_MAIN_CPU2/SafetyCandidateValidation/host/build_identity_receipt_contract.py.",
+      "binding": "Builder and receipt-contract source bytes and approved SHA-256 values are verified before isolated replay."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "One hardware capture harness and monotonic time domain covering reset release through ordinary handoff.",
+      "binding": "Timestamp unit, counter width of at least 64 bits, wrap policy, injection source, direction capture, error capture, and target serial are fixed for all eight traces."
+    },
+    {
+      "input_id": "CI-06",
+      "source": "STARTUP_UART_TRACE_PAIR_V2 schema-version-2 inputs and STARTUP_UART_TRACE_COMPARISON_REPORT schema-version-2 outputs using UART_TRACE_DIGEST_V1 with SHA-256.",
+      "binding": "Each identity uses staging schema version 4 and indexes exactly twelve artifacts for this evidence entry: one approved configuration, one reference BUILD_IDENTITY_RECEIPT, one validated reference build capture report, one exact reference firmware artifact, four unique trace pairs, and four unique canonical reports."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Freeze per-port baseline_effect_deadline, stimulus stream, expected direction, status, response, retry, timeout, and maximum spool input from the approved reference.",
+      "record": "Record the reference budgets and their source receipt for each port, plus reference_build_identity_receipt_hash, reference_build_capture_report_hash, and reference_firmware_artifact_sha256."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "Capture the reference trace from reset release through Init2, first event, baseline deadline, clean marker, and ordinary handoff for each port.",
+      "record": "Record raw timestamped byte, frame, error, direction, status, response, retry, and timeout events in STARTUP_UART_TRACE_PAIR_V2, bound to the same three reference hashes."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Repeat each port stimulus unchanged on the candidate image and capture the same raw event classes.",
+      "record": "Record marker_ready_at, handoff_complete_at, spool occupancy, and raw candidate events."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Build one strict trace-pair input and replay one comparison report for each port from frozen builder and receipt-contract bytes.",
+      "record": "Record schema-version-2 input hashes including reference_build_receipt_input_sha256, report hashes, the three reference provenance hashes, embedded receipt hashes, nine comparison dimensions, and failure reasons."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Verify exact four-port coverage and prepare the identity-specific STARTUP_UART_COMPATIBILITY_SET inputs.",
+      "record": "Record fixed port order, unique report paths, unique trace paths, the three reference artifact paths and hashes, configuration hash, and selected receipt hash; generate schema-version-2 UART receipts and a schema-version-2 UART set under staging schema version 4."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "Exactly four reports exist in UART4, UART5, USART1, USART2 order and every report binds the same selected build identity, this approved configuration hash, reference BUILD_IDENTITY_RECEIPT, reference build capture report, and exact reference firmware artifact through the three required reference hashes."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "The bytes, frame_boundaries, errors, directions, state_updates, responses, retries, timeouts, and timing comparison dimensions are all true for every port."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "All event offsets use the trace pair's single time_domain_receipt without uint64 overflow; init2_at is no later than marker_ready_at, marker_ready_at is no later than handoff_complete_at, the first candidate event is within the Init2-to-handoff interval, and handoff_complete_at is no later than baseline_effect_deadline."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "The derived peak_bytes is greater than zero and no greater than spool_capacity, and clean handoff has no dropped, duplicated, reordered, or misdirected event."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "Any missing trace, extra port, identity mismatch, missing or mismatched reference BUILD_IDENTITY_RECEIPT, reference build capture report, or exact reference firmware artifact, report replay mismatch, deadline miss, or non-equivalent dimension fails the complete set."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "One approved test-configuration file indexed by this evidence entry."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Four STARTUP_UART_TRACE_PAIR_V2 schema-version-2 JSON files, one for each fixed port, with repository paths and SHA-256 values."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "Four canonical STARTUP_UART_TRACE_COMPARISON_REPORT schema-version-2 files replayed from the frozen builder and receipt contract."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "The exact reference BUILD_IDENTITY_RECEIPT, staged once and bound by reference_build_identity_receipt_hash into all four trace pairs, reports, UART receipts, and the UART set."
+    },
+    {
+      "artifact_id": "ART-05",
+      "content": "The validated reference build capture report, staged once and bound by reference_build_capture_report_hash into all four trace pairs, reports, UART receipts, and the UART set."
+    },
+    {
+      "artifact_id": "ART-06",
+      "content": "The exact reference firmware artifact, staged once and bound by reference_firmware_artifact_sha256 into all four trace pairs, reports, UART receipts, and the UART set."
+    }
+  ],
+  "pending_approval_inputs": [
+    "The exact stimulus sequence for each of UART4, UART5, USART1, and USART2.",
+    "The per-port baseline_effect_deadline and marker or handoff time authority.",
+    "The per-port spool capacity and peak-input budget.",
+    "The target-board, time-domain, and capture-harness identities.",
+    "The implemented and approved PRE_MARKER capture-only boundary used by the candidate image."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}

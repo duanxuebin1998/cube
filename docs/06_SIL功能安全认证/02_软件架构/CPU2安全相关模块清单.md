@@ -1,148 +1,372 @@
 # CPU2 安全相关模块清单
 
-日期：2026-06-02
+资料分工（2026-10-13）：[需求与实施方案](界位安全测量需求与实施方案.md)维护当前需求和目标设计；[实施与验证记录](界位安全测量实施与验证记录.md)保存原第 1.1～1.3.18 节及详细实施/测试。本文历史阶段和哈希按原输入解释，不因文档拆分重新验证或开放安全启动。
 
-用途：为 CPU2 编码规范、静态分析、偏离记录和后续 SIL2 准备工作划定模块范围。
+历史布局按各记录日期解释：第1.3.6节输出候选源/快照为240/132字节（schema3），会话336字节（schema4）；随后可选AO更新为输出schema4/136、会话schema5/340。这些不是当前完整布局，也不能与完整产品源304字节混用。实际安全启动继续关闭，原依据见[第1.3.6节](界位安全测量实施与验证记录.md#legacy-1-3-6)。
 
-## 1. 分级原则
+- 日期：2026-10-14
+- 最新候选适配：直接从完整 SCFG 源构造输出，删除244字节来源及第二封印；AO十三原值完整封印到输出schema5/180（SOCP176字节流）和会话schema6/384（SSCC380字节流），绑定输入1296字节。现行导出91、退役12，产品禁止仍103。基础兼容和冻结不授予资格，非零修正/阻尼的过程目标明确待落实；详见[第1.3.28节](界位安全测量实施与验证记录.md#output-full-session-20261014)。
+- 最新完整参数源：复用四个现有 Safety 文件及原 ParamStorage，没有新产品 C/H。`SafetyConfigSourceSnapshot` 为 304 字节，内含 260 字节完整 AO/四路原值；SCFG schema 3 按 308 字节小端序列封印。旧测量快照仍 schema 1/60 字节；新增 `SafetyConfigSource_Capture()` 与旧捕获共用验证。软件验证通过但输出资格及实物时序/栈待闭环，详见[实施记录第 1.3.27 节](界位安全测量实施与验证记录.md#s05-full-source-20261014)。
+- 最新精简：S01 六组纯包装全部取消，受控测试/候选组合直接使用原有 Public 或 Internal 接口。候选现为 27 个 C、54 个 C/H、92 个现行导出和 11 个退役导出，产品禁入合计仍 103；产品源码/工程不变，实际安全启动仍关闭。具体删除、迁移和验证见[实施记录第 1.3.26 节](界位安全测量实施与验证记录.md#s01-rest-wrappers-20261014)；后续历史阶段计数按原日期解释。
+- 最新继电器收口：原 RELAY 资源由最终 GPIO 批次扩大为整次普通服务及清锁存请求，普通模块增加两个私有包装，无新增产品 C、状态变量或安全 Public 接口。完整实际函数对照及关闭/故障注入、CPU2 Debug边界通过；已登记处理结束前一直在途，不代表关闭瞬间停止所有 GPIO。实际安全启动仍关闭，详见[实施记录原第 1.3.18 节](界位安全测量实施与验证记录.md#legacy-1-3-18)。
+- 最新归还失败传播：输出登记故障相位即使可注销旧票也不返回普通成功；AD5421/AO保留busy并传播软件条件错误，四路Relay经既有错误状态报告而不改公开接口。普通行为对照、480组归还失败注入及最终构建/链接边界通过；真实安全控制权交接和台架仍未完成，详见[实施记录原第 1.3.17 节](界位安全测量实施与验证记录.md#legacy-1-3-17)。
+- 最新取消分离：输出登记的 CLOSED 仅表示正常关闭；损坏/耗尽不再与取消混用。AD5421/AO 取消沿用 STATE_SWITCH，保留真实故障和最近实发值；普通对照、异常分支、CPU2 Debug及最终边界通过。仍无真实关闭/安全接管入口，归还失败传播和故障监督仍待完善，详见[实施记录原第 1.3.16 节](界位安全测量实施与验证记录.md#legacy-1-3-16)。
+- 最新 AO 请求收口：`SafetyOutputAccess` 同时管理整次 AO_SERVICE 登记及唯一合并请求，普通 AoOutput 经 Public 投递/查询/消费。关闭撤销队列但不提前清除在途更新；原暂停/恢复和普通控制切片对照通过，CPU2 Debug 构建/链接通过。仍150产品TU、Safety16 C/18 H，未接真实关闭/安全接管或实物；详见[实施记录原第 1.3.15 节](界位安全测量实施与验证记录.md#legacy-1-3-15)。
+- 最新普通输出登记：新增 `safety_output_access.c` 及 Public/Internal 两个窄头；AD5421 单帧/整段恢复序列和四路 Relay 写批次使用同一个登记表。普通代码只取得登记和归还接口，关闭/排空及测试钩子没有产品入口；不是完整安全输出 owner。定向主机、ARM、编译链接边界及 CPU2 Debug clean-first 通过；当前150产品TU、Safety16 C/18 H（Public9/Internal9），实际安全启动关闭。详见[实施记录原第 1.3.14 节](界位安全测量实施与验证记录.md#legacy-1-3-14)；下列前步计数/全门禁不代指当前源树。
+- 最新普通复用：新增窄 Public 头 `safety_dac_conversion.h`，原 AD5421 整数驱动调用既有 Safety AO 文件中的唯一换算；不反向调用普通驱动。65540 个输入×3 种底层返回值、4 套相关主机、ARM 及 CPU2 Debug 构建通过，本步 HEX 已变化。当前 Safety15 C/16 H（Public8/Internal8），产品149 TU；输出控制权交接和安全启动仍未开放，详见[实施记录原第 1.3.13 节](界位安全测量实施与验证记录.md#legacy-1-3-13)。
+- 最新四路反馈核对：`SafetyOutputTargets_CheckRelayFeedback()` 复用既有输出模块，按 HSI 真值表给出期望电平、缺失/不符通道；不建立状态、输出权限或完成回执。相关两套主机、65,536 组真值、六个反例、ARM/边界和 CPU2 增量构建通过，HEX 未变。当前 HSI 内容和未冻结时限边界见[实施记录原第 1.3.12 节](界位安全测量实施与验证记录.md#legacy-1-3-12)；产品与候选文件计数不变。
+- 最新结果到输出衔接：新增 host-only `SafetyOutputBindingCandidate_BuildProcess()`，完整流水线在发布/读取后调用现有 AO/四路算法。当前候选为33个C、66个C/H、101个全局定义符号（产品禁入含两退役符号共103）；生产仍为149个TU、Safety15个C文件。两套相关主机、单模块ARM、边界和六个行为反例通过，尚不具备真实输出权限；详见[实施记录原第 1.3.11 节](界位安全测量实施与验证记录.md#legacy-1-3-11)。
+- 最新输出组合：安全 AO 算法已移入产品安全目录，新 `SafetyOutputTargets_Build` 统一计算一个电流和四路目标，失败不给出部分结果。当前产品149个TU、Safety15个C文件；3套定向主机测试、3个ARM模块、3个行为变体及CPU2 clean-first通过，HEX未变。尚无运行调用、不开放安全启动，详见[实施记录原第 1.3.10 节](界位安全测量实施与验证记录.md#legacy-1-3-10)。
+- 前一步算法整理：新增 `Services/Safety/Output/safety_relay_output.c` 与 `Public/safety_relay_output.h`，候选只转发同一算法。当时产品为 147 个 TU，其中 Safety 13 个 C 文件；7 套受影响主机测试、3 个 ARM 模块和 CPU2 clean-first 通过，未接运行调用，HEX 与整理前相同。此前阶段计数/全门禁记录属于对应历史源树，详见[实施记录原第 1.3.8 节](界位安全测量实施与验证记录.md#legacy-1-3-8)。
+- 正式文档当前事实：2-5、2-13～2-16 正文已统一四路，并补充软件可控 22.0 mA、独立保护约 24 mA 和全温综合误差要求；AD5421 SPI 看门狗仍未启用，真实输出及反馈尚未闭合。详见[实施记录原第 1.3.9 节](界位安全测量实施与验证记录.md#legacy-1-3-9)。
+- 离线产品接线：两端协议39追加四路来源5；CPU2参数校验/加载及普通继电器不可用报警已接线，CPU3菜单只提供未准入说明，字库追加“安”。命令17始终拒绝，不抢占普通测量。两端Debug构建与定向合同通过，但旧构建身份/全门禁报告仅覆盖对应历史输入，不能当作本次源码的正式准入证据。
+- 2026-10-12 历史会话接线记录（当前四路布局见上文）：已有会话候选增加必需的 84 字节同代输出快照；schema 3 会话为 288 字节，规范 CRC 序列为 284 字节。构造及复核都调用已有输出校验，原运行配置入口直接继承拒绝条件，不新增状态机、业务参数仓或产品 TU。5 个直接受影响主机程序及单模块 ARM 检查通过，完整 Debug 门禁通过，输入及产物见 `tmp/safety-session-output-20261012/validation-manifest.json`；修改和未完成边界见[实施记录原第 1.3.3 节](界位安全测量实施与验证记录.md#legacy-1-3-3)。
+- 输出配置新增：`safety_output_config_candidate.c/.h` 检查 DO1～DO4 完整原参数；只接受新增“安全界位”来源及兼容的启用/报警配置，不兼容返回具体通道和字段，不改写参数。与测量配置同代绑定后冻结 AO 量程和四路阈值/回差；仍为主机/ARM 候选，不是第二套参数仓，不授予安全启动资格；来源菜单已按第 1.3.7 节接入，但测量菜单仅显示未准入。规则和接入缺口见专项方案第 1.3.1 与 1.3.7 节。
+- 状态：SIL 代码隔离实施工作基线。当前产品 Safety 域含 16 个 TU；既有 `SafetyRuntime_Tick()` ABI、普通测量流程和 CubeMX 管理边界保持不变，新增 host-only 可消费的真实 transition 观测链由 `SafetyRuntime_TickObserved()` 经 owner、ingress 同调用链带出并绑定完整输入 CRC；稳定结果候选可从 STOP 后 counter 42 初态消费 43/44/45 并形成 content。ResultPort `PreparePublish/CommitPreparedPublish` 与唯一 gate/seqlock publication coordinator 已在 host-only 候选层实现；同一逻辑发布的相邻真实重试由 `retry_generation` 严格加一并换发能力，旧能力、旧 prepared 和错代次完成事实均被拒绝。安全测量产品命令、调度和真实端口未接入，计划身份集、正式产物回执、A0、全部正式门禁和 `production_admitted=0` 均保持关闭
+- 运行核验证更新：31 个顶层用例中的第 31 组覆盖反向/稳定前两种真实控制停车状态，各自验证成功退出、失败/未知回执、成功/取消恰好到期和外部故障同轮冲突，共 12 条结果分支；待决新样本不推进算法，重复取消不改变 STOP 编号、起点或期限。严格 C11/全警告/`-fanalyzer` 主机测试以及原有别名静态顺序和行为变异回归均通过；该证据不改变产品准入
+- 代码事实基线：Git HEAD `e4491cba9fb3` 以及分支 `codex/safety-interface-a0` 当前工作树。候选 Safety 源码、参数提交健康和其它未提交改动仍须冻结 tree hash、补丁清单和 ordinary golden baseline，不能把当前源码描述为仅由该 HEAD 复现
+- 开发固件版本：CPU2 V1.50.0.0、CPU3 V1.46.0.0；已提交开发源码共享协议40。各笔已独立升版并构建，本次未重新上板或发布，生产准入保持0，不能与协议38正式镜像混同
 
-CPU2 模块按安全影响分为四级：
+## 1. 用途和声明边界
 
-| 等级 | 名称 | 含义 | 处理策略 |
+本清单为 CPU2 安全与非安全代码隔离、构建白名单、编码规范、静态分析、偏离记录和验证范围提供当前基线。配套的机器可读规则见 [CPU2安全代码范围矩阵.json](CPU2安全代码范围矩阵.json)。
+
+除参数发布模块条目明确说明的现有产品保存流程外，本清单中的“产品入口”均指界位安全测量产品入口；参数发布路径可达不表示安全测量命令、运行调度或结果发布入口可达。
+
+本轮按 [界位安全测量需求与实施方案](界位安全测量需求与实施方案.md) 更新工作边界：全部既有测量属于普通测量，新增界位安全测量采用独立实现、固定方式 5 和单固件运行时切换。本清单不表示功能安全正式评审已经签署，也不表示当前软件已经完成隔离或达到 SIL2。
+
+## 2. 安全功能工作边界
+
+当前隔离工作采用以下安全功能链：
+
+```text
+传感器安全通信协议承载的 DM4 运行数据 Profile
+    -> 界位安全判断
+    -> CPU2 安全状态机
+    -> 4-20 mA 安全输出和 HH/H/L/LL 继电器报警输出
+    -> 输出反馈诊断、故障锁存和看门狗监督
+```
+
+以上是本次完整目标安全功能链，已包括 AO 和 DO1～DO4；当前纯运行核及主机结果值链仍只构成其中一部分。按[实施记录原第 1.3 节](界位安全测量实施与验证记录.md#legacy-1-3)，正常量程和报警阈值复用同一参数仓，SIL 未就绪和安全故障均固定命令 22.0 mA、DO1～DO4 常开报警，诊断/反应共用 2 s 总预算；真实输出适配、通道映射和反馈尚未完成。IDLE/ORDINARY_OWNED 单赢家原子准入、受控抢占 transition 心跳、trip 同步关门、ISR-safe hard-inhibit、IWDG 停喂和物理输出证据均属于生产开放前置。运行时切换采用双路径：`IDLE(g)` 直接进入，`ORDINARY_OWNED(g)` 先持久提交抢占意图、关闭新普通准入并发布 `PREEMPTING`，再请求既有取消/停止并等待终止、停稳和资源交接；超时、失败或不确定完成进入 `FAULT_LOCKED`，不恢复旧测量且不排队。
+
+边界约束如下：
+
+1. CPU2 是安全功能执行主体；CPU3、显示、Modbus、HART 和日志不作为唯一安全动作通道。
+2. 安全运行态只接受传感器安全通信会话；会话或安全运行流失败后进入定义的安全状态，不自动降级到 DSM、LTD 或 DM4 普通协议。
+3. 密度、水位、罐高、标定、强制运动、维护仿真和开发调试不属于本次认证安全功能。
+4. 单一固件保留全部普通业务并共用现有参数存储；普通业务可以按既有流程修改下一会话使用的参数，但不能改写已冻结的安全会话快照、清除安全故障或驱动安全输出。
+5. 22.0 mA、DO1～DO4 常开报警及 2 s 总上限已有[实施记录原第 1.3 节](界位安全测量实施与验证记录.md#legacy-1-3)的用户/上游依据；线圈安全电平、触点反馈真值表、失电安全位、分项预算和本地恢复权限仍需 HSI、硬件评审及目标板证据冻结。
+
+## 3. 分级和目标处置
+
+| 等级 | 名称 | 含义 | 目标处置 |
 | --- | --- | --- | --- |
-| S0 | 安全核心 | 直接决定安全状态、停机、故障传播、运动边界 | 强制执行编码规范，优先整改 |
-| S1 | 安全相关 | 间接影响安全功能或为安全判断提供输入 | 强制检查，允许部分偏离 |
-| S2 | 支撑模块 | 影响诊断、通信、参数、显示或维护 | 受控检查，按风险整改 |
-| S3 | 非安全/调试 | 不得作为安全功能实现依据 | 安全发布版隔离 |
+| S0 | 安全核心 | 直接决定安全状态、停机、运动边界或安全结果 | 进入安全调用闭包；最高优先级整改和验证 |
+| S1 | 安全相关 | 为安全判断提供输入，保存安全参数，或支撑安全核心 | 完成接口收口、编码检查和偏离评估后按符号白名单纳入 |
+| S2 | 非安全支撑/现场功能 | 诊断、通信、普通测量或维护功能，不得独立决定安全动作 | 保留在单一固件的普通运行域；通过 Safety Public API 访问安全能力 |
+| S3 | 开发调试 | 调试、仿真、直接硬件测试和开发故障注入 | 不得在安全运行态取得资源或进入安全调用闭包 |
 
-## 2. S0 安全核心模块
+目标处置另使用以下术语：
 
-### 2.1 主循环和启动安全态
+| 处置 | 含义 |
+| --- | --- |
+| `include_all` | 当前参与单固件；被安全闭包调用前仍需通过安全基线准入检查 |
+| `field_dev` | 只允许普通或开发运行域使用，不得被安全闭包调用 |
+| `dev_only` | 只允许开发入口使用，不得进入生产安全运行态 |
+| `split_before_safety` | 当前职责混合；拆分或增加窄端口前不得被安全闭包直接调用 |
+| `select_for_safety` | 第三方或平台文件按实际符号依赖选择，未使用符号不得因目录 GLOB 自动准入 |
 
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Core/Src/main.c` | 系统启动、外设初始化、进入主循环 | 上电后输出未处于安全态，初始化失败后死循环未受控 | 启动安全态、错误处理、看门狗初始化顺序 |
-| `LTD_MAIN_CPU2/Application/Src/app_main.c` | CPU2 业务主循环、命令调度、后台检查 | 命令优先级错误、故障态被覆盖、恢复流程抢占人工命令 | 状态机默认分支、错误兜底、阻塞调用 |
+## 4. 当前构建盘点
 
-### 2.2 故障处理和故障恢复
+Git HEAD `e4491cba9fb3` 的已提交基线共有 134 个生产源文件。当前工作树在 `Services/Safety/` 累计新增 15 个递归 GLOB 可见的产品 C 文件，CMake 产品清单为 149 个 TU（148 C + 1 汇编）；`SafetyCandidateValidation/` 不进入产品 GLOB。2026-10-13 本步只对 CPU2 Debug 执行 clean-first，并核对新增模块已编译、最终 HEX 未变；原有 146 项的多身份回执仅为历史记录，不覆盖本次源树。
 
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Application/Src/fault_manager.c` | 统一故障入口、错误状态和停机 | 停机失败未升级、错误码丢失、状态不一致 | 返回值处理、错误传播、安全态保持 |
-| `LTD_MAIN_CPU2/Application/Src/fault_recovery.c` | 测量失败后的自动恢复和重试 | 自动恢复导致重复运动、重试次数错误、旧错误被清除 | 重试边界、状态保持、人工命令抢占 |
+| 来源 | 当前选择方式 | 数量 | 当前风险 |
+| --- | --- | ---: | --- |
+| `Core/Src/*.c` | GLOB | 15 | 平台、安全和运行库支撑混在同一组 |
+| `Application/Src/**` | 显式列表 | 42 | 其中 7 个 `service_debug` 文件同时进入 debug/release |
+| `Services/**/*.c` | 递归 GLOB | 基线 49，当前 64 | 新增 15 个 Safety TU；AO、继电器及同轮目标组合纯计算没有产品运行调用。真实安全输出 owner 与安全启动仍未接入；正式批准源/符号集合仍为空，旧 146 项对象闭包须在准入前按最终源码重捕获 |
+| `BSP/Peripherals/src/*.c` | GLOB | 4 | 安全相关底层驱动未形成受控白名单 |
+| `Drivers/STM32F4xx_HAL_Driver/Src/*.c` | GLOB | 23 | 未使用 HAL 模块也参与编译候选 |
+| `Core/Startup/startup_stm32f429zgtx.s` | 显式文件 | 1 | 应作为受控平台文件纳入 |
 
-### 2.3 电机控制
+以下多身份捕获、源码 hash、对象闭包计数以及其中的“本轮/当前”均指 2026-10-12 对应的历史源树；它们不覆盖本次新增 AO/继电器/目标组合模块和此前协议 39 的修改。最新证据范围以上表和[实施记录原第 1.3.10 节](界位安全测量实施与验证记录.md#legacy-1-3-10)为准。
 
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl.c` | 电机控制入口和状态 | 电机状态不一致、初始化失败未处理 | 返回值、全局状态、默认安全态 |
-| `LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_motion_api.c` | 运动命令、停止、等待 | 超时、命令切换、停止失败、位置越界 | 阻塞等待、停机确认、限位检查 |
-| `LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_driver_param.c` | TMC5130 参数、速度、电流、健康检查 | 参数越界、驱动异常未识别 | 范围钳位、返回值、寄存器读写 |
-| `LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_lost_step_detect.c` | 丢步检测 | 漏检、误检、未停机 | 阈值类型、错误码传播 |
-| `LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_position_model.c` | 电机/编码器位置模型 | 浮点误差、溢出、位置源切换错误 | 定点边界、浮点偏离、持久化恢复 |
+当前 CMake/CubeIDE Debug/Release 使用相同源码集合，不构成安全与非安全源码隔离。CMake 的 `CPU2_BUILD_VARIANT` 控制产物后缀和 USART1 RX 宏，`CMAKE_BUILD_TYPE` 独立选择优化/调试信息；当前 `CPU2_BUILD_VARIANT=release` 显式令宏为 0，而两个 CubeIDE Release 配置均未定义该宏并按头文件缺省值解析为 1。CubeIDE 实际还有两个同名 Debug 和两个同名 Release 配置，配置 recipe 并不完全相同。因而显示名称不是唯一构建身份，输入必须绑定 `build_configuration_id`、两个 CMake 轴、解析后宏、实际 Init2 分支、工具链、源码哈希和 `canonical_build_recipe_hash`，再生成不可变 `build_identity_receipt_hash`；ELF/MAP/HEX、日志、async manifest、四路启动回执集合和测试索引必须由同 identity 的 `artifact_receipt_hash` 绑定。A0 默认保持实际产品基线分别验证，不预设改宏或合并身份。
 
-### 2.4 看门狗和中断安全
+本轮 4 个 CMake 双轴身份分别重新建立当前工作树 observed/object/final，绑定 `source_hash=bc5c012e198593f40cfa146395c4dcc567d49695287160bd9853b70ebaf7001d`；4 个 CubeIDE 身份也已绑定当前工作树的编译对象与MAP闭包。Decision 20 目标范围仍为 6 项纳入、2 项排除；当前 gate-neutral 机器候选包纳入两个 CMake 对角身份和 4 个 CubeIDE 身份，按计划范围排除两个当前交叉轴，提案哈希为 `cd1aba1173c367ac2665ec929e2b75d1b4cd44aba37b5826370b13d7b91518f4`；formal binding 仍为 `open_not_approved`，不生成正式 `PLANNED_BUILD_IDENTITY_SET` 或 `BUILD_ARTIFACT_RECEIPT`，A0 与 `production_admitted=0` 保持关闭。
 
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Core/Src/iwdg.c` | 独立看门狗配置 | 超时时间不匹配、初始化错误 | 看门狗参数、错误处理 |
-| `LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c` | 中断处理、DMA 接收、定时器 | 中断阻塞、自动喂狗掩盖主循环卡死 | 喂狗位置、ISR 长度、共享变量 |
+`Decision20测试配置候选/` 已提供六份与候选 coverage 一一对应的配置文件和当前 raw SHA-256，但状态均为 `unapproved_candidate_open_inputs`，开放输入尚未关闭或批准，测试也未执行；这些 JSON 是 S3 证据准备输入，不新增或改变产品代码模块。通用配置实物 path/hash 与 startup UART reference firmware/BIR/capture provenance 机器合同现已实现，后者仍为 `implemented_fail_closed_not_executed`；批准配置、三份 reference 实物和目标板 trace 尚未形成，因此候选文件不能写作正式 `test_configuration_hash` 或 A0 证据。
 
-## 3. S1 安全相关模块
+CubeIDE 的 4 个逐 ID 当前记录保存在 `outputs/safety-runtime-stopping-states-20261012/cubeide-r1/`。每项 schema 4 report 覆盖 327 个 source manifest 条目、146 个 TU/对象、42 个生成文件、146 个 retained MAP 项目对象和 19 个已分类非项目 LOAD；A/B report 与 receipt 逐字节一致，产物数合计 9 项。记录仍只是未批准、gate-neutral 的当前工作树观测，不能冒充正式产物回执，也不能替代 CMake 专属的头文件、预处理或最终 ELF 符号结论。
 
-### 3.1 测量流程
+## 5. S0 安全核心
 
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Application/Src/measure.c` | 命令解析和测量入口 | 调试命令混入正式路径、命令切换错误 | 命令白名单、默认分支、测试入口 |
-| `LTD_MAIN_CPU2/Application/Src/measure_zero.c` | 零点测量 | 找零失败继续运行、碰撞风险 | 停机确认、边界和重试 |
-| `LTD_MAIN_CPU2/Application/Src/measure_tank_height.c` | 罐高/罐底测量 | 下行越界、撞底、速度过高 | 下行限位、速度限制、传感异常 |
-| `LTD_MAIN_CPU2/Application/Src/measure_oilLevel.c` | 液位测量 | 未找到液位继续运动 | 状态翻转、超时、停机 |
-| `LTD_MAIN_CPU2/Application/Src/measure_waterLevel.c` | 水位测量和水位跟随 | 水位判断错误、跟随导致重复运动 | 定点阈值、稳定窗口、自动跟随条件 |
-| `LTD_MAIN_CPU2/Application/Src/measure_density.c` | 密度测量 | 浮点算法异常、点位越界 | 测点边界、数组长度、浮点偏离 |
-| `LTD_MAIN_CPU2/Application/Src/wartsila_density_measurement.c` | 瓦锡兰密度测量 | 分布点越界、液面判断错误 | 点数限制、目标位置范围 |
+### 5.1 启动、主循环、故障和监督
 
-### 3.2 传感器和编码器
-
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Services/Encoder/encoder.c` | 编码器读数、持久化、CRC | 读数跳变、CRC 失败处理不当 | CRC、范围、错误传播 |
-| `LTD_MAIN_CPU2/Services/Sensor/sensor.c` | 传感器统一读取和模式切换 | 传感器卡死、错误被清除、模式未稳定 | 超时、重试、状态保持 |
-| `LTD_MAIN_CPU2/Services/Sensor/dsm_sensor_communication.c` | DSM 传感器通信 | DMA 长度、字符串解析、BCC | 缓冲区边界、字符串终止 |
-| `LTD_MAIN_CPU2/Services/Sensor/ltd_sensor_communication.c` | LTD 传感器通信 | 协议帧错误、超时 | 帧长检查、错误码 |
-| `LTD_MAIN_CPU2/Services/Sensor/ch9141_at.c` | CH9141K AT 指令收发、UART6 AT 模式切换和透传恢复 | 外部响应不可信、超时、UART6 被 AT 模式占用后未恢复 | 响应长度、超时、错误恢复、返回值 |
-| `LTD_MAIN_CPU2/Services/Sensor/wireless_pairing.c` | 无线滑环匹配、连接状态和 RSSI 查询 | 匹配过程影响测量状态、RSSI/连接状态误判、命令切换后继续占用传感器链路 | 状态隔离、人工命令抢占、超时和错误码传播 |
-
-### 3.3 参数存储和错误日志
-
-| 文件 | 作用 | 主要风险 | 首批检查重点 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c` | 设备参数、FRAM、CRC、默认值 | 参数损坏后仍执行运动 | 双分区、CRC、范围钳位 |
-| `LTD_MAIN_CPU2/Services/Utilities/error_log.c` | 错误日志文本和最近错误去重 | 日志影响实时路径、错误去重掩盖问题 | 安全路径禁打印、错误码保留 |
-| `LTD_MAIN_CPU2/Services/Utilities/my_crc.c` | CRC16/CRC32 | CRC 参数错误、缓冲区长度错误 | 空指针、长度、硬件 CRC 使用 |
-
-## 4. S2 支撑模块
-
-| 文件/目录 | 作用 | 主要风险 | 处理策略 |
-| --- | --- | --- | --- |
-| `LTD_MAIN_CPU2/Services/Modbus/**` | CPU2 对外/内部寄存器协议 | 外部命令或参数影响安全动作 | 寄存器写入必须范围检查 |
-| `LTD_MAIN_CPU2/Services/Hart/**` | AD5421/HART 相关 | 输出电流错误影响故障指示 | 检查故障电流策略 |
-| `LTD_MAIN_CPU2/Services/Weight/**` | 扭力和碰撞辅助判断 | 误触发或漏触发碰撞判断 | 阈值范围、方向判断 |
-| `LTD_MAIN_CPU2/BSP/Peripherals/src/TMC5130.c` | 电机驱动芯片底层访问 | 寄存器写错、读数异常 | 保留偏离，强化返回值 |
-| `LTD_MAIN_CPU2/BSP/Peripherals/src/AS5145.c` | 编码器底层访问 | 数据异常或 DMA 处理错误 | 保留偏离，强化错误传播 |
-| `LTD_MAIN_CPU2/BSP/Peripherals/src/mb85rs2m.c` | FRAM 访问 | 参数持久化失败 | 地址边界和返回值 |
-| `LTD_MAIN_CPU2/BSP/Peripherals/src/ad5421.c` | 电流输出 | 故障电流错误 | 输出范围和状态确认 |
-
-## 5. S3 非安全/调试模块
-
-| 文件 | 原因 | 安全发布策略 |
+| 当前文件 | 当前职责 | 混合点和目标动作 |
 | --- | --- | --- |
-| `LTD_MAIN_CPU2/Application/Src/test.c` | 大量调试命令、直接硬件操作、打印和测试路径 | 安全发布构建排除 |
-| `LTD_MAIN_CPU2/Application/Inc/test.h` | 调试接口声明 | 安全发布构建排除或禁用 |
-| 临时串口测试命令 | 可绕过正式流程 | 编译开关隔离 |
-| 现场人工观察日志 | 不可作为安全动作依据 | 仅用于诊断 |
+| `Core/Src/main.c` | 启动、外设初始化、进入业务循环 | 逐调用冻结 `PRE_MARKER_ALLOWLIST`；保持 CubeMX `MX_*` 顺序和四路 UART 原 Init 2 启动时点不动。consumer 状态为`PRE_MARKER_CAPTURE_ONLY`时，UART4/UART5/USART2及配置启用时USART1只经批准的异步动作`PRE_EARLY_CAPTURE_ONLY` facade保持RX DMA/IDLE/接收方向动作，把raw字节、顺序和错误写入固定S1 spool，不解析、不应答、不推进ordinary recovery；两个名称分别属于state和action字段，禁止互换。USART1未启用分支保持原抑制清理。previous journal冻结且`BOOT_ATTEMPT_OPEN`建立后，clean boot无缝转交spool，BOOT_RECOVERY原子丢弃清理。raw spool本身不证明现有ISR/PendSV副作用等价；四路带自身hash的 schema v2 `STARTUP_UART_COMPATIBILITY_RECEIPT`必须引用完整`build_identity_receipt_hash`并逐路携带同一组`reference_build_identity_receipt_hash`、`reference_build_capture_report_hash`、`reference_firmware_artifact_sha256`，组成重复该组三哈希的同identity schema v2 `STARTUP_UART_COMPATIBILITY_SET`并由artifact receipt绑定，证明handoff早于各自原可见截止点，且状态更新、应答、重试和超时无差异，否则该路径不可实施。`MX_GPIO_Init`初值和HAL MSP pinmux/DMA handle/NVIC配置逐项入allowlist；pre-IWDG只依赖经验证的硬件默认安全态 |
+| `Application/Src/app/app_main.c` | 初始化、命令调度、后台服务和错误兜底 | 增加 `BOOT_INIT_PENDING`/BOOT_RECOVERY 优先 runner、安全活动早分支、协作式 tick、有界等待和安全 completion notice；`RUNTIME_ACCEPTED`退出只退休正式identity并消费safety completion，`RUNTIME_PRE_ACCEPT_FAULT`只关闭typed context且不产生completion，BOOT不制造身份；三者都不调用或清理 ordinary completion/current/pending。Transition/S0 Tick 显式处理 `CONTEXT_REPLACED` 短路及 `CONTEXT_INVALID` 同步失败关闭，旧 receipt/wait ticket 不得继续使用；BOOT_RECOVERY 固定 `NO_CANDIDATE`，restore/boot final fence完成后才进入普通路径，既有 ordinary 调用顺序保持不变 |
+| `Application/Src/diagnostics/fault_manager.c` | 错误状态、停机和日志 | 故障锁存、停机、打印混合；拆成安全动作与异步诊断 |
+| `Application/Src/diagnostics/fault_recovery.c` | 自动恢复和重试 | 恢复可重新触发运动；必须由 Safety Core 授权并限制复位条件 |
+| `Core/Src/iwdg.c` | IWDG 配置 | 纳入安全监督参数和启动检查 |
+| `Core/Src/stm32f4xx_it.c` | 中断、看门狗刷新、PendSV、继电器和 AO 周期入口 | 当前 TIM4 喂狗后仍执行 Relay/AO/UART recovery，必须把整个 USER CODE tail 收敛为一行 S2 `RuntimeDomainAsync_Tim4DispatchFromIsr()`；ordinary每个IRQ仍按原`RETTOBASE`条件刷新IWDG，只有Relay/AO/UART recovery业务tail保持原8分频顺序。门禁域由安全watchdog gate决定IWDG，ordinary tail为零且divider冻结、不补跑。SysTick/PendSV/USART及fatal exception按机器manifest接入；`v4_quality_error`声明已迁入`PendSV_IRQn 0` USER CODE区并受静态边界门禁保护。匹配版本 CubeMX 6.16.0 已在隔离副本执行重生成，但首轮 11 项修改使结果为 `NOT_EQUIVALENT`；第二次 0 项差异只证明生成结果稳定，A0 继续阻断 |
+| `Services/power_monitor.c` | 电源故障检测、电机抑制、日志、ADC callback和紧急位置保存 | 直接影响运动许可但职责混合；`HAL_ADC_LevelOutOfWindowCallback()`纳入异步manifest，门禁域只调用S1 power facade并先关结果/hard-inhibit，不进入mixed日志、FRAM、Encoder或PendSV；安全态不得包装整段普通流程 |
 
-## 6. 首批整改优先级
+### 5.2 电机和安全输出
 
-### P0 立即处理
+| 当前文件/目录 | 当前职责 | 混合点和目标动作 |
+| --- | --- | --- |
+| `Services/MotorControl/*.c` | 电机初始化、运动、停止、位置模型、丢步和驱动参数 | 标记混合边界；全部可逆init/config/enable/MOVE/受控STOP统一进入唯一capability-aware正常writer，在末端重校hard-trip、lease、domain/generation/receipt；另仅允许一个只能断使能/STOP且不能反向使能的ISR-safe单调hard-inhibit primitive，普通行为须回归 |
+| `Services/AoOutput/ao_output.c` | 普通过程值选择、仿真、故障电流、AD5421 写入和诊断 | 保留普通行为；安全 AO 已明确纳入本专项，须在 `Safety/Output` 实现受控输出和内置诊断，不能继续列为范围外。纯数值映射已移入产品 Safety/Output，AO 旧候选转发层已取消，测试直接使用产品 Public API；真实 writer/owner 和硬件诊断未接入 |
+| `Services/Relay/relay_output.c` | 普通报警、锁存、维护屏蔽、GPIO 和运行态；协议39追加来源5不可用分支 | 来源0～4保持原流程；来源5不读普通结果，固定逻辑报警/软件线圈失电且不受维护/清除覆盖。该普通域兜底不是安全输出owner，真实四路安全输出、反馈和模式交接仍须在`Safety/Output`范围完成 |
 
-- 构建清单显式化，排除 `test.c`。
-- 中断中自动喂狗改为健康监督喂狗。
-- 故障路径中的停机返回值升级处理。
-- 电机运动入口增加统一安全前置检查。
-- 参数写入和命令写入路径增加范围检查。
+### 5.3 界位安全核心
 
-### P1 一个月内处理
+当前工作树已有 16 个产品 Safety TU，但均未接安全测量产品命令或运行态入口。host-only candidate 清单含独立安全配置代次、受控抢占准入纯值状态机、两阶段发布协调器和传感器/位置/运动三路输入投影，只由主机门禁和独立 ARM 编译纳入，不进入产品 CMake/CubeIDE manifest。2026-10-14 取消全部六组纯包装后，当前精确计数为 27 个 candidate C 翻译单元、54 个 candidate C/H 文件和 92 个 defined symbols，产品禁入清单仍为 103 个符号（92 个现行候选定义符号加 11 个退役符号）。测试直接调用原安全实现，后文接线过程的全门禁结论按其历史输入解释，不代表本次重跑全部 A0 门禁：
 
-- 安全核心模块强制类型转换分类。
-- 函数式宏替换或偏离记录。
-- 通信帧和 DMA 缓冲区长度检查。
-- 浮点安全阈值改定点或偏离记录。
-- 直接 `printf` 从安全路径移除。
+本轮 host-only 接线没有新增第二个方式 5 算法推进点。四参数 `SafetyRuntime_Tick()` 继续调用唯一 Tick 内核；五参数 `SafetyRuntime_TickObserved()` 只在同一次真实 Step 提交时返回有效 observation。owner 将 observation 与下一状态、动作、票据放入同一 `Advance`，SAMPLE ingress 再把 transition 与本次完整输入 CRC/反码组合成 stable consumer 的观测包。pipeline 分别构造三份冻结 fake observation，并经 `SafetySensorInputSourceCandidate_Project()`、`SafetyPositionInputSourceCandidate_Project()`、`SafetyMotionInputSourceCandidate_Project()` 生成三路源值，sensor、position、motion 字段均不再直接手填；随后在 STOP 完成后以 counter 42 的真实 owner 状态初始化稳定绑定，只消费 43/44/45，并在 45 得到 content。后续两阶段 ResultPort 与唯一 publication coordinator 已把 stable witness、完整 payload、OPEN/fault gate、owner 完成和 capability 退休组合成 host-only 值事务；相邻重试通过 owner 票据、binding、capability、prepared publish 和完成事实共同携带同一 `retry_generation`。检查器的 result-binding 31 项、ResultPort 19 项、ResultPublish 8 项和 ResultUpdatePublish 10 项 native/CRLF 静态变异均被拒绝；当前 host-only 完整门禁已通过，包含 ARM 和产品排除检查的结论以本次实际完整 checker 输出为准。该里程碑不能解释为 Batch B/C、产品输入、真实端口或原子发布已经完成；真实 Monitor/Service/InputPort/UART/HAL/DMA/ISR/MotorControl、receipt/quality/position/motion authority、并发和产品入口仍未证明，产品代码、普通测量、CubeMX、协议版本、A0、Decision 20 与 `production_admitted=0` 均不变。
 
-### P2 后续持续处理
+| 目标文件/目录 | 安全职责 | 准入要求 |
+| --- | --- | --- |
+| `Services/Safety/Output/safety_ao_output.c`、`Public/safety_ao_output.h` | 唯一安全 AO 纯值算法；主机测试直接调用 `SafetyAoOutput_MapProcess/SelectTarget` | 2026-10-14 删除两个候选薄包装文件，算法和 Public 接口未改；无第二份算法、参数仓、硬件操作或输出许可。旧候选函数继续禁止进入产品 ELF，证据见第 1.3.25 节 |
+| `SafetyCandidateValidation/candidate/safety_output_binding_candidate.c/.h` | 对完整会话、可读结果、同源坐标及历史顺序验收；唯一目标算法只先生成局部基础值，原错误/首通道优先，策略可用时一次性发布 | S1 host-only；输入1296字节、状态20字节。AO开启且修正/阻尼非零时明确AO_POLICY_PENDING、独立输出全零；关闭仍四路必检，不默默忽略参数。不操作硬件、不授予输出资格 |
+| `SafetyCandidateValidation/candidate/safety_output_config_candidate.c/.h` | 直接消费304字节完整SCFG源，调用一次真实测量Build并匹配全部60字节；AO工作模式显式派生参与，已知基础约束及四路原参数严格检查，AO十三原值全部冻结 | S1 host-only；schema5/180字节、SOCP176字节流；旧244字节缩减来源/重复Relay类型/SOCS封印退役。失败保持别名对象或清零独立输出，返回字段/通道。Q01、实时仿真/维护、反馈和真实资格仍待落实 |
+| `Services/Safety/Output/safety_relay_output.c`、`Public/safety_relay_output.h` | 唯一继电器纯算法，主机直接调用 `SafetyRelayOutput_Evaluate/SelectTarget` | 候选转发层已删除；原四路配置、阈值/回差、无效输入及普通域强制报警用例保留；不保存状态、不调用 GPIO、不授予输出许可 |
+| `Services/Safety/Core/safety_runtime.c`、`Internal/Core/safety_runtime_internal.h` | 已实现候选单事件/单动作运行核、逐事件载荷规范化、冻结动作/样本/搜索绝对 deadline、停止屏障、取消、故障锁定、发布待决新样本失败关闭、内部结果同步撤销、状态/动作/资源可达矩阵、样本/屏障反向不变量、动作号反码、规范化运行元数据 CRC32C、出口后验封印、坏状态/配置净化、固定 TRIP 重试时限、运动 applied/fact 回执校验和首故障保持；控制停车已显式区分 `STOPPING_FOR_REVERSAL/CONTROL_REVERSAL` 与 `STOPPING_FOR_STABILITY/CONTROL_STABILITY`，停车待决期只允许同一 `MOTION_STOP`，取消接管该动作而不重复发 STOP，成功后回 `SEARCHING` 并建立 post-stop 新样本屏障；当前 TRACK 离带先失效结果并回 SEARCHING，不直接产生控制 STOP；冻结配置以无域前缀的 13 次 U32 更新形成 52 字节固定小端逻辑序列，运行状态另以 `SRT1` 域、28 次 U32 和 9 次 U64 更新形成 184 字节固定小端逻辑序列；当前是产品域唯一 `SafetyFixedFrequency_Step()` 直接调用者，并以四参数接口取得和消费同一次完整 transition | S0；检查器精确锁定配置与状态结构字段、共享 CRC helper、状态域值和两条更新序列，内存分别删除 `maximum_position_01mm` 与 `last_now_ms` 更新的静态变异必须被拒绝；主机运行核用例直接覆盖两种停止目的、各自停止态、成功停稳回 SEARCHING、post-stop 屏障，以及控制 STOP 待决期间取消接管同一动作且不重复 STOP；checker 固定共享配置校验器的完整定义、runtime 2 次和 projection 1 次直接调用及三处失败关闭片段，并从事件 enum 动态核对 canonicalizer/Tick 两个 switch 的全部顶层 case、唯一首/末 default 和无条件编译。外部故障组另覆盖其与待决动作期限、样本期限、结果期限及冻结配置损坏四类同 Tick 冲突，均须保持 `EXTERNAL + TRIP`；checker 另以 1 个本地静态变体证明在集中保护块前插入无保护 pre-dispatch 返回会被拒绝，该变体不计入窄口径 155；别名合同用例锁定 Tick 四对象形成的 6 个无序对象对：仅 `current_runtime` 与 `next_runtime` 精确同址合法，其余 5 对精确同址和全部 6 对的双向部分重叠共 17 个布局均在首次对象内容读写前返回 `INVALID_ARGUMENT`，四个对象完整表示保持不变；测试以静态数组长度断言、覆盖 C-N partial 的显式 offset 约束和 18 位布局掩码锁定 17 个拒绝组合；checker 以重叠 helper 去注释/字面量并消除空白后的完整精确源码、Tick 同口径精确源码前缀和后续三个锚点顺序，锁定 helper 只比较受界字节地址且重叠拒绝早于首次参数内容读写；它先在内存中构造提前首次状态读取和 helper 读取对象字节值两个源码静态变体，要求分别被门禁拒绝，再临时写入 `tmp/` 并以真实 runtime 源集严格编译成功；两个变体为避免在禁止重叠布局上主动触发无效类型读取而不执行。构造重叠对象的 `union` 仅存在于 host-only 测试，形成 MISRA C:2012 Rule 19.2 Advisory 偏离候选，正式合规声明前须完成项目偏离审批；固定线性字节地址比较成本须在产品接入前纳入目标板 Tick WCET；并验证活动态合法最大位置未经重封印放宽 1 后，下一轮在消费样本或动作前以 `INVALID_CONFIG + TRIP` 失败关闭，并验证已封印空闲态水位未经重封印回退后，较旧时间戳启动在发出传感器动作前以 `INVALID_STATE + TRIP` 失败关闭。deadline 只在动作签发、传感器启动成功、严格新样本或重新搜索边沿冻结，轮询和重复样本不得续期，等于期限先失败关闭；普通期限加法溢出锁定 `DEADLINE_OVERFLOW`，TRIP 重试溢出用零标记，后续 Tick 只允许匹配成功 TRIP 回执结束重试，其它事件立即重发。未使用事件字段必须逐字段为零，端口状态零值为 `UNSPECIFIED` 且成功必须显式填写；未知枚举、漏填完成状态或禁用载荷污染在接受事件时基前以 `INVALID_EVENT` 复合 TRIP 失败关闭，非规范事件不推进 `last_now_ms`；`SafetyRuntime_RevokeInternalResult()` 可在取消/结果失效/故障收容时直接复位稳定计数和结果有效位，因此 Step 只是新样本唯一算法推进点，不是 owner 全部字段唯一写入者；内部状态不放入 Public；结构体内 CRC/反码不识别一份完整且自洽的旧运行快照，生产接入仍需结构体外单调 session/generation 锚；产品入口仍不可达，尚未连接真实时间 receipt、result gate、motion port、SensorSafe 或产品调度 |
+| `Services/Safety/Core/safety_deadline.c`、`Internal/Core/safety_deadline_internal.h` | 已实现候选绝对 deadline 纯算术核：受检 `start + duration` 和事件捕获时刻/当前时刻相对同一 deadline 的严格半开比较；已由产品入口不可达的候选 runtime 调用 | S0/Internal；零时长返回 `INVALID_ARGUMENT`；加法溢出或结果命中保留值 `UINT64_MAX` 返回 `ARITHMETIC_OVERFLOW` 并清零输出；deadline 为 `UINT64_MAX` 的半开比较直接失败；runtime 只建立候选动作/样本/搜索期限，上层仍须校验真实时域、epoch、receipt、起算边沿、事件先后和参数准入。当前不读取时钟、不签 receipt/permit、不授权副作用，未接入 SensorSafe Monitor |
+| `Services/Safety/Measure/InterfaceLevel/safety_fixed_frequency.c`、`Public/safety_fixed_frequency.h` | 已实现候选固定方式 5 纯整数控制算法；四参数 `SafetyFixedFrequency_Step(config, input, current_state, transition)` 返回绑定 current/input/next/control 的完整 transition。函数在首次读取三个输入或写入输出前拒绝任一输入与输出的精确/双向部分重叠并保持全部对象；对象独立后才清零输出，后续失败保持输出全零。主机以 `0x1FF` 锁定 9 个重叠布局、以 `0x7` 锁定 3 个空输入与另一非空输入重叠的优先级布局，并验证 6 个双向紧邻成功布局；checker 以 4 个静态变体锁定前置顺序、address-only helper 和不得放行 current-state 精确别名。Public 另提供只读 `SafetyFixedFrequency_TransitionIsCanonical(config, transition)`：它用 transition 内的 current/input 调用与 Step 共用的私有 `SafetyFixedFrequency_BuildTransition()` 重建期望值并逐一比较全部逻辑字段，可拒绝伪造 deadband/direction/speed/stable-result；它不调用 Step、不写调用方对象，也不证明 provenance、authority 或无 TOCTOU | S0/Public；不调用普通方式 5。普通代码仅在语义完全相同时可经 Public 单向复用，当前普通流程不迁移；既有 Step 四参数 ABI、结果码、结构布局和数值语义不变。产品对象会编译 validator，但当前没有产品调用入口；本轮 4 个当前 CMake 身份的最终 ELF 对 Step/validator 均为零命中，绑定 `source_hash=bc5c012e198593f40cfa146395c4dcc567d49695287160bd9853b70ebaf7001d`。两个交叉轴为当前稳健性观测并按计划范围排除，4 个 CubeIDE 身份也已形成当前对象/MAP闭包，但 4 个 CMake 身份才承载本段最终 ELF 符号零命中结论。host-only `union` 仍形成 MISRA C:2012 Rule 19.2 Advisory 偏离候选；产品 helper 现直接接收 `const unsigned char *`，具体对象指针仅按 Rule 11.3 的字符类型例外转换。helper 以固定上界线性地址扫描，仍须纳入目标板 WCET；candidate 源码对 Step 零直接调用，产品入口不可达的 runtime 是当前唯一产品源码直接 Step 调用者，runtime-owner 只经 `SafetyRuntime_TickObserved()` 间接复用该唯一调用点；正式产品唯一 owner/provenance 尚未证明 |
+| `Services/Safety/Measure/InterfaceLevel/safety_motion_protection.c`、`Internal/Measure/safety_motion_protection_internal.h` | 已实现动态运动保护纯算术核及产品私有 raw 位置余量投影唯一实现：受检 64 位反应窗口、千分速度全宽向上取整、停止距离/机械裕量求和，以及 int32 min/max raw-count 边界的双边剩余行程与 `remaining > protection` 严格比较；`SafetyMotionClearanceProjection_Evaluate()` 只从同一份已校验 `SafetyInputSnapshot` 的局部副本机械读取当前位置和 min/max raw 边界，再恰好一次调用同模块双边余量纯算术核 | S0/Internal；动态保护距离与快照投影分别在首次内容访问前拒绝相应输入/输出的 exact/partial 重叠并保持共享对象；对象独立后的失败清零非空输出。checker 将运动余量的 1 个可编译行为变异和 3 个 alias 静态变异全部施加于产品实现，并锁定完整快照校验、双边余量核各一次直接调用及底层失败到 `SOURCE_INVALID` 的映射。保护距离仍是调用方纯值；模块不解释输入年龄/时延、坐标极性、单位、位置/保护距离 authority 或 receipt，不接收/映射 UP/DOWN，不签 permit、不发运动命令且不打开门禁 |
+| `Services/Safety/Measure/InterfaceLevel/safety_interface_result.c` | 安全结果 payload 和 seqlock 的唯一写入 | S0；不能直写 result gate。普通代码只能经完整 gate/seqlock/`valid_until` 合同取副本，并要求 payload/gate/current receipt 的 boot incarnation 与 session/config/time-domain identity 精确相等；工程值发布前冻结坐标、单位、倍率和转换合同 |
+| `Services/Safety/Config/safety_fixed_frequency_config.c`、`Internal/Config/safety_fixed_frequency_config_internal.h` | 产品私有 `SafetyFixedFrequencyConfigProjection_Build()` 唯一实现：校验完整快照后机械投影方式 5 六个配置字段，保持别名先拒绝、独立失败清零和算法配置二次校验 | S1/Internal；不构造 Runtime 配置，不签 authority/receipt/permit，不接产品测量入口。普通代码不得直接包含私有头；后续如需复用必须另设获批 Public 门面 |
+| `SafetyCandidateValidation/candidate/safety_config_generation_candidate.c/.h` | Decision 25 的 host-only 独立安全配置代次纯值候选：首次 ordinary 持久化完成分配调用方给定的安全初值；精确重放幂等，同代异内容、回退和保留 ordinary 代次拒绝；严格较新的 ordinary 完成无论跳号多少都只推进一个 safety generation；阈值前一代后的新完成事件只锁定维护态，不吸收该事件 | S1 test-support-only；不选择产品初值、维护阈值、持久化布局、回滚锚或 recommission authority。`Init()` 只构造测试对象；候选不访问 ParamStorage/FRAM/命令，不激活产品快照、不接安全测量入口，也不改变当前产品仍直接记录 ordinary completed generation 的实现 |
+| `Services/Safety/Input/safety_fixed_frequency_input.c`、`Internal/Input/safety_fixed_frequency_input_internal.h` | 产品私有 `SafetyFixedFrequencyInputProjection_BuildForContext()` 唯一实现：复核完整输入、五项上下文和半开期限后，只投影频率、样本序号和显式映射的实际方向，保持三对象别名先拒绝和独立失败清零 | S1/Internal；不解释位置或授予运动/发布权限，不签 authority/receipt/permit，不接 Runtime/Result 或产品测量入口 |
+| `SafetyCandidateValidation/candidate/safety_runtime_projection_candidate.c/.h` | 已实现 host-only 运行态值投影：`BuildConfig()` 从同一有效会话和显式 limits 机械生成 `SafetyRuntimeConfig`，并复用 `safety_runtime_internal.h` 中与产品运行核相同的 `SafetyRuntime_IsConfigValid()`；`BuildSampleForContext()` 从同一复合输入、上下文、位置合同和值生成 `SafetyRuntimeSample`，按消费时刻分别重算传感器/位置/运动年龄，检查 post-stop 半开期限、位置三元组、单位 ID 和 `int64_t` 到 `int32_t` 受检窄化，全部通过后才置质量有效 | S1 test-support-only，不是产品源；运行配置合法性不再维护候选副本。四对象 6 对和五对象 10 对别名清单由 checker 精确冻结，任一重叠在首次内容读写前拒绝并保持对象，独立失败清零输出。主机对全部单一非空对象对分别覆盖 exact、双向 partial 和双向紧邻：`BuildConfig()` 以 `0x3FFFF`/`0xFFF` 锁定 18 个拒绝/12 个成功布局，`BuildSampleForContext()` 以 `0x3FFFFFFF`/`0xFFFFF` 锁定 30 个拒绝/20 个成功布局；拒绝时完整 context 逐字节保持，紧邻布局由静态偏移断言证明无填充。该动态证据不穷举空参数伴随其余对象重叠或多对象同时重叠；两个地址 helper 和五对象数组直接使用 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only `union` 仍形成 MISRA C:2012 Rule 19.2 Advisory 偏离候选。模块不持有 `SafetyRuntime`、不调用 `Init/Tick/Step`、不访问端口或普通全局，也不签 authority/receipt/permit；limits、坐标单位和时域来源仍是调用方纯值，产品适配、动作执行和正式 Result 接线未实现 |
+| `SafetyCandidateValidation/candidate/safety_runtime_owner_candidate.c/.h` | 已实现 host-only 运行核单一所有者候选：固定以 generation 1 初始化；每轮校验 boot/session/time/config 身份、64 位 generation、嵌套运行态 CRC 捕获值及 `SRO1` 外层封印，再唯一调用 `SafetyRuntime_TickObserved()`。`OK` 与 `FAULT_LOCKED` 以 `State + Action + Observation + ActionTicket` 聚合值提交并推进一代。Binding 继续以 `SRO1` 封印并捕获独立 `SRI1` 逻辑运行态摘要；112 字节 schema 2 票据以 `SRA2` 的 104 字节规范序列绑定 next-state 身份、动作、结果输入证据和非保留 `retry_generation`。初次签发固定为 1；`AdvanceActionTicketRetryGeneration()` 只在 owner/票据仍有效时严格加一并重封，最大正常值后返回耗尽。48 字节 completion fact 也携带本次重试代次，错代次事实被拒绝；通用完成构造仍固定拒绝 `RESULT_PUBLISH` | S1 test-support-only，不是产品源；对象重叠 helper 和对象数组直接使用 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换；host-only `union` 的 Rule 19.2 Advisory 偏离仍待审批或消除。既有 Tick ABI、状态和动作语义不变。SRI1/SRO1/SRA2 CRC 只用于随机损坏检测；含 raw `SafetyRuntime` 的 State/Advance 只能作为同一构建内 RAM 值对象。正式准入仍须证明一次性 Init、不可回退锚、真实端口回执、Cortex-M4 串行或临界区及独立硬故障交接。该候选不接产品调度、真实端口、普通测量、CubeMX 或正式结果门 |
+| `SafetyCandidateValidation/candidate/safety_runtime_result_binding_candidate.c/.h` | 已实现 host-only `RESULT_PUBLISH` 结果绑定准备：`Prepare()` 经 owner 只读验票、证据核对和 owner 当前时刻纯重投影后，从同一 source input 与有效非零 `closed_gate_epoch` 构造结果内容。固定 520 字节 schema 2 对象聚合 owner 状态 CRC 摘要、112 字节票据、264 字节结果内容、80 字节位置值和 40 字节完整输入上下文；result content、position value 和 input context 偏移固定为 136/400/480，外层 `SRB1` 仍以 80 字节规范序列绑定摘要、嵌套 CRC 对和上下文逻辑字段。`AdvanceRetryGeneration()` 对五对象先做十个无序对别名预检，完整复核旧 binding 后调用 owner 严格加一 helper，只替换嵌套票据并重封外层；`IsValidForOwner()` 再执行同一只读关系复核。整个过程不调用 `Step/Tick` | S1 test-support-only，不是产品源；`PREPARED_OK` 只表示当前 owner 下的载荷纯值已经准备，既不是 published/committed，也不签 authority、receipt 或 permit。七对象 Prepare、五对象重试推进和四对象复核均在首次内容访问前执行全部无序对别名预检。真实结果端口、唯一 writer、并发提交、产品入口和正式结果可见性仍未实现，`production_admitted=0` |
+| `SafetyCandidateValidation/candidate/safety_runtime_result_port_candidate.c/.h` | 已实现 host-only fake result-port 私有单槽和一次性能力生命周期：`IssueCapability()` 在完整 520 字节 binding 仍属于当前 owner、输入上下文和位置合同时签发固定 32 字节 capability；能力以 64 位 authority generation 和 32 位 retry generation 标识本次尝试。首次尝试要求 retry 1；活跃未消费槽只允许同一逻辑 binding 的严格相邻重试代次替换，替换后旧 capability 和旧 prepared 立即失效；已消费逻辑动作后的下一张新票据重新从 retry 1 开始。`PreparePublish()` 形成可重复的 88 字节 schema 2 准备值，`CommitPreparedPublish()` 完整重验后以唯一 owner Tick 最终提交，并只在 `OK` 或 `COMMITTED_FAULT_LOCKED` 时退休能力 | S1 test-support-only，不是产品源；完成窗口仍为 `owner.last_now_ms <= completed_at_ms < input_consume_deadline_ms`。重复签发、旧/损坏 capability、旧 prepared、跨 context、跨 binding、错代次、截止等号、时刻回退以及 authority/retry 进入保留终点均失败关闭。CRC32C 不是 MAC、authority 或产品 receipt；该 `static` 单槽只证明单线程 host 函数级两阶段语义，不证明 Cortex-M4 临界区/CAS、内存序、多 writer 线性化、真实端口事实来源或产品原子提交。普通测量、CubeMX、产品构建与产品入口均不变，A0 和 `production_admitted=0` 保持关闭 |
+| `SafetyCandidateValidation/candidate/safety_result_publish_candidate.c/.h` | 已实现 host-only 唯一两阶段发布协调器，Prepared 固定为 744 字节、schema 2。`Prepare()` 完整校验 current owner/input/position/config/stable/binding/capability/gate/payload slot，要求 stable owner、content、deadline、gate epoch、gate/slot sequence 及 ResultPort 重试代次一致；再纯准备 ResultPort、seqlock、OPEN gate 和 fault close。`Commit()` 先重建并逐值重验 prepared/current inputs，最后一个可失败步骤才调用 ResultPort `CommitPreparedPublish()` | S1 test-support-only，不是产品源；`OK` 成组返回推进后的 owner/capability、OPEN gate 和新 committed slot；`COMMITTED_FAULT_LOCKED` 返回关闭 gate 和原 slot；其它失败不提交。独立程序与 pipeline 已通过针对性主机验证；完整候选门禁、ARM 和产品排除结论必须引用本次实际 checker 输出，且都不构成产品准入。它不证明产品原子性、authority、并发、ISR/DMA 归属、真实端口或产品入口，A0 与 `production_admitted=0` 不变 |
+| `SafetyCandidateValidation/candidate/safety_result_update_publish_candidate.c/.h` | 已实现 host-only TRACK N+1 更新发布协调器，Prepared 固定为 872 字节、schema 2，只导出 `SafetyResultUpdatePublishCandidate_Prepare/Commit`。调用方必须先公开提交 `INPUT_PENDING`；Prepare 对十一对象预检并纯准备 ResultPort、`BeginPendingPayloadUpdate`、seqlock 三步、OPEN gate 与 fault close，Commit 对十二对象预检、重建并 `memcmp` 后提交 | S1 test-support-only，不是产品源；N+1 成功把 sequence 2 推进到 4；已提交故障精确关闭 gate 并保留旧 slot；能力重放精确返回 `CAPABILITY_REPLAYED`。独立程序、pipeline 及本组静态变异已通过；完整候选门禁、ARM 和产品排除结论必须引用本次实际 checker 输出。它不解决 ResultPort 能力消费与 owner/gate/payload 的产品原子、掉电或并发事务；后续产品门禁、A0、Decision 20 与 `production_admitted=0` 不变 |
+| `SafetyCandidateValidation/candidate/safety_result_invalidate_candidate.c/.h` | 已实现 host-only `RESULT_INVALIDATE` 纯值协调。调用方在离带 TRACK 帧进入 runtime 前先以同一完整输入身份调用 `AnnounceInputPending()`；协调器只复用通用 completion builder 与唯一 owner `Tick()`，不依赖 ResultPort 或 payload seqlock。Advance 以 `next_gate` 在前、`owner_advance` 在后的布局表达固定采用顺序；正常完成关闭 gate 并保持 payload 与偶 sequence，gate-only 重试幂等 | S1 test-support-only，不是产品源；pipeline 动态覆盖 SEARCHING 重建/重发及取消交叠 EXITING：失效完成后先采用关闭 gate，再采用 owner 并只下发 `SENSOR_STOP`，旧 payload 不变、旧 reader 拒绝、旧 stable epoch 退休且不重建。该证据不表示产品结果已经失效；纯值布局不能强制跨对象原子提交，产品接入前必须建立单一 authority、不可绕过的 gate-first 提交和异常恢复。票据绑定、完成时间权威、CPU3 cache/reader 并发和 FTTI 仍未解决。产品入口、A0、Decision 20、普通测量、CubeMX 与 `production_admitted=0` 不变 |
+| `SafetyCandidateValidation/candidate/safety_runtime_ingress_candidate.c/.h` | 已实现 host-only 规范运行入口：`AdvanceStart()` 继续组合会话配置投影、规范 `START_ACCEPTED` 和恰好一次 owner Tick；`AdvanceSample()` 组合复合输入/位置投影、完整上下文复核、规范 `SAMPLE_READY` 和恰好一次 owner Tick，并返回 `owner_advance + observed_transition + valid` 聚合值。owner observation 有效时，ingress 在同一调用链把完整 transition 与本次 `SafetyInputSnapshot.content_crc32c` 及反码绑定为 stable consumer 观测包；当同轮动作是 `RESULT_PUBLISH` 时，再把 source CRC、position-value CRC 和精确 `consume_deadline_ms` 绑定进票据并重新封签。调用方仍须显式提供 `expected_runtime_generation`，START/SAMPLE 的全部对象对仍在首次内容访问或输出写入前按固定上界预检重叠 | S1 test-support-only，不是产品源；NonNull helper、外部对象数组及其参数直接使用 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only `union` 的 Rule 19.2 Advisory 偏离仍待审批或消除。该入口现已接通 host-only stable consumer，但不保存状态，也不建立 provenance authority、不可回退 generation 锚或端口 receipt。CRC 绑定只证明同一次值链的错配检测，不消除 TOCTOU。它仍不接 result gate、payload seqlock、snapshot、hard-fault、产品调度、真实端口、普通测量、CubeMX 或生产准入 |
+| `SafetyCandidateValidation/candidate/safety_runtime_fault_handoff_candidate.c/.h` | 已实现 host-only 无状态纯值故障交接分类器：七个 by-value API 分别把 ingress、owner、completion、result-binding、result-port、result-update-publish、result-invalidate 的 `uint32_t raw_result` 分类为 `HANDOFF_REQUIRED`、`CONTINUE_NORMAL` 或 `CONTINUE_COMMITTED_FAULT_LOCKED`，20 字节 Decision 由 route/domain/raw result/failure class/required obligations 五个 `uint32_t` 字段组成。当前 18/9/6/10/23/24/20 个定义值及每域 `max+1`、`UINT32_MAX` 两个未知值均由 pipeline 穷举；112 个定义非提交或未知值各恰好进入 fake sink 一次，12 个 committed/prepared 来源路线不交接，`COMMITTED_FAULT_LOCKED` 继续消费合法 Advance/TRIP。result-invalidate 域把 `OK`、`COMMITTED_FAULT_LOCKED`、其余定义非提交值和未知值分别映射为普通继续、已提交故障继续、定义失败交接和 UNKNOWN 交接 | S1 test-support-only，不是产品源；交接路线固定携 runtime trip、结果可见性关闭、运动 hard-inhibit 和停止喂狗四项 obligation 标签，标签不表示动作已经执行。模块不接运行对象、上下文、结果门、端口或外部函数，目标对象 `nm -u` 为空；它不能证明真实 gate、电机、SensorSafe、watchdog、FTTI、产品入口或 MISRA 正式符合，不形成产品故障交接或生产准入 |
+| `SafetyCandidateValidation/candidate/safety_runtime_fault_result_close_candidate.c/.h` | 已实现 host-only fault-handoff 到结果 gate 的两阶段关闭组合；导出 `SafetyRuntimeFaultResultCloseCandidate_Apply()` 和 `SafetyRuntimeFaultResultCloseCandidate_Commit()`，固定 296 字节 Advance 与 160 字节 Commit。Apply 将完整原 gate 封存到 Advance；112 个规范 HANDOFF 决策按其 domain 重新调用七路 Route API，并在 5 个字段逐项一致后标记 `CANONICAL_HANDOFF`，随后恰好一次调用 `SafetyResultGateCandidate_CloseFromTrip()`；12 个来源 committed/prepared 结果归一为 2 种唯一规范 continue Decision 并 no-op；16 个 forged/invalid Decision 标记 `INVALID_FAIL_CLOSED`，保留 source 并进入相同关闭准备路径。Commit 要求传入 gate 与封存原 gate 逐字节相同，再重新执行 Apply 并逐字节比较完整 Advance；错误 gate、采用后的 gate 重放或准备值篡改均返回 `PREPARED_MISMATCH` 并清零输出。TRIP、TERMINAL 和损坏 gate 分别形成有效 TRIP/TERMINAL 提交值；Apply 与 Commit 的 NULL、重叠、相邻及重放边界已有主机覆盖 | S1 test-support-only，不是产品源；重叠 helper 直接接收 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only Rule 19.2 union 偏离和线性扫描 WCET 仍须审批或关闭。Apply 不修改 current gate，并以 `modeled_prepared_obligations=0x02`、`pending_obligations=0x0F` 表示准备状态；Commit 只在独立输出中结清结果可见性义务 `0x02`，保留 `pending_obligations=0x0D`，调用方必须显式采用 `next_gate`。runtime trip、运动 hard-inhibit、watchdog feed block 和 SensorSafe 收容均未执行；受控调用 authority、产品 CAS/临界区、ISR、reader、seqlock、入口及正式可见性发布仍未证明，`production_admitted=0` |
+| `Services/Safety/Input/safety_position_coordinate.c`、`Public/safety_position_coordinate.h` | 产品 Safety 位置坐标纯算法的唯一实现：以带符号工程原点、raw 基线、SAME/OPPOSITE 极性、非零整数比例和 nearest-ties-away-from-zero 规则完成全整数受检换算 | S1/Public 纯算法；本轮仅从 `safety_motion_protection.c` 分离为 Safety Input 独立编译单元，公开声明、数值算法、重叠拒绝、溢出和失败清零合同不变。不读 `g_deviceParams`、普通编码器/电机、FRAM 或硬件，不选择真实源或单位，不签 authority/receipt/permit，不接 Input/Runtime/Result 或产品命令 |
+| `SafetyCandidateValidation/candidate/safety_position_coordinate_candidate.c/.h` | 已实现 host-only 位置坐标不可变纯值合同：definition/contract/raw sample/value 固定为 88/104/40/80 字节，合同和值分别以 `SPC1` 100 字节和 `SPV1` 76 字节规范小端序列封印。合同显式绑定 count mode、固定 64 位 source identity、禁用 auto-switch、baseline receipt/count、合同 ID/generation、工程单位、带符号原点、SAME/OPPOSITE 极性、非零整数比例、闭区间边界和最近半值远离零规则；Build 验证两端点、工程范围和严格单调性，Convert 使用全整数受检运算并原样传播逐样本 generation/value receipt；`NarrowEngineeringValueToInt32()` 先复核合同和值，再匹配调用方给出的非保留单位 ID 和 `int32_t` 可表示范围 | S1 test-support-only，不是产品源；对象重叠 helper 直接接收 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only `union` 的 Rule 19.2 Advisory 偏离仍待审批或消除。不读取 `g_deviceParams`、普通编码器/电机、FRAM 或硬件，不选择真实来源、合同值或单位含义，不执行源切换、bottom correction/rebase 或 UP/DOWN 映射，不签 authority/receipt/permit，也不连接 `SafetyInputSnapshot`、runtime、result 或产品入口。Build 输入/输出、Convert 三对象、ValueMatches 两输入及 Narrow 三对象任意字节重叠时先拒绝且对象保持；Build/Convert/Narrow 的其它失败清零独立非空输出 |
+| `SafetyCandidateValidation/candidate/safety_position_input_binding_candidate.c/.h` | 已实现 host-only 位置输入值级绑定：完整复核 `SafetyInputSnapshot` 后，强制坐标 raw sample 的 raw/generation/receipt 三元组与同一快照逐值相等，再复用 `SafetyPositionCoordinateCandidate_Convert()`；`ValueMatchesSnapshot()` 同时复核完整坐标合同、值封印和三元组 | S1 test-support-only，不是产品源；只消除 Input 与坐标值之间的交叉拼接缺口，不增加真实 source authority、count mode、baseline、单位或时效语义，不构造 runtime sample、不修改结果内容且不接产品入口。Bind 四对象六种对象对和 Matches 三输入三种对象对任意精确/双向部分重叠均在首次内容访问前拒绝并保持对象；即使另一输入为空也不清零重叠输出，其它失败清零独立输出。checker 精确冻结地址比较 helper、对象对清单及两个入口的预检顺序，并用“提前读取”和“helper 内容读取”两个内存源码变体验证失败关闭；候选 helper 与 host 测试零值 helper 直接接收 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only 重叠测试 `union` 仍登记为 Rule 19.2 Advisory 偏离候选，正式合规声明前须审批 |
+| `SafetyCandidateValidation/candidate/safety_resource_ledger_candidate.c/.h` | 已实现 host-only 资源台账纯值模型：schema 1 固定 76 字节，以 `SRL1` 域和 72 字节规范序列封印操作/台账双 generation、live mask、cleanup obligation mask 和 11 项固定顺序 phase。获取开始即置 obligation 且 live 为 0；`HELD/RELEASING` 保持 live 为 1；未知结果保留进入前 live 事实；只有确认中性后同时清 phase/live/obligation。收容查询要求预期 operation generation 与 ledger generation 均与有效对象精确匹配，任一不匹配时保守返回仍需收容，双代次 `UINT32_MAX` 精确匹配仍是合法查询；UART6 三角色互斥，并只允许三条显式值级转换 | S1 test-support-only，不是产品源；调用方必须保证 `Init()` 使用新鲜操作代次并只作用于未发布对象，且全部接口由单写者串行调用。候选不能防止重初始化、代次复用或并发丢更新，查询双代次匹配也不证明预期值来源具有 authority；CRC/generation 不构成物理事实、authority 或 receipt。值级 UART6 转换不能表达物理交接失败后的双侧收容义务，正式设计须增加 pending/unknown 交接状态或只接受具备原子失败语义的权威 handoff receipt。主机 8 组用例含完整 5 phase × 5 fact 表驱动矩阵和逐字节保持断言，另有 7 个必须编译后被拒绝的行为变异，覆盖 11 项生命周期、两类 UNKNOWN、陈旧/耗尽/非法迁移保持、查询双代次及最大合法代次边界、UART6 互斥与关键退化；真实 `Services/Safety/Arbiter` writer、原子提交和产品入口仍未实现 |
+| `Services/Safety/Result/safety_result_content.c`、`Internal/Result/safety_result_content_internal.h` | 产品私有唯一结果内容实现：完整按字节复制已校验的 240 字节 `SafetyInputSnapshot`，同时保存普通非零 `closed_gate_epoch` 和显式零保留字段，以 36 字节 `SRCC` 规范序列生成外层 CRC32C 及反码；schema 2 固定为 264 字节并用 `sizeof` 总长度和逐字段 `offsetof` 断言约束，非空输出在失败时清零 | S1 产品私有纯值模块，不是 Public ABI。它只构造和复核内容值，不包含 valid/stable、`valid_until`、结果门、发布 authority、产品入口或硬件副作用；当前没有产品调用者，Debug 最终 ELF 中不可达，不改变普通测量 |
+| `SafetyCandidateValidation/candidate/safety_stable_result_candidate.c/.h` | 已实现 host-only schema 4 稳定绑定纯消费者：120 字节状态以 116 字节 `SSRC` 规范序列封印，只保存 current owner 摘要、普通非零 `closed_gate_epoch` 和显式零保留字段，不保存第二份算法状态。`Init()` 现同时接受 pristine owner，或 `sample_seen=1`、`last_sample_counter` 为 live 值、`stable_sample_count=0`、`result_valid=0` 的 STOP 后初态；后者仅把 counter 42 保存为首个可接受样本的严格下界和 owner 摘要锚，`INPUT_BOUND=0`，42 不计入 stable 已消费输入。首个真实 post-stop transition 必须从该 owner 摘要和 counter 严格后继，随后仍执行完整输入、上下文、期限、六项 post-stop 屏障、样本增量、CRC/反码、source 投影和 canonical transition 校验。pipeline 从真实 STOP 后 counter 42 初始化，依次消费 owner/ingress 同调用链交付的 43、44、45，返回 `NO_CONTENT`、`NO_CONTENT`、`CONTENT_READY`，并在 45 形成同源 content。消费者本身不调用 Step/Tick，也不推进 owner | S1 test-support-only，不是产品源；这关闭了 host-only `TickObserved -> owner -> ingress -> stable -> content` 来源链，但 CRC 仍只用于随机损坏和纯值错配检测，不证明产品 authority 或无 TOCTOU。候选本身不签 stable witness/closed receipt或授予运动；其值已由两阶段 ResultPort 与唯一 publication coordinator 同 gate/seqlock 组合复核，但仍不构成产品原子事务。产品入口、A0、正式门禁和 `production_admitted=0` 均不变 |
+| `SafetyCandidateValidation/candidate/safety_result_gate_candidate.c/.h` | 已实现 host-only 结果可见性纯值模型：schema 2 的 128 字节状态继续采用 124 字节规范 CRC 序列，覆盖 `ZERO_CLOSED`、`CONTEXT_CLOSED`、`OPEN`、`INPUT_PENDING`、`UPDATING`、`TRIP_CLOSED` 和 `TERMINAL_CLOSED`；`SafetyResultGateCandidateInputIdentity` 及 pending 状态以完整 `SafetyInputSnapshot` 的 `content_crc32c`、反码和 sample counter 绑定来源。`AnnounceInputPending()` 校验反码关系并写入该三元组，`BeginPendingPayloadUpdate()` 只有在 content 携带同一完整输入 CRC 对及 sample、关闭门代次也相同时才进入 `UPDATING`。首次开放仍要求当前 gate、stable 和 content 三方关闭门代次相同，并复核上下文、稳定状态/内容配对、严格递增偶数 payload sequence 和 `assembled <= commit < read_deadline`；TRACK 更新先使旧结果不可读，并要求 `max(assembled, previous active commit) <= prepare < deadline`、`prepared <= commit < deadline`。纯 reader 对双 gate、双 sequence、内容和当前上下文逐值判断；时间值 0 不是哨兵，最后普通 sequence 发出下一许可前进入 TERMINAL。主机新增 baseline、仅 position raw 变化、position receipt+capture 变化、motion receipts 变化 4 个同投影合法完整快照，4 个自配对成功、12 个有向交叉配对均以 `INPUT_IDENTITY_MISMATCH` 失败关闭 | S1 test-support-only，不是产品源，状态布局不是产品 Public ABI；checker 静态冻结 identity/state 字段、schema/长度、CRC 字段顺序、`AnnounceInputPending()` 写入和 `BeginPendingPayloadUpdate()` 比较。CRC 只检测随机损坏和纯值错配，不证明 provenance、authority 或无 TOCTOU。状态转换 API 不会从 TRIP/TERMINAL 重开，但 host-only `Init()` 不能阻止重初始化或对象替换，正式产品仍需一次性 boot authority。stable/content/current gate 的值级绑定可拒绝旧对象跨代重放和新旧对象交叉配对；同上下文从 `INPUT_PENDING/UPDATING` 普通关闭还会把 pending/prepared 样本号折入历史下界。现有 3 个可编译水位变体统计不变。该模型仍不签 closed/stable/input receipt 或 update permit，不执行真实 CAS、原子读、acquire/release、seqlock 写入、ISR trip 或 hard-inhibit，不访问 FRAM/CPU3/SensorSafe 运行入口，不做坐标转换、不接普通测量或产品 result gate |
 
-- 普通测量算法 MISRA 逐项整改。
-- HAL/CMSIS 偏离记录归档。
-- 工具链静态分析报告归档。
-- 单元测试和故障注入测试补齐。
+| `SafetyCandidateValidation/candidate/safety_result_payload_seqlock_candidate.c/.h` | 已实现 host-only 结果 payload 提交/读取纯值模型：schema 2 以 72 字节 metadata 和 264 字节 content 组成 336 字节完整 payload，352 字节槽固定 `EMPTY/WRITING/PAYLOAD_READY/COMMITTED/TERMINATING/TERMINAL_CLEAR_READY/TERMINAL` 阶段，writer 先发布普通奇数写标记、校验并复制完整 336 字节 payload、再提交普通偶数；session 切换不重置序号。最后普通偶数后的 Begin 只发布终止奇数并保留 payload，随后两次显式失效依次清空 payload、发布终止偶数；三个终止阶段均吸收普通 writer。504 字节 reader 观测只接受 gate-before、sequence-before、payload、sequence-after、gate-after 五份一致观测，逐值绑定 context、gate epoch、CRC 反码、样本号和半开期限 | S1 test-support-only，不是产品源；odd、撕裂、gate 改变、trip/terminal、身份/epoch/期限不一致均失败关闭并清零输出。5 个可编译变异锁定奇数标记、跨 session 单调性、第二次 sequence/gate 观测和 terminal 优先。旧 metadata-only writer-side content 值级缺口已在该 host-only 纯值模型内关闭，但 result gate 不变。模型不执行真实 atomic load/store、acquire-release 屏障、CAS/临界区、ISR/DMA 归属，不证明真实唯一 writer、gate/完整 payload 共同提交，不签 authority/receipt/provenance，不接普通测量、CubeMX、产品构建或产品入口，不关闭真实 `ResultPort -> stable witness -> gate open -> snapshot` 链，A0 与 `production_admitted=0` 不变 |
+| `SafetyCandidateValidation/candidate/safety_result_snapshot_candidate.c/.h` | 已实现 host-only 完整结果快照读侧组合：唯一 `SafetyResultSnapshotCandidate_Read()` 接收固定 648 字节观测，按 gate-before、sequence-before、336 字节完整 payload、当前 context 与 `now_ms`、sequence-after、gate-after 排列；336 字节输出由 72 字节 metadata 和 264 字节 content 组成。完整 payload/current context/`now_ms`/gate-after 偏移固定为 136/472/504/520。函数不复制整份 648 字节观测，而是在任何失败清零前于栈上构造 504 字节 seqlock 观测，因此仍允许输出与输入 `payload_snapshot` 成员同址；源码对既有 seqlock reader 与 gate reader 各只有一个直接调用点，读取时先 seqlock，只有其接受后才把该观测中已受保护的 content 交给 gate reader，单次路径最多各调用一次；两者接受后只再复核 metadata/gate 的 committed time，成功以一次 `memmove` 发布，失败延迟清零非空输出，完整 payload 内部绑定由 seqlock reader 负责 | S1 test-support-only，不是产品源或产品 Public ABI；任一 reader 拒绝、terminal 或跨模型错配都保持非空输出全零。它不重复调用 content/gate validator，不接产品构建、普通测量、CubeMX、产品入口或正式 `SafetyInterface_GetSnapshot()`。snapshot 直接复用 seqlock 已保护的完整 336 字节 payload，旧 metadata-only writer-side content 值级缺口只在 host-only 纯值模型内关闭，snapshot 仍只是读侧组合器。该变化保持 gate-neutral，不证明产品 atomic/acquire-release、CAS/临界区、ISR/DMA 归属、真实唯一 writer、gate/完整 payload 共同提交、authority、receipt 或 provenance，也不关闭真实 `ResultPort -> stable witness -> gate open -> snapshot` 链、A0 或 `production_admitted = 0` |
 
-## 7. 模块进入安全基线的条件
+Decision 4 对应的产品坐标合同仍阻断产品接线：当前已完成 host-only 固定 source、禁用 auto-switch 的整数有理数模型、受检窄化选项，以及有效 Input 与坐标 raw/value 的 raw/generation/receipt 三元组绑定；尚未冻结产品 `position_count_mode`、真实 source authority/receipt、每轮计数/单位/范围和允许的电机参数、raw baseline receipt 来源、带符号原点/极性/比例值、边界判定顺序/保护距离/UP-DOWN 物理映射、bottom correction/rebase 对 gate/result/stability 的重置规则，以及 `coordinate_contract_id`/generation 的正式唯一构造和单调性。还必须冻结工程单位 ID 到 `0.1 mm` 的映射，并正式选择现有受检窄化候选或调整 runtime ABI；已有函数本身不代表该选择已获批准。独立 host-only 机械投影虽已能构造 `SafetyRuntimeConfig/Sample`，但 Input 到坐标值的值级绑定仍不等于产品 Runtime/Result 接线；完成上述决策前不得把 raw 余量、坐标候选值或 host-only content 当作运动许可或可发布界位值。
 
-模块进入 CPU2 安全基线前必须满足：
+普通方式 5 当前消费 `g_measurement.debug_data.sensor_position`，其来源受 `g_deviceParams.position_count_mode` 控制；允许 `position_source_auto_switch` 时，普通流程可以建立电机基线并从编码器切换到电机。因此普通方式 5 不能作为“固定安全位置源”的证明。首版安全测量建议固定使用独立 Safety 端口提供的编码器 raw count、会话内禁用自动切源，并随样本携带 source identity/generation、receipt、捕获时刻和 valid/fault；这是待批准的 Decision 4 建议，不是已实现或已冻结的产品合同，电机源及其非线性卷筒模型暂不纳入首版。
 
-- 明确安全等级 S0/S1/S2/S3。
-- 完成编码规范检查。
-- 强制规则违反项已修复或已有偏离记录。
-- 影响安全功能的返回值已处理。
-- 外部输入边界已验证。
-- 测试或评审证据已归档。
+上表中方式 5、动态运动保护、产品私有方式 5 配置/输入投影与 raw 位置余量投影（均由 host-only 适配器或测试驱动验证）、位置输入绑定和运行态投影的对象重叠 helper 均采用固定上界、address-only 扫描。前三项投影的唯一实现位于 `Services/Safety`；candidate 层不再承载校验、映射或失败关闭语义。产品安全源和候选核心当前未检出 `const void *` 或 `union`；host 测试中的 Rule 19.2 与 Rule 11.3 风险已分别登记为 `CPU2-DEV-2026-001`、`CPU2-DEV-2026-002`，须完成验证软件范围确认、正式工具复核和偏离审批。目标板 WCET 仍须在产品接入前补证。
 
-## 8. 后续维护
+当前 candidate 源码对 `SafetyFixedFrequency_Step()` 零直接调用；产品入口不可达的 `safety_runtime.c` 是当前唯一产品源码直接 Step 调用者，runtime-owner 经唯一一次 `SafetyRuntime_TickObserved()` 间接复用该调用点，并将 `Observation` 与 State/Action/ActionTicket 聚合进同一 Advance；既有 `SafetyRuntime_Tick()` 继续作为无观测兼容入口。stable-result 只消费 owner/ingress 同调用链冻结并绑定完整输入 CRC/反码的观测包。checker 固定 raw provider 指令白名单、共享私有 evaluator 的 1 个定义和 Step/validator 的 2 个直接调用，并以本轮 4 个当前 CMake 身份各自 capture report 的 observed compile argv 分别驱动 ARM 预处理复核 1+2；该证据证明 4 个当前 CMake 双轴身份，不外推到 4 个 CubeIDE 不同 recipe 的预处理拓扑、汇编别名或正式批准构建回执。host-only 唯一发布协调器已经实现；正式产品唯一入口、provenance、authority、真实端口和产品原子发布仍未证明。
 
-每次 CPU2 版本升级时，应复审本清单：
+补充组合证据：`host/test_safety_interface_pipeline.c` 现把 ResultPort capability replay 的实际失败分类结果恰好一次交给 fault-result-close。流水线先用原 OPEN gate 执行 Apply，再以同一原 gate 和完整 Advance 执行 Commit，由调用方显式采用独立 Commit 中的 `TRIP_CLOSED` next gate；原 gate、Advance 和 committed payload 均保持不变，提交只结清结果可见性义务 `0x02` 并保留 `0x0D`。使用已采用 gate 重放同一 Advance 必须返回 `PREPARED_MISMATCH` 且清零输出；随后以已采用 gate 验证 snapshot 读侧失败关闭。流水线再在独立 owner 副本上复用 `EXTERNAL_FAULT` 提交 `FAULT_LOCKED/TRIP`，验证 current owner 保持、内部结果撤销和已提交故障不再二次交接。第二个不同的合成 external fault code 不覆盖首故障，仍以 `UINT32_MAX` 重发绑定首故障的 `TRIP`；host fake 成功 completion fact 被正常分类和验收后只清除 pending `TRIP`，owner 继续提交 `COMMITTED_FAULT_LOCKED`，此后的规范 `RESTORE_COMMITTED` 仍不能退出锁存。合成故障码和 completion fact 只用于 host，不冻结产品映射或证明真实端口事实。该证据仍是 S3 主机纯值验证，不证明首故障跨复位持久化、授权复位、产品 gate 发布或物理动作完成。
 
-- 是否新增安全相关模块。
-- 是否有调试模块进入构建。
-- 是否有普通模块变成安全相关模块。
-- 是否有偏离记录需要关闭或重新批准。
+## 6. S1 安全相关
+
+### 6.1 界位安全输入和端口
+
+当前工作树已实现只读参数快照和复合输入纯校验的最小候选子集；其余路径仍是目标设计：
+
+| 目标文件/目录 | 安全职责 | 准入要求 |
+| --- | --- | --- |
+| `Services/Safety/Public/*.h` | 当前九个头：`safety_fixed_frequency.h`、`safety_config_snapshot.h`、`safety_config_source_integrity.h`、`safety_position_coordinate.h`、`safety_relay_output.h`、`safety_ao_output.h`、`safety_output_targets.h`、`safety_dac_conversion.h`、`safety_output_access.h` | S1 接口边界；普通 ParamStorage 单向发布参数，普通 AD5421 复用纯 DAC 换算；AD5421/Relay/AoOutput 另登记和归还普通在途访问，AoOutput 通过窄接口投递、查询和消费合并请求。安全 AO 目标、继电器和目标组合头仍未加入普通调用白名单；不得暴露 Safety 私有状态、输出 owner 或任意运动写入口 |
+| `Services/Safety/Output/safety_output_access.c` | 唯一普通输出登记表：单帧、整段初始化/恢复、完整继电器服务或清锁存请求、整次 AO_SERVICE；同模块管理合并待刷新请求、票号及反码、一次性关闭和排空监督 | S1 有状态模块，不是纯算法。普通代码只可登记/归还和投递/查询/消费 AO 请求，全部在调用者 PRIMASK 短临界区内；关闭撤销未执行 AO 请求，拒绝新继电器处理，不提前结束已登记处理及其四路写入。没有硬件调用、普通重开、安全写权限或其它业务排空能力；关闭无产品调用，不证明完整控制权已交接 |
+| `Services/Safety/Internal/Port/safety_output_access_internal.h` | 关闭普通登记及读取排空状态；数据损坏时锁定关闭 | 只能由未来安全交接监督及当前测试使用，普通域不可包含。QUIESCENT 是必要条件而非安全接管证明；全部测试重置钩子排除于产品固件 |
+| `Services/Safety/Output/safety_relay_output.c` | 唯一继电器整数计算：24 字节冻结通道配置和上轮报警位输入，返回 8 字节报警位/逻辑目标；普通域、未就绪、故障强制断开报警 | S1 无状态计算模块，只有两个公开函数，没有普通域或硬件依赖。候选层只转发；目前没有产品运行调用，不代表真实四路已输出/反馈到位 |
+| `Services/Safety/Output/safety_ao_output.c` | 唯一安全 AO 映射及模式选择，并承接原驱动的整数 DAC 换算；冻结量程映射 4～20 mA，未就绪/故障目标 22.0 mA；硬件码换算独立按原 3.2～24 mA 限幅 | S1 无状态纯计算，不读参数仓、不写 AD5421。普通整数驱动只复用 DAC 换算；安全目标仍由候选转发、未接产品运行。原 SPI、互斥、错误返回和普通测量调度不变 |
+| `Services/Safety/Output/safety_output_targets.c` | 同一已验收界位和冻结配置生成一组 AO/DO1～DO4 目标；四路独立历史，任一路失败不给出部分成功对象，返回首次通道/底层码；新增四路 NC/NO 值核对，保留缺失及不符通道 | S1 纯组合器，复用上述算法；未知模式/普通域拒绝，未就绪/故障强制 22.0 mA 和四路 COM-NO 断开。反馈 MATCH 仅表示单次提供值一致，不是动作回执或去抖/时限通过。没有运行调用、原子发布或硬件动作；结果资格、唯一输出 owner 和真实反馈仍待接入 |
+| `Services/Safety/Internal/{Core,Arbiter,Measure,Input,Config,Result,Port,Diagnostics}/*_internal.h` | 跨两个以上 S0/S1 TU 的私有声明；当前包含 Core 运行核/绝对 deadline、Input 复合值合同与方式 5 输入投影、Config 解析后时序与方式 5 配置投影、Measure 动态保护距离/双边余量合同、Result 结果内容纯值合同 | 不进入 S2/S3 include path；Public 不得包含 Internal 或暴露私有结构；S0/S1 internal include 逐边登记。头文件不计入已提交基线 134 个或当前 146 个产品 TU 统计 |
+| `Services/Safety/Arbiter/safety_resource_ledger.c` | resource mask、phase、cleanup obligation 和 receipt 的唯一 writer | S1 私有；S0/S2/Port 只能提交 generation/authority/物理事实，目录外不得链接状态或私有写接口 |
+| `Services/Safety/Arbiter/safety_runtime_gate.c` | `result_valid_gate/result_gate_epoch` 的唯一 writer | S1 私有；BSS 零值为 CLOSED/epoch 0不可开。支持 INPUT_PENDING/UPDATING、trip-close优先和 terminal exhaustion；gate epoch按boot incarnation生命周期推进，session切换不得清零；S0仅写payload |
+| `Services/Safety/Arbiter/safety_boot_incarnation.c` | CPU2每次复位的单调非零启动代际及双副本receipt | S1私有唯一writer；只经FRAM typed transaction取得并写后校验，绑定gate/payload/跨CPU握手，损坏、回退或耗尽时保持CLOSED |
+| `Services/Safety/Arbiter/safety_fram_arbiter.c` | FRAM 分区、typed transaction、优先级和 ordinary-write inhibit | S1 私有；提供 `SafetyFram_Begin(owner,capability,range,mode,deadline)`、`SafetyFram_Read(transaction,offset,buffer,length)`、`SafetyFram_WriteChunk(transaction,offset,data,length)`、`SafetyFram_CommitAndVerify(transaction,expected_crc/readback_contract)`、`SafetyFram_Abort(transaction)`，只有本文件和批准的 BSP raw driver可直连底层 |
+| `Services/Safety/Input/safety_input_snapshot.c`、`Internal/Input/safety_input_snapshot_internal.h` | 已实现候选三路复合输入纯校验：同一 boot/session/time-domain、三路双读 generation、固定频率单位、受检采样时刻、三路年龄、全部两两偏斜、位置/运动值域、post-stop PRESENT/ABSENT 屏障及内容 CRC32C+反码；schema 1 固定 240 字节，总长度和每个字段偏移均由 `sizeof`/`offsetof` 静态断言约束 | S1 私有候选；不读取普通全局或硬件。`Build()` 在首次读取输入内容或清零/写入输出前拒绝精确同址及双向部分重叠并保持完整存储表示，双向紧邻仍成功；只有对象独立时，空输入和其它校验失败才清零非空输出。当前由主机向量传入来源值和 receipt tag，内容封印不授予 authority；尚未包装为唯一 `SafetyInputPort_Assemble()`、真实 canonical receipt、动态运动裕量或运行核输入，不计产品准入 |
+| `Services/Safety/Config/safety_config_snapshot.c` | 已实现从自有 POD 构造不可变整数快照、范围校验、配置 CRC，以及 `SCFG` 域参数源 CRC32C+反码纯函数；测量快照仍 schema 1/60 字节，完整源封印为 schema 3/308 字节；完整源 304 字节、载荷 300 字节、输出原值 260 字节由静态断言约束 | S1；源封印覆盖五个测量字段、提交身份/健康和 AO/四路 DO 全部65个原值；方式 5 的频率取 `oilLevelFrequency`，死区取 `oilLevelHysteresisThreshold`，最小速度固定10，稳定样本固定3。原值只来自经 Public 发布的同次保存镜像，完整捕获不授予输出资格。`Build()` 先拒绝精确/双向部分重叠并保持对象，独立失败清空快照；测试 `union` 的 Rule 19.2 Advisory 偏离候选、对象扫描 WCET、扩大后栈余量、候选常量及 resolved timing receipt 仍须闭环 |
+| `Services/Safety/Config/safety_resolved_timing.c`、`Internal/Config/safety_resolved_timing_internal.h` | 已实现候选解析后时序内容快照：要求有效配置、已生产准入的 DM4 Level/Water 合同和重算一致的 Profile 配置摘要，按值复制完整 8 项 `SensorSafeProfileTiming` 并生成内容 CRC32C+反码 | S1/Internal；`Build()` 在首次内容访问或输出清零前检查 contract/config/output 三个对象的全部三对组合，精确、双向部分和近尾重叠均失败且保持完整对象，六种双向紧邻布局成功；独立对象的空输入及其它失败仍清零输出。helper 采用固定 `index < size` 循环；测试 `union` 为 MISRA C:2012 Rule 19.2 Advisory 偏离候选，线性地址比较 WCET 须在产品接入前确认。不查询 registry、不访问硬件、不启动 SensorSafe、不签 arm/permit。当前对象只包含 `profile_key`、合同/配置摘要、`config_crc32c` 和完整 timing；没有权威 `profile_catalog_crc32`、`safety_param_crc32`、`config_epoch` 或本地年龄/检测限制，不能称为完整 resolved-timing receipt。真实 DM4 registry 准入仍为 0，产品路径失败关闭 |
+| `SafetyCandidateValidation/candidate/safety_resolved_timing_envelope_candidate.c/.h` | 已实现 host-only 七项身份包络：先复制并复核完整 `SafetyResolvedTimingSnapshot`，要求已有四项身份与调用方身份一致，再把目录摘要、安全参数摘要、`config_epoch` 和完整内层快照共同生成外层 CRC32C+反码；身份值结构固定 28 字节，包络 schema 1 固定 76 字节并逐字段约束布局 | S1 test-support-only；新增三项只由调用方提供且只按值封印，不证明 authority。它不查询 registry/参数存储、不冻结本地年龄或检测限制、不签 resolved-timing/admission receipt、不授予 arm/permit、不进入产品 CMake/CubeIDE 清单 |
+| `SafetyCandidateValidation/candidate/safety_resolved_timing_constraints_candidate.c/.h` | 已实现 host-only 解析后时序本地限制值对象：完整复制并复核 76 字节身份包络，再绑定输入最大年龄和报告/检测上界；schema 1 固定 100 字节，以 `SRTC` 域和 96 字节逐字段小端序列生成 CRC32C+反码，失败输出清零并支持包络或身份与输出重叠 | S1 test-support-only；只检查 `0 < sensor_input_max_age_ms <= max_data_age_ms` 和 `max_report_or_detection_ms >= max_inter_report_ms` 两条数值关系，不验证限制 authority，不定义 Monitor 检测、调度抖动和端口 WCET 的组成，不签 resolved-timing/admission receipt、不授予 arm/permit、不进入产品 CMake/CubeIDE 清单 |
+| `SafetyCandidateValidation/candidate/safety_session_config_candidate.c/.h` | 组合独立安全代次、60字节测量、100字节时序限制、24字节方式5投影及180字节输出；AO十三原值完整进入外层封印，提交/测量/时序身份及嵌套检查保留 | S1 host-only；schema6/384字节、SSCC380字节流，失败清零独立对象，输入重叠仍先复制。ordinary/safety代次不混同；不捕获存储、不签authority/receipt/admission/arm/permit，不开放实际启动 |
+| `SafetyCandidateValidation/candidate/safety_preemption_admission_candidate.c/.h` | 已实现 host-only 受控抢占准入纯值状态机：schema 1 的 State、ContextReceipt、ClaimReceipt、IntentReceipt 和 HandoffReceipt 分别固定为 64、40、28、32 和 56 字节，并以 `SPA1`、`SPC1`、`SPL1`、`SPI1`、`SPH1` 域生成 CRC32C+反码。普通持有态先捕获上下文，单赢家 claim 同步关闭新的普通开始准入但不对外接受；只有持久意图回执为 `COMMITTED` 才发布 `PREEMPTING`。确定未提交时递增上下文代次并回到普通持有态；未知、损坏或错配意图进入 `FAULT_LOCKED`。`WAITING` 幂等保持，`READY` 仅在 tagged terminal、实际停稳、无 pending、无 deferred、无开放写 permit、资源可交接六项事实全真时进入 `ENTRY_READY`；失败、超时、不确定或事实缺失均锁故障，旧测量始终不得恢复 | S1 test-support-only，不是产品入口或产品 ABI；CRC 只检测随机损坏，所有 receipt 均由主机 fake caller 提供。6 个公开多对象入口的 12 个无序对象对已覆盖精确同址和双向 4 字节部分重叠，共 36 个前置拒绝布局并保持完整 arena。模块不访问普通测量、FRAM、UART、MotorControl 或硬件，不执行真实停止和持久提交，不证明 authority、掉电恢复、并发原子性、Cortex-M 内存序或产品准入。候选 helper 已直接接收 `const unsigned char *`，具体对象指针只按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only 重叠测试 `union` 仍形成 Rule 19.2 Advisory 偏离候选，产品提升前须消除或审批并补目标板 WCET |
+| `SafetyCandidateValidation/candidate/safety_sensor_input_source_candidate.c/.h` | 已实现 host-only SensorSafe 冻结观察投影：单一观察对象同时携带 `SensorSafeSnapshot` 与 fake read receipt，成功后机械生成 `SafetyInputSensorSource`。仅接受 DM4 Level/Water 功能 `0x02` 和固定 44 字节负载；校验 Monitor 成功结果、来源/会话/Profile、`profile_config_crc32`、`safety_param_crc32`、before/snapshot/after generation、流/样本序号、必需字段、非零非全 1 频率、公共 status 精确值、`safety_diag == 0` 以及 `rx_sof <= rx_complete <= observed_at < expire` 和有效年龄重算。诊断影响矩阵获批前，`LOW_SIGNAL_QUALITY`、`POWER_INVALID` 和其它任意非零诊断均失败关闭；质量只接受显式三态裁决的 `QUALITY_ACCEPTED`，不从 `signal_quality` 推导阈值策略 | S1 test-support-only，不是产品源；`supply_voltage_mv` 当前只按线格式解码，不定义数值、变化率或恢复阈值。观察与输出重叠时先于首次内容访问或写入拒绝并保持对象，其它失败清零独立输出。checker 的独立 alias 静态门禁以 3 个内存变体分别拒绝提前首次读取 `observation`、提前清零 `out_source` 和 overlap helper 读取对象内容；它们不计入既有 155 项窄口径。模块不调用 Monitor/Service，不签发真实 receipt，不证明双读、并发、quality/供电诊断 authority、生产准入或产品入口，也不接 UART/HAL/DMA/ISR。普通测量、CubeMX 和产品链接清单均不变；真实 `SafetyInputPort`、结果门与硬件接入仍属后续批次 C |
+| `SafetyCandidateValidation/candidate/safety_position_input_source_candidate.c/.h` | 已实现 host-only 冻结位置观察投影：单一 fake observation 绑定 live boot/session、actual/expected uint64 source identity、capture/observed/expire、显式 validity、time-domain、before/after generation、live value receipt 和 raw `int32_t` position，成功后机械生成 `SafetyInputPositionSource`。只接受 `ACCEPTED`、`capture <= observed < expire`、匹配 source identity、稳定正常 generation 和 live receipt；generation 的 `0`、`UINT32_MAX - 1`、`UINT32_MAX` 均拒绝，完整 `int32_t` raw 值域保持可用，不新增产品位置范围 | S1 test-support-only，不是产品源；观察与输出 exact/partial 重叠时先于首次内容访问或写入拒绝并保持完整 arena，双向紧邻允许成功，其它失败清零独立输出。checker 以 3 个独立 alias-first 内存变体锁定首次观察读取、输出清零和 address-only overlap helper，均不计入既有 155 项窄口径。模块不读取编码器、普通测量、全局状态或硬件，不签真实 receipt/authority，不证明并发、产品范围或准入，也不进入产品 CMake/CubeIDE 清单 |
+| `SafetyCandidateValidation/candidate/safety_motion_input_source_candidate.c/.h` | 已实现 host-only 冻结运动观察投影：单一 fake observation 绑定 live boot/session/time-domain、actual/expected uint64 source identity、capture/observed/expire、稳定 before/after generation、live fact/accepted/applied tag、expected accepted/applied tag、显式 validity、direction 和 speed，成功后机械生成 `SafetyInputMotionSource`。generation 的 `0`、`UINT32_MAX - 1`、`UINT32_MAX` 均拒绝；只接受 `ACCEPTED`，`STOPPED` 必须为零速度，`UP/DOWN` 必须为非零且非 `UINT32_MAX` 速度，不定义产品最大速度 | S1 test-support-only，不是产品源；别名先拒绝、arena 保持、双向紧邻和独立失败清零语义与位置投影一致，checker 的 3 个独立 alias-first 内存变体同样不计入既有 155 项窄口径。模块不调用 MotorControl，不读取普通测量、全局状态或硬件，不签真实 receipt/authority，不证明并发、产品速度范围或准入，也不进入产品 CMake/CubeIDE 清单 |
+| `Services/Safety/Config/safety_config_source.c` | 已实现 Safety Config 自有的已提交参数 POD 镜像和启动快照捕获边界 | S1；普通 `ParamStorage` 只能经 Safety Public 的 `Invalidate/Stage/Activate` 单向发布值副本，三个产品写接口必须共用同一 IRQ 写侧临界区，本文件及其它 Safety 文件均不包含 `system_parameter.h`；失效、暂存、激活保持准入关闭到完整代次和提交健康匹配，捕获前后复核修订代次，分别以 `PARAM_CHANGED`、`PARAM_NOT_COMMITTED` 和 `SOURCE_STATE_ERROR` 区分写中、未激活和永久源故障。reload 只以 begin 冻结代次激活；恢复出厂开始在 IRQ 临界区失效，期间 finalizer 只暂存，末尾清恢复标志与激活同在一个 IRQ 临界区。参数发布已在现有产品保存流程执行，但复用现有一套参数存储且不新增 FRAM I/O，安全测量产品入口仍不可达，不形成正式准入 |
+| `Services/Safety/Port/safety_command_port.c` | raw framing/mailbox、ordinary admission、consumer selector、safety-start identity、raw spool、boot capture和分类事件 receipt 的唯一权威 | S1；持有`new_command_ready`兼容状态、定长组帧、最小分类、admission word、ordinary owner/write/finalized sequence和committed-lifecycle state，不做完整ordinary解析；Application/S2只经`RawFrameReady/TakeFrame`访问，不能直接读写兼容变量。普通parsed mailbox/pending/active/current继续归既有ordinary模块。consumer零值为`PRE_MARKER_CAPTURE_ONLY`，四路UART原Init2只执行`PRE_EARLY_CAPTURE_ONLY`并写固定raw spool；clean判定后无缝转入`BOOT_GATED_CAPTURE_ONLY`，恢复判定原子清理并转`BOOT_RECOVERY_NO_CANDIDATE`。每个ordinary producer在同一既有有界写临界区内使用单open permit并commit/definite-no-write abort；ordinary-owned时保持现有切换语义。`PublishIdle`只消费匹配owner/generation/last-finalized-sequence的tagged `ACTIVE_COMPLETED`，或在无未完成committed生命周期时的`NO_SIDE_EFFECT_ABORT`，以及resource fact；abort不直接开门。Preflight只返回无身份四字段值型record；Begin CAS只是reservation，durable intent读回并原子publish 5字段dispatch/identity/ENTRY context后才正式接受；intent不确定建立`RUNTIME_PRE_ACCEPT_FAULT`而不制造identity。start candidate和control event都必须恰好一次reply-retire或invariant-retire。ENTRY/SAFE/SAFE_EXIT/RESTORE/FAULT_HANDOFF_PENDING/FAULT_LOCKED及BOOT_RECOVERY的开始请求均BUSY且不保存；clean BOOT_GATED只保留既有boot capture并在开门后重新走Preflight/Begin。CPU3按五路路由，CPU2 gated调用图不进入`CPU2::Services/Modbus/hostcommu.c::HostCommuProcess` |
+| `Services/Safety/Port/safety_restore_journal.c` | boot marker、entry/restore/fault 双副本 phase 和 CRC | S1；durable journal phase、`RESTORE_EVIDENCE/RAM_COMMIT_PREPARED/JOURNAL_PROVEN/JOURNAL_CLOSING` RAM子相位、`JOURNAL_CLOSE_STUCK` RAM-only阻塞状态和final-fence transient labels四类互不混用；掉电从最后durable phase重验，阻塞态报告`BLOCKED + CLOSE_RETRY_BUDGET_EXHAUSTED`并保持门禁 |
+| `Services/Safety/Port/safety_r65_write_broker.c` | R65 permit、写预算、snapshot freeze、端点身份与寿命策略 | S1；所有 ordinary/entry/restore/boot R65 写统一入口，相同值零写、ACK不确定仍计消耗，既有设备迁移不得把未知历史当零 |
+| `Services/Safety/Port/safety_position_port.c` | AS5145 raw-event 安全 consumer、位置累计和双缓冲 snapshot | S1；绑定 TIM1/SPI5 event、boot incarnation、domain generation和64位时域/事件序号；session切换不清零本地序号，退出用 receipt 对齐 ordinary Encoder mirror |
+| `Services/Safety/Port/safety_motion_port.c` | 两阶段运动命令、反馈事实和 hard-trip门禁 | S1；正式 API 为 `SafetyMotion_PrepareCommand -> state预登记 -> SafetyMotion_ApplyPrepared(command_receipt, commit_time_receipt) -> SafetyMotion_SubmitFact`。正常路径只调用唯一capability-aware raw writer；ISR只可调用唯一单调hard-inhibit primitive断使能/STOP，末端二次检查且不能反向使能 |
+| `Services/Safety/Port/*.c` 其余文件 | SensorSafe、UART6、电源、命令和时基窄端口 | S1；时间端口提供事件可唤醒的有界等待；底层符号逐项白名单，禁止包装整段 S2 流程 |
+| `Services/Safety/Diagnostics/*.c` | 非阻塞诊断快照和健康状态 | S1；不得把日志成功作为安全动作前提 |
+
+### 6.2 安全输入、配置和平台支撑
+
+| 当前文件/目录 | 当前职责 | 目标动作 |
+| --- | --- | --- |
+| `Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_bus.c/.h` | 控制事务序号、请求和响应状态 | S1 候选；已实现局部终止值子合同：`transaction_seq=65534` 是最后正常值，下一次分配在编码和 transport 发送前进入 `SAFE_LOCKED`，pending 不发布，陈旧/全 1 响应拒绝。`boot_incarnation_id` 下的唯一初始化权、session 间不清零及产品故障交接仍未实现 |
+| `Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_monitor.c/.h` | 运行帧序列、deadline、双缓冲和发布 | S1 候选；已拒绝 `stream_seq/sample_counter` 全 1 终止值，允许 `0xFFFFFFFE` 作为最后正常线序号；接受任一最后正常值后置位粘滞耗尽待决，最后快照只在原有效期内可读，下一帧、到期、STOP/失效或重新 Arm 都返回序列耗尽。Monitor generation 以 `0xFFFFFFFD` 为最后可发布值并在 `0xFFFFFFFE` 饱和，terminal reader 清零输出且不可重新 arm。完整 Service 同一故障只推进一次 Monitor 代次，终止时 Bus 锁定、transport 禁用，STOP 不发送且不遗留 pending。未来获准恢复权威、capture/commit 半开 deadline、SOF/START、单 owner、INPUT_PENDING 及 ISR 队列合同仍待产品落地 |
+| `Services/Sensor/Protocols/SensorSafe/**` 其余实现 | 现行线格式 `0x02` 的身份、端点、客户端、服务、传输和 DM4 Profile | 作为安全输入候选；退役 `0x01`/`0xA1` 只能负向拒绝；界位固定使用 DM4 Level/Water功能 `0x02`。Profile 合同不再保存通用解码函数指针，Service 在精确确认 DM4 后直接调用强类型解码入口，原 `void *decoded_payload` 和空测试回调已删除。Transport 平台句柄已改为不透明强类型，Bus/Transport 失效上下文分别绑定 Monitor/Bus 强类型，`CPU2-DEV-2026-003` 已通过代码整改消除；批次 C 仍须补齐真实 UART6 平台对象生命周期、并发和目标板证据。`validationGate=passed` 后仅 Level/Water 合同准入位可从0翻转为1，再生成新的最终release镜像/hash并执行`releaseGate`；同表 Density/Viscosity `0x01` 始终为0且界位入口稳定拒绝 |
+| `Services/Sensor/sensor_uart6_owner.c` | UART6 所有权 | 在枚举末尾增加独立安全 owner，定义优先级、禁止降级和恢复规则 |
+| `Services/Encoder/encoder.c/.h` | ordinary位置、有效性、reset-cause使用、CRC和持久化 | 不作为安全位置writer。ordinary域保留兼容语义；消费 AS5145 ordinary event，退出时只经一次性镜像对齐 receipt更新 count/last-angle/queue sequence；FRAM和reset-cause均改经S1 facade |
+| `Services/ParamStorage/system_parameter.c` | 全局参数、旧命令镜像、FRAM、CRC和默认值；当前新增提交代次、双槽健康、五字段已提交镜像、源封印及三态重载仲裁 | 保留现有 ordinary 存储布局和保存入口，不拥有 idle admission 或 safety-start identity；在最终冗余结果得出后调用 Safety Public 纯封印函数，并只经 `SafetyConfigSource_Invalidate/Stage/Activate()` 把值型副本单向发布到 Safety 自有镜像，Safety 不反向包含或调用 ParamStorage。`parameter_update_flag` 由唯一 finalizer 在当前请求已有同值双槽确认，或至少一槽写后读回成功、调用方要求通知且本请求 RAM 通知闩锁尚未消费时发布一次，并保持在保存差异/元数据打印之前；单槽降级可通知 ordinary，但 `redundancy_ok=0`，不能取得 Safety 资格。普通同步保存Busy保持待处理且不消耗确定失败预算。`load_device_params()`显式返回FAILED/SUCCESS/BUSY；上电允许装载，主机访问开放后只允许待机或已停机调试态且当前命令、待处理命令和电机状态均为空闲时重载，未来安全运行态不得直接复用。全局门禁覆盖FRAM读取、局部候选迁移/归一化、原子发布和发布后双槽确认/必要修复；开放前及重载期间FC03/全部FC10返回`0x06`，TIM4继电器服务暂停参数消费。局部候选完成迁移、归一化、版本修正及元信息/CRC重建后，最终上下文/所有权/代次复核与整对象提交位于同一IRQ临界区；取得所有权后先撤销旧Safety健康，三个发布接口在同一 IRQ 写侧临界区内串行调用。健康同值A/B只读确认且零写；单槽、差异或归一化结果按“非源槽先写、完整回读成功后才触碰原有效源槽”修复；普通保存若两槽均未确认有效且任一槽因Busy/I/O故障状态未知，本轮保持零写，只有双槽均确定损坏才从零重建。发布后FRAM紧急预约时跳过确认/修复；跳过、Busy或确定失败均不把ordinary装载成功改判失败、不写普通测量故障，但Safety保持关闭。启动装载连续100次Busy时，非终止轮次按100ms节拍重试，名义约10秒后保持主机门禁关闭并硬故障停机；累计3次确定FAILED才恢复出厂。目标板并发、FRAM故障和启动I/O时序证据仍阻断产品准入 |
+| `Services/Relay/relay_alarm_config.c` | 继电器报警配置校验 | 安全配置由 Safety Config 独占提交 |
+| `Services/Utilities/abortable_delay.c` | 可取消等待 | 审核时间预算和调用上下文后纳入 |
+| `Services/Utilities/my_crc.c` | 通用 CRC | 核对多项式、长度和错误传播后纳入 |
+| `BSP/Peripherals/src/AS5145.c/.h` | TIM1/SPI5 编码器 raw frame/error 获取 | 最小拆分为 ISR-safe raw event producer；64位event sequence绑定boot incarnation/domain generation和64位time receipt，进入终止区前hard-trip，不在ISR中写普通/安全位置或FaultManager |
+| `BSP/Peripherals/src/mb85rs2m.c/.h` | FRAM raw driver | 只允许被 S1 FRAM Arbiter 及批准的底层链调用；checked range、错误传播和写后校验受 typed transaction约束 |
+| `BSP/Peripherals/src/TMC5130.c/.h` | 电机驱动 raw寄存器/GPIO访问 | 不允许独立业务writer；可逆副作纳入唯一正常capability writer并末端检查hard-trip/lease/domain/receipt。唯一ISR-safe例外只能单调断使能/STOP，不能init/config/MOVE/反向使能/清trip |
+| `BSP/Peripherals/src/ad5421.c/.h` | AO raw访问 | 作为受控平台接口；业务层不得直接调用安全写接口，本专项首轮不改变普通 AO 行为 |
+| `Core/Src/adc.c`、`crc.c`、`dma.c`、`gpio.c`、`spi.c`、`tim.c`、`usart.c` | CubeMX 生成的 MCU 外设初始化和 callback | 不修改`.ioc`或USER CODE区外；冻结`PRE_MARKER_ALLOWLIST`。受控目标板/产品开放只按机器manifest在现有USER CODE边界接入四路UART `PRE_EARLY_CAPTURE_ONLY` action（guard=`PRE_MARKER_CAPTURE_ONLY`）、TIM4整段dispatcher、SysTick/PendSV/USART/ADC及fatal-exception facade并做重生成验证；UART facade保持原Init2时点且只写S1 raw spool，clean转交必须无空窗、无丢字节、无重复、错误顺序一致 |
+| `Core/Src/stm32f4xx_hal_msp.c`、`system_stm32f4xx.c` | CubeMX/平台初始化 | 不修改生成文件；纳入平台审查和工具链偏离记录 |
+| `Core/Startup/startup_stm32f429zgtx.s` | 启动汇编和向量表 | 纳入平台安全基线和启动测试 |
+| 所需 STM32 HAL 源文件 | 第三方外设库 | 使用 `select_for_safety`；按实际链接依赖纳入并保存版本和偏离记录 |
+
+`ParamStorage` 行采用专项决策21已经确定的兼容语义：协议27双槽通知保留为历史，协议30起 ordinary 在已有同值双槽确认或至少一槽成功时通知，Safety 双槽资格独立判定。专项决策22已用加载三态、启动/维护空闲上下文门禁、全局重载所有权、FC03/全部FC10 Busy门禁、TIM4暂停、IRQ临界区内最终复核/提交、匹配槽零写、有效源最后写和未知槽零写保护关闭代码级ordinary值/代次竞态；候选检查器以真实源码静态负向变异和实际执行context/begin/commit/end/write-plan/preserve-unknown/finalizer的函数切片主机桩固定该合同。真实FRAM单槽/Busy故障、启动I/O时长、UART5与Relay并发、CPU2/CPU3刷新和恢复出厂等待仍需目标板回归。
+
+## 7. S2 非安全支撑和现场功能
+
+| 当前文件/目录 | 当前职责 | 隔离要求 |
+| --- | --- | --- |
+| `Services/RuntimeDomainTransition/*.c` | ordinary owner stop/restore协调、异步domain分派 | S2；只包含 Safety Public和批准的ordinary adapter。所有来源只经 `PrepareRestore()` 取得类型化authority，READY后调用FinalizeRestore；不得包含 Safety private/SensorSafe internal、直写ledger/gate或自证恢复完成 |
+| `Application/Src/commands/*.c` | 普通完整解析、查询、调试分发和 parsed ordinary mailbox 生命周期 | 保持 S2；raw framing/`new_command_ready`/raw mailbox/最小 selector迁入S1，普通态经Safety Public取得raw frame后才进入本目录，完整解析与既有副作用顺序不变。ordinary producer写既有pending前经一次性permit/commit-or-abort facade，ordinary-owned时保持现有last-write-wins/切换语义；安全态不得执行本目录任何函数 |
+| `Application/Src/diagnostics/part_diagnostics.c` | 部件维护诊断 | 普通/开发运行域，不作为安全动作依据 |
+| `Application/Src/measurement/measure.c` | 全部现有普通测量和维护命令的统一分发 | 保持原样；新安全命令在进入本函数之前分流 |
+| `Application/Src/measurement/measure_level_commands.c` | 现有普通液位命令入口 | 普通运行域；不作为界位安全测量入口 |
+| `Application/Src/measurement/oil_level/*.c` | 现有普通方式 0～5 搜索、判定、跟随和刷新 | 全部为 S2；安全方式 5 只参考规则，不调用这些函数 |
+| `Application/Src/measurement/zero/measure_zero.c` | 普通回零和零点确认 | 普通运行域；安全运动所需位置边界由独立 S1 端口提供 |
+| `Application/Src/measurement/tank_height/measure_tank_height.c` | 普通罐底和罐高测量 | 普通运行域；不得被界位安全测量调用 |
+| `Application/Src/measurement/measure_composite_commands.c` | 综合测量 | 普通/开发运行域 |
+| `Application/Src/measurement/measure_maintenance_commands.c` | 维护模式和继电器清除请求 | 普通/开发运行域；清除安全故障必须由 Safety Core 拒绝或批准 |
+| `Application/Src/measurement/density/*.c` | 密度和 SI Profile | 普通/开发运行域 |
+| `Application/Src/measurement/water_level/*.c` | 水位测量和跟随 | 普通/开发运行域 |
+| `Services/Modbus/*.c` | 参数和命令通信 | 普通/开发运行域；`ORDINARY_OWNER`未命中安全selector的ADU保持现有`CPU2::Services/Modbus/hostcommu.c::HostCommuProcess`语义。`PRE_MARKER_CAPTURE_ONLY/BOOT_GATED_CAPTURE_ONLY/BOOT_RECOVERY_NO_CANDIDATE/ENTRY_SAFE_SAFE_EXIT_RESTORE_FAULT_HANDOFF_PENDING_FAULT_LOCKED`由S1按五路合同处理，CPU2 gated调用图不得进入本目录；SAFE_EXIT/RESTORE取消固定`CURRENT_STATE`，FAULT_HANDOFF_PENDING取消固定`BUSY(current_state=FAULT_HANDOFF_PENDING)`，FAULT_LOCKED取消固定`REJECTED`。CPU3同名响应解析器按独立合同验证。安全配置写固定拒绝，新命令须同步CPU2/CPU3枚举、白名单和协议版本 |
+| `Services/Hart/hart.c` | HART 通信 | 普通/开发运行域，不得直接决定安全 AO |
+| `Services/Sensor/Protocols/Dm4/V4/*.c` | DM4 普通 V4 协议、R65交互和UART6 DMA/PendSV | 普通/开发运行域，安全运行态禁止回退；所有R65写经S1 broker permit，barrier后在每个DMA/abort/restart副作用前二次重校owner/domain/capability |
+| `Services/Sensor/Protocols/Dsm/*.c` | DSM 协议 | 普通/开发运行域 |
+| `Services/Sensor/Protocols/MultiparamV3/*.c` | V3 协议 | 普通/开发运行域 |
+| `Services/Sensor/Wireless/*.c` | CH9141 AT 和配对 | 普通/开发运行域；不得抢占安全 UART6 会话 |
+| `Services/Sensor/sensor_detector.c` | V4/V3/DSM 探测和无线链路检查 | 普通运行域；安全态不调用 |
+| `Services/Sensor/sensor_driver_registry.c` | 普通传感器驱动注册 | 普通运行域；SensorSafe 不经普通驱动表建立安全流 |
+| `Services/Sensor/sensor_runtime.c` | 普通传感器身份和当前驱动选择 | 普通运行域；当前生产路径保持普通 DM4 V4 |
+| `Services/Sensor/sensor_service.c` | 普通统一传感器业务接口 | 普通运行域；安全输入使用新建 S1 窄端口 |
+| `Services/Sensor/sensor_comm_diagnostics.c` | 普通协议诊断打印 | 普通/开发运行域，异步读取状态 |
+| `Services/Utilities/density_analysis_calculation.c` | 密度计算 | 普通/开发运行域 |
+| `Services/Utilities/error_log.c` | 日志格式化、去重和输出 | 普通/开发运行域；安全动作不等待日志 |
+| `Services/Weight/weight.c` | CPUW 扭力数据 | CPUW 当前为非安全相关；普通/开发运行域，不作为安全判断输入 |
+| `Core/Src/dac.c` | MCU DAC 支撑 | 当前安全链使用 AD5421，暂列普通/开发运行域 |
+| `Core/Src/syscalls.c`、`sysmem.c` | C 运行库系统调用和堆支持 | 原则上不进入安全调用闭包；若链接需要则形成受控偏离记录 |
+| STM32 HAL DAC 文件 | MCU DAC HAL | 普通/开发运行域，除非后续安全需求明确纳入 |
+
+## 8. S3 开发调试
+
+| 当前文件/目录 | 风险 | 目标处置 |
+| --- | --- | --- |
+| `Application/Src/service_debug/*.c` | 可直接测试 AO、电机、存储和传感器协议，包含仿真、打印和长时间阻塞流程 | `dev_only`；安全调用闭包和安全运行态均不得出现`ServiceDebug_*`。单固件release中须从入口、命令、callback和函数指针图证明S3不可达；所有运动入口仍属于raw-writer扫描范围，只能经唯一正常capability writer。若评审要求物理排除，另立获批构建方案 |
+| `Application/Inc/service_debug.h` 及内部调试头文件 | 暴露开发调试入口 | 仅供开发调试代码包含，安全闭包禁止包含 |
+| 开发仿真和故障注入入口 | 可绕过正式输入或输出流程 | 使用专用开发入口；生产安全运行态不可达 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/check_safety_candidate_core.py`、`host/`、`candidate/`（当前） | 已增加独立安全配置代次、受控抢占准入纯值状态机、ResultPort 两阶段接口、重试代次、初次发布、TRACK 更新发布、结果失效协调器和传感器/位置/运动三路输入投影测试，并由 pipeline 组合接线；当前精确计数为 35 套 `HOST_TESTS`、含 1 个 generated ParamStorage 切片共 36 个正向可执行、32 个 candidate C 翻译单元、64 个 candidate C/H 文件和 100 个 defined symbols，产品禁入符号共 102 个（100 active + 2 retired）。行为变体为 37，其中新增 3 个 deadline 合同变体；窄口径静态/source 变体为 21 个 manifest 的 155 项，其中 153 项仅内存校验、2 项临时编译不执行，分为 44 项 alias/fixed-bound、109 项 result pipeline 和 2 项 runtime CRC | host/checker 为 S3，candidate 为 S1 test-support-only；109 项 result pipeline 分为 result-binding 31、ResultPort 19、ResultPublish 8、ResultUpdatePublish 10、ResultInvalidate 13、fault-handoff 10 和 fault-result-close 18，前五组以 native 与 CRLF 双形态检查。本次代次映射候选未增加 product TU、普通测量调用点或 CubeMX 管理文件。candidate 目录、100 个现行候选导出和 2 个退役符号仍须从最终获批产品 CMake/CubeIDE manifest 与 ELF 中缺席。真实 Monitor/Service/InputPort/UART/HAL/DMA/ISR/MotorControl、正式 authority/receipt、MISRA 偏离、WCET、硬件故障注入和生产准入仍开放；Batch B/C 未据此完成 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/test_safety_preemption_admission.c` | 第 27 套 `HOST_TESTS`，独立覆盖普通 active/pending 上下文捕获、单赢家 claim、claim 后新普通准入关闭、持久意图三态解析、`PREEMPTING` 对外接受点、确定未提交换代回退、`WAITING` 幂等、六项事实全部满足后 `ENTRY_READY`，以及损坏、错配、失败、超时、不确定和缺失事实的 `FAULT_LOCKED`。还覆盖固定布局、CRC 域、NULL，以及 6 个入口全部 12 个对象对的精确和双向部分重叠 36 个拒绝布局、完整 arena 保持及旧测量不得恢复 | S3 host-only；只使用 fake persistence/handoff receipt，不执行普通取消、真实停止、FRAM 写入或资源交接，不证明真实 authority、原子性、掉电恢复、产品入口或生产准入。测试 `union` 仍为 Rule 19.2 Advisory 偏离候选；候选地址 helper 的 Rule 11.5 偏离候选已消除 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/test_safety_sensor_input_source.c` | 第 30 套 `HOST_TESTS`，独立覆盖 DM4 Level/Water 44 字节正向投影、对象重叠先拒绝、身份/CRC/generation/时限/字段/频率/status/diag/显式质量三态失败关闭及输出清零；checker 另有提前读取 `observation`、提前清零 `out_source` 和 overlap helper 读取内容 3 个内存变体 | S3 host-only；3 个 checker 变体不计入既有 155 项窄口径。测试只使用 fake receipt，不调用 Service、Monitor、UART 或硬件，不证明真实 `SafetyInputPort`、并发/authority 或产品准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/test_safety_position_input_source.c` | 第 31 套 `HOST_TESTS`，独立覆盖冻结 fake position observation 正向投影、boot/session/time-domain/source identity、`capture <= observed < expire`、显式 validity、live receipt、完整 `int32_t` raw 值域、稳定 generation 以及 exact/双向 partial/双向紧邻和失败清零；generation 的 `0`、`UINT32_MAX - 1`、`UINT32_MAX` 均有失败关闭向量 | S3 host-only；对应 3 个 alias-first checker 变体不计入既有 155 项窄口径。测试不读取编码器、普通测量、全局状态或硬件，不证明真实 `SafetyInputPort`、receipt/authority、产品位置范围、并发或产品准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/test_safety_motion_input_source.c` | 第 32 套 `HOST_TESTS`，独立覆盖冻结 fake motion observation 正向投影、boot/session/time-domain/source identity、时间窗、显式 validity、fact/accepted/applied tag 与期望 tag、稳定 generation、方向/速度组合、exact/双向 partial/双向紧邻和失败清零；generation 的三个保留值均拒绝，`STOPPED`/`UP`/`DOWN` 的速度关系分别锁定 | S3 host-only；对应 3 个 alias-first checker 变体不计入既有 155 项窄口径。测试不调用 MotorControl、普通测量或硬件，不定义产品最大速度，不证明真实 `SafetyInputPort`、receipt/authority、并发或产品准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/build_identity_receipt_contract.py` | A0 回执合同的 host-only 校验器；以内存合成对象覆盖 `BUILD_IDENTITY_RECEIPT`、Decision 20 binding、planned set、schema v2 UART receipt/set、test index、artifact receipt 和 post-seal binding 八类合同、计划身份 package 一一覆盖、42 项具名正向检查和 116 项具名负向变异；summary JSON 由总检查器与范围矩阵精确比对 | S3 工具；只校验字段、规范身份唯一键、JCS 安全整数/文本及 uint64 十进制时间受限子集、小写 SHA-256、UTF-8 排序、结构/pass-status 分层、三项 reference hash 四路一致性和引用一致性。pass-status 不证明预期测试覆盖完整；不生成真实 receipt，不读取产物，不选择计划身份，不改变 `feasibilityGate` 或生产准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/capture_cmake_build_identity_receipt.py` | 对单个 CMake-Ninja 构建目录生成规范化输入身份观测；本轮 4 个 CMake 双轴身份已分别重新建立当前工作树 observed/object/final | S3 工具；两个交叉轴只作当前稳健性观测并按计划范围排除。全部记录都不构成批准，`gate_effect=none`，不选择计划身份、不生成正式产物回执、不改变 A0 或生产准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/capture_cubeide_build_identity_receipt.py` | CubeIDE schema 4 输入身份采集合同的 host-only synthetic self-test；精确 ID 由单配置 `.cproject`、完整 headless 命令、workspace 元数据、实际链接命令、生成规则和新鲜产物共同见证，不能按同名 Debug/Release 合并 | S3 工具；4 个 ID 的现有 A/B 字节一致记录来自当前工作树，每项含 327 个 source manifest 条目、146 个 TU/对象、42 个生成文件和精确 MAP 项目对象闭包。它们已进入当前候选分区，但仍未获批准；不生成正式回执、不改变 gate，A0 阻断和 `production_admitted=0` 均保持 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/discover_async_inventory.py` | host-only 异步源码关系发现器 v3；现有 `cmake:debug:Debug` observation 已按当前源树重生成，绑定 288 个仓库构建输入和 146 个编译源，记录 107 个向量槽、26 个 handler、9 个 callback、10 个 PendSV producer、10 个 DMA stream、10 个 link、9 个 IRQ dispatch、427 个函数指针赋值、126 个函数指针调用、18 个候选关系源和 12 个 unresolved | S3 工具；该记录仍为 `observed_unapproved_gate_neutral`。工具不写 `machineInventorySources`/`approvedHookInventory`，不生成正式 manifest/evidence/authority，也不改变 A0 或生产准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/build_startup_uart_trace_receipt.py` | host-only 启动 UART 轨迹比较与回执构建器 v2；严格输入合同为 `STARTUP_UART_TRACE_PAIR_V2`，根对象不含 `first_event_at`。事件固定为连续 uint64 规范十进制 `sequence`、uint64 规范十进制 `offset_from_init2`、`INTERNAL/RX/TX`、八类 event kind 和小写偶数字节 hex；offset 在各事件流内非递减，基线和候选的每个事件都必须满足 `init2_at+offset_from_init2` 不溢出 uint64。`UART_TRACE_DIGEST_V1` 按 sequence 对 `u64be(offset_from_init2)`、方向、事件种类和 payload/error 做网络字节序长度前缀编码。receipt 的 `first_event_at` 由 `init2_at+候选首事件偏移` 经 uint64 溢出与 Init2-to-handoff 区间检查后推导，候选逐事件 occupancy 样本一一对应并独立推导峰值。self-test 的 17 项正向/45 项负向清单由总检查器和范围矩阵双次精确绑定 | S3 工具；调用方不能提供 `first_event_at`、digest、`result` 或 `peak_bytes`。CLI 只通过一个 `--output` 不覆盖原子发布 schema v2 `STARTUP_UART_TRACE_COMPARISON_REPORT`，报告内嵌 schema v2 单路 receipt，并绑定 `trace_pair_input_sha256`、`build_receipt_input_sha256`、`reference_build_receipt_input_sha256` 三份原始输入字节 hash及 `reference_build_identity_receipt_hash`、`reference_build_capture_report_hash`、`reference_firmware_artifact_sha256`、双摘要、字节/帧/错误/方向/状态/应答/重试/超时及时序九类比较维度、失败原因和 pass-status；receipt 摘要固定为候选摘要，完整事件流（含时序）相等时才同时代表共同摘要。工具不负责目标板采集，不证明采集器完备，也不单独生成四路 set/test index/package/authority。正式装配器 staging schema v4 已实现通用配置路径/哈希的失败关闭绑定：每个 evidence entry 必须显式提供 `test_configuration_path`，该路径在 artifact 集合中恰好出现一次且实物 SHA-256 等于 `test_configuration_hash`；普通 `result=passed` 条目还必须至少索引一个非配置、非空结果实物；同一 UART evidence entry 还必须精确索引测试配置实物、三份 reference 实物、四份 trace pair 和四份唯一 schema v2 报告；该十二工件闭包是 `STARTUP_UART_TRACE_PAIR_V2`/staging schema v4 的失败关闭合同；每个身份精确包含一份配置、一份 reference `BUILD_IDENTITY_RECEIPT`、一份 reference capture report、一份 reference firmware artifact、四份 trace pair 和四份 schema v2 comparison report。三份 reference 实物路径由 `startup_uart_trace_binding` 显式给出，`reference_build_identity_receipt_hash`、`reference_build_capture_report_hash`、`reference_firmware_artifact_sha256` 由 trace pair、comparison report、schema v2 UART receipt 和 schema v2 UART set 一致传递。此合同已实现但未执行，尚无批准配置、reference 实物或真实目标板 trace，因此不是 A0 充分条件。正式装配固定启动源码闭包由共享 receipt contract、UART trace builder 及 CMake/CubeIDE 两个 capture validator 四份仓库源码组成。正式调用固定为 `python -I -B`，非隔离正式调用在首个非内建 import 前失败关闭；正式装配器在执行任何其它仓库模块前，以文件不共享写入/删除、目录不共享删除的 Windows 句柄同时锁定权威矩阵、四份固定启动源码及仓库根目录以下的各级父目录（仓库根本身作为可信边界不锁定），从该组句柄读取五份字节并核对固定路径/SHA-256；总检查器直接重算并核对固定启动源码闭包字段、固定路径和四份固定启动源码 SHA-256。首次授权通过后从冻结字节建立私有 contract/builder；第二阶段路径快照必须在任何二次 `compile/exec` 前与首次锁定字节逐字节相同；两个 validator 注入同一个冻结 contract。该固定启动源码闭包不包含矩阵选择的 async manifest generator 和 ARM provenance verifier；两者仍由各自工具节点的 `executionSourceSha256` 独立授权，装配器先冻结两个源码快照并同时核对矩阵哈希，任一不符时在执行任一异步工具前失败关闭；两者当前仍未批准，不得以本闭包或候选哈希替代批准状态。总检查器在执行阶段将两份候选源码各读取一次为不可变字节，两个 `executionSourceSha256` 全部通过后，重复自测只经固定 stdin bootstrap 执行同一批冻结字节，不再重新打开活动路径；回归测试证明活动路径内容或替换不参与执行且不能影响冻结字节结果；stdin 传输字节与已授权哈希不符时失败关闭，但该一致性不产生批准状态或产品准入授权。冻结 contract 显式提供端口顺序、schema v2 receipt 校验、三项 reference hash 四路一致性和 schema v2 set 构造。装配器再核对配置实物 hash、双摘要、九类比较、pass-status 和内嵌 receipt；具名正向/负向 self-test 已锁定该链路，并覆盖缺失首次锁定快照、两阶段 authority 重定向、禁止活动路径模块加载、capture validator 发布前漂移、非隔离/stdlib shadow 拒绝及锁内源码写入/替换/父目录重定向；最终 package schema 不变。formal binding 状态为 `implemented_fail_closed_not_executed`；尚无批准配置、目标板 trace 或正式 package，`blocked_not_satisfied`、A0 和产品准入均不改变 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/host/assemble_build_identity_evidence_package.py` | Decision 20 绑定的 host-only 正式证据包装配器；staging schema v4 要求每个 evidence entry 显式绑定 `test_configuration_path`，并由 artifact 集合中的同一路径和实际 SHA-256 闭合 `test_configuration_hash`；普通 `result=passed` 条目还必须至少索引一个非配置、非空结果实物；`startup_uart_trace_binding` 另指定 UART evidence ID、测试配置实物、`reference_build_receipt_path`、`reference_build_capture_report_path`、`reference_firmware_artifact_path` 及四路 trace/report 路径，不再维护重复的独立 UART receipt 文件。装配器要求同一 UART evidence entry 的 artifact 集合恰好为十二个文件；该十二工件闭包是 `STARTUP_UART_TRACE_PAIR_V2`/staging schema v4 的失败关闭合同；每个身份精确包含一份配置、一份 reference `BUILD_IDENTITY_RECEIPT`、一份 reference capture report、一份 reference firmware artifact、四份 trace pair 和四份 schema v2 comparison report。三份 reference 实物路径由 `startup_uart_trace_binding` 显式给出，`reference_build_identity_receipt_hash`、`reference_build_capture_report_hash`、`reference_firmware_artifact_sha256` 由 trace pair、comparison report、schema v2 UART receipt 和 schema v2 UART set 一致传递。此合同已实现但未执行，尚无批准配置、reference 实物或真实目标板 trace，因此不是 A0 充分条件。共享 receipt contract、UART trace builder、CMake capture validator 和 CubeIDE capture validator 按固定路径/SHA-256 构成正式装配固定启动源码闭包。正式调用固定为 `python -I -B`，非隔离正式调用在首个非内建 import 前失败关闭；正式 CLI 在任何其它仓库模块执行前，以文件不共享写入/删除、目录不共享删除的 Windows 句柄同时锁定权威矩阵、四份固定启动源码及仓库根目录以下的各级父目录（仓库根本身作为可信边界不锁定），从同一组句柄读取并核验五份字节；总检查器直接重算并核对固定启动源码闭包字段、固定路径和四份固定启动源码 SHA-256。首次授权通过后从冻结字节建立私有 contract/builder；第二阶段矩阵及四份固定启动源码快照必须在任何二次 `compile/exec` 前与首次锁定字节逐字节相同；两个 capture validator 注入同一个冻结 contract，不从活动路径重新加载 contract。该固定启动源码闭包不包含矩阵选择的 async manifest generator 和 ARM provenance verifier；两者仍由各自工具节点的 `executionSourceSha256` 独立授权，装配器先冻结两个源码快照并同时核对矩阵哈希，任一不符时在执行任一异步工具前失败关闭；两者当前仍未批准，不得以本闭包或候选哈希替代批准状态。总检查器在执行阶段将两份候选源码各读取一次为不可变字节，两个 `executionSourceSha256` 全部通过后，重复自测只经固定 stdin bootstrap 执行同一批冻结字节，不再重新打开活动路径；回归测试证明活动路径内容或替换不参与执行且不能影响冻结字节结果；stdin 传输字节与已授权哈希不符时失败关闭，但该一致性不产生批准状态或产品准入授权。冻结 contract 显式贯穿端口顺序、schema v2 逐路 receipt 校验、三项 reference hash 四路一致性和 schema v2 set 构造，不使用进程全局 contract 别名；使用候选与 reference 两份 BIR 原始字节逐路确定性重放后通过 `TEST_EVIDENCE_INDEX` 的路径与 SHA-256 纳入现有无环 artifact/post-seal 图。具名正向/负向合成 self-test 覆盖旧 schema、精确集合、跨配置重签、重复键、报告重放/规范字节、结果矛盾、缺失首次锁定快照、两阶段 authority 重定向、禁止活动路径模块加载、capture validator 发布前漂移、非隔离/stdlib shadow 拒绝、锁内源码写入/替换/父目录重定向，以及输入写入/删除/替换、输入父目录替换/reparse swap 和提交后输入锁关闭异常 | S3 工具；装配器入口脚本自身属于可信启动边界，不能由已开始执行的同一文件内部自证。最终 evidence package、`BUILD_ARTIFACT_RECEIPT`、`TEST_EVIDENCE_INDEX` 和 post-seal schema 均未改变；UART receipt 与 UART set 已升级为 schema v2。Windows 正式发布按固定顺序持有全部输入文件、四份固定启动源码与父目录句柄直到原子 rename；真实模式仍要求 Decision 20 已批准、冻结覆盖非空、异步 authority/manifest 完整和所有实物匹配。当前没有正式 staging v4 输入或目标板证据，未生成正式 package，不改变 A0 或产品准入 |
+| `LTD_MAIN_CPU2/SafetyCandidateValidation/{Adapter,Harness}/`、`cmake/safety_candidate_validation/`（规划） | `production_admitted=0` 时采集真实候选合同目标板证据 | 禁止复用已忽略的`LTD_MAIN_CPU2/tests/`或用`git add -f`。S3 Harness仅由 exact-source overlay 纳入`cpu2_sensor_safe_candidate_validation`并定义`SENSOR_SAFE_CANDIDATE_VALIDATION=1`；S1 Adapter单独分类。不得修改产品构建/CubeMX，最终release中overlay、define、harness、adapter、入口和override的source/object/symbol均为零 |
+
+受跟踪的 `host/test_safety_result_publish.c` 是第 13 套、`host/test_safety_result_update_publish.c` 是第 14 套、`host/test_safety_result_invalidate.c` 是第 19 套、`host/test_safety_preemption_admission.c` 是第 27 套、`host/test_sensor_safe_transaction_sequence.c` 是第 29 套、`host/test_safety_sensor_input_source.c` 是第 30 套、`host/test_safety_position_input_source.c` 是第 31 套、`host/test_safety_motion_input_source.c` 是第 32 套 `HOST_TESTS`；连同 1 个 generated ParamStorage 切片，当前共有 36 个正向可执行。这些测试都不是产品入口或正式准入证据。
+
+deadline 的 3 个行为变体分别删除零时长拒绝、放行 `UINT64_MAX` 终点和放行 `UINT64_MAX` 半开边界；它们与 result-snapshot 的 8 个行为变体共同计入当前 37 个可编译并执行的行为变体；ResultPort 19 项、ResultPublish 8 项、ResultUpdatePublish 10 项与 ResultInvalidate 13 项属于 155 项窄口径静态/source 变体，不计入行为变体，也不计入产品构建或产品准入。
+
+配置快照 checker 的 2 个内存源码静态变体继续锁定提前读取与 helper 内容读取边界；它们计入 155 项窄口径静态/source 变体，不计入 37 个行为变体、35 套 `HOST_TESTS` 或 36 个正向可执行。
+
+复合输入快照 checker 另有 2 个同边界的内存源码静态变体：分别提前读取 `assembly` 和让 overlap helper 读取对象字节值；源码先统一为 LF，并以等价 CRLF 副本重复合同与变异检查，避免 Windows 正常 checkout 因换行差异误阻断。它们同样不落盘、不编译、不执行，不计入 37/32/33 统计，也不推进 formal gate 或产品准入。
+
+解析后时序快照 checker 另有 3 个同边界的内存源码静态变体：分别提前读取 `contract`、提前读取 `config` 和让 overlap helper 读取对象字节值；源码先统一为 LF，并以等价 CRLF 副本重复三对象 pair 清单、完整 `Build()` 前缀、helper 和变异检查。它们同样不落盘、不编译、不执行，不计入 37/32/33 统计，也不推进 formal gate 或产品准入。
+
+稳定结果 checker 现有 7 个只存在于内存、不落盘、不编译、不执行的别名前置顺序静态变体：Init 的 4 个变体分别把首次 config/context/owner 内容读取或 `out_state` 清零移动到三输入重叠拒绝前；ConsumeTransition 的 2 个变体分别提前首次 `observed_transition` 读取或 `out_consumption` 清零；共享的 1 个变体让 overlap helper 读取对象字节值。原生和统一 CRLF 源码均须被两个入口的完整前缀、后续清零/空参/局部复制顺序及 helper 精确合同拒绝。Init 主机向量以 `0x1FF`、`0x7`、`0x3F` 分别锁定 9 个重叠、3 个空参伴随重叠和 6 个双向紧邻成功布局；ConsumeTransition 继续以 shifted-offset 静态断言和 `0x1FFF` 掩码锁定 13 个重叠布局及完整 arena 保持。这些证据不计入 37/32/33 统计，也不推进 formal gate 或产品准入。
+
+检查器记录仍保留 debug/Debug、debug/Release、release/Debug、release/Release 四个构建目录的 ARM 产品对象；本轮对 4 个 CMake 双轴身份分别重新取证并建立当前工作树 observed/object/final，两个交叉轴只作当前稳健性观测并按计划范围排除。全部记录都是本机 gate-neutral 未批准证据。
+
+完整 ARM 门禁对本轮 4 个当前 CMake 双轴身份的 ELF/MAP、对象和候选导出细目分别重新采集；两个交叉轴细目已更新为当前稳健性观测。新增产品私有结果内容、配置与输入投影 TU、既有运动保护 TU 内的 raw 余量投影及 host-only 发布协调器仍未接产品入口，不能据此推导产品 retained Safety 闭包或生产行为已获证明。
+
+对账解析夹具另覆盖 GNU ld `BYTE/SHORT/LONG/QUAD/SQUAD` 数据语句。4 个 CMake 双轴身份的输入身份、采集报告、对象聚合、ELF 和 MAP 派生摘要已随本轮工作树刷新；4 个 CubeIDE 身份也已形成当前对象/MAP闭包，两个交叉轴则只作当前稳健性观测并按计划范围排除。任何一份都不是正式 `BUILD_ARTIFACT_RECEIPT`，也不证明 post-link veneer、archive/COMDAT/alias 或 whole-image 分类。
+
+CubeIDE 观测边界：schema 4 报告面向可信本机采集，不提供恶意重封防护。workspace language-settings XML 必须恰有一个精确 ID/name，managed-builder prefs 只能出现该 ID；完整 headless 命令、实际 build 段、链接行、退出码和 workspace 原始快照均由报告绑定。raw recipe 只允许一个 `objects.list`、空 `USER_OBJS`/`LIBS`、一个已记录链接脚本、固定 specs 及标准库组；硬编码对象/库、额外 response file/链接脚本、`-L`、非批准 specs 或不同链接器均失败关闭。`compiled_object_manifest`、`objects.list` 和 MAP 项目对象闭包必须精确一致，非项目 LOAD 必须全部分类；生成规则必须晚于 language-settings，ELF/MAP/HEX 新鲜度继续失败关闭。正式 `BUILD_ARTIFACT_RECEIPT` 所需的批准工具链包、计划身份选择、异步 manifest、测试索引和目标板证据仍未完成。
+
+Init 向量还独立覆盖 config/context/owner 空输入时清零非空输出，以及空 `out_state` 时保持三个输入。共享候选 helper 直接接收 `const unsigned char *`，具体对象指针仅按 Rule 11.3 字符类型例外转换，原 Rule 11.5 偏离候选已消除；host-only union 仍形成 Rule 19.2 Advisory 偏离候选，正式合规声明前须审批或消除。这些证据不计入 37/32/33 统计，也不推进 formal gate 或产品准入。
+
+矩阵窄口径 `currentStaticSourceNegativeMutationCount = 155` 统计 21 个指定 manifest 的逻辑 ID：44 个 alias/fixed-bound、109 个 result pipeline 和 2 个 runtime CRC；其中 153 个仅作内存静态校验，2 个临时编译但不执行。result pipeline 包含 result-binding 31 项、ResultPort 19 项、ResultPublish 8 项、ResultUpdatePublish 10 项、ResultInvalidate 13 项、fault-handoff 10 项与 fault-result-close 18 项；前五组同时覆盖 native 与 CRLF 文本形态。fault-handoff 新增项锁定 ResultInvalidate 定义范围；fault-result-close 新增 4 项锁定原 gate 封存、Commit gate 绑定、完整 Advance 重建比较和提交后 `0x0D` 待执行义务。该值不是 checker 全量 mutation 总数，也不改变产品门禁状态。
+
+## 9. 当前最重要的混合点
+
+本节记录长期治理风险，不代表表中各项都是本次界位安全测量的实施前置；本专项固定顺序以详细方案的 A0 -> A -> B -> C -> D -> E -> F 为准。
+
+| 优先级 | 混合点 | 当前证据 | 下一阶段动作 |
+| --- | --- | --- | --- |
+| P0 | 安全调用闭包 | 本轮 4 个当前 CMake 身份的整对象图均从 12 个 Safety 根到达 15 个源、形成 23 条边，并保留 15 项空批准集违规；最终 ELF 保持新增结果内容对象和坐标换算独立对象无产品安全测量调用入口。两个交叉轴属于当前稳健性观测但按计划范围排除；4 个 CubeIDE 身份已形成当前对象/MAP闭包，但不能并入本段 CMake 专属调用闭包。全部证据仍为本机 gate-neutral 未批准观测 | 批准 6 个计划身份并为其生成正式产物回执，补齐 post-link/whole-image、DMA/栈/函数指针干扰和独立评审；不得以历史或未批准观测替代整改或生产准入 |
+| P0 | 主循环 | 普通后台任务当前在命令分支前无条件执行，命令又无条件进入普通测量入口；安全早返回会绕过固定 `HAL_Delay(50)` | 增加安全活动早分支、S0/S1 tick、事件可唤醒的有界等待、安全 completion notice和最小分类器；按origin退休正式identity或关闭preaccept context，BOOT不制造identity，不触碰 ordinary completion/current/pending，普通路径保持不变 |
+| P0 | 命令入口 | 普通串口解析会立即执行查询、测试和调试副作用；当前 pending 取命令会覆盖 `current_command` | S1持有raw framing/mailbox和最小selector；S2继续持有完整ordinary解析、parsed mailbox及生命周期。普通态通过Public facade取得raw frame后保持现有副作用顺序，门禁态不执行S2解析器也不缓存新开始 |
+| P0 | ordinary/safety admission 与受控抢占 | 普通开始与安全开始可能同时观察同一 context；普通 active/pending 的停止、停稳和资源交接尚未接入真实产品 authority | S1唯一写 admission word/context generation、ordinary write/finalized sequence 和 committed-lifecycle state；ordinary producer在同一既有有界写临界区内用单 open permit 写既有 pending，ordinary-owned 时保留现有切换语义。安全 Begin 对 `IDLE(g)` 做 direct-entry claim，对精确匹配的 `ORDINARY_OWNED(g)` 做单赢家 preempt claim；durable preempt intent 提交并关闭新 ordinary permit 后发布 `PREEMPTING`，随后经兼容适配器请求既有取消/停止。只有 tagged terminal、实际停稳、无 pending/deferred/open permit 和资源可交接全部成立才转 ENTRY；换代/已有事务/竞争 loser 返回 `BUSY/CONTEXT_REPLACED`，超时、失败或完成不确定进入 `FAULT_LOCKED` 且不恢复旧测量 |
+| P0 | 启动与恢复提交 | generated init 早于恢复检查；旧模型可能在日志关闭后仍执行可失败动作；简单延后UART会改变普通启动行为 | 冻结 `PRE_MARKER_ALLOWLIST`；四路UART在原Init2时点只进入固定S1 raw spool，previous journal冻结并建立独立`BOOT_ATTEMPT_OPEN`后按clean/恢复判定无缝转交或丢弃。restore/boot均先冻结RAM image，再在final fence内完成durable CLOSED和不可失败publish；BOOT_RECOVERY固定`NO_CANDIDATE`，四路启动通信golden trace必须零可观察差异 |
+| P0 | 资源台账和恢复权限 | 多个层级都可能推断owner/mask或释放不存在的资源 | S1 Arbiter唯一writer；所有来源只经`SafetyInterface_PrepareRestore()`取得`NO_UART_RESTORE_REQUIRED`、`PROBE_UNKNOWN`、`UART6_RESTORE_CAPABILITY`或`ALREADY_ORDINARY_PROVEN`类型化authority并提交物理事实 |
+| P0 | 结果有效性 | payload和有效门若由同一普通路径更新，会出现旧结果或并发重开 | S0唯一写payload/seqlock，S1唯一写gate；新帧先转`INPUT_PENDING`，`valid_until`半开检查，payload/gate/current receipt的incarnation及session/config/time-domain identity精确相等，trip-close优先；每次复位取得`boot_incarnation_id`并与CPU3握手 |
+| P0 | 运动硬件写 | MotorControl、TMC5130和调试入口可形成多个raw writer | 可逆副作收敛到唯一capability-aware正常writer和两阶段receipt；另有且仅有一个只能断使能/STOP的ISR-safe单调hard-inhibit primitive。禁止第二writer/primitive、debug旁路和hard-inhibit反向使能 |
+| P0 | FRAM并发与分区 | ParamStorage、Encoder、Motor、Identity等可直接访问同一器件 | 全部生产调用迁入`SafetyFram_Begin/Read/WriteChunk/CommitAndVerify/Abort`或单一等价driver；boot marker、restore/fault journal、boot-incarnation双副本、nonce、R65 budget、encoder emergency等静态分区断言不重叠，并完成ordinary-write inhibit、优先级和BUSY兼容回归 |
+| P0（长期） | 安全输出 | AoOutput/RelayOutput 同时读取全局参数、测量、维护和仿真状态 | 本专项仅证明界位结果未接入；如需最终安全动作，另立项目收口写权限和输出决策数据 |
+| P0 | 共用参数的安全冻结 | Modbus 候选数据会先进入 `g_deviceParams` 再校验或回滚；代码级参数重载竞态已关闭，但启动新增双槽读取/必要修复、连续100次Busy硬停及Host/Relay窗口尚无目标板时序与故障证据 | 只从最近一次 A/B 两槽均通过读取、结构、CRC及目标内容一致性确认的提交镜像构造快照，捕获后复核源封印、generation 和 CRC，会话内冻结；pending、重载未重建、单槽或未知健康均拒绝。加载三态、启动/维护空闲上下文门禁、FC03/全部FC10 Busy、TIM4暂停、提交前上下文/代次原子复核、候选CRC重建、匹配槽零写、有效源最后写、两槽无已确认有效镜像且含未知槽时零写，以及同步保存Busy不耗失败预算已实现；当前安全运行态不得调用维护重载入口。产品接入前补齐真实FRAM单槽/Busy与写序、启动I/O及硬停实际时长、UART5并发、继电器保持及CPU2/CPU3刷新证据 |
+| P0 | 看门狗与异步域 | TIM4 喂狗后仍执行普通tail，ADC/DMA/SysTick/PendSV/USART/fatal exception可跨域产生副作 | TIM4整段S2 dispatcher；从向量、handler/callback、DMA映射、PendSV producer和函数指针生成完整manifest，逐项冻结pre-early/ordinary/gated动作、owner receipt和trip policy |
+| P0 | 同地址空间干扰 | S0～S3、DMA和ISR在同一特权地址空间，目录和receipt不能阻止任意越界写 | 用map/ELF分类S0/S1 object/symbol输入section，登记全部DMA范围和共享MSP/PSP/异常栈进入路径并验证水位/canary；结合Public定长值复制、fatal exception和S3 release不可达形成whole-image证据。不得声称专用输出段/安全栈；强隔离另立MPU/非特权或链接排除设计 |
+| P1 | 传感器入口 | SensorSafe 核心已实现，但 DM4 Profile 生产准入关闭且尚无生产调用 | 建立安全运行态专用服务入口并完成传感器端、目标链路和失败关闭验证 |
+| P1 | SensorSafe Bus/Monitor | transaction、Frame、stream/sample 粘滞耗尽和 Monitor generation 的本地终止值子合同已收紧；但 `boot_incarnation_id` 防重初始化、未来获准恢复权威、ISR 时序和 deadline 提交合同仍未满足生产边界 | 本地 transaction/Monitor/gate/seqlock 及 64 位 UART/AS5145 事件序号按 boot incarnation 生命周期且 session 不清零；未进入耗尽待决时 stream/sample 仅按新 host nonce + 新流身份建基线，进入后 ordinary 恢复、HELLO、Arm 和重初始化均不得重建；继续落实固定队列、SOF、半开 deadline、产品 result gate 和 hard-stop |
+| P1 | UART6/R65 | SensorSafe、V4、AT和无线探测共享所有权；既有设备历史R65写次数未知 | 定义安全优先级和恢复状态机；entry做`SNAPSHOT_FREEZE`并绑定端点身份，迁移时保守扣减历史写次数，证据不足保持关闭/换件/维修授权初始化 |
+| P1 | 编码器位置 | AS5145 ISR/PendSV与Encoder全局、持久化和FaultManager耦合 | 单raw-event queue、双domain consumer和S1位置双缓冲；安全退出按receipt一次性对齐ordinary Encoder mirror |
+| P1 | 故障处理 | 安全停机、状态发布、打印和错误日志在同一调用链；host-only 目前只证明候选结果的纯值交接分类和 result gate 关闭准备 | 安全动作先行，日志异步读取快照；四项 obligation 标签和 `PREPARED` next gate 不得解释为正确产品 gate 已发布关闭。先建立受控调用 authority、正确 gate 绑定、CAS/临界区、ISR/reader/seqlock 和产品入口，再执行并证明 runtime trip、hard-inhibit、停喂狗及 SensorSafe 收容 |
+| P1 | 全局状态 | Application 和 Services 广泛直接访问 `g_deviceParams`、`g_measurement` | 建立 SafetyConfig、SafetyState、SafetyInputSnapshot 和只读发布接口 |
+
+## 10. 安全基线准入条件
+
+文件或第三方库进入安全调用闭包前必须满足：
+
+- 在 JSON 矩阵中有唯一分类和纳入理由。
+- `split_before_safety` 整文件默认禁止进入闭包；`select_for_safety` 只允许矩阵 `approvedSymbols` 中带完整评审与验证记录的符号；`include_all` 也必须进入 `approvedSources` 并记录版本/哈希、安全职责、评审和证据。S0/S1 分类不自动放行整文件。
+- 依赖方向符合 Safety API 和平台端口边界。
+- Public/Internal头边界、显式internal include边和S2/S3 include path检查通过；Public只暴露无指针定长ABI。
+- 不包含现有普通测量、开发调试、普通协议回退或未经授权的硬件直写。
+- `Safety/Arbiter/**`、result gate、resource ledger和FRAM事务保持唯一writer；S0/S2只能经Public receipt/fact API交互。
+- SensorSafe Bus/Monitor 已处理序号/代次终止值、SOF、半开deadline、固定ISR队列、陈旧response和上下文换代，不通过回绕清零规避ABA。
+- 所有FRAM生产调用均进入统一typed transaction或冻结的等价capability-aware driver；包括boot-incarnation双副本在内的全部分区不重叠，写后校验、掉电义务、优先级和ordinary BUSY语义都有证据。
+- `Services/MotorControl/**`、TMC5130和debug/maintenance运动入口只有一个capability-aware正常writer；每次可逆副作均末端检查hard-trip、lease、domain/generation和receipt。唯一ISR-safe hard-inhibit primitive只能断使能/STOP，第二writer/primitive或反向使能稳定被拒绝。
+- 本地 transaction/Monitor/gate/seqlock 和 64 位 UART/AS5145 事件序号在同一 boot incarnation 内不因 session/模块重初始化清零；线协议 stream/sample 仅在未进入耗尽待决时由新 host nonce + 新流身份建立基线，同流重置/回绕失败关闭，最后正常值后的下一帧、到期、STOP/失效、重新 Arm、ordinary 恢复和新 HELLO 均不得绕过终止锁存。
+- AS5145/TIM1/SPI5安全位置链与ordinary Encoder链按domain generation单一消费，退出镜像对齐失败时不会开放ordinary。
+- restore/boot在final fence前已完成全部可失败检查；durable CLOSED后只执行同步不可失败RAM publish。BOOT_RECOVERY不发布任何候选命令。
+- whole-image干扰、DMA目标、栈和异常入口证据完整；receipt只在内存完整性假设下由S1合法API签发和重校，不宣称抵抗任意同址特权破坏。
+- 外部输入完成长度、范围、时序、身份、版本和完整性校验。
+- 影响安全功能的返回值和异常路径均有处理。
+- 强制编码规则违反项已修复或形成批准的偏离记录。
+- 有对应的静态检查、单元测试、集成测试或故障注入证据。
+- 实际硬件和系统级未验证项明确记录，未用主机测试替代。
+
+## 11. 维护规则
+
+1. 新增、删除或移动生产源文件时，JSON 矩阵覆盖检查必须失败，直到分类同步更新；不要求为本专项改变现有 CMake 规则。
+2. 普通模块开始影响安全输入、状态、参数或输出时，必须重新评估等级。
+3. 每次 CPU2 升版复审矩阵、安全调用闭包、禁止依赖和偏离记录。
+4. 安全需求或产品边界变化时，先更新本清单和正式架构，再修改实现。
+5. 构建通过只证明源码组合和工具执行成功，不表示 SIL2 达成。
+6. 新增或迁移FRAM、R65、运动raw writer、AS5145异步入口时，raw-call扫描和唯一writer变异测试必须同步更新；不得用目录分类替代符号级门禁。
+7. CubeMX生成边界只允许机器manifest中逐项批准且定位到具体source/function/USER CODE marker的启动、IRQ/DMA/HAL callback和fatal-exception单行facade；每次重新生成后核对allowlist外零差异，普通测量、UART启动和ordinary异步行为必须回归。

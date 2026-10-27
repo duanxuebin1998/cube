@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "document_type": "decision20_test_configuration_candidate",
+  "decision_id": "decision_20",
+  "batch": "A0",
+  "gate": "feasibilityGate",
+  "evidence_id": "A0-async-provenance",
+  "evidence_kind": "async_manifest_and_provenance",
+  "status": "unapproved_candidate_open_inputs",
+  "execution_state": "not_executed_no_evidence_result",
+  "result_authority": "none_configuration_only",
+  "configuration_purpose": "Rebuild the asynchronous entry inventory and prove each approved entry from frozen source bytes through objects to the final ELF and MAP for one selected build identity.",
+  "requirements": [
+    "REQ-ASYNC-001",
+    "REQ-CALL-001",
+    "REQ-CUBE-001"
+  ],
+  "identity_binding": {
+    "scope": "each_formally_approved_decision20_build_identity_independently",
+    "required_identity_key": "build_identity_receipt_hash",
+    "cross_identity_evidence_reuse": "forbidden"
+  },
+  "hash_contract": {
+    "candidate_sha256": "raw_file_bytes_utf8_without_bom",
+    "formal_hash_state": "not_frozen_until_explicit_approval",
+    "proposal_binding": "repository_relative_path_and_raw_byte_sha256"
+  },
+  "controlled_inputs": [
+    {
+      "input_id": "CI-01",
+      "source": "The selected BUILD_IDENTITY_RECEIPT and its validated capture report.",
+      "binding": "Both inputs must identify the same build_identity_receipt_hash and remain immutable during generation and verification."
+    },
+    {
+      "input_id": "CI-02",
+      "source": "The explicitly approved hook inventory, machine inventory sources, entry sources, activation sources, and minimum coverage identifiers.",
+      "binding": "Empty, unresolved, duplicated, or unapproved inventory entries fail the run."
+    },
+    {
+      "input_id": "CI-03",
+      "source": "LTD_MAIN_CPU2/SafetyCandidateValidation/host/generate_async_manifest.py with generator id a0_async_manifest_generator and version 1.",
+      "binding": "The execution source bytes and approved SHA-256 are verified before isolated compile and execution."
+    },
+    {
+      "input_id": "CI-04",
+      "source": "LTD_MAIN_CPU2/SafetyCandidateValidation/host/arm_async_provenance.py with verifier id a0_arm_async_provenance and version 1.",
+      "binding": "The execution source bytes and approved SHA-256 are verified before isolated compile and execution."
+    },
+    {
+      "input_id": "CI-05",
+      "source": "All compiled objects plus the final ELF and MAP recorded by the selected capture report.",
+      "binding": "Object, ELF, and MAP artifacts must belong to the selected build identity and may not be substituted by another identity."
+    },
+    {
+      "input_id": "CI-06",
+      "source": "The complete minimumCoverageIds contract and asynchronous classification policy from the approved CPU2 safety scope matrix.",
+      "binding": "All required FUNCTION_POINTER, HAL_WEAK_CALLBACK, and VECTOR_SLOT classes and all minimum coverage identifiers must be covered exactly; synthetic fixtures cannot satisfy formal evidence."
+    }
+  ],
+  "procedure": [
+    {
+      "step_id": "STEP-01",
+      "action": "Validate the selected receipt, capture report, source manifest, canonical recipe, toolchain identity, and captured object set.",
+      "record": "Record the selected receipt hash, report hash, source hash, recipe hash, and artifact hashes."
+    },
+    {
+      "step_id": "STEP-02",
+      "action": "Freeze and validate the approved asynchronous inventories and generator input bundle.",
+      "record": "Record every inventory source path and SHA-256 and the complete approved hook inventory."
+    },
+    {
+      "step_id": "STEP-03",
+      "action": "Replay the manifest generator from its authorized frozen source bytes in isolated Python mode.",
+      "record": "Record the canonical input bundle, generated manifest, tool identity, stdout, stderr, and exit status."
+    },
+    {
+      "step_id": "STEP-04",
+      "action": "Run object and final-image provenance verification from the authorized frozen verifier bytes.",
+      "record": "Record retained providers, vector or callback activation evidence, unresolved symbols, and ambiguity findings."
+    },
+    {
+      "step_id": "STEP-05",
+      "action": "Re-run generation and verification and compare canonical outputs byte for byte.",
+      "record": "Record both output hashes and the deterministic replay comparison."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "criterion_id": "AC-01",
+      "rule": "The manifest binds the selected build_identity_receipt_hash and exactly covers every approved entry and minimum coverage identifier once."
+    },
+    {
+      "criterion_id": "AC-02",
+      "rule": "Generator and verifier identities, versions, frozen execution bytes, and approved SHA-256 values match before execution."
+    },
+    {
+      "criterion_id": "AC-03",
+      "rule": "Every approved asynchronous entry has one unambiguous compiled-object provider and one verified retained path into the selected final ELF and MAP."
+    },
+    {
+      "criterion_id": "AC-04",
+      "rule": "No unresolved classification, missing activation, duplicate global entry, foreign identity artifact, or ambiguous strong provider remains."
+    },
+    {
+      "criterion_id": "AC-05",
+      "rule": "The repeated run produces the same canonical manifest and provenance result bytes."
+    }
+  ],
+  "required_artifacts": [
+    {
+      "artifact_id": "ART-01",
+      "content": "Frozen generator input bundle and approved inventory source snapshots with repository paths and SHA-256 values."
+    },
+    {
+      "artifact_id": "ART-02",
+      "content": "Generated asynchronous manifest and deterministic replay copy."
+    },
+    {
+      "artifact_id": "ART-03",
+      "content": "Object, ELF, and MAP retained-provider provenance report."
+    },
+    {
+      "artifact_id": "ART-04",
+      "content": "Execution-source authority record, logs, exit statuses, and canonical output comparison."
+    }
+  ],
+  "pending_approval_inputs": [
+    "A non-empty responsible-owner-approved machineInventorySources set.",
+    "A non-empty responsible-owner-approved approvedHookInventory set covering every formal asynchronous entry.",
+    "Explicit execution-source authority for a0_async_manifest_generator version 1 and its exact SHA-256.",
+    "Explicit execution-source authority for a0_arm_async_provenance version 1 and its exact SHA-256."
+  ],
+  "effects": {
+    "changes_gate_state": 0,
+    "changes_product_source": 0,
+    "generates_formal_binding": 0,
+    "generates_planned_identity_set": 0,
+    "records_test_result": 0,
+    "production_admitted": 0
+  }
+}
