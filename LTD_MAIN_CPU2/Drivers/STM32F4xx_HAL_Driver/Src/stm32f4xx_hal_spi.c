@@ -3502,7 +3502,12 @@ static HAL_StatusTypeDef SPI_WaitFlagStateUntilTimeout(SPI_HandleTypeDef *hspi, 
   uint32_t tmp_tickstart;
 
   /* Adjust Timeout value  in case of end of transfer */
-  tmp_timeout   = Timeout - (HAL_GetTick() - Tickstart);
+  tmp_timeout = HAL_GetTick() - Tickstart;
+  /* 2026-10-16，任务 01a1393a-command17-runtime：
+   * 修复 Timeout - elapsed 的无符号下溢导致的死等；耗尽的预算按零处理。
+   * 官方工具重新生成代码后必须重新应用此补丁，参见本任务厂商库改动清单。
+   */
+  tmp_timeout = (tmp_timeout < Timeout) ? (Timeout - tmp_timeout) : 0U;
   tmp_tickstart = HAL_GetTick();
 
   /* Calculate Timeout based on a software loop to avoid blocking issue if Systick is disabled */
