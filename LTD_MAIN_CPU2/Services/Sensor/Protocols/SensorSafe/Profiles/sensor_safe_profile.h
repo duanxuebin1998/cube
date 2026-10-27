@@ -58,18 +58,6 @@ SensorSafeResult SensorSafeProfile_CalculateCatalogCrc(uint8_t sensor_type,
                                                           uint32_t *profile_catalog_crc32,
                                                           uint16_t *entry_count);
 
-/*
- * 函数用途：通过已查得的契约执行固定长度 Profile 负载解析。
- * 调用场景：运行帧公共层通过后，把原始负载交给具体 Profile 解码器时。
- * 关键约束：契约须先自检且长度必须精确匹配，不允许截断、补齐或跨 Profile 猜测。
- */
-SensorSafeResult SensorSafeProfile_DecodePayload(
-    const SensorSafeProfileContract *contract,
-    const uint8_t *payload,
-    size_t payload_len,
-    void *decoded_payload,
-    size_t decoded_size);
-
 #ifdef __cplusplus
 }
 #endif

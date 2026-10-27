@@ -11,7 +11,6 @@
 static volatile SensorUart6Owner s_uart6_owner = SENSOR_UART6_OWNER_NONE;
 /* 同一所有者的嵌套申请深度；归零时UART6才真正释放。 */
 static volatile uint16_t s_uart6_owner_depth = 0U;
-
 /*
  * 函数用途：以不可抢占方式申请一次UART6所有权。
  * 调用场景：V4主动流、V4交互、DSM、V3或CH9141开始操作UART6之前。
@@ -36,6 +35,12 @@ uint8_t SensorUart6Owner_Acquire(SensorUart6Owner owner)
         s_uart6_owner_depth++;
         acquired = 1U;
     }
+    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+    if (acquired == 0U) {
+        printf("UART6所有权申请拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
+               (unsigned int)owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
+    }
+    */
     if (primask == 0U) {
         __enable_irq();
     }
@@ -64,6 +69,12 @@ uint8_t SensorUart6Owner_Release(SensorUart6Owner owner)
         }
         released = 1U;
     }
+    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+    if (released == 0U) {
+        printf("UART6所有权归还拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
+               (unsigned int)owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
+    }
+    */
     if (primask == 0U) {
         __enable_irq();
     }
@@ -92,6 +103,12 @@ uint8_t SensorUart6Owner_Transition(SensorUart6Owner current_owner,
         s_uart6_owner = next_owner;
         transitioned = 1U;
     }
+    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
+    if (transitioned == 0U) {
+        printf("UART6所有权交接拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
+               (unsigned int)next_owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
+    }
+    */
     if (primask == 0U) {
         __enable_irq();
     }

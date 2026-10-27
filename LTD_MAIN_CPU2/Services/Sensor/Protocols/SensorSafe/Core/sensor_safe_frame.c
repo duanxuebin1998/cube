@@ -158,7 +158,8 @@ static SensorSafeResult SensorSafeFrame_ValidateControlFields(
         (fields->src_id == fields->dst_id)) {
         return SENSOR_SAFE_IDENTITY_CONFLICT;
     }
-    if (fields->transaction_seq == 0U) {
+    if ((fields->transaction_seq == SENSOR_SAFE_TRANSACTION_SEQ_INVALID) ||
+        (fields->transaction_seq == SENSOR_SAFE_TRANSACTION_SEQ_TERMINAL)) {
         return SENSOR_SAFE_BAD_TRANSACTION_SEQ;
     }
     result = SensorSafeFrame_GetExpectedControlPayloadLength(fields, &expected_len);
@@ -241,7 +242,12 @@ static SensorSafeResult SensorSafeFrame_ValidateRuntimeReportFields(
     if (fields->session_id == 0ULL) {
         return SENSOR_SAFE_BAD_SESSION;
     }
-    if (fields->stream_seq == 0U) {
+    if ((fields->stream_seq == SENSOR_SAFE_RUNTIME_SEQUENCE_TERMINAL) ||
+        (fields->sample_counter == SENSOR_SAFE_RUNTIME_SEQUENCE_TERMINAL)) {
+        return SENSOR_SAFE_SEQUENCE_EXHAUSTED;
+    }
+    if ((fields->stream_seq == SENSOR_SAFE_RUNTIME_SEQUENCE_INVALID) ||
+        (fields->sample_counter == SENSOR_SAFE_RUNTIME_SEQUENCE_INVALID)) {
         return SENSOR_SAFE_BAD_SEQUENCE;
     }
     if (fields->profile_payload_len > SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN) {

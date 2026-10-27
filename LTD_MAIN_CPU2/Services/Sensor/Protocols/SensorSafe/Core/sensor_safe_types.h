@@ -24,6 +24,19 @@ extern "C" {
 #define SENSOR_SAFE_CTRL_RSP_FRAME_TYPE          0xC2U
 #define SENSOR_SAFE_RUNTIME_REPORT_FRAME_TYPE            0xA2U
 
+/* 控制事务序号边界；全 1 值只表示终止，不得编码为有效事务。 */
+#define SENSOR_SAFE_TRANSACTION_SEQ_INVALID      0x0000U
+#define SENSOR_SAFE_TRANSACTION_SEQ_MAX_NORMAL   0xFFFEU
+#define SENSOR_SAFE_TRANSACTION_SEQ_TERMINAL     0xFFFFU
+
+/* 运行流序号和本地 Monitor 代次边界；保留值不得发布为正常快照。 */
+#define SENSOR_SAFE_RUNTIME_SEQUENCE_INVALID         0x00000000UL
+#define SENSOR_SAFE_RUNTIME_SEQUENCE_MAX_NORMAL      0xFFFFFFFEUL
+#define SENSOR_SAFE_RUNTIME_SEQUENCE_TERMINAL        0xFFFFFFFFUL
+#define SENSOR_SAFE_MONITOR_GENERATION_MAX_NORMAL    0xFFFFFFFDUL
+#define SENSOR_SAFE_MONITOR_GENERATION_TERMINAL      0xFFFFFFFEUL
+#define SENSOR_SAFE_MONITOR_GENERATION_INVALID       0xFFFFFFFFUL
+
 /* SensorSafe 控制帧和运行帧长度边界。 */
 #define SENSOR_SAFE_CRC_LEN                      4U
 #define SENSOR_SAFE_CTRL_HEADER_LEN              20U
@@ -203,7 +216,9 @@ typedef enum {
     SENSOR_SAFE_DEADLINE_EXPIRED,
     SENSOR_SAFE_STATE_ERROR,
     SENSOR_SAFE_SNAPSHOT_INVALID,
-    SENSOR_SAFE_IDENTITY_CONFLICT
+    SENSOR_SAFE_IDENTITY_CONFLICT,
+    SENSOR_SAFE_SEQUENCE_EXHAUSTED,
+    SENSOR_SAFE_MONITOR_GENERATION_EXHAUSTED
 } SensorSafeResult;
 
 /* Profile 的唯一选择键。 */
@@ -296,12 +311,6 @@ typedef struct {
     uint16_t max_data_age_ms;
 } SensorSafeProfileTiming;
 
-/* Profile 负载解析器的通用入口，输出对象由具体 Profile 定义。 */
-typedef SensorSafeResult (*SensorSafeProfileDecodeFn)(const uint8_t *payload,
-                                                          size_t payload_len,
-                                                          void *decoded_payload,
-                                                          size_t decoded_size);
-
 /* 只读编译期 Profile 契约。 */
 typedef struct {
     SensorSafeProfileKey key;
@@ -317,7 +326,6 @@ typedef struct {
     uint32_t admission_evidence;
     uint8_t production_admitted;
     const char *name;
-    SensorSafeProfileDecodeFn decode_payload;
 } SensorSafeProfileContract;
 
 #ifdef __cplusplus

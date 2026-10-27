@@ -164,10 +164,11 @@ SensorSafeResult SensorSafeEndpoint_AcceptHello(
  * 调用场景：总线管理器准备建立唯一活动流时调用。
  * 关键约束：只读检查身份、会话、静默证据和摘要，不改变端点或总线状态。
  */
-SensorSafeResult SensorSafeEndpoint_CheckStartReady(
+static SensorSafeResult SensorSafeEndpoint_CheckStartReadyMode(
     const SensorSafeEndpointContext *context,
     const SensorSafeProfileContract *contract,
-    uint32_t safety_param_crc32)
+    uint32_t safety_param_crc32,
+    uint8_t require_production_admission)
 {
     if ((context == NULL) || (contract == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
@@ -179,9 +180,10 @@ SensorSafeResult SensorSafeEndpoint_CheckStartReady(
         return SENSOR_SAFE_STATE_ERROR;
     }
     /* 结构可解析不等于可生产运行，准入标志和全部证据缺一不可。 */
-    if ((contract->production_admitted == 0U) ||
-        ((contract->admission_evidence & SENSOR_SAFE_ADMISSION_REQUIRED_MASK) !=
-         SENSOR_SAFE_ADMISSION_REQUIRED_MASK)) {
+    if ((require_production_admission != 0U) &&
+        ((contract->production_admitted == 0U) ||
+         ((contract->admission_evidence & SENSOR_SAFE_ADMISSION_REQUIRED_MASK) !=
+          SENSOR_SAFE_ADMISSION_REQUIRED_MASK))) {
         return SENSOR_SAFE_PROFILE_NOT_ADMITTED;
     }
     if (SensorSafeEndpoint_ProfileKeyEqual(&context->config.profile_key,
@@ -196,6 +198,26 @@ SensorSafeResult SensorSafeEndpoint_CheckStartReady(
     }
     return SENSOR_SAFE_OK;
 }
+
+/* 板端原入口始终要求生产准入；RAM候选入口不编入板端目标。 */
+SensorSafeResult SensorSafeEndpoint_CheckStartReady(
+    const SensorSafeEndpointContext *context,
+    const SensorSafeProfileContract *contract,
+    uint32_t safety_param_crc32)
+{
+    return SensorSafeEndpoint_CheckStartReadyMode(context, contract, safety_param_crc32, 1U);
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 仅电脑RAM模型复用同一身份、时序和状态处理，不授板端资格。 */
+SensorSafeResult SensorSafeEndpoint_CheckStartReadyRamSimulation(
+    const SensorSafeEndpointContext *context,
+    const SensorSafeProfileContract *contract,
+    uint32_t safety_param_crc32)
+{
+    return SensorSafeEndpoint_CheckStartReadyMode(context, contract, safety_param_crc32, 0U);
+}
+#endif
 
 /*
  * 函数用途：记录当前 HELLO 会话已经成功执行 START。

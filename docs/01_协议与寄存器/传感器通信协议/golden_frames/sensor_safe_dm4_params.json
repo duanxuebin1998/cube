@@ -203,8 +203,8 @@
     "production_admitted": false,
     "candidate_source_range": {
       "first": 68,
-      "last": 159,
-      "count": 92
+      "last": 160,
+      "count": 93
     },
     "candidate_parameters": [
       {
@@ -666,6 +666,11 @@
         "dm4_parameter_id": 159,
         "included": null,
         "status": "unassessed_candidate"
+      },
+      {
+        "dm4_parameter_id": 160,
+        "included": null,
+        "status": "unassessed_candidate"
       }
     ],
     "selected_parameter_ids": null,
@@ -673,7 +678,7 @@
     "normalization_encoding": null,
     "safety_param_crc32": null,
     "must_not_assume_all_candidates_are_included": true,
-    "selection_rule": "Trace the actual DM4 safety calculation chain; do not hash the entire 68..159 range by default.",
+    "selection_rule": "Trace the actual DM4 safety calculation chain; do not hash the entire 68..160 range by default.",
     "maintenance_boundary": "Values are maintained outside a running SensorSafe session by a separate maintenance protocol.",
     "blocking_open_items": [
       "actual_used_parameter_ids",

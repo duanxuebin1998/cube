@@ -76,7 +76,7 @@ static SensorSafeResult SensorSafeClient_SendControl(
     }
     if (result != SENSOR_SAFE_OK) {
         SensorSafeClient_Increment(&context->ambiguous_count);
-        SensorSafeBus_AbortTransaction(context->bus, result);
+        result = SensorSafeBus_AbortTransaction(context->bus, result);
         (void)SensorSafeClient_SyncTransportMode(context);
         context->last_result = result;
         return result;
@@ -164,6 +164,7 @@ SensorSafeResult SensorSafeClient_SendHello(
                                                committed_host_nonce, now_ms,
                                                timeout_ms, &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
+        (void)SensorSafeClient_SyncTransportMode(context);
         return result;
     }
     hello.payload_version = SENSOR_SAFE_PAYLOAD_VERSION;
@@ -172,7 +173,8 @@ SensorSafeResult SensorSafeClient_SendHello(
     result = SensorSafeFrame_EncodeHelloRequestPayload(&hello, payload);
     if (result != SENSOR_SAFE_OK) {
         /* 事务号已被消耗，编码失败也必须撤销 pending，禁止复用同一请求。 */
-        SensorSafeBus_AbortTransaction(context->bus, result);
+        result = SensorSafeBus_AbortTransaction(context->bus, result);
+        (void)SensorSafeClient_SyncTransportMode(context);
         return result;
     }
     (void)memset(&fields, 0, sizeof(fields));
@@ -188,45 +190,40 @@ SensorSafeResult SensorSafeClient_SendHello(
 }
 
 /*
- * 函数用途：从生产 Profile 注册表取得契约并发送一次 START_STREAM。
- * 调用场景：HELLO 已建立会话且全部其它端点确认静默后调用。
- * 关键约束：未完成生产准入的候选 Profile 必须返回 PROFILE_NOT_ADMITTED 且不发送。
+ * 函数用途：复用同一 START 编码、事务和发送过程。
+ * 调用场景：生产入口完成注册表准入，或电脑RAM入口绑定自有候选契约之后。
+ * 关键约束：端点身份、会话、静默和摘要始终检查；生产入口不得采用RAM候选契约。
  */
-SensorSafeResult SensorSafeClient_SendStart(
+static SensorSafeResult SensorSafeClient_BeginStart(
     SensorSafeClientContext *context,
     uint8_t endpoint_index,
-    const SensorSafeProfileKey *profile_key,
+    const SensorSafeProfileContract *contract,
     uint32_t safety_param_crc32,
     uint64_t now_ms,
     uint32_t timeout_ms)
 {
     SensorSafeControlFields fields;
-    SensorSafeEndpointContext *endpoint;
-    const SensorSafeProfileContract *contract;
+    SensorSafeEndpointContext *endpoint = &context->bus->endpoints[endpoint_index];
     uint8_t payload[SENSOR_SAFE_START_PAYLOAD_LEN];
     uint16_t transaction_seq;
     SensorSafeResult result;
 
-    if ((context == NULL) || (context->initialized == 0U) ||
-        (profile_key == NULL) ||
-        (endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
-        return SENSOR_SAFE_INVALID_ARGUMENT;
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+    if (contract == context->ram_candidate_contract) {
+        result = SensorSafeEndpoint_CheckStartReadyRamSimulation(endpoint, contract,
+            safety_param_crc32);
+    } else
+#endif
+    {
+        result = SensorSafeEndpoint_CheckStartReady(endpoint, contract, safety_param_crc32);
     }
-    endpoint = &context->bus->endpoints[endpoint_index];
-    /* 候选 Profile 或端点门禁未通过时不得建立 pending，更不能发送 START。 */
-    result = SensorSafeProfile_Lookup(profile_key, 1U, &contract);
-    if (result != SENSOR_SAFE_OK) {
-        return result;
-    }
-    result = SensorSafeEndpoint_CheckStartReady(endpoint, contract,
-                                                  safety_param_crc32);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
     context->pending_start_payload.payload_version = SENSOR_SAFE_PAYLOAD_VERSION;
-    context->pending_start_payload.profile_id = profile_key->profile_id;
-    context->pending_start_payload.profile_version = profile_key->profile_version;
-    context->pending_start_payload.safety_function_id = profile_key->safety_function_id;
+    context->pending_start_payload.profile_id = contract->key.profile_id;
+    context->pending_start_payload.profile_version = contract->key.profile_version;
+    context->pending_start_payload.safety_function_id = contract->key.safety_function_id;
     context->pending_start_payload.profile_config_crc32 = contract->profile_config_crc32;
     context->pending_start_payload.safety_param_crc32 = safety_param_crc32;
     result = SensorSafeFrame_EncodeStartPayload(&context->pending_start_payload,
@@ -239,6 +236,7 @@ SensorSafeResult SensorSafeClient_SendStart(
                                                endpoint->session_id, 0U, now_ms,
                                                timeout_ms, &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
+        (void)SensorSafeClient_SyncTransportMode(context);
         return result;
     }
     context->pending_start_contract = contract;
@@ -253,6 +251,46 @@ SensorSafeResult SensorSafeClient_SendStart(
     fields.payload_len = SENSOR_SAFE_START_PAYLOAD_LEN;
     return SensorSafeClient_SendControl(context, &fields);
 }
+
+/* 原生产入口仍从已准入注册表取得契约，再复用同一发送实现。 */
+SensorSafeResult SensorSafeClient_SendStart(
+    SensorSafeClientContext *context,
+    uint8_t endpoint_index,
+    const SensorSafeProfileKey *profile_key,
+    uint32_t safety_param_crc32,
+    uint64_t now_ms,
+    uint32_t timeout_ms)
+{
+    const SensorSafeProfileContract *contract;
+    SensorSafeResult result;
+    if ((context == NULL) || (context->initialized == 0U) ||
+        (profile_key == NULL) || (endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    result = SensorSafeProfile_Lookup(profile_key, 1U, &contract);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    return SensorSafeClient_BeginStart(context, endpoint_index, contract,
+        safety_param_crc32, now_ms, timeout_ms);
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 仅使用服务自有RAM契约；不改注册表，也不把候选指针传入板端入口。 */
+SensorSafeResult SensorSafeClient_SendRamSimulationStart(
+    SensorSafeClientContext *context,
+    uint8_t endpoint_index,
+    uint32_t safety_param_crc32,
+    uint64_t now_ms,
+    uint32_t timeout_ms)
+{
+    if ((context == NULL) || (context->initialized == 0U) ||
+        (context->ram_candidate_contract == NULL) ||
+        (endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    return SensorSafeClient_BeginStart(context, endpoint_index,
+        context->ram_candidate_contract, safety_param_crc32, now_ms, timeout_ms);
+}
+#endif
 
 /*
  * 函数用途：在受控停止窗口内撤销快照并发送一次 STOP_STREAM。
@@ -288,23 +326,24 @@ SensorSafeResult SensorSafeClient_SendStop(
         return SENSOR_SAFE_BUSY;
     }
     if (elapsed_ms > contract->timing.stop_window_ms) {
-        SensorSafeBus_InvalidateBus(context->bus,
-                                      SENSOR_SAFE_DEADLINE_EXPIRED);
+        result = SensorSafeBus_InvalidateBus(
+            context->bus, SENSOR_SAFE_DEADLINE_EXPIRED);
         (void)SensorSafeClient_SyncTransportMode(context);
-        return SENSOR_SAFE_DEADLINE_EXPIRED;
+        return result;
     }
     result = SensorSafeBus_RequestExit(context->bus);
+    (void)SensorSafeClient_SyncTransportMode(context);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
-    (void)SensorSafeClient_SyncTransportMode(context);
     result = SensorSafeBus_BeginTransaction(context->bus, endpoint_index,
                                                SENSOR_SAFE_CMD_STOP_STREAM,
                                                endpoint->session_id, 0U, now_ms,
                                                timeout_ms, &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
         /* 已进入退出态却未能建立唯一 STOP 事务时，总线状态不再可确定。 */
-        SensorSafeBus_InvalidateBus(context->bus, result);
+        result = SensorSafeBus_InvalidateBus(context->bus, result);
+        (void)SensorSafeClient_SyncTransportMode(context);
         return result;
     }
     (void)memset(&fields, 0, sizeof(fields));
@@ -348,7 +387,7 @@ SensorSafeResult SensorSafeClient_HandleResponse(
             result = SensorSafeBus_NoteSourceActivity(
                 context->bus, response.fields.src_id);
         } else {
-            SensorSafeBus_InvalidateBus(context->bus, result);
+            result = SensorSafeBus_InvalidateBus(context->bus, result);
         }
         (void)SensorSafeClient_SyncTransportMode(context);
         context->last_result = result;
@@ -361,18 +400,19 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     /* 时间倒退或响应到期后才完成都无法证明属于有效事务窗口，按模糊结果恢复。 */
     if (response_complete_ms < context->bus->pending.request_start_ms) {
         SensorSafeClient_Increment(&context->ambiguous_count);
-        SensorSafeBus_AbortTransaction(context->bus,
-                                         SENSOR_SAFE_DEADLINE_EXPIRED);
+        result = SensorSafeBus_AbortTransaction(
+            context->bus, SENSOR_SAFE_DEADLINE_EXPIRED);
         (void)SensorSafeClient_SyncTransportMode(context);
-        context->last_result = SENSOR_SAFE_DEADLINE_EXPIRED;
-        return SENSOR_SAFE_DEADLINE_EXPIRED;
+        context->last_result = result;
+        return result;
     }
     if (response_complete_ms >= context->bus->pending.deadline_ms) {
         SensorSafeClient_Increment(&context->ambiguous_count);
-        SensorSafeBus_AbortTransaction(context->bus, SENSOR_SAFE_TIMEOUT);
+        result = SensorSafeBus_AbortTransaction(context->bus,
+                                                SENSOR_SAFE_TIMEOUT);
         (void)SensorSafeClient_SyncTransportMode(context);
-        context->last_result = SENSOR_SAFE_TIMEOUT;
-        return SENSOR_SAFE_TIMEOUT;
+        context->last_result = result;
+        return result;
     }
     endpoint_index = context->bus->pending.endpoint_index;
     command = context->bus->pending.command;
@@ -387,7 +427,7 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     }
     if (result != SENSOR_SAFE_OK) {
         SensorSafeClient_Increment(&context->ambiguous_count);
-        SensorSafeBus_AbortTransaction(context->bus, result);
+        result = SensorSafeBus_AbortTransaction(context->bus, result);
         (void)SensorSafeClient_SyncTransportMode(context);
         context->last_result = result;
         return result;
@@ -395,11 +435,11 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     /* 对端错误响应不授予任何状态，结束事务后撤销现有流。 */
     if (response.fields.result_code != (uint8_t)SENSOR_SAFE_WIRE_OK) {
         SensorSafeBus_EndTransaction(context->bus);
-        SensorSafeBus_InvalidateStream(context->bus,
-                                         SENSOR_SAFE_BAD_RESULT_CODE);
+        result = SensorSafeBus_InvalidateStream(
+            context->bus, SENSOR_SAFE_BAD_RESULT_CODE);
         (void)SensorSafeClient_SyncTransportMode(context);
-        context->last_result = SENSOR_SAFE_BAD_RESULT_CODE;
-        return SENSOR_SAFE_BAD_RESULT_CODE;
+        context->last_result = result;
+        return result;
     }
 
     /* 三类成功响应分别提交会话、活动流或静默确认，禁止共用隐式状态转换。 */
@@ -426,11 +466,21 @@ SensorSafeResult SensorSafeClient_HandleResponse(
         }
         if (result == SENSOR_SAFE_OK) {
             SensorSafeBus_EndTransaction(context->bus);
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+            if (context->pending_start_contract == context->ram_candidate_contract) {
+                result = SensorSafeMonitor_ArmRamSimulation(
+                    context->monitor, endpoint->config.address, endpoint->session_id,
+                    context->pending_start_contract,
+                    context->pending_start_payload.safety_param_crc32, response_complete_ms);
+            } else
+#endif
+            {
             result = SensorSafeMonitor_Arm(
                 context->monitor, endpoint->config.address, endpoint->session_id,
                 context->pending_start_contract,
                 context->pending_start_payload.safety_param_crc32,
                 response_complete_ms);
+            }
         }
         if (result == SENSOR_SAFE_OK) {
             result = SensorSafeBus_ActivateEndpoint(context->bus, endpoint_index);
@@ -451,12 +501,14 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     /* 状态提交途中失败时按 pending、STOP 或活动流层级选择最保守的失效范围。 */
     if (result != SENSOR_SAFE_OK) {
         SensorSafeClient_Increment(&context->ambiguous_count);
-        if (context->bus->pending.active != 0U) {
-            SensorSafeBus_AbortTransaction(context->bus, result);
+        if (result == SENSOR_SAFE_MONITOR_GENERATION_EXHAUSTED) {
+            result = SensorSafeBus_Lock(context->bus, result);
+        } else if (context->bus->pending.active != 0U) {
+            result = SensorSafeBus_AbortTransaction(context->bus, result);
         } else if (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM) {
-            SensorSafeBus_InvalidateBus(context->bus, result);
+            result = SensorSafeBus_InvalidateBus(context->bus, result);
         } else {
-            SensorSafeBus_InvalidateStream(context->bus, result);
+            result = SensorSafeBus_InvalidateStream(context->bus, result);
         }
     } else {
         SensorSafeClient_Increment(&context->response_count);

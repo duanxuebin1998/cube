@@ -128,7 +128,7 @@ static const uint8_t vector3[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0
 
 /* CRC 自检用例表；每项绑定输入向量、字节长度和当前硬件 CRC 配置下的期望结果。 */
 static const CRC_TestCase kCases[] = { { "ASCII 123456789", vector1, sizeof(vector1) - 1, 0xAFF19057 }, { "Single 0x00 Byte", vector2, sizeof(vector2),
-		0xC704DD7B }, { "10‑byte Incremental", vector3, sizeof(vector3), 0xE8008411 }, };
+		0xC704DD7B }, { "10-byte Incremental", vector3, sizeof(vector3), 0xE8008411 }, };
 /* 当前 CRC 自检用例数组的元素数量；由 sizeof 自动推导，新增或删除用例时无需手工同步计数。 */
 #define CASE_COUNT (sizeof(kCases)/sizeof(kCases[0]))
 

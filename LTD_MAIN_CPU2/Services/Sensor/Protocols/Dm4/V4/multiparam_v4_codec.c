@@ -66,23 +66,45 @@ uint8_t MULTIPARAM_V4_IsReadableParameter(uint8_t parameter)
 }
 
 /*
- * 函数用途：按新版独立位定义解析R02运行状态。
+ * 函数用途：按2026.10.24版字段定义解析R02运行状态。
  * 调用场景：主动快照发布以及模式、功能目标状态核对。
- * 关键约束：Bit0～Bit2互不排斥；保留位不参与模式和开关判定。
+ * 关键约束：模式Bits2:0仅识别000/001；Bit3、Bit4是相互独立的功能开关。
  */
 void MULTIPARAM_V4_DecodeOperatingState(uint32_t status_word,
                                         multiparam_v4_operating_state_t *operating_state)
 {
-    operating_state->measurement_mode =
-        ((status_word & (1UL << 0U)) != 0U)
-            ? MULTIPARAM_V4_MEASUREMENT_LEVEL
-            : MULTIPARAM_V4_MEASUREMENT_DENSITY;
-    operating_state->water_enabled =
-        (uint8_t)(((status_word & (1UL << 1U)) != 0U) ? 1U : 0U);
-    operating_state->magnetic_zero_enabled =
-        (uint8_t)(((status_word & (1UL << 2U)) != 0U) ? 1U : 0U);
-    operating_state->sweep_stage = (uint8_t)((status_word >> 4U) & 0x03U);
-    operating_state->drive_stage = (uint8_t)((status_word >> 6U) & 0x03U);
+    uint32_t mode = status_word & DM4_STATUS_MODE_MASK;
+
+    if (mode == DM4_STATUS_MODE_DENSITY) {
+        operating_state->measurement_mode = MULTIPARAM_V4_MEASUREMENT_DENSITY;
+    } else if (mode == DM4_STATUS_MODE_LEVEL) {
+        operating_state->measurement_mode = MULTIPARAM_V4_MEASUREMENT_LEVEL;
+    } else {
+        /* 预留模式不能按最低位猜成密度或液位。 */
+        operating_state->measurement_mode = MULTIPARAM_V4_MEASUREMENT_INVALID;
+    }
+    operating_state->water_enabled = (uint8_t)((status_word & DM4_STATUS_WATER_ENABLED) != 0U);
+    operating_state->magnetic_zero_enabled = (uint8_t)((status_word & DM4_STATUS_MAGNETIC_ZERO_ENABLED) != 0U);
+    operating_state->sweep_stage = (uint8_t)((status_word >> DM4_STATUS_DENSITY_STAGE_SHIFT) & 0x03U);
+    operating_state->drive_stage = (uint8_t)((status_word >> DM4_STATUS_LEVEL_STAGE_SHIFT) & 0x03U);
+}
+
+/*
+ * 函数用途：将R02解码结果打包成与线协议布局无关的三位恢复键。
+ * 调用场景：普通测量状态采集和恢复回读比较，共用同一模式解释。
+ * 关键约束：纯计算；预留模式返回UINT32_MAX，不把未定义状态保存成可恢复状态。
+ */
+uint32_t MULTIPARAM_V4_GetRestoreMode(uint32_t status_word)
+{
+    multiparam_v4_operating_state_t state;
+
+    MULTIPARAM_V4_DecodeOperatingState(status_word, &state);
+    if (state.measurement_mode == MULTIPARAM_V4_MEASUREMENT_INVALID) {
+        return UINT32_MAX;
+    }
+    return ((state.measurement_mode == MULTIPARAM_V4_MEASUREMENT_LEVEL) ? 1U : 0U) |
+           ((uint32_t)state.water_enabled << 1U) |
+           ((uint32_t)state.magnetic_zero_enabled << 2U);
 }
 
 /*
@@ -269,11 +291,19 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
         snapshot->sweep_stage = operating_state.sweep_stage;
         snapshot->drive_stage = operating_state.drive_stage;
     }
+    /* 原包保留诊断事实；预留模式或液位自激环路异常时不发布可用频率。 */
+    if ((snapshot->measurement_mode == MULTIPARAM_V4_MEASUREMENT_INVALID) ||
+        ((snapshot->measurement_mode == MULTIPARAM_V4_MEASUREMENT_LEVEL) &&
+         ((snapshot->status_word & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) != 0U))) {
+        snapshot->measurement_frequency_valid = 0U;
+    }
     snapshot->magnetic_zero_valid =
-        (uint8_t)(((snapshot->magnetic_zero_enabled != 0U) &&
+        (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
+                   (snapshot->magnetic_zero_enabled != 0U) &&
                    isfinite(snapshot->magnetic_zero_voltage)) ? 1U : 0U);
     snapshot->water_capacitance_valid =
-        (uint8_t)(((snapshot->water_enabled != 0U) &&
+        (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
+                   (snapshot->water_enabled != 0U) &&
                    isfinite(snapshot->water_capacitance_pf)) ? 1U : 0U);
 
     /* 功能关闭或结果尚未生成时，测量字段允许为NaN；帧级只校验身份和协议版本。 */

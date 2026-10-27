@@ -21,6 +21,9 @@ extern "C" {
  */
 uint32_t SensorSafeCrc32c_Calculate(const uint8_t *data, size_t length);
 
+/* 逐字节共用同一固定多项式；输入输出为未末异或余数，不重置初值。 */
+uint32_t SensorSafeCrc32c_UpdateByte(uint32_t crc, uint8_t value);
+
 #ifdef __cplusplus
 }
 #endif

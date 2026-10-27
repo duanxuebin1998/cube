@@ -27,18 +27,6 @@
 #define MULTIPARAM_V4_CAPACITANCE_MAX_PF      100000.0f
 /* V4姿态角绝对值业务上限，单位度。 */
 #define MULTIPARAM_V4_ANGLE_ABS_MAX_DEG       360.0f
-/* R02状态字中温度数据已更新标志位。 */
-#define MULTIPARAM_V4_STATUS_TEMPERATURE_NEW  (1UL << 8U)
-/* R02状态字中密度数据已更新标志位。 */
-#define MULTIPARAM_V4_STATUS_DENSITY_NEW      (1UL << 9U)
-/* R02状态字：黏度数据新更新标志位。 */
-#define MULTIPARAM_V4_STATUS_VISCOSITY_NEW    (1UL << 10U)
-/* R02状态字中陀螺仪异常标志位。 */
-#define MULTIPARAM_V4_STATUS_GYRO_ABNORMAL    (1UL << 16U)
-/* R02状态字中水位电容异常标志位。 */
-#define MULTIPARAM_V4_STATUS_WATER_ABNORMAL   (1UL << 17U)
-/* R02状态字中电压检测正常标志位，极性与Bit16、Bit17相反。 */
-#define MULTIPARAM_V4_STATUS_VOLTAGE_NORMAL   (1UL << 18U)
 /* 交互方式附加调试量的最短刷新间隔，单位ms。 */
 #define MULTIPARAM_V4_INTERACTIVE_DEBUG_REFRESH_INTERVAL_MS 500U
 /* V4零点霍尔电压参数号R03。 */
@@ -247,7 +235,7 @@ uint32_t MULTIPARAM_V4_MeasurementProcessDeferred(void)
                    isfinite(snapshot.kinematic_viscosity_cst)) ? 1U : 0U);
     supply_voltage_valid =
         (uint8_t)((isfinite(snapshot.supply_voltage_v) &&
-                   ((snapshot.status_word & MULTIPARAM_V4_STATUS_VOLTAGE_NORMAL) != 0U)) ? 1U : 0U);
+                   ((snapshot.status_word & MULTIPARAM_V4_STATUS_VOLTAGE_ABNORMAL) == 0U)) ? 1U : 0U);
     angle_valid = (uint8_t)((isfinite(snapshot.angle_x_deg) &&
                              isfinite(snapshot.angle_y_deg) &&
                              (fabsf(snapshot.angle_x_deg) <= MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) &&
@@ -514,6 +502,10 @@ uint32_t MULTIPARAM_V4_MeasurementReadLevelFrequency(uint32_t *frequency_hz)
         if (operating_state.measurement_mode != MULTIPARAM_V4_MEASUREMENT_LEVEL) {
             return SENSOR_MODE_MISMATCH;
         }
+        /* 自激环路超差或高频时，频率数值即使在范围内也不可用于液位测量。 */
+        if ((status_word & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) != 0U) {
+            return SONIC_FREQ_ABNORMAL;
+        }
         result = MULTIPARAM_V4_ReadIntParam(4U, &frequency_value);
         if (result != NO_ERROR) {
             return result;
@@ -549,6 +541,10 @@ uint32_t MULTIPARAM_V4_MeasurementReadLevelFrequency(uint32_t *frequency_hz)
     }
     if (snapshot.measurement_mode != MULTIPARAM_V4_MEASUREMENT_LEVEL) {
         return SENSOR_MODE_MISMATCH;
+    }
+    /* 与交互读取一致，明确的环路故障不能被频率0的等待语义掩盖。 */
+    if ((snapshot.status_word & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) != 0U) {
+        return SONIC_FREQ_ABNORMAL;
     }
     MULTIPARAM_V4_PrintNegativeFrequencyWarning(snapshot.measurement_frequency_raw);
     if (snapshot.measurement_frequency_raw == 0) {

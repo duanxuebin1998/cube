@@ -628,6 +628,9 @@ static uint32_t CH9141_AT_RecoverTransparentMode(uint8_t send_exit)
     s_ch9141_uart6_link_state = (first_error == NO_ERROR)
                                 ? CH9141_UART6_TRANSPARENT_READY
                                 : CH9141_UART6_NOT_READY;
+    printf("CH9141透传收尾：发送退出命令=%u，结果=0x%08lX，原因=%s，链路=%s\r\n",
+        (unsigned int)send_exit, (unsigned long)first_error, ErrorLog_GetReasonByCode(first_error),
+        (first_error == NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
     return first_error;
 }
 
@@ -690,6 +693,9 @@ static uint32_t CH9141_AT_RecoverRssiQueryOwned(void)
     if (first_error != NO_ERROR) {
         s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
     }
+    printf("CH9141查询清理结束：结果=0x%08lX，原因=%s，链路=%s\r\n",
+        (unsigned long)first_error, ErrorLog_GetReasonByCode(first_error),
+        (first_error == NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
     return first_error;
 }
 
@@ -720,6 +726,10 @@ static uint32_t CH9141_AT_PrepareUart6Internal(uint32_t idle_ms, uint8_t check_c
     s_ch9141_uart6_link_state = (ret == NO_ERROR)
                                 ? CH9141_UART6_TRANSPARENT_READY
                                 : CH9141_UART6_NOT_READY;
+    if ((ret != NO_ERROR) && (ret != STATE_SWITCH)) {
+        printf("CH9141共享串口清场失败：要求连续空闲=%lums，结果=0x%08lX，原因=%s，透传未就绪\r\n",
+            (unsigned long)idle_ms, (unsigned long)ret, ErrorLog_GetReasonByCode(ret));
+    }
     return ret;
 }
 

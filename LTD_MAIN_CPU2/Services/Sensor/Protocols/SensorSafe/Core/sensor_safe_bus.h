@@ -32,14 +32,18 @@ typedef struct {
     uint8_t active;
 } SensorSafePendingTransaction;
 
-typedef void (*SensorSafeBusInvalidateFn)(void *user_context,
-                                            SensorSafeResult reason);
+/* Bus 只持有不完整类型指针；Monitor 的完整布局仍由 Runtime 头文件拥有。 */
+typedef struct SensorSafeMonitorContext SensorSafeMonitorContext;
 
-typedef struct {
+typedef SensorSafeResult (*SensorSafeBusInvalidateFn)(
+    SensorSafeMonitorContext *monitor_context,
+    SensorSafeResult reason);
+
+typedef struct SensorSafeBusContext {
     SensorSafeEndpointContext endpoints[SENSOR_SAFE_ENDPOINT_COUNT];
     SensorSafePendingTransaction pending;
     SensorSafeBusInvalidateFn invalidate_snapshot;
-    void *invalidate_user_context;
+    SensorSafeMonitorContext *invalidate_monitor_context;
     uint64_t silence_deadline_ms;
     uint16_t last_transaction_seq;
     uint32_t transition_count;
@@ -55,18 +59,19 @@ typedef struct {
 /*
  * 函数用途：初始化固定两个端点槽、事务门禁和总线安全初态。
  * 调用场景：SensorSafe 服务启动且尚未执行任何通信时调用。
- * 关键约束：初态为 OFFLINE 且没有活动端点或待完成事务。
+ * 关键约束：初态为 OFFLINE 且没有活动端点或待完成事务；单次服务生命周期只调用一次，
+ *           不得用重新初始化恢复事务序号耗尽锁存。
  */
 void SensorSafeBus_Init(SensorSafeBusContext *context);
 
 /*
  * 函数用途：绑定总线故障时立即撤销业务快照的回调。
  * 调用场景：service 完成 bus 和 monitor 初始化后调用一次。
- * 关键约束：回调不得阻塞或反向发起控制事务。
+ * 关键约束：回调不得阻塞或反向发起控制事务；返回值用于同步传播不可恢复的失效原因。
  */
 void SensorSafeBus_BindInvalidator(SensorSafeBusContext *context,
-                                     SensorSafeBusInvalidateFn callback,
-                                     void *user_context);
+                                    SensorSafeBusInvalidateFn callback,
+                                    SensorSafeMonitorContext *monitor_context);
 
 /*
  * 函数用途：配置指定固定槽并检查跨槽地址和设备身份唯一性。
@@ -81,7 +86,8 @@ SensorSafeResult SensorSafeBus_ConfigureEndpoint(
 /*
  * 函数用途：为一次即将实际发送的控制请求分配新的全局非零序号。
  * 调用场景：client 已完成参数检查并准备调用 transport 发送时调用。
- * 关键约束：全总线只能有一个 pending；每次调用都消耗新序号，失败后不得原字节重发。
+ * 关键约束：全总线只能有一个 pending；每次调用都消耗新序号，失败后不得原字节重发；
+ *           65534 是最后正常值，下一次分配在发送前进入 SAFE_LOCKED。
  */
 SensorSafeResult SensorSafeBus_BeginTransaction(
     SensorSafeBusContext *context,
@@ -115,8 +121,9 @@ void SensorSafeBus_EndTransaction(SensorSafeBusContext *context);
  * 调用场景：发送错误、超时、截断、坏 CRC 或模糊响应时调用。
  * 关键约束：START 模糊进入端点恢复，STOP 模糊进入总线恢复，快照先于状态转换撤销。
  */
-void SensorSafeBus_AbortTransaction(SensorSafeBusContext *context,
-                                      SensorSafeResult reason);
+SensorSafeResult SensorSafeBus_AbortTransaction(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason);
 
 /*
  * 函数用途：在 HELLO 身份和会话验收后进入可控事务状态。
@@ -175,24 +182,26 @@ SensorSafeResult SensorSafeBus_NoteSourceActivity(
  * 调用场景：序号、会话、摘要、时序、年龄或端点数据门禁失败时调用。
  * 关键约束：总是先撤销快照，故障前缓存不得继续读取。
  */
-void SensorSafeBus_InvalidateStream(SensorSafeBusContext *context,
-                                      SensorSafeResult reason);
+SensorSafeResult SensorSafeBus_InvalidateStream(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason);
 
 /*
  * 函数用途：使整条总线失败并禁止启动任何端点。
  * 调用场景：错源、碰撞、占线、静默失败或互斥不变量破坏时调用。
  * 关键约束：总是先撤销快照并清除 pending，不能降级为单端点继续运行。
  */
-void SensorSafeBus_InvalidateBus(SensorSafeBusContext *context,
-                                   SensorSafeResult reason);
+SensorSafeResult SensorSafeBus_InvalidateBus(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason);
 
 /*
  * 函数用途：进入需要上层明确批准才能退出的安全锁存态。
  * 调用场景：无法隔离发送、实现错误或整机 SRS 指定锁存条件时调用。
  * 关键约束：锁存会撤销快照和 pending，后续 Tick 不自动恢复。
  */
-void SensorSafeBus_Lock(SensorSafeBusContext *context,
-                          SensorSafeResult reason);
+SensorSafeResult SensorSafeBus_Lock(SensorSafeBusContext *context,
+                                      SensorSafeResult reason);
 
 /*
  * 函数用途：执行独立于收帧事件的事务和静默截止时间检查。

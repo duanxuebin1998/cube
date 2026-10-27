@@ -9,6 +9,54 @@
   "generation_source": "tools/sensor_safe_contract.py",
   "frozen_for_cpu2_implementation": true,
   "production_safety_admission_complete": false,
+  "sequence_policy": {
+    "change_classification": "pre_production_admission_contract_tightening",
+    "wire_format_version_changed": false,
+    "production_admitted": false,
+    "control_transaction_seq": {
+      "wire_field": "transaction_seq",
+      "width_bits": 16,
+      "normal_range": {
+        "first": 1,
+        "last": 65534
+      },
+      "reserved_values": {
+        "invalid": 0,
+        "terminal": 65535
+      },
+      "request_progression": "new_strictly_increasing_value_per_actual_send",
+      "response_rule": "exact_request_echo",
+      "wrap_allowed": false,
+      "session_restart_may_bypass_exhaustion": false,
+      "exhaustion_action": "fail_before_encode_or_send_and_latch_safe_locked"
+    },
+    "runtime_sequences": {
+      "stream_seq": {
+        "wire_field": "stream_seq",
+        "width_bits": 32,
+        "first_value": 1,
+        "last_normal": 4294967294,
+        "invalid_reserved": 0,
+        "terminal_reserved": 4294967295,
+        "progression": "strict_increment_by_one",
+        "wrap_allowed": false,
+        "session_restart_may_bypass_exhaustion": false
+      },
+      "sample_counter": {
+        "wire_field": "sample_counter",
+        "width_bits": 32,
+        "first_value_rule": "any_normal_nonzero_value",
+        "last_normal": 4294967294,
+        "invalid_reserved": 0,
+        "terminal_reserved": 4294967295,
+        "progression": "strictly_forward",
+        "wrap_allowed": false,
+        "session_restart_may_bypass_exhaustion": false
+      },
+      "terminal_action": "reject_and_invalidate_snapshot_without_wrap_or_session_restart_recovery",
+      "authorized_recovery_defined": false
+    }
+  },
   "compatibility": {
     "accepts_retired_wire_format_0x01": false,
     "negotiates_retired_wire_format_0x01": false,
@@ -136,7 +184,7 @@
           8,
           2,
           "u16",
-          "request_nonzero_response_echo"
+          "request_1_to_0xFFFE_response_echo_0_and_0xFFFF_reserved"
         ],
         [
           "result_code",
@@ -426,14 +474,14 @@
           20,
           4,
           "u32",
-          "first_one_then_strict_increment"
+          "first_1_strict_increment_last_0xFFFFFFFE_all_ones_terminal"
         ],
         [
           "sample_counter",
           24,
           4,
           "u32",
-          "strict_forward"
+          "nonzero_strict_forward_last_0xFFFFFFFE_all_ones_terminal"
         ],
         [
           "data_age_ms",
@@ -500,16 +548,16 @@
       "device_id": 4921647142390464513,
       "sensor_type": 1,
       "profile_id": 1,
-      "profile_version": 1,
+      "profile_version": 2,
       "safety_function_id": 1,
       "required_field_mask": 8132,
       "profile_contract_crc32": "0x89ABCDEF",
-      "profile_config_crc32": "0xB41AB6B0",
+      "profile_config_crc32": "0xC647EA17",
       "safety_param_crc32": "0x11223344",
-      "profile_catalog_crc32": "0x59FAC335"
+      "profile_catalog_crc32": "0x1C6C12B5"
     },
-    "profile_config_normalized_hex": "02010101012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
-    "profile_catalog_normalized_hex": "010001000101012C0100C41FB0B61AB4"
+    "profile_config_normalized_hex": "02010102012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
+    "profile_catalog_normalized_hex": "010001000101022C0100C41F17EA47C6"
   },
   "control_frames": [
     {
@@ -531,9 +579,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 40,
       "wire_frame_len": 40,
-      "wire_crc32c": "0x00B3BB66",
-      "calculated_crc32c": "0x00B3BB66",
-      "frame_hex": "A55AC2281001020101000000D4C3B2A104030201010101000100000000344D4435C3FA5966BBB300",
+      "wire_crc32c": "0x12F139DD",
+      "calculated_crc32c": "0x12F139DD",
+      "frame_hex": "A55AC2281001020101000000D4C3B2A104030201010101000100000000344D44B5126C1CDD39F112",
       "payload_len": 16
     },
     {
@@ -543,9 +591,9 @@
       "direction": "CPU2_TO_SENSOR",
       "frame_len": 36,
       "wire_frame_len": 36,
-      "wire_crc32c": "0x58B9E25D",
-      "calculated_crc32c": "0x58B9E25D",
-      "frame_hex": "A55AC1240110022002000000D4C3B2A10403020101010101B0B61AB4443322115DE2B958",
+      "wire_crc32c": "0xEEE46532",
+      "calculated_crc32c": "0xEEE46532",
+      "frame_hex": "A55AC1240110022002000000D4C3B2A1040302010101020117EA47C6443322113265E4EE",
       "payload_len": 12
     },
     {
@@ -555,9 +603,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 36,
       "wire_frame_len": 36,
-      "wire_crc32c": "0x6E0856CD",
-      "calculated_crc32c": "0x6E0856CD",
-      "frame_hex": "A55AC2241001022002000000D4C3B2A10403020101010101B0B61AB444332211CD56086E",
+      "wire_crc32c": "0xD855D1A2",
+      "calculated_crc32c": "0xD855D1A2",
+      "frame_hex": "A55AC2241001022002000000D4C3B2A1040302010101020117EA47C644332211A2D155D8",
       "payload_len": 12
     },
     {
@@ -583,6 +631,19 @@
       "calculated_crc32c": "0x3D523D9D",
       "frame_hex": "A55AC2181001022103000000D4C3B2A1040302019D3D523D",
       "payload_len": 0
+    },
+    {
+      "name": "hello_request_transaction_seq_last_normal",
+      "valid": true,
+      "expected": "OK",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0x042E495F",
+      "calculated_crc32c": "0x042E495F",
+      "frame_hex": "A55AC12001100201FEFF0000000000000000000001010000040302015F492E04",
+      "payload_len": 8,
+      "notes": "Pre-admission boundary vector: 0xFFFE is the final normal transaction sequence; stateful acceptance requires no pending transaction and 0xFFFE as the next allocation."
     }
   ],
   "runtime_report_frames": [
@@ -593,11 +654,24 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x2F7A81D2",
-      "calculated_crc32c": "0x2F7A81D2",
-      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFD2817A2F",
+      "wire_crc32c": "0x1E46EDCA",
+      "calculated_crc32c": "0x1E46EDCA",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFCAED461E",
       "payload_len": 44,
       "notes": "Non-production self-consistent example using placeholder profile and parameter digests."
+    },
+    {
+      "name": "dm4_runtime_report_sequences_last_normal",
+      "valid": true,
+      "expected": "OK",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0xABC7C995",
+      "calculated_crc32c": "0xABC7C995",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A104030201FEFFFFFFFEFFFFFF1400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF95C9C7AB",
+      "payload_len": 44,
+      "notes": "Pre-admission boundary vector: 0xFFFFFFFE is the final normal value for both runtime sequences; stateful acceptance requires an active matching stream and prior 0xFFFFFFFD values."
     }
   ],
   "error_frames": [
@@ -667,15 +741,41 @@
       "notes": "HELLO request does not originate from the configured CPU2 address."
     },
     {
+      "name": "invalid_control_transaction_seq_zero",
+      "valid": false,
+      "expected": "BAD_TRANSACTION_SEQ",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0xD82FC03F",
+      "calculated_crc32c": "0xD82FC03F",
+      "frame_hex": "A55AC1200110020100000000000000000000000001010000040302013FC02FD8",
+      "payload_len": 8,
+      "notes": "transaction_seq 0 is reserved and cannot be used online."
+    },
+    {
+      "name": "invalid_control_transaction_seq_terminal_0xffff",
+      "valid": false,
+      "expected": "BAD_TRANSACTION_SEQ",
+      "direction": "CPU2_TO_SENSOR",
+      "frame_len": 32,
+      "wire_frame_len": 32,
+      "wire_crc32c": "0x336DBEE2",
+      "calculated_crc32c": "0x336DBEE2",
+      "frame_hex": "A55AC12001100201FFFF000000000000000000000101000004030201E2BE6D33",
+      "payload_len": 8,
+      "notes": "transaction_seq 0xFFFF is terminal-reserved and cannot be used online."
+    },
+    {
       "name": "invalid_runtime_report_crc",
       "valid": false,
       "expected": "BAD_CRC",
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x2E7A81D2",
-      "calculated_crc32c": "0x2F7A81D2",
-      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFD2817A2E",
+      "wire_crc32c": "0x1F46EDCA",
+      "calculated_crc32c": "0x1E46EDCA",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFCAED461F",
       "payload_len": 44,
       "notes": "CRC is intentionally corrupt."
     },
@@ -686,9 +786,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x80FB6BFE",
-      "calculated_crc32c": "0x80FB6BFE",
-      "frame_hex": "A55AA25C1001010101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFFE6BFB80",
+      "wire_crc32c": "0xB1C707E6",
+      "calculated_crc32c": "0xB1C707E6",
+      "frame_hex": "A55AA25C1001010101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFE607C7B1",
       "payload_len": 44,
       "notes": "A CRC-valid runtime report using retired wire format 0x01 must be rejected."
     },
@@ -699,9 +799,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 91,
-      "wire_crc32c": "0x9410B0DD",
-      "calculated_crc32c": "0x9410B0DD",
-      "frame_hex": "A55AA25B1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFDDB01094",
+      "wire_crc32c": "0xA52CDCC5",
+      "calculated_crc32c": "0xA52CDCC5",
+      "frame_hex": "A55AA25B1001020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFC5DC2CA5",
       "payload_len": 44,
       "notes": "Wire length is shorter than the received byte count."
     },
@@ -712,9 +812,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x952D1892",
-      "calculated_crc32c": "0x952D1892",
-      "frame_hex": "A55AA25C1001020101010101D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF92182D95",
+      "wire_crc32c": "0xA411748A",
+      "calculated_crc32c": "0xA411748A",
+      "frame_hex": "A55AA25C1001020101020101D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF8A7411A4",
       "payload_len": 44,
       "notes": "header_flags is nonzero."
     },
@@ -725,9 +825,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x9A0F5F26",
-      "calculated_crc32c": "0x9A0F5F26",
-      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000100B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF265F0F9A",
+      "wire_crc32c": "0xAB33333E",
+      "calculated_crc32c": "0xAB33333E",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000F40100001400010017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF3E3333AB",
       "payload_len": 44,
       "notes": "The common-header reserved word is nonzero."
     },
@@ -738,9 +838,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x96936422",
-      "calculated_crc32c": "0x96936422",
-      "frame_hex": "A55AA25C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F01A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF22649396",
+      "wire_crc32c": "0xA7AF083A",
+      "calculated_crc32c": "0xA7AF083A",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F01A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF3A08AFA7",
       "payload_len": 44,
       "notes": "The DM4 payload reserved byte is nonzero."
     },
@@ -751,9 +851,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x33385B91",
-      "calculated_crc32c": "0x33385B91",
-      "frame_hex": "A55AA25C1101020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF915B3833",
+      "wire_crc32c": "0x02043789",
+      "calculated_crc32c": "0x02043789",
+      "frame_hex": "A55AA25C1101020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF89370402",
       "payload_len": 44,
       "notes": "A non-active endpoint must never update the active snapshot."
     },
@@ -764,11 +864,63 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0x685669F0",
-      "calculated_crc32c": "0x685669F0",
-      "frame_hex": "A55AA25C1011020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFF0695668",
+      "wire_crc32c": "0x596A05E8",
+      "calculated_crc32c": "0x596A05E8",
+      "frame_hex": "A55AA25C1011020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFE8056A59",
       "payload_len": 44,
       "notes": "The destination is not CPU2."
+    },
+    {
+      "name": "invalid_runtime_report_stream_seq_zero",
+      "valid": false,
+      "expected": "BAD_SEQUENCE",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x025FC9F1",
+      "calculated_crc32c": "0x025FC9F1",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020100000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFF1C95F02",
+      "payload_len": 44,
+      "notes": "stream_seq 0 is reserved and cannot be used online."
+    },
+    {
+      "name": "invalid_runtime_report_stream_seq_terminal_0xffffffff",
+      "valid": false,
+      "expected": "SEQUENCE_EXHAUSTED",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x25AD70E6",
+      "calculated_crc32c": "0x25AD70E6",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A104030201FFFFFFFFF40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FFE670AD25",
+      "payload_len": 44,
+      "notes": "stream_seq 0xFFFFFFFF is terminal-reserved and cannot be accepted or wrapped."
+    },
+    {
+      "name": "invalid_runtime_report_sample_counter_zero",
+      "valid": false,
+      "expected": "BAD_SEQUENCE",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0x040C8B18",
+      "calculated_crc32c": "0x040C8B18",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000000000001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF188B0C04",
+      "payload_len": 44,
+      "notes": "sample_counter 0 is reserved and cannot be used online."
+    },
+    {
+      "name": "invalid_runtime_report_sample_counter_terminal_0xffffffff",
+      "valid": false,
+      "expected": "SEQUENCE_EXHAUSTED",
+      "direction": "SENSOR_TO_CPU2",
+      "frame_len": 92,
+      "wire_frame_len": 92,
+      "wire_crc32c": "0xF83B9F80",
+      "calculated_crc32c": "0xF83B9F80",
+      "frame_hex": "A55AA25C1001020101020100D4C3B2A10403020101000000FFFFFFFF1400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF809F3BF8",
+      "payload_len": 44,
+      "notes": "sample_counter 0xFFFFFFFF is terminal-reserved and cannot be accepted or wrapped."
     },
     {
       "name": "invalid_legacy_runtime_report_frame_type_0xa1",
@@ -777,9 +929,9 @@
       "direction": "SENSOR_TO_CPU2",
       "frame_len": 92,
       "wire_frame_len": 92,
-      "wire_crc32c": "0xBB384C06",
-      "calculated_crc32c": "0xBB384C06",
-      "frame_hex": "A55AA15C1001020101010100D4C3B2A10403020101000000F401000014000000B0B61AB4443322117F000000FF1F5F00A401900100000400E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF064C38BB",
+      "wire_crc32c": "0x8A04201E",
+      "calculated_crc32c": "0x8A04201E",
+      "frame_hex": "A55AA15C1001020101020100D4C3B2A10403020101000000F40100001400000017EA47C6443322117F000000FF1F5F00A401900178000000E2040000907F4F00B2890000E60980420100D2040000D7050000C05D7D00B5FF1E20048A",
       "payload_len": 44,
       "notes": "Legacy runtime frame_type 0xA1 is not a SensorSafe input even when the rest is CRC-valid."
     }

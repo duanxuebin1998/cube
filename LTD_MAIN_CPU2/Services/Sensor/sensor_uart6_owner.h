@@ -15,7 +15,11 @@ typedef enum {
     SENSOR_UART6_OWNER_DSM, /* DSM文本协议事务占用UART6。 */
     SENSOR_UART6_OWNER_MULTIPARAM_V3, /* 多参数V3固定帧事务占用UART6。 */
     SENSOR_UART6_OWNER_DM4_V4_ACTIVE, /* DM4-V4主动上报DMA占用UART6。 */
-    SENSOR_UART6_OWNER_DM4_V4_INTERACTIVE /* DM4-V4交互事务占用UART6。 */
+    SENSOR_UART6_OWNER_DM4_V4_INTERACTIVE, /* DM4-V4交互事务占用UART6。 */
+    SENSOR_UART6_OWNER_SENSOR_SAFE /* SensorSafe：受控安全传输专用UART6所有者。 */
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    , SENSOR_UART6_OWNER_ENGINEERING_HANDOVER /* 专用预留交接，不是普通嵌套租约。 */
+#endif
 } SensorUart6Owner;
 
 /*
@@ -54,4 +58,4 @@ SensorUart6Owner SensorUart6Owner_Get(void);
  */
 uint8_t SensorUart6Owner_Is(SensorUart6Owner owner);
 
-#endif /* SENSOR_UART6_OWNER_H_ */
+#endif /* SENSOR_UART6_OWNER_H_头文件保护结束。 */

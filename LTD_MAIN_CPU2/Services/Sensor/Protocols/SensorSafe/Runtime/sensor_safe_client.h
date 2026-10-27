@@ -9,6 +9,13 @@
 #include "Runtime/sensor_safe_monitor.h"
 #include "Runtime/sensor_safe_transport.h"
 
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+#if defined(__arm__) || defined(__thumb__) || defined(__ARM_ARCH) || \
+    defined(__ARMCC_VERSION) || defined(CPU2_INTERFACE_LEVEL_ENGINEERING)
+#error "SensorSafe RAM simulation entry points are host-only"
+#endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,6 +31,9 @@ typedef struct {
     uint32_t ambiguous_count;
     SensorSafeResult last_result;
     uint8_t initialized;
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+    const SensorSafeProfileContract *ram_candidate_contract;
+#endif
 } SensorSafeClientContext;
 
 /*
@@ -61,6 +71,16 @@ SensorSafeResult SensorSafeClient_SendStart(
     uint32_t safety_param_crc32,
     uint64_t now_ms,
     uint32_t timeout_ms);
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 服务绑定的电脑RAM契约共用发送逻辑；仅供模拟目标调用。 */
+SensorSafeResult SensorSafeClient_SendRamSimulationStart(
+    SensorSafeClientContext *context,
+    uint8_t endpoint_index,
+    uint32_t safety_param_crc32,
+    uint64_t now_ms,
+    uint32_t timeout_ms);
+#endif
 
 /*
  * 函数用途：在受控停止窗口内撤销快照并发送一次 STOP_STREAM。

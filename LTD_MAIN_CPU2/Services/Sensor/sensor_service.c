@@ -9,6 +9,7 @@
 #include "sensor_service.h"
 
 #include "abortable_delay.h"
+#include "error_log.h"
 
 #include "motor_ctrl.h"
 #include "sensor_comm_diagnostics.h"
@@ -18,6 +19,39 @@
 #include "system_parameter.h"
 
 #include <stdio.h>
+
+/* 只补服务能力、调用条件和主动快照状态；底层已打印的通信重试/最终故障不重复展开。 */
+static uint32_t SensorService_ReportCondition(uint8_t operation, const char *name, uint32_t result)
+{
+    static uint32_t last_result[9];
+    static uint32_t last_tick[9];
+    uint8_t condition_failure;
+    if ((operation >= 9U) || (__get_IPSR() != 0U) ||
+        ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U)) { return result; }
+    if (result == STATE_SWITCH) { return result; }
+    if (result == NO_ERROR) {
+        if (last_result[operation] != NO_ERROR) {
+            printf("传感器服务条件恢复：操作=%s，先前结果=0x%08lX，本次调用成功\r\n",
+                name, (unsigned long)last_result[operation]);
+            last_result[operation] = NO_ERROR;
+        }
+        return result;
+    }
+    condition_failure = (uint8_t)((result == SYSTEM_CALL_CONDITION_ERROR) ||
+        (result == SENSOR_CAPABILITY_UNSUPPORTED) || (result == PARAM_FEATURE_UNSUPPORTED) ||
+        (result == SENSOR_STREAM_STATE_ERROR) || (result == SENSOR_STREAM_NOT_ACTIVE) ||
+        (result == SENSOR_MODE_NOT_READY) || (result == SENSOR_MODE_MISMATCH) || (result == SENSOR_DATA_STALE) ||
+        ((result == SENSOR_RESP_FORMAT_ERROR) && (SensorRuntime_GetDriver()->kind == SENSOR_DRIVER_DM4)));
+    if ((condition_failure != 0U) && ((last_result[operation] != result) ||
+        ((HAL_GetTick() - last_tick[operation]) >= 5000U))) {
+        printf("传感器服务未完成：操作=%s，原因=%s，结果=0x%08lX，已识别=%u，驱动=%u\r\n",
+            name, ErrorLog_GetReasonByCode(result), (unsigned long)result,
+            (unsigned int)SensorRuntime_IsDetectionValid(), (unsigned int)SensorRuntime_GetDriver()->kind);
+        last_result[operation] = result; last_tick[operation] = HAL_GetTick();
+    }
+    return result;
+}
+
 /*
  * 函数用途：查询本次上电传感器识别是否成功。
  * 调用场景：测量命令和维护命令进入协议操作前的运行态门禁。
@@ -111,7 +145,7 @@ uint32_t SensorService_EnableDensityMode(void)
     uint32_t result = (driver->enable_density_mode != NULL)
                           ? driver->enable_density_mode()
                           : SENSOR_CAPABILITY_UNSUPPORTED;
-    return SensorComm_DiagnoseTimeout(result, "切换密度模式");
+    return SensorService_ReportCondition(0U, "切换密度模式", SensorComm_DiagnoseTimeout(result, "切换密度模式"));
 }
 
 /*
@@ -126,7 +160,7 @@ uint32_t SensorService_EnableLevelMode(void)
     uint32_t result = MotorCtrl_SlowStop();
 
     if (result != NO_ERROR) {
-        return result;
+        return SensorService_ReportCondition(1U, "切换液位模式", result);
     }
     result = (driver->enable_level_mode != NULL)
                  ? driver->enable_level_mode()
@@ -137,7 +171,7 @@ uint32_t SensorService_EnableLevelMode(void)
                (unsigned long)SENSOR_LEVEL_MODE_SETTLE_MS);
         result = AbortableDelay_CommandSwitch(SENSOR_LEVEL_MODE_SETTLE_MS, 100U);
     }
-    return result;
+    return SensorService_ReportCondition(1U, "切换液位模式", result);
 }
 
 /*
@@ -150,12 +184,12 @@ uint32_t SensorService_ReadLevelFrequency(uint32_t *frequency_out)
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
 
     if (frequency_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(2U, "读取液位频率", SYSTEM_CALL_CONDITION_ERROR);
     }
     /* 单次读取不做运动和模式恢复，液位业务策略由measure_oilLevel模块负责。 */
-    return (driver->read_level_frequency != NULL)
+    return SensorService_ReportCondition(2U, "读取液位频率", (driver->read_level_frequency != NULL)
                ? driver->read_level_frequency(frequency_out)
-               : SENSOR_CAPABILITY_UNSUPPORTED;
+               : SENSOR_CAPABILITY_UNSUPPORTED);
 }
 /*
  * 函数用途：按整机固定参数原地修正密度和温度。
@@ -184,7 +218,7 @@ uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp
     uint32_t result;
 
     if ((frequency == NULL) || (density == NULL) || (temp == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(3U, "读取密度组合量", SYSTEM_CALL_CONDITION_ERROR);
     }
     /* 驱动只返回协议原始业务值；整机固定修正仍在服务层统一且只执行一次。 */
     result = (driver->read_density != NULL)
@@ -196,13 +230,12 @@ uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp
         float temp_before = *temp;
 
         Apply_Fixed_DensityTemp_Correction(density, temp);
-        printf("原始密度: %.3f  修正后密度: %.3f\r\n", density_before, *density);
-        printf("原始温度: %.3f ℃  修正后温度: %.3f ℃\r\n", temp_before, *temp);
-        printf("频率: %.3f Hz\r\n", *frequency);
+        printf("密度组合读取：原始/修正密度=%.3f/%.3f，原始/修正温度=%.3f/%.3f℃，频率=%.3fHz\r\n",
+               density_before, *density, temp_before, *temp, *frequency);
         g_measurement.debug_data.temperature = TEMP_TO_RAW(*temp);
         g_measurement.debug_data.frequency = *frequency;
     }
-    return result;
+    return SensorService_ReportCondition(3U, "读取密度组合量", result);
 }
 
 /*
@@ -216,17 +249,16 @@ uint32_t SensorService_ReadWaterCapacitance(float *cap_out)
     uint32_t result;
 
     if (cap_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(4U, "读取水位电容", SYSTEM_CALL_CONDITION_ERROR);
     }
     if (SensorDriver_HasCapability(driver, SENSOR_CAP_WATER) == 0U) {
-        printf("当前传感器类型不支持读取水位电容\r\n");
-        return PARAM_FEATURE_UNSUPPORTED;
+        return SensorService_ReportCondition(4U, "读取水位电容", PARAM_FEATURE_UNSUPPORTED);
     }
     /* DM4驱动会在读取前保证测水已开启；DSM驱动保持原直接读取流程。 */
     result = (driver->read_water_capacitance != NULL)
                  ? driver->read_water_capacitance(cap_out)
                  : PARAM_FEATURE_UNSUPPORTED;
-    return SensorComm_DiagnoseTimeout(result, "读取水位电容");
+    return SensorService_ReportCondition(4U, "读取水位电容", SensorComm_DiagnoseTimeout(result, "读取水位电容"));
 }
 
 /*
@@ -240,16 +272,15 @@ uint32_t SensorService_ReadGyroAngle(float *angle_x_deg, float *angle_y_deg)
     uint32_t result;
 
     if ((angle_x_deg == NULL) || (angle_y_deg == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(5U, "读取姿态角", SYSTEM_CALL_CONDITION_ERROR);
     }
     if (SensorDriver_HasCapability(driver, SENSOR_CAP_GYRO) == 0U) {
-        printf("当前传感器类型不支持读取姿态角\r\n");
-        return PARAM_FEATURE_UNSUPPORTED;
+        return SensorService_ReportCondition(5U, "读取姿态角", PARAM_FEATURE_UNSUPPORTED);
     }
     result = (driver->read_gyro != NULL)
                  ? driver->read_gyro(angle_x_deg, angle_y_deg)
                  : PARAM_FEATURE_UNSUPPORTED;
-    return SensorComm_DiagnoseTimeout(result, "读取陀螺仪");
+    return SensorService_ReportCondition(5U, "读取姿态角", SensorComm_DiagnoseTimeout(result, "读取陀螺仪"));
 }
 
 
@@ -264,14 +295,14 @@ uint32_t SensorService_ReadSupplyVoltage(float *voltage_v)
     uint32_t result;
 
     if (voltage_v == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(6U, "读取供电电压", SYSTEM_CALL_CONDITION_ERROR);
     }
     if ((SensorDriver_HasCapability(driver, SENSOR_CAP_SUPPLY_VOLTAGE) == 0U) ||
         (driver->read_supply_voltage == NULL)) {
-        return SENSOR_CAPABILITY_UNSUPPORTED;
+        return SensorService_ReportCondition(6U, "读取供电电压", SENSOR_CAPABILITY_UNSUPPORTED);
     }
     result = driver->read_supply_voltage(voltage_v);
-    return SensorComm_DiagnoseTimeout(result, "读取DSM传感器电压");
+    return SensorService_ReportCondition(6U, "读取供电电压", SensorComm_DiagnoseTimeout(result, "读取DSM传感器电压"));
 }
 
 /*
@@ -287,14 +318,14 @@ uint32_t SensorService_ReadDensityAnalysis(float *period_22_5,
     uint32_t result;
 
     if ((period_22_5 == NULL) || (period_45 == NULL) || (dynamic_viscosity == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(7U, "读取密度分析量", SYSTEM_CALL_CONDITION_ERROR);
     }
     if ((SensorDriver_HasCapability(driver, SENSOR_CAP_DENSITY_ANALYSIS) == 0U) ||
         (driver->read_density_analysis == NULL)) {
-        return SENSOR_CAPABILITY_UNSUPPORTED;
+        return SensorService_ReportCondition(7U, "读取密度分析量", SENSOR_CAPABILITY_UNSUPPORTED);
     }
     result = driver->read_density_analysis(period_22_5, period_45, dynamic_viscosity);
-    return SensorComm_DiagnoseTimeout(result, "读取DSM密度分析参数");
+    return SensorService_ReportCondition(7U, "读取密度分析量", SensorComm_DiagnoseTimeout(result, "读取DSM密度分析参数"));
 }
 
 /*
@@ -308,11 +339,11 @@ uint32_t SensorService_ReadMagneticZeroVoltage(float *voltage_v)
     uint32_t result;
 
     if (voltage_v == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return SensorService_ReportCondition(8U, "读取磁零点电压", SYSTEM_CALL_CONDITION_ERROR);
     }
     /* DM4驱动会处理与测水互斥、密度模式约束以及首个有效值等待。 */
     result = (driver->read_magnetic_zero_voltage != NULL)
                  ? driver->read_magnetic_zero_voltage(voltage_v)
                  : SENSOR_CAPABILITY_UNSUPPORTED;
-    return SensorComm_DiagnoseTimeout(result, "读取零点霍尔");
+    return SensorService_ReportCondition(8U, "读取磁零点电压", SensorComm_DiagnoseTimeout(result, "读取零点霍尔"));
 }

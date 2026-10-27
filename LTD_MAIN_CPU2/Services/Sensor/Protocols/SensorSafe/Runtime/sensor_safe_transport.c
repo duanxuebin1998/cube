@@ -1,6 +1,6 @@
 /*
  * 模块职责：实现 SensorSafe 传输模式门禁并转发到平台提供的收发回调。
- * 故障约束：RX-only 的任何发送尝试都会被本地阻断并同步通知安全状态机。
+ * 故障约束：RX-only 的任何发送尝试都会被本地阻断，并同步禁用传输和通知总线锁存。
  * 执行边界：本模块只在 SensorSafe 串行任务域运行，ISR/DMA 只采集数据和错误，不直接调用本模块。
  */
 #include "Runtime/sensor_safe_transport.h"
@@ -81,20 +81,20 @@ SensorSafeResult SensorSafeTransport_Init(
 }
 
 /*
- * 函数用途：绑定本地误发送时的安全故障通知。
- * 调用场景：service 把 transport 与 bus/monitor 组合后调用一次。
- * 关键约束：通知路径不得重入 Send，也不得在 ISR 中打印或阻塞。
+ * 函数用途：绑定本地发送门禁违规时需要锁存的唯一 SensorSafe 总线。
+ * 调用场景：service 完成 bus 和 transport 初始化后调用一次。
+ * 关键约束：回调不得重入 Send；违规时 transport 会先禁用自身，再同步通知 bus。
  */
 void SensorSafeTransport_BindViolationCallback(
     SensorSafeTransportContext *context,
     SensorSafeTransportViolationFn callback,
-    void *user_context)
+    SensorSafeBusContext *bus_context)
 {
     if (context == NULL) {
         return;
     }
     context->violation_callback = callback;
-    context->violation_user_context = user_context;
+    context->violation_bus_context = bus_context;
 }
 
 /*
@@ -128,13 +128,14 @@ SensorSafeResult SensorSafeTransport_Send(
     if ((context == NULL) || (frame == NULL) || (frame_len == 0U)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    /* 本地模式门禁违规可能破坏单发送者假设，必须通知上层立即撤销安全状态。 */
+    /* 已绑定 service 时，任何本地门禁违规都先禁用传输，再同步锁存总线。 */
     if (SensorSafeTransport_IsSendAllowed(context, frame, frame_len) == 0U) {
         SensorSafeTransport_Increment(&context->tx_blocked_count);
         context->last_result = SENSOR_SAFE_TX_BLOCKED;
         if (context->violation_callback != NULL) {
-            context->violation_callback(context->violation_user_context,
-                                        SENSOR_SAFE_TX_BLOCKED);
+            context->mode = SENSOR_SAFE_TRANSPORT_DISABLED;
+            (void)context->violation_callback(
+                context->violation_bus_context, SENSOR_SAFE_TX_BLOCKED);
         }
         return SENSOR_SAFE_TX_BLOCKED;
     }

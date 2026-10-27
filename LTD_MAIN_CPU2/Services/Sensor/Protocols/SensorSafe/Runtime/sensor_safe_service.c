@@ -29,32 +29,54 @@ static void SensorSafeService_Increment(uint32_t *counter)
 /*
  * 函数用途：把 bus 的统一失效事件转发到 monitor 快照代际。
  * 调用场景：bus 退出、恢复、错源、超时或锁存时同步调用。
- * 关键约束：只修改内存状态，不打印、不阻塞、不发通信。
+ * 关键约束：相同原因的已失效快照不重复推进代次；不打印、不阻塞、不发通信。
  */
-static void SensorSafeService_InvalidateCallback(void *user_context,
-                                                   SensorSafeResult reason)
+static SensorSafeResult SensorSafeService_InvalidateCallback(
+    SensorSafeMonitorContext *monitor,
+    SensorSafeResult reason)
 {
-    SensorSafeMonitor_Invalidate((SensorSafeMonitorContext *)user_context,
-                                   reason);
+    if (monitor == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    if ((monitor->valid != 0U) ||
+        (monitor->armed != 0U) ||
+        (monitor->invalid_reason != reason)) {
+        (void)SensorSafeMonitor_Invalidate(monitor, reason);
+    }
+    if (monitor->generation > SENSOR_SAFE_MONITOR_GENERATION_MAX_NORMAL) {
+        return (monitor->invalid_reason == SENSOR_SAFE_SEQUENCE_EXHAUSTED) ?
+               SENSOR_SAFE_SEQUENCE_EXHAUSTED :
+               SENSOR_SAFE_MONITOR_GENERATION_EXHAUSTED;
+    }
+    return SENSOR_SAFE_OK;
 }
 
 /*
- * 函数用途：把 RX-only 本地误发送升级为不可自动恢复的安全锁存。
- * 调用场景：transport 硬门禁阻断任何发送尝试时同步调用。
- * 关键约束：回调不重入 transport Send，锁存后只能由上层明确重建服务。
+ * 函数用途：按失败原因选择可恢复流失效或不可恢复本地代次锁存。
+ * 调用场景：Monitor 发布、定时检查或读取失败后统一调用。
+ * 关键约束：线端或本地序列耗尽都必须禁用传输并锁住总线，不能进入端点恢复。
  */
-static void SensorSafeService_TransportViolationCallback(
-    void *user_context,
+static SensorSafeResult SensorSafeService_ContainMonitorFailure(
+    SensorSafeServiceContext *context,
     SensorSafeResult reason)
 {
-    SensorSafeServiceContext *context =
-        (SensorSafeServiceContext *)user_context;
+    SensorSafeResult result;
 
-    if (context != NULL) {
-        SensorSafeBus_Lock(&context->bus, reason);
+    if ((reason == SENSOR_SAFE_SEQUENCE_EXHAUSTED) ||
+        (reason == SENSOR_SAFE_MONITOR_GENERATION_EXHAUSTED) ||
+        (context->monitor.generation >
+         SENSOR_SAFE_MONITOR_GENERATION_MAX_NORMAL)) {
+        result = SensorSafeBus_Lock(&context->bus, reason);
+    } else if (reason == SENSOR_SAFE_WRONG_SOURCE) {
+        result = SensorSafeBus_InvalidateBus(&context->bus, reason);
+    } else {
+        result = SensorSafeBus_InvalidateStream(&context->bus, reason);
+    }
+    if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
         (void)SensorSafeTransport_SetMode(
             &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
     }
+    return result;
 }
 
 /*
@@ -67,11 +89,7 @@ static SensorSafeResult SensorSafeService_RejectRuntimeReport(
     SensorSafeResult reason)
 {
     SensorSafeService_Increment(&context->rejected_frame_count);
-    if (reason == SENSOR_SAFE_WRONG_SOURCE) {
-        SensorSafeBus_InvalidateBus(&context->bus, reason);
-    } else {
-        SensorSafeBus_InvalidateStream(&context->bus, reason);
-    }
+    reason = SensorSafeService_ContainMonitorFailure(context, reason);
     context->last_result = reason;
     return reason;
 }
@@ -110,12 +128,10 @@ SensorSafeResult SensorSafeService_Init(
         }
     }
     SensorSafeBus_BindInvalidator(&context->bus,
-                                    SensorSafeService_InvalidateCallback,
-                                    &context->monitor);
+                                   SensorSafeService_InvalidateCallback,
+                                   &context->monitor);
     SensorSafeTransport_BindViolationCallback(
-        &context->transport,
-        SensorSafeService_TransportViolationCallback,
-        context);
+        &context->transport, SensorSafeBus_Lock, &context->bus);
     result = SensorSafeClient_Init(&context->client, &context->bus,
                                      &context->monitor, &context->transport);
     if (result != SENSOR_SAFE_OK) {
@@ -125,6 +141,61 @@ SensorSafeResult SensorSafeService_Init(
     context->initialized = 1U;
     return SENSOR_SAFE_OK;
 }
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 仅电脑RAM域持有候选副本；生产服务初始化不设置该指针。 */
+SensorSafeResult SensorSafeService_InitRamSimulation(
+    SensorSafeServiceContext *context,
+    const SensorSafeTransportOps *transport_ops,
+    const SensorSafeEndpointConfig *endpoint_config,
+    const SensorSafeProfileContract *candidate_contract)
+{
+    SensorSafeResult result;
+    if ((candidate_contract == NULL) || (candidate_contract->production_admitted != 0U)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    result = SensorSafeProfile_ValidateContract(candidate_contract, 0U);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    result = SensorSafeService_Init(context, transport_ops, endpoint_config, 1U);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    context->ram_candidate_contract = *candidate_contract;
+    context->client.ram_candidate_contract = &context->ram_candidate_contract;
+    return SENSOR_SAFE_OK;
+}
+
+/* 显式RAM入口复用原client事务，正常Start仍执行生产准入。 */
+SensorSafeResult SensorSafeService_StartRamSimulation(
+    SensorSafeServiceContext *context,
+    uint32_t safety_param_crc32,
+    uint64_t now_ms,
+    uint32_t timeout_ms)
+{
+    if ((context == NULL) || (context->initialized == 0U) ||
+        (context->client.ram_candidate_contract != &context->ram_candidate_contract)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    context->last_result = SensorSafeClient_SendRamSimulationStart(&context->client,
+        0U, safety_param_crc32, now_ms, timeout_ms);
+    return context->last_result;
+}
+
+/* 运行帧只能匹配已由本服务RAM入口启动的契约，不能替换活动Profile。 */
+static SensorSafeResult SensorSafeService_LookupRamCandidate(
+    SensorSafeServiceContext *context, const SensorSafeProfileKey *key,
+    const SensorSafeProfileContract **contract)
+{
+    const SensorSafeProfileContract *candidate = &context->ram_candidate_contract;
+    *contract = NULL;
+    if ((candidate->key.sensor_type != key->sensor_type) ||
+        (candidate->key.profile_id != key->profile_id) ||
+        (candidate->key.profile_version != key->profile_version) ||
+        (candidate->key.safety_function_id != key->safety_function_id)) {
+        return SENSOR_SAFE_BAD_PROFILE;
+    }
+    *contract = candidate;
+    return SensorSafeProfile_ValidateContract(candidate, 0U);
+}
+#endif
 
 /*
  * 函数用途：使用已持久化提交的非零 host_nonce 对指定端点执行 HELLO。
@@ -230,6 +301,7 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
     SensorSafeRuntimeReport runtime_report;
     const SensorSafeProfileContract *contract = NULL;
     SensorSafeResult result;
+    uint8_t require_production_admission = 1U;
 
     if ((context == NULL) || (context->initialized == 0U) || (frame == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
@@ -241,19 +313,27 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
                 context, SENSOR_SAFE_INVALID_ARGUMENT);
         }
         SensorSafeService_Increment(&context->rejected_frame_count);
-        SensorSafeBus_InvalidateBus(&context->bus,
-                                      SENSOR_SAFE_INVALID_ARGUMENT);
-        context->last_result = SENSOR_SAFE_INVALID_ARGUMENT;
-        return SENSOR_SAFE_INVALID_ARGUMENT;
+        result = SensorSafeBus_InvalidateBus(
+            &context->bus, SENSOR_SAFE_INVALID_ARGUMENT);
+        if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+            (void)SensorSafeTransport_SetMode(
+                &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
+        }
+        context->last_result = result;
+        return result;
     }
     context->last_frame_attempt_complete_ms = rx_complete_time_ms;
     /* 非 RX-only 状态出现运行快报意味着发送互斥已破坏，不能只丢弃该帧。 */
     if (context->bus.state != SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY) {
         SensorSafeService_Increment(&context->rejected_frame_count);
-        SensorSafeBus_InvalidateBus(&context->bus,
-                                      SENSOR_SAFE_STATE_ERROR);
-        context->last_result = SENSOR_SAFE_STATE_ERROR;
-        return SENSOR_SAFE_STATE_ERROR;
+        result = SensorSafeBus_InvalidateBus(
+            &context->bus, SENSOR_SAFE_STATE_ERROR);
+        if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+            (void)SensorSafeTransport_SetMode(
+                &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
+        }
+        context->last_result = result;
+        return result;
     }
     /* 帧、来源、生产 Profile、具体负载和 monitor 门禁必须连续通过后才能发布。 */
     result = SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &runtime_report);
@@ -264,18 +344,31 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
                                                 runtime_report.fields.src_id);
     if (result != SENSOR_SAFE_OK) {
         SensorSafeService_Increment(&context->rejected_frame_count);
+        if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+            (void)SensorSafeTransport_SetMode(
+                &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
+        }
         context->last_result = result;
         return result;
     }
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+    if ((context->client.ram_candidate_contract == &context->ram_candidate_contract) &&
+        (context->monitor.contract == &context->ram_candidate_contract)) {
+        require_production_admission = 0U;
+        result = SensorSafeService_LookupRamCandidate(context,
+            &runtime_report.fields.profile_key, &contract);
+    } else
+#endif
+    {
     result = SensorSafeProfile_Lookup(&runtime_report.fields.profile_key, 1U,
                                         &contract);
+    }
     if ((result == SENSOR_SAFE_OK) &&
         (contract->key.sensor_type == SENSOR_SAFE_DM4_SENSOR_TYPE)) {
-        result = SensorSafeProfile_DecodePayload(
-            contract, runtime_report.fields.profile_payload,
+        result = SensorSafeProfileDm4_DecodePayload(
+            runtime_report.fields.profile_payload,
             runtime_report.fields.profile_payload_len,
-            &context->decode_scratch.dm4,
-            sizeof(context->decode_scratch.dm4));
+            &context->decode_scratch);
     } else if (result == SENSOR_SAFE_OK) {
         /* 未显式分配强类型解码对象的 Profile 不能借用字节数组规避有效类型规则。 */
         result = SENSOR_SAFE_BAD_PROFILE;
@@ -283,7 +376,7 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
     if ((result == SENSOR_SAFE_OK) &&
         (contract->key.sensor_type == SENSOR_SAFE_DM4_SENSOR_TYPE)) {
         result = SensorSafeProfileDm4_CheckRequiredFields(
-            contract, &context->decode_scratch.dm4, 1U);
+            contract, &context->decode_scratch, require_production_admission);
     }
     result = SensorSafeMonitor_Publish(&context->monitor, &runtime_report,
                                          result, rx_sof_time_ms,
@@ -306,17 +399,22 @@ void SensorSafeService_ReportReceiveError(
     SensorSafeResult reason,
     uint64_t frame_attempt_complete_ms)
 {
+    SensorSafeResult result;
+
     if ((context == NULL) || (context->initialized == 0U)) {
         return;
     }
     context->last_frame_attempt_complete_ms = frame_attempt_complete_ms;
     /* 静默确认期的接收错误破坏总线退出证据，活动流错误则撤销当前流。 */
     if (context->bus.silence_pending != 0U) {
-        SensorSafeBus_InvalidateBus(
+        result = SensorSafeBus_InvalidateBus(
             &context->bus,
             (reason == SENSOR_SAFE_OK) ? SENSOR_SAFE_DATA_INVALID : reason);
-        context->last_result = (reason == SENSOR_SAFE_OK) ?
-                               SENSOR_SAFE_DATA_INVALID : reason;
+        if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+            (void)SensorSafeTransport_SetMode(
+                &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
+        }
+        context->last_result = result;
     } else if (context->bus.state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY) {
         (void)SensorSafeService_RejectRuntimeReport(
             context,
@@ -341,9 +439,12 @@ SensorSafeResult SensorSafeService_Tick(
     }
     monitor_result = SensorSafeMonitor_Tick(&context->monitor, now_ms);
     /* monitor 独立到期时同步推动总线进入端点恢复，避免状态仍显示活动。 */
-    if ((monitor_result != SENSOR_SAFE_OK) &&
-        (context->bus.state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY)) {
-        SensorSafeBus_InvalidateStream(&context->bus, monitor_result);
+    if ((monitor_result == SENSOR_SAFE_SEQUENCE_EXHAUSTED) ||
+        (monitor_result == SENSOR_SAFE_MONITOR_GENERATION_EXHAUSTED) ||
+        ((monitor_result != SENSOR_SAFE_OK) &&
+         (context->bus.state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY))) {
+        monitor_result = SensorSafeService_ContainMonitorFailure(
+            context, monitor_result);
     }
     client_result = SensorSafeClient_Tick(&context->client, now_ms);
     context->last_result = (monitor_result != SENSOR_SAFE_OK) ?
@@ -361,8 +462,12 @@ SensorSafeResult SensorSafeService_ReadSnapshot(
     uint64_t now_ms,
     SensorSafeSnapshot *snapshot)
 {
-    if ((context == NULL) || (snapshot == NULL) ||
-        (context->initialized == 0U)) {
+    if (snapshot == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    if ((context == NULL) || (context->initialized == 0U)) {
+        /* 服务不可用也要撤销调用方旧内容，不能只返回错误而留下有效快照。 */
+        (void)memset(snapshot, 0, sizeof(*snapshot));
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
     /* 只有唯一 RX-only 活动态允许读快照，其它状态先清零输出。 */
@@ -373,7 +478,8 @@ SensorSafeResult SensorSafeService_ReadSnapshot(
     context->last_result = SensorSafeMonitor_Read(&context->monitor,
                                                     now_ms, snapshot);
     if (context->last_result != SENSOR_SAFE_OK) {
-        SensorSafeBus_InvalidateStream(&context->bus, context->last_result);
+        context->last_result = SensorSafeService_ContainMonitorFailure(
+            context, context->last_result);
     }
     return context->last_result;
 }
@@ -422,7 +528,7 @@ SensorSafeResult SensorSafeService_GetActiveIdentity(
 /*
  * 函数用途：读取并解码当前已发布的 DM4 安全快照。
  * 调用场景：DM4 业务适配器需要固定点测量值及可选公共元数据时调用。
- * 关键约束：非 DM4 快照仅拒绝读取；DM4 契约、负载或必需字段失败时清零输出并撤销该流。
+ * 关键约束：失败时清零非空输出；非 DM4 只拒绝，DM4 契约、负载或必需字段失败撤流。
  */
 SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     SensorSafeServiceContext *context,
@@ -433,13 +539,17 @@ SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     SensorSafeSnapshot snapshot;
     const SensorSafeProfileContract *contract = NULL;
     SensorSafeResult result;
+    uint8_t require_production_admission = 1U;
 
-    if ((context == NULL) || (payload == NULL)) {
-        return SENSOR_SAFE_INVALID_ARGUMENT;
+    /* 必需参数缺失时也清理仍可写的输出，不把旧负载或元数据留给调用方。 */
+    if (payload != NULL) {
+        (void)memset(payload, 0, sizeof(*payload));
     }
-    (void)memset(payload, 0, sizeof(*payload));
     if (metadata != NULL) {
         (void)memset(metadata, 0, sizeof(*metadata));
+    }
+    if ((context == NULL) || (payload == NULL)) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
     }
     result = SensorSafeService_ReadSnapshot(context, now_ms, &snapshot);
     if (result != SENSOR_SAFE_OK) {
@@ -449,18 +559,33 @@ SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     if (snapshot.profile_key.sensor_type != SENSOR_SAFE_DM4_SENSOR_TYPE) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+    if ((context->client.ram_candidate_contract == &context->ram_candidate_contract) &&
+        (context->monitor.contract == &context->ram_candidate_contract)) {
+        require_production_admission = 0U;
+        result = SensorSafeService_LookupRamCandidate(context,
+            &snapshot.profile_key, &contract);
+    } else
+#endif
+    {
     result = SensorSafeProfile_Lookup(&snapshot.profile_key, 1U, &contract);
+    }
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeProfileDm4_DecodePayload(snapshot.profile_payload,
                                                       snapshot.profile_payload_len,
                                                       payload);
     }
     if (result == SENSOR_SAFE_OK) {
-        result = SensorSafeProfileDm4_CheckRequiredFields(contract, payload, 1U);
+        result = SensorSafeProfileDm4_CheckRequiredFields(
+            contract, payload, require_production_admission);
     }
     if (result != SENSOR_SAFE_OK) {
         (void)memset(payload, 0, sizeof(*payload));
-        SensorSafeBus_InvalidateStream(&context->bus, result);
+        result = SensorSafeBus_InvalidateStream(&context->bus, result);
+        if (context->bus.state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+            (void)SensorSafeTransport_SetMode(
+                &context->transport, SENSOR_SAFE_TRANSPORT_DISABLED);
+        }
         context->last_result = result;
         return result;
     }
@@ -478,11 +603,13 @@ SensorSafeResult SensorSafeService_ReadDm4Snapshot(
 void SensorSafeService_Lock(SensorSafeServiceContext *context,
                               SensorSafeResult reason)
 {
+    SensorSafeResult lock_result;
+
     if ((context == NULL) || (context->initialized == 0U)) {
         return;
     }
-    SensorSafeBus_Lock(&context->bus, reason);
+    lock_result = SensorSafeBus_Lock(&context->bus, reason);
     (void)SensorSafeTransport_SetMode(&context->transport,
                                        SENSOR_SAFE_TRANSPORT_DISABLED);
-    context->last_result = reason;
+    context->last_result = lock_result;
 }

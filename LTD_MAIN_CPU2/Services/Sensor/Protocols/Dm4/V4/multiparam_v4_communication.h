@@ -1,7 +1,7 @@
 /*
  * 模块职责：公开DM4-V4固定交互帧、主动快照、通信质量诊断和模式控制接口。
  * 分层边界：业务层只依赖本头文件；流解析、事务状态和UART6共享变量留在internal头文件。
- * 兼容约束：主动帧标准长度为72字节，无线滑环插入50字节零填充由内部codec兼容处理。
+ * 协议基线：2026.10.24版；主动帧仍为72字节，无线滑环零填充由内部codec处理。
  */
 #ifndef MULTIPARAM_V4_COMMUNICATION_H
 /* 本头文件的包含保护标记。 */
@@ -42,11 +42,11 @@ typedef enum {
 } multiparam_v4_measurement_mode_t;
 
 typedef struct {
-    multiparam_v4_measurement_mode_t measurement_mode; /* Bit0：0为密度模式，1为液位模式。 */
-    uint8_t water_enabled; /* Bit1：测水功能独立开关。 */
-    uint8_t magnetic_zero_enabled; /* Bit2：磁零点功能独立开关。 */
-    uint8_t sweep_stage; /* Bits5:4：数字扫频阶段。 */
-    uint8_t drive_stage; /* Bits7:6：驱动阶段。 */
+    multiparam_v4_measurement_mode_t measurement_mode; /* Bits2:0：000为密度，001为液位，其余模式预留。 */
+    uint8_t water_enabled; /* Bit3：测水功能独立开关。 */
+    uint8_t magnetic_zero_enabled; /* Bit4：磁零点功能独立开关。 */
+    uint8_t sweep_stage; /* Bits6:5：密度数字扫频阶段。 */
+    uint8_t drive_stage; /* Bits8:7：液位阶段，00保留、01自激。 */
 } multiparam_v4_operating_state_t;
 
 /* 最近一次有效主动帧的规范化快照；所有字段来自同一帧和同一发布代次。 */
@@ -75,11 +75,11 @@ typedef struct {
     float angle_y_deg; /* Y轴姿态角，单位度。 */
     float sweep_period_square_mean_45; /* 45度扫频周期平方均值，单位沿传感器协议定义。 */
     float sweep_period_square_mean_22_5; /* 22.5度扫频周期平方均值，单位沿传感器协议定义。 */
-    multiparam_v4_measurement_mode_t measurement_mode; /* 从R02 Bit0解码的密度或液位模式。 */
-    uint8_t water_enabled; /* 从R02 Bit1解码的测水功能开关。 */
-    uint8_t magnetic_zero_enabled; /* 从R02 Bit2解码的磁零点功能开关。 */
-    uint8_t sweep_stage; /* 从R02 Bits5:4解码的数字扫频阶段。 */
-    uint8_t drive_stage; /* 从R02 Bits7:6解码的驱动阶段。 */
+    multiparam_v4_measurement_mode_t measurement_mode; /* 从R02 Bits2:0解码的密度或液位模式。 */
+    uint8_t water_enabled; /* 从R02 Bit3解码的测水功能开关。 */
+    uint8_t magnetic_zero_enabled; /* 从R02 Bit4解码的磁零点功能开关。 */
+    uint8_t sweep_stage; /* 从R02 Bits6:5解码的密度扫频阶段。 */
+    uint8_t drive_stage; /* 从R02 Bits8:7解码的液位阶段。 */
     uint8_t magnetic_zero_valid; /* 零点霍尔电压当前具有业务语义的标志。 */
     uint8_t water_capacitance_valid; /* 水位电容当前具有业务语义的标志。 */
 } multiparam_v4_snapshot_t;
@@ -365,10 +365,16 @@ uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float *value);
 /*
  * 函数用途：读取R02并解析测量模式、两个独立功能开关和运行阶段。
  * 调用场景：交互方式读取测量参数或发送模式、功能控制命令前后核对事实。
- * 关键约束：Bit0～Bit2相互独立；测水与磁零点允许在任一模式同时开启。
+ * 关键约束：模式仅支持000/001；测水Bit3与磁零点Bit4允许在任一模式同时开启。
  */
 uint32_t MULTIPARAM_V4_ReadOperatingState(uint32_t *status_word,
                                           multiparam_v4_operating_state_t *operating_state);
+/*
+ * 函数用途：把新版R02归一为恢复键：位0液位、位1测水、位2磁零点。
+ * 调用场景：安全交接前保存普通状态，退出时核对恢复结果。
+ * 关键约束：恢复键独立于线协议位号；预留模式返回UINT32_MAX，不改变持久记录格式。
+ */
+uint32_t MULTIPARAM_V4_GetRestoreMode(uint32_t status_word);
 /*
  * 函数用途：解码参数4的频率绝对值和数字快扫完成标志。
  * 调用场景：主动帧发布和交互R04测量读取。
@@ -393,7 +399,7 @@ uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float *protocol_version);
 
 /*
  * 函数用途：把V4传感器调整到密度模式。
- * 调用场景：密度业务和L/M功能启用之前。
+ * 调用场景：密度业务选择模式时；不改变L/C独立功能。
  * 关键约束：已在密度模式时不重复发送D。
  */
 uint32_t MULTIPARAM_V4_SelectDensityMode(void);
@@ -401,21 +407,21 @@ uint32_t MULTIPARAM_V4_SelectDensityMode(void);
 /*
  * 函数用途：把V4传感器调整到液位模式。
  * 调用场景：液位搜索、跟随和恢复。
- * 关键约束：最终状态必须无L/M附加功能。
+ * 关键约束：只调整测量模式，保留L/C独立功能状态。
  */
 uint32_t MULTIPARAM_V4_SelectLevelMode(void);
 
 /*
  * 函数用途：把V4测水功能调整为明确状态。
  * 调用场景：水位电容读取和串口调试。
- * 关键约束：仅密度模式可开启，并与零点霍尔互斥。
+ * 关键约束：只调整测水Bit3，不改变模式和磁零点Bit4。
  */
 uint32_t MULTIPARAM_V4_EnsureWaterEnabled(uint8_t enabled);
 
 /*
  * 函数用途：把V4零点霍尔功能调整为明确状态。
  * 调用场景：磁零点读取和串口调试。
- * 关键约束：仅密度模式可开启，并与测水功能互斥。
+ * 关键约束：发送C命令调整磁零点Bit4，不改变模式和测水Bit3。
  */
 uint32_t MULTIPARAM_V4_EnsureMagneticZeroEnabled(uint8_t enabled);
 
@@ -440,4 +446,17 @@ uint32_t MULTIPARAM_V4_EnterActive(void);
  */
 multiparam_v4_communication_mode_t MULTIPARAM_V4_GetCommunicationMode(void);
 
-#endif /* MULTIPARAM_V4_COMMUNICATION_H */
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 既有有界UART等待间仅线程内维护；回调不授UART/活动/运动/输出权，不改响应规则。 */
+typedef uint32_t (*multiparam_v4_engineering_wait_service_t)(void *);
+uint8_t MULTIPARAM_V4_SetEngineeringWaitService(
+    multiparam_v4_engineering_wait_service_t service, void *context);
+/* 专用交接停流逐次核真实资格及原截止，复用原R65事务；不授普通事务或安全测量权限。 */
+uint32_t MULTIPARAM_V4_EnterInteractiveForHandover(
+    multiparam_v4_engineering_wait_service_t check, void *context);
+/* 原恢复票窗口内复用模式/功能和身份/R65回读，不开放普通域或发起新测量。 */
+uint32_t MULTIPARAM_V4_RestoreForEngineering(uint32_t expected_mode,
+    uint32_t expected_sensor_id, multiparam_v4_communication_mode_t communication_mode,
+    multiparam_v4_engineering_wait_service_t check, void *context);
+#endif
+#endif /* MULTIPARAM_V4_COMMUNICATION_H头文件保护结束。 */

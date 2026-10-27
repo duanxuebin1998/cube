@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "Profiles/sensor_safe_profile.h"
+#include "../../Dm4/dm4_status.h"
 
 /*
  * 函数用途：按小端读取 DM4 负载中的 16 位无符号整数。
@@ -106,8 +107,7 @@ static const SensorSafeProfileContract g_sensor_safe_dm4_contracts[] = {
         .safety_param_manifest_version = 0U,
         .admission_evidence = 0U,
         .production_admitted = 0U,
-        .name = "DM4_RUNTIME_DENSITY_VISCOSITY_CANDIDATE",
-        .decode_payload = SensorSafeProfileDm4_DecodeGeneric
+        .name = "DM4_RUNTIME_DENSITY_VISCOSITY_CANDIDATE"
     },
     {
         .key = {
@@ -126,8 +126,7 @@ static const SensorSafeProfileContract g_sensor_safe_dm4_contracts[] = {
         .safety_param_manifest_version = 0U,
         .admission_evidence = 0U,
         .production_admitted = 0U,
-        .name = "DM4_RUNTIME_LEVEL_WATER_CANDIDATE",
-        .decode_payload = SensorSafeProfileDm4_DecodeGeneric
+        .name = "DM4_RUNTIME_LEVEL_WATER_CANDIDATE"
     }
 };
 
@@ -267,22 +266,101 @@ SensorSafeResult SensorSafeProfileDm4_DecodePayload(const uint8_t *buffer,
 }
 
 /*
- * 函数用途：把通用 Profile 解码回调适配到 DM4 具体负载类型。
- * 调用场景：注册表通过函数指针解析 DM4 运行载荷时调用。
- * 关键约束：输出缓冲区必须容纳完整 SensorSafeDm4Payload，失败时不降级解析。
+ * 函数用途：按2026.10.24版R02统一撤销字段并生成公共诊断。
+ * 调用场景：对端编码前使用，CPU2核对器也复用本计算。
+ * 关键约束：不恢复被调用方清除的位；读后清零的新值提示不替代安全样本计数。
  */
-SensorSafeResult SensorSafeProfileDm4_DecodeGeneric(const uint8_t *buffer,
-                                                        size_t payload_len,
-                                                        void *decoded_payload,
-                                                        size_t decoded_size)
+SensorSafeResult SensorSafeProfileDm4_ApplyStatus(
+    SensorSafeDm4Payload *payload, uint8_t safety_function_id,
+    uint16_t *safety_status, uint16_t *safety_diag)
 {
-    if ((decoded_payload == NULL) || (decoded_size < sizeof(SensorSafeDm4Payload))) {
+    static const uint16_t diagnostic_codes[4] = {
+        0U, SENSOR_SAFE_DIAG_INTERNAL_COMM_ERROR,
+        SENSOR_SAFE_DIAG_SAMPLE_STALE, SENSOR_SAFE_DIAG_ACQUISITION_CHAIN_ERROR
+    };
+    uint32_t raw;
+    uint32_t expected_mode;
+    uint16_t required_fields;
+    uint16_t invalid_fields = 0U;
+    uint8_t diagnostic;
+
+    if ((payload == NULL) || (safety_status == NULL) || (safety_diag == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    return SensorSafeProfileDm4_DecodePayload(
-        buffer,
-        payload_len,
-        (SensorSafeDm4Payload *)decoded_payload);
+    if (safety_function_id == SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER) {
+        expected_mode = DM4_STATUS_MODE_LEVEL;
+        required_fields = SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK;
+    } else if (safety_function_id == SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY) {
+        expected_mode = DM4_STATUS_MODE_DENSITY;
+        required_fields = SENSOR_SAFE_DM4_DENSITY_REQUIRED_MASK;
+    } else {
+        return SENSOR_SAFE_BAD_PROFILE;
+    }
+    raw = payload->dm4_status_raw;
+    if ((raw & DM4_STATUS_MODE_MASK) != expected_mode) {
+        invalid_fields |= (uint16_t)(1U << 2U);
+        *safety_status &= (uint16_t)(~SENSOR_SAFE_STATUS_MODE_MATCH);
+        *safety_diag |= SENSOR_SAFE_DIAG_MODE_OR_STATE_INVALID;
+    }
+    if ((raw & DM4_STATUS_MAGNETIC_ZERO_ENABLED) == 0U) {
+        invalid_fields |= (uint16_t)(1U << 3U);
+    }
+    /* 测水关闭时源表允许诊断01：只撤销水电容，不虚构通信故障。 */
+    if ((raw & DM4_STATUS_WATER_ENABLED) == 0U) {
+        invalid_fields |= (uint16_t)(1U << 5U);
+    } else {
+        diagnostic = (uint8_t)((raw & MULTIPARAM_V4_STATUS_WATER_ABNORMAL) >> 14U);
+        if (diagnostic != 0U) {
+            invalid_fields |= (uint16_t)(1U << 5U);
+            *safety_diag |= diagnostic_codes[diagnostic];
+        }
+    }
+    diagnostic = (uint8_t)((raw & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) >> 12U);
+    if (diagnostic != 0U) {
+        invalid_fields |= (uint16_t)((1U << 11U) | (1U << 12U));
+        *safety_diag |= diagnostic_codes[diagnostic];
+    }
+    /* 液位环路诊断不扩展为密度功能的新拒绝条件。 */
+    if ((expected_mode == DM4_STATUS_MODE_LEVEL) &&
+        ((raw & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) != 0U)) {
+        invalid_fields |= (uint16_t)(1U << 4U);
+        *safety_diag |= SENSOR_SAFE_DIAG_ACQUISITION_CHAIN_ERROR;
+    }
+    if ((raw & MULTIPARAM_V4_STATUS_VOLTAGE_ABNORMAL) != 0U) {
+        invalid_fields |= (uint16_t)(1U << 10U);
+        *safety_diag |= SENSOR_SAFE_DIAG_POWER_INVALID;
+    }
+    payload->field_valid_mask &= (uint16_t)(~invalid_fields);
+    if ((payload->field_valid_mask & required_fields) != required_fields) {
+        *safety_status &= (uint16_t)(~(SENSOR_SAFE_STATUS_DATA_VALID |
+                                       SENSOR_SAFE_STATUS_MEASURE_STABLE));
+    }
+    return SENSOR_SAFE_OK;
+}
+
+/*
+ * 函数用途：在副本上重用状态映射，拒绝模式错误和声称仍有效的故障字段。
+ * 调用场景：服务验收和最终复合输入投影；不读取串口或改变收到的对象。
+ * 关键约束：字段已正确撤销时仍由原必需字段规则决定能否用于该功能。
+ */
+SensorSafeResult SensorSafeProfileDm4_CheckStatus(
+    const SensorSafeDm4Payload *payload, uint8_t safety_function_id)
+{
+    SensorSafeDm4Payload projected;
+    uint16_t status = SENSOR_SAFE_STATUS_ALLOWED_MASK;
+    uint16_t diagnostic = 0U;
+    SensorSafeResult result;
+
+    if (payload == NULL) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    projected = *payload;
+    result = SensorSafeProfileDm4_ApplyStatus(&projected, safety_function_id,
+                                             &status, &diagnostic);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    if ((status & SENSOR_SAFE_STATUS_MODE_MATCH) == 0U) {
+        return SENSOR_SAFE_BAD_STATUS;
+    }
+    return (projected.field_valid_mask == payload->field_valid_mask)
+               ? SENSOR_SAFE_OK : SENSOR_SAFE_DATA_INVALID;
 }
 
 /*
@@ -311,6 +389,8 @@ SensorSafeResult SensorSafeProfileDm4_CheckRequiredFields(
         (contract->key.profile_version != SENSOR_SAFE_DM4_PROFILE_VERSION)) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
+    result = SensorSafeProfileDm4_CheckStatus(payload, contract->key.safety_function_id);
+    if (result != SENSOR_SAFE_OK) { return result; }
     /* 必需字段缺失会形成部分有效快照，不能把其它可用字段单独发布。 */
     if ((payload->field_valid_mask & contract->required_field_mask) !=
         contract->required_field_mask) {

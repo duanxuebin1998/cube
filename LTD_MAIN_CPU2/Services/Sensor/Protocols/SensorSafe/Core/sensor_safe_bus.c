@@ -23,13 +23,18 @@ static void SensorSafeBus_Increment(uint32_t *counter)
  * 调用场景：退出、恢复、总线故障和安全锁存路径内部调用。
  * 关键约束：回调只用于内存失效，不允许阻塞或发起新的控制事务。
  */
-static void SensorSafeBus_InvalidateSnapshot(
+static SensorSafeResult SensorSafeBus_InvalidateSnapshot(
     SensorSafeBusContext *context,
     SensorSafeResult reason)
 {
-    if ((context != NULL) && (context->invalidate_snapshot != NULL)) {
-        context->invalidate_snapshot(context->invalidate_user_context, reason);
+    if (context == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
     }
+    if (context->invalidate_snapshot == NULL) {
+        return SENSOR_SAFE_OK;
+    }
+    return context->invalidate_snapshot(context->invalidate_monitor_context,
+                                        reason);
 }
 
 /*
@@ -44,6 +49,21 @@ static void SensorSafeBus_SetState(SensorSafeBusContext *context,
     context->state = state;
     context->last_failure = reason;
     SensorSafeBus_Increment(&context->transition_count);
+}
+
+/*
+ * 函数用途：不再触发快照回调，直接提交不可恢复的总线锁存态。
+ * 调用场景：快照回调已报告本地代次耗尽，或公开锁存入口已完成快照失效后调用。
+ * 关键约束：必须清除 pending、静默确认和活动端点，防止外层状态转换覆盖锁存结果。
+ */
+static void SensorSafeBus_EnterLockedState(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason)
+{
+    (void)memset(&context->pending, 0, sizeof(context->pending));
+    context->silence_pending = 0U;
+    context->active_endpoint_index = SENSOR_SAFE_ENDPOINT_NONE;
+    SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_SAFE_LOCKED, reason);
 }
 
 /*
@@ -115,7 +135,8 @@ static uint8_t SensorSafeBus_CommandAllowed(const SensorSafeBusContext *context,
 /*
  * 函数用途：初始化固定两个端点槽、事务门禁和总线安全初态。
  * 调用场景：SensorSafe 服务启动且尚未执行任何通信时调用。
- * 关键约束：初态为 OFFLINE 且没有活动端点或待完成事务。
+ * 关键约束：初态为 OFFLINE 且没有活动端点或待完成事务；单次服务生命周期只调用一次，
+ *           不得用重新初始化恢复事务序号耗尽锁存。
  */
 void SensorSafeBus_Init(SensorSafeBusContext *context)
 {
@@ -139,14 +160,14 @@ void SensorSafeBus_Init(SensorSafeBusContext *context)
  * 关键约束：回调不得阻塞或反向发起控制事务。
  */
 void SensorSafeBus_BindInvalidator(SensorSafeBusContext *context,
-                                     SensorSafeBusInvalidateFn callback,
-                                     void *user_context)
+                                    SensorSafeBusInvalidateFn callback,
+                                    SensorSafeMonitorContext *monitor_context)
 {
     if (context == NULL) {
         return;
     }
     context->invalidate_snapshot = callback;
-    context->invalidate_user_context = user_context;
+    context->invalidate_monitor_context = monitor_context;
 }
 
 /*
@@ -185,7 +206,8 @@ SensorSafeResult SensorSafeBus_ConfigureEndpoint(
 /*
  * 函数用途：为一次即将实际发送的控制请求分配新的全局非零序号。
  * 调用场景：client 已完成参数检查并准备调用 transport 发送时调用。
- * 关键约束：全总线只能有一个 pending；每次调用都消耗新序号，失败后不得原字节重发。
+ * 关键约束：全总线只能有一个 pending；每次调用都消耗新序号，失败后不得原字节重发；
+ *           65534 是最后正常值，下一次分配在发送前进入 SAFE_LOCKED。
  */
 SensorSafeResult SensorSafeBus_BeginTransaction(
     SensorSafeBusContext *context,
@@ -222,10 +244,13 @@ SensorSafeResult SensorSafeBus_BeginTransaction(
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
 
-    next_sequence = (uint16_t)(context->last_transaction_seq + 1U);
-    if (next_sequence == 0U) {
-        next_sequence = 1U;
+    /* 全 1 序号是终止保留值；耗尽时先锁存并撤销快照，绝不回绕或建立 pending。 */
+    if (context->last_transaction_seq >=
+        SENSOR_SAFE_TRANSACTION_SEQ_MAX_NORMAL) {
+        return SensorSafeBus_Lock(context,
+                                  SENSOR_SAFE_BAD_TRANSACTION_SEQ);
     }
+    next_sequence = (uint16_t)(context->last_transaction_seq + 1U);
     context->last_transaction_seq = next_sequence;
     context->pending.session_id = session_id;
     context->pending.request_start_ms = now_ms;
@@ -310,23 +335,31 @@ void SensorSafeBus_EndTransaction(SensorSafeBusContext *context)
  * 调用场景：发送错误、超时、截断、坏 CRC 或模糊响应时调用。
  * 关键约束：START 模糊进入端点恢复，STOP 模糊进入总线恢复，快照先于状态转换撤销。
  */
-void SensorSafeBus_AbortTransaction(SensorSafeBusContext *context,
-                                      SensorSafeResult reason)
+SensorSafeResult SensorSafeBus_AbortTransaction(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason)
 {
     uint8_t command;
+    SensorSafeResult invalidation_result;
 
-    if ((context == NULL) ||
-        (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED)) {
-        return;
+    if (context == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
+    }
+    if (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+        return (context->last_failure == SENSOR_SAFE_OK) ?
+               SENSOR_SAFE_STATE_ERROR : context->last_failure;
     }
     /* 即使 pending 已丢失也先撤销快照，防止不确定结果沿用旧数据。 */
+    invalidation_result = SensorSafeBus_InvalidateSnapshot(context, reason);
+    if (invalidation_result != SENSOR_SAFE_OK) {
+        SensorSafeBus_EnterLockedState(context, invalidation_result);
+        return invalidation_result;
+    }
     if (context->pending.active == 0U) {
-        SensorSafeBus_InvalidateSnapshot(context, reason);
         context->last_failure = reason;
-        return;
+        return reason;
     }
     command = context->pending.command;
-    SensorSafeBus_InvalidateSnapshot(context, reason);
     (void)memset(&context->pending, 0, sizeof(context->pending));
     context->silence_pending = 0U;
     /* STOP 结果不确定会影响整条总线静默，其他命令只恢复目标端点。 */
@@ -335,6 +368,7 @@ void SensorSafeBus_AbortTransaction(SensorSafeBusContext *context,
     } else {
         SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_ENDPOINT_RECOVERING, reason);
     }
+    return reason;
 }
 
 /*
@@ -442,6 +476,8 @@ SensorSafeResult SensorSafeBus_ActivateEndpoint(
  */
 SensorSafeResult SensorSafeBus_RequestExit(SensorSafeBusContext *context)
 {
+    SensorSafeResult invalidation_result;
+
     if (context == NULL) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
@@ -449,7 +485,12 @@ SensorSafeResult SensorSafeBus_RequestExit(SensorSafeBusContext *context)
         (context->active_endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
         return SENSOR_SAFE_STATE_ERROR;
     }
-    SensorSafeBus_InvalidateSnapshot(context, SENSOR_SAFE_SNAPSHOT_INVALID);
+    invalidation_result = SensorSafeBus_InvalidateSnapshot(
+        context, SENSOR_SAFE_SNAPSHOT_INVALID);
+    if (invalidation_result != SENSOR_SAFE_OK) {
+        SensorSafeBus_EnterLockedState(context, invalidation_result);
+        return invalidation_result;
+    }
     SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_EXITING_RX_ONLY,
                              SENSOR_SAFE_OK);
     return SENSOR_SAFE_OK;
@@ -505,8 +546,8 @@ SensorSafeResult SensorSafeBus_NoteSourceActivity(
         ((context->state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY) &&
          (source_address != active_address))) {
         SensorSafeBus_Increment(&context->wrong_source_count);
-        SensorSafeBus_InvalidateBus(context, SENSOR_SAFE_WRONG_SOURCE);
-        return SENSOR_SAFE_WRONG_SOURCE;
+        return SensorSafeBus_InvalidateBus(context,
+                                           SENSOR_SAFE_WRONG_SOURCE);
     }
     return SENSOR_SAFE_OK;
 }
@@ -516,18 +557,29 @@ SensorSafeResult SensorSafeBus_NoteSourceActivity(
  * 调用场景：序号、会话、摘要、时序、年龄或端点数据门禁失败时调用。
  * 关键约束：总是先撤销快照，故障前缓存不得继续读取。
  */
-void SensorSafeBus_InvalidateStream(SensorSafeBusContext *context,
-                                      SensorSafeResult reason)
+SensorSafeResult SensorSafeBus_InvalidateStream(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason)
 {
-    if ((context == NULL) ||
-        (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED)) {
-        return;
+    SensorSafeResult invalidation_result;
+
+    if (context == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    SensorSafeBus_InvalidateSnapshot(context, reason);
+    if (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+        return (context->last_failure == SENSOR_SAFE_OK) ?
+               SENSOR_SAFE_STATE_ERROR : context->last_failure;
+    }
+    invalidation_result = SensorSafeBus_InvalidateSnapshot(context, reason);
+    if (invalidation_result != SENSOR_SAFE_OK) {
+        SensorSafeBus_EnterLockedState(context, invalidation_result);
+        return invalidation_result;
+    }
     (void)memset(&context->pending, 0, sizeof(context->pending));
     context->silence_pending = 0U;
     SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_ENDPOINT_RECOVERING,
                              reason);
+    return reason;
 }
 
 /*
@@ -535,16 +587,25 @@ void SensorSafeBus_InvalidateStream(SensorSafeBusContext *context,
  * 调用场景：错源、碰撞、占线、静默失败或互斥不变量破坏时调用。
  * 关键约束：总是先撤销快照并清除 pending，不能降级为单端点继续运行。
  */
-void SensorSafeBus_InvalidateBus(SensorSafeBusContext *context,
-                                   SensorSafeResult reason)
+SensorSafeResult SensorSafeBus_InvalidateBus(
+    SensorSafeBusContext *context,
+    SensorSafeResult reason)
 {
     uint8_t index;
+    SensorSafeResult invalidation_result;
 
-    if ((context == NULL) ||
-        (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED)) {
-        return;
+    if (context == NULL) {
+        return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    SensorSafeBus_InvalidateSnapshot(context, reason);
+    if (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+        return (context->last_failure == SENSOR_SAFE_OK) ?
+               SENSOR_SAFE_STATE_ERROR : context->last_failure;
+    }
+    invalidation_result = SensorSafeBus_InvalidateSnapshot(context, reason);
+    if (invalidation_result != SENSOR_SAFE_OK) {
+        SensorSafeBus_EnterLockedState(context, invalidation_result);
+        return invalidation_result;
+    }
     (void)memset(&context->pending, 0, sizeof(context->pending));
     context->silence_pending = 0U;
     /* 总线级故障使全部旧静默证据失去可信度，恢复前必须逐端点重新确认。 */
@@ -554,6 +615,7 @@ void SensorSafeBus_InvalidateBus(SensorSafeBusContext *context,
         }
     }
     SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_RECOVERING, reason);
+    return reason;
 }
 
 /*
@@ -561,17 +623,24 @@ void SensorSafeBus_InvalidateBus(SensorSafeBusContext *context,
  * 调用场景：无法隔离发送、实现错误或整机 SRS 指定锁存条件时调用。
  * 关键约束：锁存会撤销快照和 pending，后续 Tick 不自动恢复。
  */
-void SensorSafeBus_Lock(SensorSafeBusContext *context,
-                          SensorSafeResult reason)
+SensorSafeResult SensorSafeBus_Lock(SensorSafeBusContext *context,
+                                      SensorSafeResult reason)
 {
+    SensorSafeResult invalidation_result;
+    SensorSafeResult effective_reason;
+
     if (context == NULL) {
-        return;
+        return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    SensorSafeBus_InvalidateSnapshot(context, reason);
-    (void)memset(&context->pending, 0, sizeof(context->pending));
-    context->silence_pending = 0U;
-    context->active_endpoint_index = SENSOR_SAFE_ENDPOINT_NONE;
-    SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_SAFE_LOCKED, reason);
+    if (context->state == SENSOR_SAFE_BUS_SAFE_LOCKED) {
+        return (context->last_failure == SENSOR_SAFE_OK) ?
+               SENSOR_SAFE_STATE_ERROR : context->last_failure;
+    }
+    invalidation_result = SensorSafeBus_InvalidateSnapshot(context, reason);
+    effective_reason = (invalidation_result == SENSOR_SAFE_OK) ?
+                       reason : invalidation_result;
+    SensorSafeBus_EnterLockedState(context, effective_reason);
+    return effective_reason;
 }
 
 /*
@@ -589,15 +658,15 @@ SensorSafeResult SensorSafeBus_Tick(SensorSafeBusContext *context,
     if ((context->pending.active != 0U) &&
         (now_ms >= context->pending.deadline_ms)) {
         SensorSafeBus_Increment(&context->timeout_count);
-        SensorSafeBus_AbortTransaction(context, SENSOR_SAFE_TIMEOUT);
-        return SENSOR_SAFE_TIMEOUT;
+        return SensorSafeBus_AbortTransaction(context,
+                                              SENSOR_SAFE_TIMEOUT);
     }
     /* 静默截止后才确认退出；活动索引异常说明内部不变量破坏，必须锁存。 */
     if ((context->silence_pending != 0U) &&
         (now_ms >= context->silence_deadline_ms)) {
         if (context->active_endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT) {
-            SensorSafeBus_Lock(context, SENSOR_SAFE_STATE_ERROR);
-            return SENSOR_SAFE_STATE_ERROR;
+            return SensorSafeBus_Lock(context,
+                                      SENSOR_SAFE_STATE_ERROR);
         }
         context->silence_pending = 0U;
         SensorSafeEndpoint_SetSilentConfirmed(

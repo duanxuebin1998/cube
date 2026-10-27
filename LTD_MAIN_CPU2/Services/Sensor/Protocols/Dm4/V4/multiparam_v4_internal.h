@@ -8,6 +8,7 @@
 #define MULTIPARAM_V4_INTERNAL_H_
 
 #include "multiparam_v4_communication.h"
+#include "../dm4_status.h"
 
 /* 主动帧格式、无线补零兼容和流解析容量。 */
 #define MULTIPARAM_V4_ACTIVE_HEADER0                 0x55U
@@ -64,8 +65,8 @@
 #define MULTIPARAM_V4_PARAM_COMMUNICATION_MODE        0x41U
 /* V4传感器编号寄存器R67参数号0x43。 */
 #define MULTIPARAM_V4_PARAM_SENSOR_ID                 0x43U
-/* V4当前允许访问的最大参数号。 */
-#define MULTIPARAM_V4_PARAM_MAX                       0x9FU
+/* 2026.10.24版插入参数130后，末项温度测量值移到参数160。 */
+#define MULTIPARAM_V4_PARAM_MAX                       0xA0U
 /* V4读取参数功能码R。 */
 #define MULTIPARAM_V4_FUNCTION_READ                   ((uint8_t)'R')
 /* V4写入参数功能码W。 */
@@ -74,8 +75,8 @@
 #define MULTIPARAM_V4_FUNCTION_DENSITY                ((uint8_t)'D')
 /* V4切换水位电容功能码L。 */
 #define MULTIPARAM_V4_FUNCTION_WATER                  ((uint8_t)'L')
-/* V4切换零点霍尔功能码M。 */
-#define MULTIPARAM_V4_FUNCTION_MAGNETIC_ZERO          ((uint8_t)'M')
+/* V4新版切换零点霍尔功能码C。 */
+#define MULTIPARAM_V4_FUNCTION_MAGNETIC_ZERO          ((uint8_t)'C')
 /* V4切换液位模式功能码S。 */
 #define MULTIPARAM_V4_FUNCTION_LEVEL                  ((uint8_t)'S')
 

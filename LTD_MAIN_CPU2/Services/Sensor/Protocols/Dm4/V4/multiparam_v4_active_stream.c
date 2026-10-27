@@ -29,6 +29,10 @@ static void MULTIPARAM_V4_StreamPushByte(uint8_t value)
     if (next == s_stream_tail) {
         s_stream_tail = (uint16_t)((s_stream_tail + 1U) % MULTIPARAM_V4_STREAM_BUFFER_SIZE);
         s_diagnostics.stream_overflows++;
+        /* 中断调试预留：V4主动流缓存溢出；默认禁用，启用条件及打印时序后续确认。
+        printf("V4主动流缓存溢出：累计=%lu，读索引=%u，写索引=%u\r\n",
+               (unsigned long)s_diagnostics.stream_overflows, (unsigned int)s_stream_tail, (unsigned int)s_stream_head);
+        */
     }
     s_stream_buffer[s_stream_head] = value;
     s_stream_head = next;
@@ -51,6 +55,10 @@ uint32_t MULTIPARAM_V4_StartReceiveDmaInternal(void)
                                          (uint16_t)sizeof(s_active_dma_buffer));
     if (status != HAL_OK) {
         s_active_receive_running = 0U;
+        /* 中断调试预留：V4接收DMA启动失败；默认禁用，启用条件及打印时序后续确认。
+        printf("V4接收DMA启动失败：HAL=%lu，UART错误=0x%08lX，接收/发送状态=%lu/%lu\r\n",
+               (unsigned long)status, (unsigned long)huart6.ErrorCode, (unsigned long)huart6.RxState, (unsigned long)huart6.gState);
+        */
         return COMM_UART_TRANSFER_ERROR;
     }
     if (huart6.hdmarx != NULL) {
@@ -476,6 +484,10 @@ void MULTIPARAM_V4_OnUartErrorISR(uint32_t uart_error)
     }
     if (uart_error != HAL_UART_ERROR_NONE) {
         s_diagnostics.uart_errors++;
+        /* 中断调试预留：V4串口硬件异常；默认禁用，启用条件及打印时序后续确认。
+        printf("V4串口硬件异常：UART错误=0x%08lX，接收/发送状态=%lu/%lu，累计=%lu\r\n",
+               (unsigned long)uart_error, (unsigned long)huart6.RxState, (unsigned long)huart6.gState, (unsigned long)s_diagnostics.uart_errors);
+        */
     }
     s_active_receive_running = 0U;
     s_receive_restart_pending = 1U;

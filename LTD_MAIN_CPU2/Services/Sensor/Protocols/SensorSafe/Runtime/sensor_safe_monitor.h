@@ -33,7 +33,7 @@ typedef struct {
     uint32_t generation;
 } SensorSafeSnapshot;
 
-typedef struct {
+typedef struct SensorSafeMonitorContext {
     SensorSafeSnapshot slots[2];
     const SensorSafeProfileContract *contract;
     uint64_t expected_session_id;
@@ -54,19 +54,20 @@ typedef struct {
     uint8_t armed;
     uint8_t valid;
     uint8_t received_first_frame;
+    uint8_t sequence_exhaustion_pending;
 } SensorSafeMonitorContext;
 
 /*
  * 函数用途：初始化双缓冲、截止时间和失效代际。
  * 调用场景：SensorSafe 服务启动以及服务整体重置时调用。
- * 关键约束：初始化后没有可读快照，必须重新 START 并接收合法首帧。
+ * 关键约束：初始化后没有可读快照；单次服务生命周期只调用一次，不得用于恢复代次耗尽。
  */
 void SensorSafeMonitor_Init(SensorSafeMonitorContext *context);
 
 /*
  * 函数用途：按 START 成功响应完成时间武装首帧截止时间和期望摘要。
  * 调用场景：client 完整验收 START 响应且切入 RX-only 前调用。
- * 关键约束：每次武装都撤销旧快照；Profile 必须完成生产准入。
+ * 关键约束：每次武装都撤销旧快照；Profile 必须完成生产准入；终止代次不可重开。
  */
 SensorSafeResult SensorSafeMonitor_Arm(
     SensorSafeMonitorContext *context,
@@ -75,6 +76,17 @@ SensorSafeResult SensorSafeMonitor_Arm(
     const SensorSafeProfileContract *contract,
     uint32_t safety_param_crc32,
     uint64_t start_response_complete_ms);
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 仅电脑RAM模拟可调用，原生产入口的拒绝条件保持不变。 */
+SensorSafeResult SensorSafeMonitor_ArmRamSimulation(
+    SensorSafeMonitorContext *context,
+    uint8_t source_address,
+    uint64_t session_id,
+    const SensorSafeProfileContract *contract,
+    uint32_t safety_param_crc32,
+    uint64_t start_response_complete_ms);
+#endif
 
 /*
  * 函数用途：执行公共运行帧全部门禁并通过双缓冲发布完整原始 Profile 载荷。
@@ -102,15 +114,19 @@ SensorSafeResult SensorSafeMonitor_Read(
 /*
  * 函数用途：立即撤销已发布快照并保存首个具体失效原因。
  * 调用场景：任何帧、流、总线、退出或发送门禁错误时调用。
- * 关键约束：推进代际后再清 valid，调用路径不打印、不阻塞；调用方负责读写并发保护。
+ * 关键约束：推进代际后再清 valid；线端或本地序列耗尽都进入吸收态并保留首个耗尽原因，
+ *           达到终止代次后保持饱和且不得回绕或重开；
+ *           调用方负责读写并发保护。
  */
-void SensorSafeMonitor_Invalidate(SensorSafeMonitorContext *context,
-                                    SensorSafeResult reason);
+SensorSafeResult SensorSafeMonitor_Invalidate(
+    SensorSafeMonitorContext *context,
+    SensorSafeResult reason);
 
 /*
  * 函数用途：执行独立于 UART 收帧事件的首帧和快照截止时间检查。
  * 调用场景：主循环或安全定时任务周期调用。
- * 关键约束：到期即撤销快照并返回 DEADLINE_EXPIRED，坏帧不能刷新截止时间；调用方负责读写并发保护。
+ * 关键约束：普通到期返回 DEADLINE_EXPIRED；线序列已达最后正常值时升级为
+ *           SEQUENCE_EXHAUSTED，坏帧不能刷新截止时间；调用方负责读写并发保护。
  */
 SensorSafeResult SensorSafeMonitor_Tick(
     SensorSafeMonitorContext *context,

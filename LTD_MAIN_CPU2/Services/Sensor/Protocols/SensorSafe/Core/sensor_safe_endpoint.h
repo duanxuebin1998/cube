@@ -76,6 +76,14 @@ SensorSafeResult SensorSafeEndpoint_CheckStartReady(
     const SensorSafeProfileContract *contract,
     uint32_t safety_param_crc32);
 
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 仅电脑RAM模拟可调用，原生产入口的拒绝条件保持不变。 */
+SensorSafeResult SensorSafeEndpoint_CheckStartReadyRamSimulation(
+    const SensorSafeEndpointContext *context,
+    const SensorSafeProfileContract *contract,
+    uint32_t safety_param_crc32);
+#endif
+
 /*
  * 函数用途：记录当前 HELLO 会话已经成功执行 START。
  * 调用场景：START 成功响应完整验收后由 client 调用。

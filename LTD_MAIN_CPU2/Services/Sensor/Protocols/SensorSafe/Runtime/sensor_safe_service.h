@@ -13,25 +13,20 @@
 extern "C" {
 #endif
 
-#define SENSOR_SAFE_SERVICE_DECODE_SCRATCH_SIZE 128U
-
-typedef union {
-    uint64_t alignment;
-    SensorSafeDm4Payload dm4;
-    uint8_t bytes[SENSOR_SAFE_SERVICE_DECODE_SCRATCH_SIZE];
-} SensorSafeServiceDecodeScratch;
-
 typedef struct {
     SensorSafeBusContext bus;
     SensorSafeMonitorContext monitor;
     SensorSafeTransportContext transport;
     SensorSafeClientContext client;
-    SensorSafeServiceDecodeScratch decode_scratch;
+    SensorSafeDm4Payload decode_scratch;
     uint64_t last_frame_attempt_complete_ms;
     uint32_t accepted_frame_count;
     uint32_t rejected_frame_count;
     SensorSafeResult last_result;
     uint8_t initialized;
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+    SensorSafeProfileContract ram_candidate_contract;
+#endif
 } SensorSafeServiceContext;
 
 /*
@@ -44,6 +39,20 @@ SensorSafeResult SensorSafeService_Init(
     const SensorSafeTransportOps *transport_ops,
     const SensorSafeEndpointConfig *endpoint_configs,
     size_t endpoint_count);
+
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
+/* 复制电脑RAM契约并绑定原服务；不改变生产注册表或原Start接口。 */
+SensorSafeResult SensorSafeService_InitRamSimulation(
+    SensorSafeServiceContext *context,
+    const SensorSafeTransportOps *transport_ops,
+    const SensorSafeEndpointConfig *endpoint_config,
+    const SensorSafeProfileContract *candidate_contract);
+SensorSafeResult SensorSafeService_StartRamSimulation(
+    SensorSafeServiceContext *context,
+    uint32_t safety_param_crc32,
+    uint64_t now_ms,
+    uint32_t timeout_ms);
+#endif
 
 /*
  * 函数用途：使用已持久化提交的非零 host_nonce 对指定端点执行 HELLO。
@@ -154,7 +163,7 @@ SensorSafeResult SensorSafeService_GetActiveIdentity(
 /*
  * 函数用途：读取并解码当前已发布的 DM4 安全快照。
  * 调用场景：DM4 业务适配器需要固定点测量值及可选公共元数据时调用。
- * 关键约束：非 DM4 快照仅拒绝读取；DM4 契约、负载或必需字段失败时清零输出并撤销该流。
+ * 关键约束：失败时清零非空输出；非 DM4 只拒绝，DM4 契约、负载或必需字段失败撤流。
  */
 SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     SensorSafeServiceContext *context,

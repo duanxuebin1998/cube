@@ -25,7 +25,6 @@ static void SensorSafeProfile_WriteU16(uint8_t *data, uint16_t value)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
 }
-
 /*
  * 函数用途：按小端写入 32 位无符号整数。
  * 调用场景：构造 Profile 配置摘要和目录摘要的规范化字节序列。
@@ -77,7 +76,7 @@ static int SensorSafeProfile_CompareKey(const SensorSafeProfileKey *left,
 }
 
 /*
- * 函数用途：校验 Profile 键、固定长度、回调和静态时序的内部一致性。
+ * 函数用途：校验 Profile 键、固定长度和静态时序的内部一致性。
  * 调用场景：摘要计算、注册表查找和生产准入校验的公共前置步骤。
  * 关键约束：这里只验证结构完整性，不把候选结构提升为生产可用契约。
  */
@@ -95,7 +94,7 @@ static SensorSafeResult SensorSafeProfile_ValidateStructure(
         (contract->key.safety_function_id == 0U) || (contract->payload_len == 0U) ||
         (contract->payload_len > SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN) ||
         (contract->required_field_mask == 0U) || (contract->name == NULL) ||
-        (contract->decode_payload == NULL) || (contract->production_admitted > 1U) ||
+        (contract->production_admitted > 1U) ||
         ((contract->whole_frame_reject_diag_mask &
           (uint16_t)(~SENSOR_SAFE_DIAG_ALLOWED_MASK)) != 0U) ||
         ((contract->admission_evidence &
@@ -318,31 +317,4 @@ SensorSafeResult SensorSafeProfile_CalculateCatalogCrc(uint8_t sensor_type,
     *profile_catalog_crc32 = SensorSafeCrc32c_Calculate(input, input_len);
     *entry_count = matched_count;
     return SENSOR_SAFE_OK;
-}
-
-/*
- * 函数用途：通过已查得的契约执行固定长度 Profile 负载解析。
- * 调用场景：运行帧公共层通过后，把原始负载交给具体 Profile 解码器时。
- * 关键约束：契约须先自检且长度精确匹配，失败时不得生成部分业务对象。
- */
-SensorSafeResult SensorSafeProfile_DecodePayload(
-    const SensorSafeProfileContract *contract,
-    const uint8_t *payload,
-    size_t payload_len,
-    void *decoded_payload,
-    size_t decoded_size)
-{
-    SensorSafeResult result;
-
-    if ((contract == NULL) || (payload == NULL) || (decoded_payload == NULL)) {
-        return SENSOR_SAFE_INVALID_ARGUMENT;
-    }
-    result = SensorSafeProfile_ValidateContract(contract, 0U);
-    if (result != SENSOR_SAFE_OK) {
-        return result;
-    }
-    if (payload_len != contract->payload_len) {
-        return SENSOR_SAFE_BAD_LENGTH;
-    }
-    return contract->decode_payload(payload, payload_len, decoded_payload, decoded_size);
 }

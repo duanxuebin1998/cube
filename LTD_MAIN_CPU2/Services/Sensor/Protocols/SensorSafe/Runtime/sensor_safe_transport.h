@@ -19,32 +19,39 @@ typedef enum {
     SENSOR_SAFE_TRANSPORT_DISABLED
 } SensorSafeTransportMode;
 
+/* 平台适配层定义该不透明对象的实际内容，协议层只保存并原样回传其地址。 */
+typedef struct SensorSafeTransportPlatformContext
+    SensorSafeTransportPlatformContext;
+
+/* Transport 只持有不完整类型指针；Bus 的完整布局仍由 Core 头文件拥有。 */
+typedef struct SensorSafeBusContext SensorSafeBusContext;
+
 typedef SensorSafeResult (*SensorSafeTransportSendFn)(
-    void *platform_context,
+    SensorSafeTransportPlatformContext *platform_context,
     const uint8_t *frame,
     size_t frame_len);
 
 typedef SensorSafeResult (*SensorSafeTransportReceiveFn)(
-    void *platform_context,
+    SensorSafeTransportPlatformContext *platform_context,
     uint8_t *frame,
     size_t frame_capacity,
     size_t *frame_len,
     uint32_t timeout_ms);
 
-typedef void (*SensorSafeTransportViolationFn)(
-    void *user_context,
+typedef SensorSafeResult (*SensorSafeTransportViolationFn)(
+    SensorSafeBusContext *bus_context,
     SensorSafeResult reason);
 
 typedef struct {
     SensorSafeTransportSendFn send;
     SensorSafeTransportReceiveFn receive;
-    void *platform_context;
+    SensorSafeTransportPlatformContext *platform_context;
 } SensorSafeTransportOps;
 
 typedef struct {
     SensorSafeTransportOps ops;
     SensorSafeTransportViolationFn violation_callback;
-    void *violation_user_context;
+    SensorSafeBusContext *violation_bus_context;
     uint32_t tx_count;
     uint32_t rx_count;
     uint32_t tx_blocked_count;
@@ -63,14 +70,14 @@ SensorSafeResult SensorSafeTransport_Init(
     const SensorSafeTransportOps *ops);
 
 /*
- * 函数用途：绑定本地误发送时的安全故障通知。
- * 调用场景：service 把 transport 与 bus/monitor 组合后调用一次。
- * 关键约束：通知路径不得重入 Send，也不得在 ISR 中打印或阻塞。
+ * 函数用途：绑定本地发送门禁违规时需要锁存的唯一 SensorSafe 总线。
+ * 调用场景：service 完成 bus 和 transport 初始化后调用一次。
+ * 关键约束：回调不得重入 Send；违规时 transport 会先禁用自身，再同步通知 bus。
  */
 void SensorSafeTransport_BindViolationCallback(
     SensorSafeTransportContext *context,
     SensorSafeTransportViolationFn callback,
-    void *user_context);
+    SensorSafeBusContext *bus_context);
 
 /*
  * 函数用途：由总线管理器切换控制、RX-only、恢复或禁用模式。

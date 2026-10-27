@@ -13,7 +13,8 @@ extern "C" {
 
 #define SENSOR_SAFE_DM4_SENSOR_TYPE                    0x01U
 #define SENSOR_SAFE_DM4_PROFILE_ID                     0x01U
-#define SENSOR_SAFE_DM4_PROFILE_VERSION                0x01U
+/* Profile 2绑定2026.10.24版R02语义，公共报文格式仍为0x02。 */
+#define SENSOR_SAFE_DM4_PROFILE_VERSION                0x02U
 #define SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY     0x01U
 #define SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER           0x02U
 #define SENSOR_SAFE_DM4_PAYLOAD_LEN                    44U
@@ -91,14 +92,21 @@ SensorSafeResult SensorSafeProfileDm4_DecodePayload(const uint8_t *buffer,
                                                         SensorSafeDm4Payload *payload);
 
 /*
- * 函数用途：把通用 Profile 解码回调适配到 DM4 具体负载类型。
- * 调用场景：注册表通过函数指针解析 DM4 运行载荷时调用。
- * 关键约束：输出缓冲区必须足以容纳完整结构，不允许部分写入或类型猜测。
+ * 函数用途：由新版R02撤销无效字段，并合入公共状态与诊断。
+ * 调用场景：传感器端或RAM对端在编码安全快报前处理同一采样对象。
+ * 关键约束：只清有效位/状态位、只增加诊断；不生成新鲜度、阈值或生产资格。
  */
-SensorSafeResult SensorSafeProfileDm4_DecodeGeneric(const uint8_t *buffer,
-                                                        size_t payload_len,
-                                                        void *decoded_payload,
-                                                        size_t decoded_size);
+SensorSafeResult SensorSafeProfileDm4_ApplyStatus(
+    SensorSafeDm4Payload *payload, uint8_t safety_function_id,
+    uint16_t *safety_status, uint16_t *safety_diag);
+
+/*
+ * 函数用途：核对收到的有效位是否与新版R02及指定安全功能相容。
+ * 调用场景：服务验收和最终输入投影共用，不改写收到的负载。
+ * 关键约束：不代替必需字段、快照时间和生产准入检查。
+ */
+SensorSafeResult SensorSafeProfileDm4_CheckStatus(
+    const SensorSafeDm4Payload *payload, uint8_t safety_function_id);
 
 /*
  * 函数用途：检查当前 DM4 安全功能的必需字段和可选生产准入条件。

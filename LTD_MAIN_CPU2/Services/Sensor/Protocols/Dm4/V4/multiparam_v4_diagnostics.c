@@ -145,6 +145,10 @@ void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
         /* 质量门限可能在线程态事务中达到，显式挂起PendSV保证故障锁存不依赖主循环。 */
         MULTIPARAM_V4_RequestDeferredFromISR();
     }
+    /* 中断调试预留：V4质量异常（包含主动流超时）；默认禁用，启用条件及打印时序后续确认。
+    printf("V4质量异常：错误码=0x%08lX，质量计数增量=%lu，候选长度=%u，累计=%lu，连续质量计数=%lu\r\n",
+           (unsigned long)error_code, (unsigned long)count, (unsigned int)length, (unsigned long)s_diagnostics.abnormal_frames, (unsigned long)s_diagnostics.consecutive_abnormal_frames);
+    */
 }
 
 /*

@@ -167,7 +167,7 @@
       "name": "DM4_RUNTIME",
       "sensor_type": 1,
       "profile_id": 1,
-      "profile_version": 1,
+      "profile_version": 2,
       "payload_len": 44,
       "frame_len": 92,
       "wire_layout_and_timing_frozen_for_cpu2_implementation": true,
@@ -448,11 +448,11 @@
       },
       "non_production_example": {
         "profile_contract_crc32": "0x89ABCDEF",
-        "profile_config_crc32": "0xB41AB6B0",
+        "profile_config_crc32": "0xC647EA17",
         "safety_param_crc32": "0x11223344",
-        "profile_catalog_crc32": "0x59FAC335",
-        "profile_config_normalized_hex": "02010101012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
-        "profile_catalog_normalized_hex": "010001000101012C0100C41FB0B61AB4",
+        "profile_catalog_crc32": "0x1C6C12B5",
+        "profile_config_normalized_hex": "02010102012CC41FF401C2012602960096000500BC02EE02EFCDAB89",
+        "profile_catalog_normalized_hex": "010001000101022C0100C41F17EA47C6",
         "warning": "These values only reproduce the protocol example and are not production constants."
       }
     }
