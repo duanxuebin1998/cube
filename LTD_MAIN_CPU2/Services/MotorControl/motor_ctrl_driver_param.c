@@ -104,7 +104,7 @@ bool MotorCtrl_IsDriverInitValid(void)
  */
 uint32_t MotorCtrl_BootSafeStop(void)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     int32_t xactual = 0;
 
     s_motor_driver.initialized = false;
@@ -120,29 +120,29 @@ uint32_t MotorCtrl_BootSafeStop(void)
     stpr_disableDriver(&stepper);
 
     if (!stpr_writeInt(&stepper, TMC5130_VMAX, 0)) {
-        ret = MOTOR_TMC_COMM_ERROR;
+        ret = (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     /* 用当前位置覆盖目标位置，防止旧 XTARGET 在驱动重新使能后继续生效。 */
     if (stpr_tryReadInt(&stepper, TMC5130_XACTUAL, &xactual)) {
         if (!stpr_writeInt(&stepper, TMC5130_XTARGET, xactual)) {
-            ret = MOTOR_TMC_COMM_ERROR;
+            ret = (uint32_t)MOTOR_TMC_COMM_ERROR;
         }
     } else {
-        ret = MOTOR_TMC_COMM_ERROR;
+        ret = (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     if (!stpr_writeInt(&stepper, TMC5130_RAMPMODE, TMC5130_MODE_POSITION)) {
-        ret = MOTOR_TMC_COMM_ERROR;
+        ret = (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     stpr_disableDriver(&stepper);
-    s_motor_driver.boot_safe_stop_done = (ret == NO_ERROR);
+    s_motor_driver.boot_safe_stop_done = (ret == (uint32_t)NO_ERROR);
 
-    if (ret != NO_ERROR) {
-        printf("电机上电安全停机失败：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("电机上电安全停机失败：0x%08lX\r\n", (uint32_t)ret);
     } else {
-        printf("电机上电安全停机完成\r\n");
+        (void)printf("电机上电安全停机完成\r\n");
     }
 
     return ret;
@@ -188,10 +188,10 @@ static uint32_t MotorDriver_ReinitIfMotionNotReady(void)
     uint32_t ret;
 
     if (s_motor_driver.initialized && s_motor_driver.boot_safe_stop_done) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
-    printf("电机运动准备 | 驱动未初始化或安全停机状态失效，尝试重新初始化\r\n");
+    (void)printf("电机运动准备 | 驱动未初始化或安全停机状态失效，尝试重新初始化\r\n");
     s_motor_driver.motion_command_active = false;
     s_motor_driver.motion_wait_active = false;
     s_motor_driver.continuous_velocity_active = false;
@@ -199,14 +199,14 @@ static uint32_t MotorDriver_ReinitIfMotionNotReady(void)
     g_measurement.debug_data.motor_state = 0U;
 
     ret = MotorCtrl_Init();
-    if (ret != NO_ERROR) {
-        printf("电机运动准备 | 自动重新初始化失败 | 返回=0x%08lX\r\n",
-               (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("电机运动准备 | 自动重新初始化失败 | 返回=0x%08lX\r\n",
+               (uint32_t)ret);
         return ret;
     }
 
-    printf("电机运动准备 | 自动重新初始化完成\r\n");
-    return NO_ERROR;
+    (void)printf("电机运动准备 | 自动重新初始化完成\r\n");
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -221,29 +221,29 @@ static uint32_t MotorDriver_CheckMotionReadyInternal(bool ignore_encoder_ready)
     uint32_t ret;
 
     ret = MotorDriver_ReinitIfMotionNotReady();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     if (MotorCtrl_IsPositionSourceMotor()) {
         /* 电机记步模式下，编码器只作为后台采集对象，旧编码器错误不阻断运动。 */
         if (Encoder_IsRuntimeFaultCode(g_measurement.device_status.error_code)) {
-            g_measurement.device_status.error_code = NO_ERROR;
+            g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
         }
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (!Encoder_CanStartHoming()) {
         if (ignore_encoder_ready) {
-            printf("强制调试运动：忽略编码器角度未同步，仅保留驱动安全检查\r\n");
-            return NO_ERROR;
+            (void)printf("强制调试运动：忽略编码器角度未同步，仅保留驱动安全检查\r\n");
+            return (uint32_t)NO_ERROR;
         }
         /* 清锁存后先等待连续3帧重新同步；具体LIN、校验或跳变故障不得降级为首帧超时。 */
         ret = Encoder_WaitAngleSynchronized(1500U);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             g_measurement.device_status.error_code = ret;
-            printf("电机运动被拦截：编码器重新同步失败，错误码=0x%08lX\r\n",
-                   (unsigned long)ret);
+            (void)printf("电机运动被拦截：编码器重新同步失败，错误码=0x%08lX\r\n",
+                   (uint32_t)ret);
             return ret;
         }
     }
@@ -256,25 +256,25 @@ static uint32_t MotorDriver_CheckMotionReadyInternal(bool ignore_encoder_ready)
         if (((g_measurement.device_status.current_command == CMD_BACK_ZERO) ||
              (g_measurement.device_status.current_command == CMD_CALIBRATE_ZERO)) &&
             Encoder_CanStartHoming()) {
-            printf("编码器累计位置无效，允许回零或标定零点命令重新建立位置基准\r\n");
-            return NO_ERROR;
+            (void)printf("编码器累计位置无效，允许回零或标定零点命令重新建立位置基准\r\n");
+            return (uint32_t)NO_ERROR;
         }
         if (ignore_encoder_ready) {
-            printf("强制调试运动：忽略编码器首帧未就绪，仅保留驱动安全检查\r\n");
-            return NO_ERROR;
+            (void)printf("强制调试运动：忽略编码器首帧未就绪，仅保留驱动安全检查\r\n");
+            return (uint32_t)NO_ERROR;
         }
         if (!Encoder_HasTrustedPosition()) {
-            g_measurement.device_status.error_code = ENCODER_POWERON_FAIL;
-            printf("电机运动被拦截：编码器累计位置无有效持久化记录，必须先回零\r\n");
-            return ENCODER_POWERON_FAIL;
+            g_measurement.device_status.error_code = (uint32_t)ENCODER_POWERON_FAIL;
+            (void)printf("电机运动被拦截：编码器累计位置无有效持久化记录，必须先回零\r\n");
+            return (uint32_t)ENCODER_POWERON_FAIL;
         }
         /* 编码轮记步模式下没有首帧可信位置，必须禁止下发运动命令。 */
-        g_measurement.device_status.error_code = ENCODER_FIRST_SAMPLE_TIMEOUT;
-        printf("电机运动被拦截：编码器首帧尚未就绪\r\n");
-        return ENCODER_FIRST_SAMPLE_TIMEOUT;
+        g_measurement.device_status.error_code = (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
+        (void)printf("电机运动被拦截：编码器首帧尚未就绪\r\n");
+        return (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -292,23 +292,23 @@ static uint32_t MotorDriver_ClearInitResetFlag(void)
 
     /* 先读取 GSTAT，判断是否只有 reset 标志；读取失败说明 SPI/芯片不可用。 */
     if (!stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     gstat_raw = (uint32_t)gstat;
     /* 只处理纯 reset 标志；如果还带欠压或 drv_err，保留给后续健康检查归因。 */
     if (gstat_raw != 0x00000001UL) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
-    printf("TMC5130初始化检测到芯片复位标志，清除后继续初始化 | GSTAT=0x%08lX\r\n",
-           (unsigned long)gstat_raw);
+    (void)printf("TMC5130初始化检测到芯片复位标志，清除后继续初始化 | GSTAT=0x%08lX\r\n",
+           (uint32_t)gstat_raw);
     /* 写 1 清 reset 位，避免第一次上电恢复被历史复位标志阻断。 */
     if (!stpr_writeInt(&stepper, TMC5130_GSTAT, 0x01)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -333,24 +333,24 @@ static uint32_t MotorDriver_CheckInitPowerReadyWithRetry(void)
                                  MOTOR_DRIVER_DRVSTATUS_CS_ACTUAL_SHIFT;
             if (cs_actual != 0U) {
                 if ((uint32_t)(now - start_tick) > 0U) {
-                    printf("TMC5130初始化等待电流建立完成 | DRV_STATUS=0x%08lX | CS_ACTUAL=%lu\r\n",
-                           (unsigned long)((uint32_t)drvstatus),
-                           (unsigned long)cs_actual);
+                    (void)printf("TMC5130初始化等待电流建立完成 | DRV_STATUS=0x%08lX | CS_ACTUAL=%lu\r\n",
+                           (uint32_t)((uint32_t)drvstatus),
+                           (uint32_t)cs_actual);
                 }
-                return NO_ERROR;
+                return (uint32_t)NO_ERROR;
             }
         }
 
         /* TMC5130 上电后在规定时间内仍未建立驱动电流，按功率级未就绪返回，不能无限等待后继续初始化。 */
         if ((uint32_t)(now - start_tick) >= MOTOR_DRIVER_INIT_POWER_READY_TIMEOUT_MS) {
-            printf("TMC5130初始化等待电流建立超时，按电机被禁止处理\r\n");
+            (void)printf("TMC5130初始化等待电流建立超时，按电机被禁止处理\r\n");
             return stpr_checkDriverPowerReady(&stepper);
         }
 
         if ((last_log_tick == 0U) ||
             ((uint32_t)(now - last_log_tick) >= MOTOR_DRIVER_INIT_POWER_READY_LOG_MS)) {
-            printf("TMC5130初始化等待电流建立 | DRV_STATUS=0x%08lX\r\n",
-                   (unsigned long)((uint32_t)drvstatus));
+            (void)printf("TMC5130初始化等待电流建立 | DRV_STATUS=0x%08lX\r\n",
+                   (uint32_t)((uint32_t)drvstatus));
             last_log_tick = now;
         }
         HAL_Delay(MOTOR_DRIVER_INIT_POWER_READY_POLL_MS);
@@ -373,20 +373,20 @@ uint32_t MotorDriver_CheckHealth(MotorDriverHealthMode mode)
 
     /* 运行期/运动前发现驱动未初始化，直接按电机不可用处理，不继续读寄存器。 */
     if (!s_motor_driver.initialized && (mode != MOTOR_DRIVER_HEALTH_INIT_CHECK)) {
-        return MOTOR_DRIVER_NOT_INITIALIZED;
+        return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
 
     if (mode == MOTOR_DRIVER_HEALTH_INIT_CHECK) {
         /* 初始化阶段允许清除纯 reset 标志；欠压和驱动错误仍由后续状态检查处理。 */
         ret = MotorDriver_ClearInitResetFlag();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
 
     /* 先解析 GSTAT/DRV_STATUS 的真实故障位，再追加功率级电流建立检查。 */
     ret = stpr_checkDriverStatus(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -395,11 +395,11 @@ uint32_t MotorDriver_CheckHealth(MotorDriverHealthMode mode)
     } else {
         ret = stpr_checkDriverPowerReady(&stepper);
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 
@@ -417,7 +417,7 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
     const uint32_t clamped_speed = MotorDriver_ClampSpeedSetpointX100(speed_x100);
     const char *apply_state = "空闲待下发";
     bool is_running = false;
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     double Lcur_mm = (double)g_measurement.debug_data.cable_length * 0.1;
 
     /* 先更新“设定速度”本身。
@@ -428,7 +428,7 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
         ret = s_motor_driver.continuous_velocity_active ?
               MotorDriver_ReadStoppingState(&stepper, &is_running) :
               MotorCtrl_IsDriverMoving(&stepper, &is_running);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if ((!is_running) && s_motor_driver.continuous_velocity_active) {
@@ -439,10 +439,10 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
             } else {
                 /* 启动窗口后仍为零速时撤销速度命令并返回故障，禁止静默丢失方向。 */
                 ret = MotorDriver_StopAndMarkStopped();
-                if (ret != NO_ERROR) {
+                if (ret != (uint32_t)NO_ERROR) {
                     return ret;
                 }
-                return MOTOR_STEP_ERROR;
+                return (uint32_t)MOTOR_STEP_ERROR;
             }
         }
     }
@@ -458,7 +458,7 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
     if (is_running) {
         /* 运行中改速：立即写入驱动，让本次运动立刻生效。 */
         ret = stpr_setVelocity(&stepper, velocity);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         apply_state = "运行中已下发";
@@ -479,18 +479,18 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
             s_motor_driver.continuous_velocity_start_tick = 0U;
         }
         g_measurement.debug_data.motor_state = 0U;
-    }
+    } else { /* No action. */ }
 
     if (print_result) {
-        printf("电机速度设置完成 | 请求=%.2f m/min | 生效=%.2f m/min | 尺带=%.1fmm | VMAX=%lu | 状态=%s\r\n",
+        (void)printf("电机速度设置完成 | 请求=%.2f m/min | 生效=%.2f m/min | 尺带=%.1fmm | VMAX=%lu | 状态=%s\r\n",
                (double)speed_x100 / 100.0,
                (double)clamped_speed / 100.0,
                Lcur_mm,
-               (unsigned long)velocity,
+               (uint32_t)velocity,
                apply_state);
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -507,14 +507,14 @@ static uint32_t MotorDriver_ReadTargetPositionOpen(TMC5130TypeDef *tmc5130, bool
     int64_t diff;
 
     if ((tmc5130 == NULL) || (target_open == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_XACTUAL, &xactual)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if (!stpr_tryReadInt(tmc5130, TMC5130_XTARGET, &xtarget)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     diff = (int64_t)xactual - (int64_t)xtarget;
@@ -523,7 +523,7 @@ static uint32_t MotorDriver_ReadTargetPositionOpen(TMC5130TypeDef *tmc5130, bool
     }
 
     *target_open = (diff > (int64_t)MOTOR_DRIVER_POSITION_TOLERANCE_TICKS);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -537,16 +537,16 @@ static uint32_t MotorDriver_AlignTargetToActual(TMC5130TypeDef *tmc5130)
     int32_t xactual = 0;
 
     if (tmc5130 == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_XACTUAL, &xactual)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if (!stpr_writeInt(tmc5130, TMC5130_XTARGET, xactual)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -561,10 +561,10 @@ uint32_t MotorCtrl_SetCurrentInMutation(uint32_t current, SafetyOutputAccessLeas
     const uint32_t clamped_current = MotorDriver_ClampCurrentSetting(current);
     if (!DeviceParams_IsMutationActive(mutation)) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：原参数事务已失效\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     g_deviceParams.motor_current = clamped_current;
@@ -573,12 +573,12 @@ uint32_t MotorCtrl_SetCurrentInMutation(uint32_t current, SafetyOutputAccessLeas
         uint32_t ret;
         /* 电流参数写入后立即更新 TMC5130，避免必须重启才生效。 */
         ret = stpr_setCurrent(&stepper, (uint8_t)clamped_current);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
 
-    return DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR;
+    return (uint32_t)(DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR);
 }
 
 /* 独立电流设置统一归还短参数票后再打印完成；持票接口供FC10使用，
@@ -589,19 +589,19 @@ uint32_t MotorCtrl_SetCurrent(uint32_t current)
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = MotorCtrl_SetCurrentInMutation(current, mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-        return ret == NO_ERROR ? SYSTEM_CALL_CONDITION_ERROR : ret;
+        return (ret == (uint32_t)NO_ERROR) ? (uint32_t)SYSTEM_CALL_CONDITION_ERROR : ret;
     }
-    if (ret == NO_ERROR) {
-        printf("电机电流设置完成 | 请求=%lu | 生效=%lu | 状态=%s\r\n",
-               (unsigned long)current,
-               (unsigned long)MotorDriver_ClampCurrentSetting(current),
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("电机电流设置完成 | 请求=%lu | 生效=%lu | 状态=%s\r\n",
+               (uint32_t)current,
+               (uint32_t)MotorDriver_ClampCurrentSetting(current),
                s_motor_driver.initialized ? "已下发" : "下次初始化生效");
     }
     return ret;
@@ -622,10 +622,10 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     /* 规范化后的电流回写到参数区，保证显示、保存和驱动寄存器一致。 */
@@ -645,10 +645,10 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
     *completed_mode = init_mode;
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (s_motor_driver.initialized) {
         /* 初始化入口被重复调用时先做一次轻量探测，若运行期配置丢失可在后续分支重下发。 */
@@ -659,7 +659,7 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
      * 不能通过 CHECK_ERROR() 再读取历史全局错误码。 */
     if (!s_motor_driver.initialized) {
         uint32_t ret = stpr_initStepper(&stepper, &hspi2, GPIOB, GPIO_PIN_12, 1, (uint8_t)motor_current);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
 /* stpr_initStepper(&stepper, &hspi2, GPIOB, GPIO_PIN_12, 1, 16); */
@@ -667,17 +667,17 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
         s_motor_driver.initialized = true;
         /* 使能后立即确认 24V 功率级和配置寄存器，避免未上电时仍显示初始化成功。 */
         ret = MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_INIT_CHECK);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             return ret;
         }
         ret = MotorPosition_RestorePersistedRegisters(&stepper);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             return ret;
         }
         ret = MotorPosition_RestorePositionSourceInOperation(operation);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             stpr_disableDriver(&stepper);
             return ret;
@@ -686,7 +686,7 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
         /* stpr_initStepper() 只写基础斜坡参数，不写当前业务速度对应的 VMAX。
          * 初始化完成后必须把本次计算出的 velocity 下发到 TMC5130，否则驱动会沿用旧 VMAX。 */
         ret = stpr_setVelocity(&stepper, velocity);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             stpr_disableDriver(&stepper);
             return ret;
@@ -705,7 +705,7 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
          * 配置可能沿用调试残留；非首次不恢复 FRAM 位置，也不恢复位置源。 */
         stpr_disableDriver(&stepper);
         ret = stpr_initStepper(&stepper, &hspi2, GPIOB, GPIO_PIN_12, 1, (uint8_t)motor_current);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             return ret;
         }
@@ -713,25 +713,25 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
         stpr_enableDriver(&stepper);
         s_motor_driver.initialized = true;
         ret = MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_INIT_CHECK);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             return ret;
         }
 
         /* stpr_initStepper() 会写默认速度寄存器；重写寄存器后再写当前业务速度。 */
         ret = stpr_setVelocity(&stepper, velocity);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             s_motor_driver.initialized = false;
             stpr_disableDriver(&stepper);
             return ret;
         }
         s_motor_driver.applied_velocity = velocity;
     }
-    MotorPosition_SyncDebugDrumState(&stepper);
+    (void)MotorPosition_SyncDebugDrumState(&stepper);
     /* 完整初始化成功后同样视为旧运动状态已经清理，可开放后续运动入口。 */
     s_motor_driver.boot_safe_stop_done = true;
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /* 初始化可能等待功率级，使用独立根票跟踪全过程；短参数票只用于电流
@@ -744,23 +744,23 @@ uint32_t MotorCtrl_Init(void)
     SafetyOutputAccessLease operation = DeviceParams_BeginOperation();
     if (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = MotorDriver_InitInOperation(operation, &completed_current, &completed_mode);
     if (DeviceParams_EndOperation(operation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         MotorCtrl_InvalidateDriverInit();
-        return ((ret == NO_ERROR) || (ret == STATE_SWITCH)) ? SYSTEM_CALL_CONDITION_ERROR : ret;
+        return ((ret == (uint32_t)NO_ERROR) || (ret == (uint32_t)STATE_SWITCH)) ? (uint32_t)SYSTEM_CALL_CONDITION_ERROR : ret;
     }
-    if (ret == NO_ERROR) {
-        printf("[电机][初始化][成功] 初始化完成 | 方式=%s | 速度=%.2f m/min | 尺带=%.1f mm | 周长=%.1f mm | 电流=%lu\r\n",
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("[电机][初始化][成功] 初始化完成 | 方式=%s | 速度=%.2f m/min | 尺带=%.1f mm | 周长=%.1f mm | 电流=%lu\r\n",
                completed_mode,
                (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
                g_measurement.debug_data.cable_length / 10.0,
                MotorPosition_TapeInstantCircumferenceFromLength((double)g_measurement.debug_data.cable_length * 0.1),
-               (unsigned long)completed_current);
+               (uint32_t)completed_current);
     }
     return ret;
 }
@@ -853,8 +853,8 @@ uint32_t MotorDriver_StopAndMarkStopped(void)
     uint32_t start_tick;
 
     ret = stpr_stop(&stepper);
-    if (ret != NO_ERROR) {
-        printf("电机停止命令写入失败，错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("电机停止命令写入失败，错误码：0x%08lX\r\n", (uint32_t)ret);
         return ret;
     }
 
@@ -862,32 +862,32 @@ uint32_t MotorDriver_StopAndMarkStopped(void)
     start_tick = HAL_GetTick();
     while (1) {
         ret = MotorDriver_ReadStoppingState(&stepper, &is_moving);
-        if (ret != NO_ERROR) {
-            printf("电机停止状态读取失败，错误码：0x%08lX\r\n", (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("电机停止状态读取失败，错误码：0x%08lX\r\n", (uint32_t)ret);
             return ret;
         }
         if (!is_moving) {
             break;
         }
         ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         /* 停止命令发出后超过门限仍未观察到停稳状态，立即返回停止超时，禁止继续同步位置并标记已停止。 */
         if ((HAL_GetTick() - start_tick) > MOTOR_STOP_WAIT_TIMEOUT_MS) {
-            printf("电机停止等待超时，错误码：0x%08lX\r\n", (unsigned long)MOTOR_STOP_WAIT_TIMEOUT);
-            return MOTOR_STOP_WAIT_TIMEOUT;
+            (void)printf("电机停止等待超时，错误码：0x%08lX\r\n", (uint32_t)MOTOR_STOP_WAIT_TIMEOUT);
+            return (uint32_t)MOTOR_STOP_WAIT_TIMEOUT;
         }
         HAL_Delay(10U);
     }
 
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorDriver_AlignTargetToActual(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -899,7 +899,7 @@ uint32_t MotorDriver_StopAndMarkStopped(void)
         s_motor_driver.continuous_velocity_start_tick = 0U;
         g_measurement.debug_data.motor_state = 0U;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -913,21 +913,21 @@ uint32_t MotorDriver_StopIfCommandSwitchRequested(void)
 
     if (HasEffectiveCommandSwitchRequest()) {
         ret = MotorDriver_StopAndMarkStopped();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
             if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-                printf("电机命令切换停机失败：阶段=停止命令及状态收尾，返回=0x%08lX，当前命令=%lu，参数待执行命令=%lu\r\n",
-                    (unsigned long)ret, (unsigned long)g_measurement.device_status.current_command,
-                    (unsigned long)g_deviceParams.command);
+                (void)printf("电机命令切换停机失败：阶段=停止命令及状态收尾，返回=0x%08lX，当前命令=%lu，参数待执行命令=%lu\r\n",
+                    (uint32_t)ret, (uint32_t)g_measurement.device_status.current_command,
+                    (uint32_t)g_deviceParams.command);
             }
             /* 异常分析打印结束。 */
             return ret;
         }
         /* 原停止成功之后再说明命令切换；失败已由上方实际返回日志解释。 */
-        printf("检测到命令切换请求，原停止处理已成功，结束当前操作\r\n");
-        return COMMAND_SWITCH_ABORT;
+        (void)printf("检测到命令切换请求，原停止处理已成功，结束当前操作\r\n");
+        return (uint32_t)COMMAND_SWITCH_ABORT;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -948,44 +948,44 @@ uint32_t MotorDriver_ReadMovingState(TMC5130TypeDef *tmc5130, bool *is_moving)
     uint32_t ret;
 
     if ((tmc5130 == NULL) || (is_moving == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     *is_moving = true;
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_RAMPSTAT, &rampstat)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     if (((uint32_t)rampstat & MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) != MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) {
         *is_moving = true;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     HAL_Delay(5U);
     if (!stpr_tryReadInt(tmc5130, TMC5130_RAMPSTAT, &rampstat_confirm)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if (((uint32_t)rampstat_confirm & MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) != MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) {
         *is_moving = true;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_VACTUAL, &vactual)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if (vactual != 0) {
         *is_moving = true;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     ret = MotorDriver_ReadTargetPositionOpen(tmc5130, &target_open);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     *is_moving = target_open;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1002,33 +1002,33 @@ uint32_t MotorDriver_ReadStoppingState(TMC5130TypeDef *tmc5130, bool *is_moving)
     int32_t vactual = 0;
 
     if ((tmc5130 == NULL) || (is_moving == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     *is_moving = true;
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_RAMPSTAT, &rampstat)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     if (((uint32_t)rampstat & MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) != MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     HAL_Delay(5U);
     if (!stpr_tryReadInt(tmc5130, TMC5130_RAMPSTAT, &rampstat_confirm)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if (((uint32_t)rampstat_confirm & MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) != MOTOR_DRIVER_RAMPSTAT_VZERO_MASK) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (!stpr_tryReadInt(tmc5130, TMC5130_VACTUAL, &vactual)) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 
     *is_moving = (vactual != 0);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 根据驱动状态推断上层显示用运动状态。
@@ -1129,7 +1129,7 @@ void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
     const uint32_t old_v = (s_motor_driver.applied_velocity != 0U) ? s_motor_driver.applied_velocity : velocity;
 
     uint32_t delta = (new_v >= old_v) ? (new_v - old_v) : (old_v - new_v);
-    uint32_t threshold = (old_v * MOTOR_LINEAR_COMP_APPLY_DELTA_X100 + 99U) / 100U;
+    uint32_t threshold = ((old_v * MOTOR_LINEAR_COMP_APPLY_DELTA_X100) + 99U) / 100U;
 
     if (threshold == 0U) {
         threshold = 1U;
@@ -1137,24 +1137,24 @@ void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
 
     if (delta >= threshold) {
         uint32_t ret = stpr_setVelocity(tmc5130, new_v);
-        if (ret != NO_ERROR) {
-            printf("速度刷新失败 | 错误码：0x%08lX | 目标VMAX=%lu\r\n",
-                   (unsigned long)ret,
-                   (unsigned long)new_v);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("速度刷新失败 | 错误码：0x%08lX | 目标VMAX=%lu\r\n",
+                   (uint32_t)ret,
+                   (uint32_t)new_v);
             return;
         }
         s_motor_driver.applied_velocity = new_v;
         velocity = new_v;
 
-        printf("速度刷新 | 模式=%s | 线速度=%.2f m/min | 业务尺带=%.1f mm | 电机尺带=%.1f mm | 使用尺带=%.1f mm | 周长=%.1f mm | 旧VMAX=%lu | 新VMAX=%lu | 输出轴=%.3f->%.3f r/s | 电机=%.3f->%.3f r/s | 微步/s=%.1f->%.1f\r\n",
+        (void)printf("速度刷新 | 模式=%s | 线速度=%.2f m/min | 业务尺带=%.1f mm | 电机尺带=%.1f mm | 使用尺带=%.1f mm | 周长=%.1f mm | 旧VMAX=%lu | 新VMAX=%lu | 输出轴=%.3f->%.3f r/s | 电机=%.3f->%.3f r/s | 微步/s=%.1f->%.1f\r\n",
                (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) ? "电机" : "编码轮",
                (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
                business_length_mm,
                motor_length_mm,
                Lcur_mm,
                MotorPosition_TapeInstantCircumferenceFromLength(Lcur_mm),
-               (unsigned long)old_v,
-               (unsigned long)new_v,
+               (uint32_t)old_v,
+               (uint32_t)new_v,
                MotorDriver_VmaxToOutputRevPerSec(old_v),
                MotorDriver_VmaxToOutputRevPerSec(new_v),
                MotorDriver_VmaxToMotorRevPerSec(old_v),
@@ -1183,7 +1183,7 @@ uint32_t MotorDriver_ApplyOptionalSpeed(uint32_t speed_x100)
      * speed_x100 == 0 表示“调用方不想改速度，只沿用当前设定值”。
      * 这样老接口和新接口可以共用一套实现，而不会强制改写速度状态。 */
     if (speed_x100 == 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
     return MotorDriver_SetSpeedInternal(speed_x100, false);
 }
@@ -1207,18 +1207,18 @@ uint32_t MotorDriver_BeginTemporarySpeed(uint32_t speed_x100,
      *
      * 注意：
      * speed_x100 == 0 时，不做速度切换，也就不需要恢复。 */
-    if (restore_needed) {
+    if (restore_needed != NULL) {
         *restore_needed = false;
     }
-    if (restore_speed_x100) {
+    if (restore_speed_x100 != NULL) {
         *restore_speed_x100 = MotorDriver_GetDefaultSpeedSetpointX100();
     }
 
     if (speed_x100 == 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
-    if (restore_needed) {
+    if (restore_needed != NULL) {
         *restore_needed = true;
     }
 
@@ -1237,7 +1237,7 @@ uint32_t MotorDriver_EndTemporarySpeed(bool restore_needed,
 {
     /* 只有 Begin 确认本次命令确实切换过速度，这里才执行恢复。 */
     if (!restore_needed) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
     return MotorDriver_SetSpeedInternal(restore_speed_x100, false);
 }
@@ -1264,7 +1264,7 @@ uint32_t MotorDriver_ReturnAfterTemporarySpeed(uint32_t ret,
     restore_ret = MotorDriver_EndTemporarySpeed(restore_needed, restore_speed_x100);
 
     /* 命令切换和真实运动故障必须原样向上传递，避免被恢复速度时的通信失败改写原因。 */
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -1285,7 +1285,7 @@ uint32_t MotorDriver_SyncPositionOrCheckHealth(TMC5130TypeDef *tmc5130)
 {
     /* XACTUAL 正常时只刷新模型；同步失败时再读健康状态，区分 SPI 抖动和驱动掉电。 */
     if (MotorPosition_SyncDebugDrumState(tmc5130)) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     return MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_RUNNING);

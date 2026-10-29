@@ -34,18 +34,18 @@ static void FRAM_PrintAccessResult(uint8_t writing, FRAM_Status status,
     uint32_t address, uint32_t length)
 {
     static FRAM_Status previous[2] = {FRAM_STATUS_OK, FRAM_STATUS_OK};
-    const uint32_t index = writing != 0U ? 1U : 0U;
-    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U ||
-        __get_BASEPRI() != 0U || __get_FAULTMASK() != 0U || previous[index] == status) { return; }
-    printf("FRAM访问\t操作：%s\t状态：%s\t原状态码：%u\t地址：0x%08lX\t长度：%lu\t说明：仅说明本次访问，不代替整笔参数提交结果\r\n",
-        writing != 0U ? "写入" : "读取",
-        status == FRAM_STATUS_OK ? "访问恢复" :
-        (status == FRAM_STATUS_BUSY ? "仲裁忙，暂未执行" :
-        (status == FRAM_STATUS_TIMEOUT ? "SPI阶段超时" :
-        (status == FRAM_STATUS_OUT_OF_RANGE ? "地址越界" :
-        (status == FRAM_STATUS_INVALID_ARGUMENT ? "参数无效" : "底层传输失败")))),
+    const uint32_t local_index = (writing != 0U) ? 1U : 0U;
+    if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
+        (__get_BASEPRI() != 0U) || (__get_FAULTMASK() != 0U) || (previous[local_index] == status)) { return; }
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("FRAM访问\t操作：%s\t状态：%s\t原状态码：%u\t地址：0x%08lX\t长度：%lu\t说明：仅说明本次访问，不代替整笔参数提交结果\r\n",
+        (writing != 0U) ? "写入" : "读取",
+        (status == FRAM_STATUS_OK) ? "访问恢复" :
+        ((status == FRAM_STATUS_BUSY) ? "仲裁忙，暂未执行" :
+        ((status == FRAM_STATUS_TIMEOUT) ? "SPI阶段超时" :
+        ((status == FRAM_STATUS_OUT_OF_RANGE) ? "地址越界" :
+        ((status == FRAM_STATUS_INVALID_ARGUMENT) ? "参数无效" : "底层传输失败")))),
         (unsigned int)status, (unsigned long)address, (unsigned long)length);
-    previous[index] = status;
+    previous[local_index] = status;
 }
 
 /* 兼容旧参数、编码器、电机和身份调用；真实硬件事务统一先经S1登记。 */

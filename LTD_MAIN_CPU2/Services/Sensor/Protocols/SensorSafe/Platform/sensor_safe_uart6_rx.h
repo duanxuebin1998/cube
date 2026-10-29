@@ -62,7 +62,7 @@ static inline SensorSafeResult SensorSafeUart6Rx_Fail(
     event->kind = SENSOR_SAFE_UART6_EVENT_ERROR;
     event->result = reason;
     event->generation = receiver->generation;
-    event->timestamp_valid = (uint8_t)(captured_at_ms != UINT64_MAX);
+    event->timestamp_valid = ((captured_at_ms != UINT64_MAX) ? 1U : 0U);
     if (event->timestamp_valid != 0U) {
         event->rx_complete_time_ms = captured_at_ms;
     }
@@ -100,7 +100,7 @@ static inline SensorSafeResult SensorSafeUart6Rx_PushByte(
     } else if ((receiver->partial_length == 1U) && (byte != SENSOR_SAFE_SOF1)) {
         return SensorSafeUart6Rx_Fail(receiver, SENSOR_SAFE_BAD_SOF,
             captured_at_ms, event);
-    }
+    } else { /* No action. */ }
     receiver->partial[receiver->partial_length++] = byte;
     receiver->partial_last_byte_ms = captured_at_ms;
     if (receiver->partial_length == 4U) {

@@ -5,7 +5,16 @@
 #include "system_parameter.h"
 #include "../../../Services/Safety/Public/safety_dac_conversion.h"
 #include "../../../Services/Safety/Public/safety_output_access.h"
-/* static int32_t SetCurrent(double current); */
+
+extern uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value);
+extern uint16_t AD5421_ReadReg(uint8_t reg);
+extern uint32_t AD5421_SetDacRaw(uint16_t value);
+extern void AD5421_Init(void);
+extern void AD5421_Reset(void);
+extern uint16_t AD5421_GetStatus(void);
+extern float AD5421_ReadCurrent(void);
+extern void ResetAD5421(void);
+
 /**
  * @brief 拉低 AD5421 片选信号，开始 SPI 事务。
  */
@@ -122,14 +131,14 @@ static void AD5421_PromoteDiagnostic(uint32_t error_code, uint32_t root_error_co
  */
 static uint32_t AD5421_MapAccessResult(SafetyOutputAccessResult result)
 {
-    uint32_t ret = SYSTEM_CALL_CONDITION_ERROR;
+    uint32_t ret = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
 
     if (result == SAFETY_OUTPUT_ACCESS_GRANTED) {
-        ret = NO_ERROR;
+        ret = (uint32_t)NO_ERROR;
     } else if (result == SAFETY_OUTPUT_ACCESS_BUSY) {
-        ret = AD5421_ACCESS_BUSY;
+        ret = (uint32_t)AD5421_ACCESS_BUSY;
     } else if (result == SAFETY_OUTPUT_ACCESS_CLOSED) {
-        ret = STATE_SWITCH;
+        ret = (uint32_t)STATE_SWITCH;
     } else {
         /* 无效结果、耗尽和故障锁闭均保留为调用条件错误。 */
     }
@@ -147,7 +156,7 @@ static uint32_t AD5421_MapAccessResult(SafetyOutputAccessResult result)
 static uint32_t AD5421_TryBeginAccess(void)
 {
     uint32_t primask;
-    uint32_t ret = AD5421_ACCESS_BUSY;
+    uint32_t ret = (uint32_t)AD5421_ACCESS_BUSY;
 
     primask = __get_PRIMASK();
     __disable_irq();
@@ -177,8 +186,8 @@ static uint32_t AD5421_TryBeginAccess(void)
  */
 static uint32_t AD5421_EndAccess(uint32_t result)
 {
+    uint32_t local_result = result;
     uint32_t primask;
-
     primask = __get_PRIMASK();
     __disable_irq();
     /* 归还失败时保留 busy，不得把不确定的旧访问报告为已经结束。 */
@@ -187,10 +196,10 @@ static uint32_t AD5421_EndAccess(uint32_t result)
         ad5421_access_busy = 0U;
     } else {
         /* I/O 即使成功也不能掩盖登记异常；芯片故障根因仍保留在诊断快照。 */
-        result = SYSTEM_CALL_CONDITION_ERROR;
+        local_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     __set_PRIMASK(primask);
-    return result;
+    return local_result;
 }
 
 /**
@@ -204,7 +213,7 @@ static uint32_t AD5421_EndAccess(uint32_t result)
 static uint32_t AD5421_TryBeginSequence(void)
 {
     uint32_t primask;
-    uint32_t ret = AD5421_ACCESS_BUSY;
+    uint32_t ret = (uint32_t)AD5421_ACCESS_BUSY;
 
     primask = __get_PRIMASK();
     __disable_irq();
@@ -234,8 +243,8 @@ static uint32_t AD5421_TryBeginSequence(void)
  */
 static uint32_t AD5421_EndSequence(uint32_t result)
 {
+    uint32_t local_result = result;
     uint32_t primask;
-
     primask = __get_PRIMASK();
     __disable_irq();
     if (SafetyOutputAccess_EndOrdinary(ad5421_sequence_lease) ==
@@ -243,10 +252,10 @@ static uint32_t AD5421_EndSequence(uint32_t result)
         ad5421_sequence_busy = 0U;
     } else {
         /* 整段序列的结束也是完成条件，不能只依据最后一帧成功。 */
-        result = SYSTEM_CALL_CONDITION_ERROR;
+        local_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     __set_PRIMASK(primask);
-    return result;
+    return local_result;
 }
 
 /**
@@ -305,24 +314,24 @@ static uint32_t AD5421_MapFaultRegister(uint16_t fault_reg)
     /* 多位同时置位时，先返回内部通信和过温关断，再返回环路硬故障，
      * 过温预警优先级最低，避免预警覆盖已经发生的电流或电压异常。 */
     if ((fault_reg & 0xC000U) != 0U) {
-        return AD5421_INTERNAL_COMM_ERROR;
+        return (uint32_t)AD5421_INTERNAL_COMM_ERROR;
     }
     if ((fault_reg & 0x0800U) != 0U) {
-        return AD5421_OVERTEMP_SHUTDOWN;
+        return (uint32_t)AD5421_OVERTEMP_SHUTDOWN;
     }
     if ((fault_reg & 0x2000U) != 0U) {
-        return AD5421_LOOP_CURRENT_HIGH;
+        return (uint32_t)AD5421_LOOP_CURRENT_HIGH;
     }
     if ((fault_reg & 0x1000U) != 0U) {
-        return AD5421_LOOP_CURRENT_LOW;
+        return (uint32_t)AD5421_LOOP_CURRENT_LOW;
     }
     if ((fault_reg & 0x0300U) != 0U) {
-        return AD5421_LOOP_VOLTAGE_LOW;
+        return (uint32_t)AD5421_LOOP_VOLTAGE_LOW;
     }
     if ((fault_reg & 0x0400U) != 0U) {
-        return AD5421_OVERTEMP_WARNING;
+        return (uint32_t)AD5421_OVERTEMP_WARNING;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -340,7 +349,7 @@ static uint32_t AD5421_WriteRegRaw(uint8_t reg, uint16_t value)
     HAL_StatusTypeDef status;
     uint8_t txData[3];
 
-    txData[0] = reg & 0x7F;
+    txData[0] = reg & 0x7FU;
     txData[1] = (uint8_t)((value >> 8) & 0xFFu);
     txData[2] = (uint8_t)(value & 0xFFu);
 
@@ -354,14 +363,14 @@ static uint32_t AD5421_WriteRegRaw(uint8_t reg, uint16_t value)
                               AD5421_DIAG_DIRECTION_WRITE,
                               reg,
                               (uint32_t)status,
-                              AD5421_SPI_TRANSFER_ERROR,
-                              AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
                               (uint32_t)value,
                               0U);
-        return AD5421_SPI_TRANSFER_ERROR;
+        return (uint32_t)AD5421_SPI_TRANSFER_ERROR;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -386,11 +395,11 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
                               AD5421_DIAG_DIRECTION_READ,
                               reg,
                               (uint32_t)HAL_ERROR,
-                              SYSTEM_CALL_CONDITION_ERROR,
-                              SYSTEM_CALL_CONDITION_ERROR,
+                              (uint32_t)SYSTEM_CALL_CONDITION_ERROR,
+                              (uint32_t)SYSTEM_CALL_CONDITION_ERROR,
                               0U,
                               0U);
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     commandData[0] = reg | 0x80u;
@@ -407,11 +416,11 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
                               AD5421_DIAG_DIRECTION_READ,
                               reg,
                               (uint32_t)status,
-                              AD5421_SPI_TRANSFER_ERROR,
-                              AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
                               0U,
                               0U);
-        return AD5421_SPI_TRANSFER_ERROR;
+        return (uint32_t)AD5421_SPI_TRANSFER_ERROR;
     }
 
     AD5421_CS_LOW();
@@ -424,18 +433,18 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
                               AD5421_DIAG_DIRECTION_READ,
                               reg,
                               (uint32_t)status,
-                              AD5421_SPI_TRANSFER_ERROR,
-                              AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
+                              (uint32_t)AD5421_SPI_TRANSFER_ERROR,
                               0U,
                               0U);
-        return AD5421_SPI_TRANSFER_ERROR;
+        return (uint32_t)AD5421_SPI_TRANSFER_ERROR;
     }
 
     ad5421_last_rx_data[0] = rxData[0];
     ad5421_last_rx_data[1] = rxData[1];
     ad5421_last_rx_data[2] = rxData[2];
     *value = ((uint16_t)rxData[1] << 8) | rxData[2];
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 带 access 保护地写入 AD5421 单个寄存器。
@@ -452,21 +461,21 @@ uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value)
     uint32_t ret;
 
     ret = AD5421_TryBeginAccess();
-    if ((ret != NO_ERROR) && (ret != AD5421_ACCESS_BUSY)) {
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)AD5421_ACCESS_BUSY)) {
         /* 尚未访问 SPI；受控取消或登记故障不能伪造为器件通信故障。 */
         return ret;
     }
-    if (ret == AD5421_ACCESS_BUSY) {
+    if (ret == (uint32_t)AD5421_ACCESS_BUSY) {
         ad5421_fault_flags |= AD5421_FAULT_FLAG_SPI_WRITE;
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_ACCESS_BUSY,
                               AD5421_DIAG_DIRECTION_WRITE,
                               reg,
                               (uint32_t)HAL_BUSY,
-                              AD5421_ACCESS_BUSY,
-                              AD5421_ACCESS_BUSY,
+                              (uint32_t)AD5421_ACCESS_BUSY,
+                              (uint32_t)AD5421_ACCESS_BUSY,
                               (uint32_t)value,
                               0U);
-        return AD5421_ACCESS_BUSY;
+        return (uint32_t)AD5421_ACCESS_BUSY;
     }
 
     ret = AD5421_WriteRegRaw(reg, value);
@@ -492,30 +501,30 @@ static uint32_t AD5421_ReadRegChecked(uint8_t reg, uint16_t *value)
                               AD5421_DIAG_DIRECTION_READ,
                               reg,
                               (uint32_t)HAL_ERROR,
-                              SYSTEM_CALL_CONDITION_ERROR,
-                              SYSTEM_CALL_CONDITION_ERROR,
+                              (uint32_t)SYSTEM_CALL_CONDITION_ERROR,
+                              (uint32_t)SYSTEM_CALL_CONDITION_ERROR,
                               0U,
                               0U);
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = AD5421_TryBeginAccess();
-    if ((ret != NO_ERROR) && (ret != AD5421_ACCESS_BUSY)) {
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)AD5421_ACCESS_BUSY)) {
         /* 不改写既有故障现场；调用方必须检查返回码后再使用输出值。 */
         *value = 0U;
         return ret;
     }
-    if (ret == AD5421_ACCESS_BUSY) {
+    if (ret == (uint32_t)AD5421_ACCESS_BUSY) {
         *value = 0U;
         ad5421_fault_flags |= AD5421_FAULT_FLAG_SPI_READ;
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_ACCESS_BUSY,
                               AD5421_DIAG_DIRECTION_READ,
                               reg,
                               (uint32_t)HAL_BUSY,
-                              AD5421_ACCESS_BUSY,
-                              AD5421_ACCESS_BUSY,
+                              (uint32_t)AD5421_ACCESS_BUSY,
+                              (uint32_t)AD5421_ACCESS_BUSY,
                               0U,
                               0U);
-        return AD5421_ACCESS_BUSY;
+        return (uint32_t)AD5421_ACCESS_BUSY;
     }
 
     ret = AD5421_ReadRegCheckedRaw(reg, value);
@@ -675,15 +684,15 @@ uint32_t AD5421_PollDiagnostics(void)
     uint32_t fault_error;
 
     ret = AD5421_ReadRegChecked(READFAULT, &fault_reg);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ad5421_fault_register = fault_reg;
     ad5421_fault_flags &= ~(AD5421_FAULT_FLAG_PIN | AD5421_FAULT_FLAG_STATUS);
     fault_error = AD5421_MapFaultRegister((uint16_t)(fault_reg & 0xFF00U));
-    if (fault_error == NO_ERROR) {
-        return NO_ERROR;
+    if (fault_error == (uint32_t)NO_ERROR) {
+        return (uint32_t)NO_ERROR;
     }
 
     ad5421_fault_flags |= AD5421_FAULT_FLAG_STATUS;
@@ -696,7 +705,7 @@ uint32_t AD5421_PollDiagnostics(void)
                           0U,
                           (uint32_t)fault_reg);
     if (AD5421_CanPrint() != 0U) {
-        printf("AD5421 fault diag: fault=0x%04X code=0x%08lX flags=0x%08lX\r\n",
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("AD5421 fault diag: fault=0x%04X code=0x%08lX flags=0x%08lX\r\n",
                (unsigned int)fault_reg,
                (unsigned long)fault_error,
                (unsigned long)ad5421_fault_flags);
@@ -781,47 +790,47 @@ static uint32_t WriteControlRegister(uint16_t controldata)
     uint16_t readback = 0U;
 
     ret = AD5421_TryBeginAccess();
-    if ((ret != NO_ERROR) && (ret != AD5421_ACCESS_BUSY)) {
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)AD5421_ACCESS_BUSY)) {
         /* 正常关闭不提升为初始化故障，登记损坏也原样传播。 */
         return ret;
     }
-    if (ret == AD5421_ACCESS_BUSY) {
+    if (ret == (uint32_t)AD5421_ACCESS_BUSY) {
         ad5421_fault_flags |= AD5421_FAULT_FLAG_READBACK;
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_ACCESS_BUSY,
                               AD5421_DIAG_DIRECTION_WRITE,
                               WRITECONTROL,
                               (uint32_t)HAL_BUSY,
-                              AD5421_INIT_ERROR,
-                              AD5421_INIT_ERROR,
+                              (uint32_t)AD5421_INIT_ERROR,
+                              (uint32_t)AD5421_INIT_ERROR,
                               (uint32_t)controldata,
                               0U);
-        return AD5421_INIT_ERROR;
+        return (uint32_t)AD5421_INIT_ERROR;
     }
 
     ret = AD5421_WriteRegRaw(WRITECONTROL, controldata);
-    if (ret != NO_ERROR) {
-        access_result = AD5421_EndAccess(AD5421_INIT_ERROR);
-        AD5421_PromoteDiagnostic(AD5421_INIT_ERROR, ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        access_result = AD5421_EndAccess((uint32_t)AD5421_INIT_ERROR);
+        AD5421_PromoteDiagnostic((uint32_t)AD5421_INIT_ERROR, ret);
         if (AD5421_CanPrint() != 0U) {
-            printf("AD5421 control write fail: ret=0x%08lX\r\n", (unsigned long)ret);
+            (void)printf("AD5421 control write fail: ret=0x%08lX\r\n", (unsigned long)ret);
         }
         return access_result;
     }
 
     ret = AD5421_ReadRegCheckedRaw(READCONTROL, &readback);
     access_result = AD5421_EndAccess(ret);
-    if (ret != NO_ERROR) {
-        AD5421_PromoteDiagnostic(AD5421_INIT_ERROR, ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        AD5421_PromoteDiagnostic((uint32_t)AD5421_INIT_ERROR, ret);
         if (AD5421_CanPrint() != 0U) {
-            printf("AD5421 control read fail: ret=0x%08lX\r\n", (unsigned long)ret);
+            (void)printf("AD5421 control read fail: ret=0x%08lX\r\n", (unsigned long)ret);
         }
         /* 保留既有 SPI 根因；同时发生归还异常时，不能只返回可重试的驱动故障。 */
-        return (access_result == SYSTEM_CALL_CONDITION_ERROR) ? access_result : AD5421_INIT_ERROR;
+        return (access_result == (uint32_t)SYSTEM_CALL_CONDITION_ERROR) ? access_result : (uint32_t)AD5421_INIT_ERROR;
     }
 
     if (readback != controldata) {
         if (AD5421_CanPrint() != 0U) {
-            printf("AD5421 control readback mismatch: write=0x%04X read=0x%04X rx=%02X %02X %02X\r\n",
+            (void)printf("AD5421 control readback mismatch: write=0x%04X read=0x%04X rx=%02X %02X %02X\r\n",
                    (unsigned int)controldata,
                    (unsigned int)readback,
                    (unsigned int)ad5421_last_rx_data[0],
@@ -833,11 +842,11 @@ static uint32_t WriteControlRegister(uint16_t controldata)
                               AD5421_DIAG_DIRECTION_READ,
                               READCONTROL,
                               (uint32_t)HAL_OK,
-                              AD5421_READBACK_ERROR,
-                              AD5421_READBACK_ERROR,
+                              (uint32_t)AD5421_READBACK_ERROR,
+                              (uint32_t)AD5421_READBACK_ERROR,
                               (uint32_t)controldata,
                               (uint32_t)readback);
-        return (access_result == SYSTEM_CALL_CONDITION_ERROR) ? access_result : AD5421_READBACK_ERROR;
+        return (access_result == (uint32_t)SYSTEM_CALL_CONDITION_ERROR) ? access_result : (uint32_t)AD5421_READBACK_ERROR;
     }
 
     return access_result;
@@ -861,21 +870,21 @@ static uint32_t AD5421_RunCurrentStartupSequenceX1000(uint32_t target_mA_x1000,
     uint32_t previous_fault_register;
 
     ret = AD5421_TryBeginSequence();
-    if ((ret != NO_ERROR) && (ret != AD5421_ACCESS_BUSY)) {
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)AD5421_ACCESS_BUSY)) {
         /* 序列未开始，不得新增硬件故障或清除先前故障。 */
         return ret;
     }
-    if (ret == AD5421_ACCESS_BUSY) {
+    if (ret == (uint32_t)AD5421_ACCESS_BUSY) {
         ad5421_fault_flags |= AD5421_FAULT_FLAG_SPI_WRITE;
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_ACCESS_BUSY,
                               AD5421_DIAG_DIRECTION_NONE,
                               RESETAD5421REG,
                               (uint32_t)HAL_BUSY,
-                              AD5421_INIT_ERROR,
-                              AD5421_INIT_ERROR,
+                              (uint32_t)AD5421_INIT_ERROR,
+                              (uint32_t)AD5421_INIT_ERROR,
                               target_mA_x1000,
                               0U);
-        return AD5421_INIT_ERROR;
+        return (uint32_t)AD5421_INIT_ERROR;
     }
 
     previous_fault_flags = ad5421_fault_flags;
@@ -884,25 +893,25 @@ static uint32_t AD5421_RunCurrentStartupSequenceX1000(uint32_t target_mA_x1000,
     ad5421_fault_register = 0U;
 
     ret = AD5421_WriteReg(RESETAD5421REG, 0x0000U);
-    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+    if ((ret == (uint32_t)STATE_SWITCH) || (ret == (uint32_t)SYSTEM_CALL_CONDITION_ERROR)) {
         /* 未取得下一次访问资格时保留原始原因，不提升为芯片初始化失败。 */
-    } else if (ret != NO_ERROR) {
-        AD5421_PromoteDiagnostic(AD5421_INIT_ERROR, ret);
-        ret = AD5421_INIT_ERROR;
+    } else if (ret != (uint32_t)NO_ERROR) {
+        AD5421_PromoteDiagnostic((uint32_t)AD5421_INIT_ERROR, ret);
+        ret = (uint32_t)AD5421_INIT_ERROR;
     } else {
         HAL_Delay(1U);
         ret = WriteControlRegister(control_word);
     }
-    if (ret == NO_ERROR) {
+    if (ret == (uint32_t)NO_ERROR) {
         ret = AD5421_SetCurrentX1000(target_mA_x1000);
     }
-    if (ret == NO_ERROR) {
+    if (ret == (uint32_t)NO_ERROR) {
         HAL_Delay(10);
         ret = AD5421_PollDiagnostics();
     }
 
     ret = AD5421_EndSequence(ret);
-    if ((ret == STATE_SWITCH) || (ret == SYSTEM_CALL_CONDITION_ERROR)) {
+    if ((ret == (uint32_t)STATE_SWITCH) || (ret == (uint32_t)SYSTEM_CALL_CONDITION_ERROR)) {
         /* 未证明整段恢复成功；旧故障与本轮已观察到的 SPI 故障都不能被清掉。 */
         ad5421_fault_flags |= previous_fault_flags;
         if (ad5421_fault_register == 0U) {

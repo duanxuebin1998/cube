@@ -49,13 +49,13 @@ static uint8_t SensorSafeTransport_IsSendAllowed(
     }
     command = decoded.fields.command;
     if (context->mode == SENSOR_SAFE_TRANSPORT_CONTROL_TXRX) {
-        return (uint8_t)((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
+        return (((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
                          (command == (uint8_t)SENSOR_SAFE_CMD_START_STREAM) ||
-                         (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM));
+                         (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM)) ? 1U : 0U);
     }
     if (context->mode == SENSOR_SAFE_TRANSPORT_RECOVERY_CONTROL) {
-        return (uint8_t)((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
-                         (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM));
+        return (((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
+                         (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM)) ? 1U : 0U);
     }
     return 0U;
 }
@@ -188,6 +188,6 @@ SensorSafeResult SensorSafeTransport_Receive(
         SensorSafeTransport_Increment(&context->rx_count);
     } else if (result != SENSOR_SAFE_TIMEOUT) {
         SensorSafeTransport_Increment(&context->platform_error_count);
-    }
+    } else { /* No action. */ }
     return result;
 }

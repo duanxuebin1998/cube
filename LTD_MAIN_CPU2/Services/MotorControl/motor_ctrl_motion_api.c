@@ -128,9 +128,9 @@ static uint32_t MotorMotion_DistanceToTicks(float move_mm,
 static uint32_t MotorMotion_DisplayStateFromDirection(int dir);
 static uint32_t MotorMotion_DisplayStateFromTicks(int32_t ticks);
 static bool MotorMotion_IsDisplayStateActive(uint32_t display_state);
-void MotorMotion_SetActiveState(uint32_t display_state, bool wait_active);
-void MotorMotion_SetVelocityActiveState(uint32_t display_state);
-void MotorMotion_ClearActiveState(void);
+
+
+
 static bool MotorMotion_ShouldStopAtTarget(float current_mm,
                                            float target_mm,
                                            float eps_mm,
@@ -224,8 +224,8 @@ const char *MotorCtrl_DisplayStateText(uint32_t display_state)
  */
 uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
 {
-    uint32_t ret = NO_ERROR;
-    uint32_t restore_ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
+    uint32_t restore_ret = (uint32_t)NO_ERROR;
     MotorMotionSpeedScope speed_scope = { false, 0U };
     int32_t xactual_before = 0;
     const int32_t requested_ticks = ticks;
@@ -234,7 +234,7 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
 /* int32_t delta_ticks = ticks; */
 
     if (requested_ticks == 0) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* 写 VMAX/XTARGET 前先确认驱动和位置源就绪，避免重启盲区继续运动。 */
@@ -249,7 +249,7 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
     MotorDriver_UpdateVelocityFromParams();
 
     ret = MotorDriver_StopIfCommandSwitchRequested();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
@@ -260,14 +260,14 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
     if (!stpr_tryReadInt(&stepper, TMC5130_XACTUAL, &xactual_before)) {
         restore_ret = MotorMotion_EndSpeedScope(&speed_scope);
         (void)restore_ret;
-        snprintf(detail, sizeof(detail), "增量：%ld", (long)ticks);
+        (void)snprintf(detail, sizeof(detail), "增量：%ld", (int32_t)ticks);
         ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                             ERROR_LOG_OP_STEP_MOTION,
                             ERROR_LOG_REASON_COMM_FAIL,
                             ERROR_LOG_ACTION_STOP_MOTOR,
                             detail);
-        printf("步进运动失败 | 下发前XACTUAL读取失败 | 增量：%ld\r\n", (long)ticks);
-        return MOTOR_TMC_COMM_ERROR;
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("步进运动失败 | 下发前XACTUAL读取失败 | 增量：%ld\r\n", (int32_t)ticks);
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
 /* printf("ticks运动下发 | 增量：%ld | XACTUAL_before=%ld | VMAX=%lu | speed=%.2fm/min\r\n", */
 /* (long)delta_ticks, */
@@ -276,24 +276,24 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
 /* (double)MotorDriver_GetSpeedSetpointX100() / 100.0); */
     s_motor_driver.applied_velocity = velocity;
     ret = stpr_moveBy(&stepper, &ticks, velocity);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
     MotorMotion_SetActiveState(requested_display_state, true);
 
     ret = MotorMotion_WaitTicksStartChanged(requested_ticks, xactual_before, &speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorMotion_WaitStopAbortable(10);
-    if (ret == NO_ERROR) {
+    if (ret == (uint32_t)NO_ERROR) {
         ret = MotorMotion_WaitTicksReachTarget(ticks, detail, sizeof(detail));
     }
 
     restore_ret = MotorMotion_EndSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     CHECK_ERROR(restore_ret);
@@ -310,9 +310,9 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100)
  */
 uint32_t MotorCtrl_MoveNoWait(float move_mm, int dir, uint32_t speed_x100)
 {
-    if (move_mm < 0.0f) return PARAM_RANGE_ERROR;
-    if (move_mm == 0.0f) return NO_ERROR;
-    if (!MotorDriver_IsDirValid(dir)) return PARAM_RANGE_ERROR;
+    if (move_mm < 0.0f) { return (uint32_t)PARAM_RANGE_ERROR; }
+    if (move_mm == 0.0f) { return (uint32_t)NO_ERROR; }
+    if ((MotorDriver_IsDirValid(dir) == 0)) { return (uint32_t)PARAM_RANGE_ERROR; }
 
     /* 非阻塞入口返回后电机会继续跑，因此必须在下发目标前完成就绪门控。 */
     uint32_t ret = MotorDriver_CheckMotionReady();
@@ -339,14 +339,14 @@ uint32_t MotorCtrl_MoveNoWait(float move_mm, int dir, uint32_t speed_x100)
 
     /* 6) 下发运动 */
     ret = stpr_moveBy(&stepper, &ticks, velocity);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     MotorMotion_SetActiveState(MotorMotion_DisplayStateFromDirection(dir), false);
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
     CHECK_ERROR(ret);
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -359,14 +359,14 @@ static uint32_t MotorMotion_CalibrateFirstLoopInOperation(SafetyOutputAccessLeas
 {
     const double t = MotorPosition_TapeThicknessMm();
     if (t <= 0.0) {
-        printf("首圈周长标定失败 | 尺带厚度非法 尺带厚度=%.4fmm\r\n", t);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("首圈周长标定失败 | 尺带厚度非法 尺带厚度=%.4fmm\r\n", t);
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     const int32_t one_rev_ticks = MotorPosition_TapeTicksPerRev();
     if (one_rev_ticks <= 0) {
-        printf("首圈周长标定失败 | 每圈步数非法 步数=%ld\r\n", (long)one_rev_ticks);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("首圈周长标定失败 | 每圈步数非法 步数=%ld\r\n", (int32_t)one_rev_ticks);
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
@@ -376,8 +376,8 @@ static uint32_t MotorMotion_CalibrateFirstLoopInOperation(SafetyOutputAccessLeas
 
     /* 2) 下行一圈并等待停止（可打断） */
     uint32_t ret = MotorCtrl_MoveByTicksAndWait(one_rev_ticks, MotorCtrl_GetDefaultSpeedX100());
-    if (ret != NO_ERROR) {
-        printf("首圈周长标定失败 | 下行一圈失败 错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("首圈周长标定失败 | 下行一圈失败 错误码：0x%08lX\r\n", (uint32_t)ret);
         return ret;
     }
 
@@ -388,35 +388,35 @@ static uint32_t MotorMotion_CalibrateFirstLoopInOperation(SafetyOutputAccessLeas
     /* 3) 读取一圈后的长度 */
     const double L1 = MotorPosition_GetCurrentTapeLengthMm();
     const double dL = L1 - L0;
-    printf("首圈周长标定采样 | 起点长度：%.1fmm | 终点长度：%.1fmm | 长度差=%.1fmm | 步数=%ld\r\n",
-           L0, L1, dL, (long)one_rev_ticks);
+    (void)printf("首圈周长标定采样 | 起点长度：%.1fmm | 终点长度：%.1fmm | 长度差=%.1fmm | 步数=%ld\r\n",
+           L0, L1, dL, (int32_t)one_rev_ticks);
     if (dL <= 0.0) {
-        printf("首圈周长标定失败 | 一圈后尺带长度未增加 长度差=%.1fmm\r\n", dL);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("首圈周长标定失败 | 一圈后尺带长度未增加 长度差=%.1fmm\r\n", dL);
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     /* 新模型：第一圈放出长度：dL = C0 - pi*t => C0 = dL + pi*t */
     const double C0 = dL + (1.0 * M_PI * t);
 
-    if (!(C0 > C0_MIN_MM && C0 < C0_MAX_MM)) {
-        printf("首圈周长标定失败 | C0越界 C0=%.3fmm | 范围=(%.1f, %.1f)\r\n",
+    if (!((C0 > C0_MIN_MM) && (C0 < C0_MAX_MM))) {
+        (void)printf("首圈周长标定失败 | C0越界 C0=%.3fmm | 范围=(%.1f, %.1f)\r\n",
                C0, C0_MIN_MM, C0_MAX_MM);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
-    printf("首圈周长标定计算 | 长度差=%.1fmm | 尺带厚度=%.4fmm | C0=%.3fmm | 旧值=%lu(0.1mm) | 新值=%ld(0.1mm)\r\n",
+    (void)printf("首圈周长标定计算 | 长度差=%.1fmm | 尺带厚度=%.4fmm | C0=%.3fmm | 旧值=%lu(0.1mm) | 新值=%ld(0.1mm)\r\n",
            dL,
            t,
            C0,
-           (unsigned long)g_deviceParams.first_loop_circumference_mm,
-           (long)llround(C0 * 10.0));
+           (uint32_t)g_deviceParams.first_loop_circumference_mm,
+           (int32_t)llround(C0 * 10.0));
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutationInOperation(operation);
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     g_deviceParams.first_loop_circumference_mm = (int32_t)llround(C0 * 10.0);
     /* 标定零点流程会切回编码轮记步，此处同步清掉旧的电机局部周长，
@@ -424,14 +424,14 @@ static uint32_t MotorMotion_CalibrateFirstLoopInOperation(SafetyOutputAccessLeas
     (void)MotorPosition_SetLocalCircumferenceInMutation(C0, mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = MotorCtrl_MoveAndWait(dL, MOTOR_DIRECTION_UP, MotorCtrl_GetDefaultSpeedX100()); /* 回到起点 */
-    if (ret != NO_ERROR) {
-        printf("首圈周长标定失败 | 回到起点失败 错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("首圈周长标定失败 | 回到起点失败 错误码：0x%08lX\r\n", (uint32_t)ret);
         return ret;
     }
     /* 首圈周长标定直接修改了系统参数 first_loop_circumference_mm。
@@ -440,24 +440,24 @@ static uint32_t MotorMotion_CalibrateFirstLoopInOperation(SafetyOutputAccessLeas
     mutation = DeviceParams_BeginMutationInOperation(operation);
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = DeviceParams_SaveInMutation(mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：参数事务归还失败\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     MotorMotion_ClearActiveState();
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -472,21 +472,21 @@ uint32_t MotorCtrl_CalibrateFirstLoopCircumferenceAtZero(void)
 
     if (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
-        if (__get_IPSR() == 0U && __get_PRIMASK() == 0U) {
-            printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (unsigned int)__LINE__);
+        if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
+            (void)printf("电机参数操作失败\t原因：未取得参数操作许可\t函数：%s\t行：%u\r\n", __func__, (uint_fast32_t)__LINE__);
         }
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     ret = MotorMotion_CalibrateFirstLoopInOperation(operation);
     if (DeviceParams_EndOperation(operation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-        return ((ret != NO_ERROR) && (ret != STATE_SWITCH)) ? ret : SYSTEM_CALL_CONDITION_ERROR;
+        return ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)STATE_SWITCH)) ? ret : (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
-    printf("首圈周长标定成功 | 首圈周长=%lu(0.1mm)\r\n",
-           (unsigned long)g_deviceParams.first_loop_circumference_mm);
-    return NO_ERROR;
+    (void)printf("首圈周长标定成功 | 首圈周长=%lu(0.1mm)\r\n",
+           (uint32_t)g_deviceParams.first_loop_circumference_mm);
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -508,30 +508,30 @@ static uint32_t MotorMotion_CheckDeadline(const MotorMoveDeadline *deadline)
 {
     uint32_t ret;
     if ((deadline == NULL) || ((HAL_GetTick() - deadline->start_tick) < deadline->timeout_ms)) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
     ret = MotorCtrl_SlowStop();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
         if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-            printf("电机预算截止退出：阶段=原慢停失败，返回=0x%08lX，预算=%lums，经过=%lums\r\n",
-                (unsigned long)ret, (unsigned long)deadline->timeout_ms,
-                (unsigned long)(HAL_GetTick() - deadline->start_tick));
+            (void)printf("电机预算截止退出：阶段=原慢停失败，返回=0x%08lX，预算=%lums，经过=%lums\r\n",
+                (uint32_t)ret, (uint32_t)deadline->timeout_ms,
+                (uint32_t)(HAL_GetTick() - deadline->start_tick));
         }
         /* 异常分析打印结束。 */
         return ret;
     }
     if (HasEffectiveCommandSwitchRequest()) {
-        return STATE_SWITCH;
+        return (uint32_t)STATE_SWITCH;
     }
-    if (g_measurement.device_status.error_code != NO_ERROR) {
+    if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
         return g_measurement.device_status.error_code;
     }
     /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
     if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-        printf("电机预算截止退出：阶段=原慢停已返回成功，返回=0x%08lX，预算=%lums，经过=%lums，当前缓存位置=%ld(0.1mm)\r\n",
-            (unsigned long)MOTOR_MOVE_DEADLINE_REACHED, (unsigned long)deadline->timeout_ms,
-            (unsigned long)(HAL_GetTick() - deadline->start_tick), (long)g_measurement.debug_data.sensor_position);
+        (void)printf("电机预算截止退出：阶段=原慢停已返回成功，返回=0x%08lX，预算=%lums，经过=%lums，当前缓存位置=%ld(0.1mm)\r\n",
+            (uint32_t)MOTOR_MOVE_DEADLINE_REACHED, (uint32_t)deadline->timeout_ms,
+            (uint32_t)(HAL_GetTick() - deadline->start_tick), (int32_t)g_measurement.debug_data.sensor_position);
     }
     /* 异常分析打印结束。 */
     return MOTOR_MOVE_DEADLINE_REACHED;
@@ -541,8 +541,8 @@ static uint32_t MotorMotion_CheckDeadline(const MotorMoveDeadline *deadline)
 uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
                                   const MotorMoveDeadline *deadline)
 {
-    uint32_t ret = NO_ERROR;
-    uint32_t restore_ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
+    uint32_t restore_ret = (uint32_t)NO_ERROR;
     MotorMotionSpeedScope speed_scope = { false, 0U };
     MotorMotionTargetPlan target_plan;
     float startPos_mm;
@@ -557,14 +557,14 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
     MotorDrumState drum;
 
     ret = MotorMotion_CheckDeadline(deadline);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (mm <= 0.0f) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     /* 阻塞运动虽然后续会轮询保护，但首帧位置不可用时不能先下发运动。 */
@@ -579,17 +579,17 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
     CHECK_ERROR(ret);
 
     ret = MotorMotion_CheckCommandAbortWithSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorMotion_RefreshActivePositionMm(&startPos_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorMotion_BuildRelativeTargetPlan(startPos_mm, mm, dir, &target_plan);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
     startPos_mm = target_plan.start_mm;
@@ -600,7 +600,7 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
      * 保留 1 小时下限，长距离按理论时间 2 倍并增加 1 分钟启停余量。 */
     effective_speed_m_min = MotorDriver_GetSpeedSetpointMMin();
     estimated_wait_ms = ((double)total_cmd_mm * 60.0) / (double)effective_speed_m_min;
-    estimated_wait_ms = estimated_wait_ms * 2.0 + 60000.0;
+    estimated_wait_ms = (estimated_wait_ms * 2.0) + 60000.0;
     if (estimated_wait_ms < 3600000.0) {
         estimated_wait_ms = 3600000.0;
     }
@@ -610,13 +610,13 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
     max_wait_ms = (uint32_t)ceil(estimated_wait_ms);
 
     ret = MotorMotion_CheckCommandAbortWithSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     /* 启动前准备也消耗刷新预算，禁止截止后再下发新的运动。 */
     ret = MotorMotion_CheckDeadline(deadline);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
     ret = MotorCtrl_MoveNoWait(total_cmd_mm, dir, 0U);
@@ -625,7 +625,7 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
                                              GetShortFilename(__FILE__),
                                              __LINE__,
                                              __func__);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     MotorMotion_SetActiveState(command_display_state, true);
@@ -635,7 +635,7 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
                                                GetShortFilename(__FILE__),
                                                __LINE__,
                                                __func__, deadline);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -644,18 +644,18 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
                                               EPS_MM,
                                               dir,
                                               max_wait_ms, deadline);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorMotion_CheckCommandAbortWithSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorMotion_RefreshActivePositionMm(&currentPos_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
@@ -671,32 +671,32 @@ uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
     diff_pct = 100.0f * fabsf(moved_mm - total_cmd_mm) / total_cmd_mm;
 
     if ((diff_pct > 70.0f) && (total_cmd_mm > 5.0f)) {
-        printf("警告：检测到电机可能丢步！\r\n");
-        printf("目标：%.2f mm, 实际=%.2f mm, 误差=%.2f %%\r\n",
+        (void)printf("警告：检测到电机可能丢步！\r\n");
+        (void)printf("目标：%.2f mm, 实际=%.2f mm, 误差=%.2f %%\r\n",
                total_cmd_mm, moved_mm, diff_pct);
         if (MotorCtrl_IsPositionSourceMotor()) {
-            printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
-            ret = NO_ERROR;
+            (void)printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
+            ret = (uint32_t)NO_ERROR;
         } else {
-            ret = ENCODER_LOST_STEP;
+            ret = (uint32_t)ENCODER_LOST_STEP;
         }
     } else {
-        printf("电机移动完成。\t");
-        printf("起点=%.2f mm, 目标：%.2f mm, 最终=%.2f mm\t",
+        (void)printf("电机移动完成。\t");
+        (void)printf("起点=%.2f mm, 目标：%.2f mm, 最终=%.2f mm\t",
                startPos_mm, targetPos_mm, currentPos_mm);
-        printf("期望：%.2f mm, 实际=%.2f mm, 偏差=%.2f %%\r\n",
+        (void)printf("期望：%.2f mm, 实际=%.2f mm, 偏差=%.2f %%\r\n",
                total_cmd_mm, moved_mm, diff_pct);
-        ret = NO_ERROR;
+        ret = (uint32_t)NO_ERROR;
     }
 
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret == NO_ERROR) {
+    if (ret == (uint32_t)NO_ERROR) {
         MotorMotion_ClearActiveState();
     }
 
     /* 只有主命令整体结束后，才恢复默认速度。 */
     restore_ret = MotorMotion_EndSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     CHECK_ERROR(restore_ret);
@@ -712,9 +712,9 @@ uint32_t MotorCtrl_MoveUp(uint32_t speed_x100)
 {
     CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
 
-    uint32_t ret = MotorCtrl_MoveNoWait(2000, MOTOR_DIRECTION_UP, speed_x100);
+    uint32_t ret = MotorCtrl_MoveNoWait(2000.0f, MOTOR_DIRECTION_UP, speed_x100);
     CHECK_ERROR(ret);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -727,9 +727,9 @@ uint32_t MotorCtrl_MoveDown(uint32_t speed_x100)
 {
     CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
 
-    uint32_t ret = MotorCtrl_MoveNoWait(200, MOTOR_DIRECTION_DOWN, speed_x100);
+    uint32_t ret = MotorCtrl_MoveNoWait(200.0f, MOTOR_DIRECTION_DOWN, speed_x100);
     CHECK_ERROR(ret);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -745,8 +745,8 @@ uint32_t MotorCtrl_StartVelocity(int dir, uint32_t speed_x100)
 
     CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
 
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     ret = MotorDriver_CheckMotionReady();
@@ -765,7 +765,7 @@ uint32_t MotorCtrl_StartVelocity(int dir, uint32_t speed_x100)
     CHECK_ERROR(ret);
 
     MotorMotion_SetVelocityActiveState(MotorMotion_DisplayStateFromDirection(dir));
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -782,10 +782,10 @@ uint32_t MotorCtrl_StartFineVelocity(int dir, float speed_m_min)
 
     CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
 
-    if ((!MotorDriver_IsDirValid(dir)) ||
+    if (((MotorDriver_IsDirValid(dir) == 0)) ||
         (!(speed_m_min > 0.0f)) ||
         (speed_m_min > ((float)MOTOR_LINEAR_SPEED_MAX_X100 / 100.0f))) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     ret = MotorDriver_CheckMotionReady();
@@ -800,14 +800,14 @@ uint32_t MotorCtrl_StartFineVelocity(int dir, float speed_m_min)
     current_mm = (float)g_measurement.debug_data.cable_length * 0.1f;
     velocity = MotorMotion_CalcVelocityFromSpeedMMin(speed_m_min, current_mm);
     if (velocity == 0U) {
-        return PARAM_CONFIG_MISSING;
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
 
     ret = MotorMotion_StartJogVelocity(dir);
     CHECK_ERROR(ret);
 
     MotorMotion_SetVelocityActiveState(MotorMotion_DisplayStateFromDirection(dir));
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -835,7 +835,7 @@ void MotorCtrl_SnapshotSensorPositionMm(float *pos_mm)
  */
 uint32_t MotorCtrl_MoveToPosition(float target_mm, uint32_t speed_x100)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     MotorMotionSpeedScope speed_scope = { false, 0U };
     MotorMotionTargetPlan target_plan;
     float cur_mm;
@@ -852,35 +852,35 @@ uint32_t MotorCtrl_MoveToPosition(float target_mm, uint32_t speed_x100)
 
     /* 绝对位置运动用“小步逼近”的方式做，
      * 每一轮都重新读取当前位置，降低位置更新滞后带来的影响。 */
-    for (int i = 0; i < 10; i++) {
+    for (int_fast32_t i = 0; i < 10; i++) {
 
         ret = MotorDriver_StopIfCommandSwitchRequested();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
 
         ret = MotorMotion_RefreshActivePositionMm(&cur_mm);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
-        printf("运动到位置 | 当前：%.3fmm | 目标：%.3fmm\r\n", cur_mm, target_mm);
+        (void)printf("运动到位置 | 当前：%.3fmm | 目标：%.3fmm\r\n", cur_mm, target_mm);
 
         ret = MotorMotion_BuildAbsoluteTargetPlan(cur_mm, target_mm, EPS_MM, &target_plan);
-        if (ret == POSITION_DATA_INVALID) {
-            printf("运动到位置 | 当前快照异常：%.3fmm，取消移动\r\n", cur_mm);
+        if (ret == (uint32_t)POSITION_DATA_INVALID) {
+            (void)printf("运动到位置 | 当前快照异常：%.3fmm，取消移动\r\n", cur_mm);
         }
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
 
         if (target_plan.already_reached) {
-            printf("到位 | 当前：%.3fmm ≈ 目标：%.3fmm (±%.2fmm)\r\n",
+            (void)printf("到位 | 当前：%.3fmm ≈ 目标：%.3fmm (±%.2fmm)\r\n",
                    cur_mm, target_mm, EPS_MM);
-            return MotorMotion_ReturnWithSpeedScope(NO_ERROR, &speed_scope);
+            return MotorMotion_ReturnWithSpeedScope((uint32_t)NO_ERROR, &speed_scope);
         }
 
-        printf("运动到位置 | 方向：%s | 剩余距离：%.3fmm\r\n",
+        (void)printf("运动到位置 | 方向：%s | 剩余距离：%.3fmm\r\n",
                MotorCtrl_DirectionText(target_plan.dir), target_plan.distance_mm);
 
         float plan_mm = target_plan.distance_mm;
@@ -888,13 +888,13 @@ uint32_t MotorCtrl_MoveToPosition(float target_mm, uint32_t speed_x100)
             plan_mm = (EPS_MM * 2.0f);
         }
         ret = MotorCtrl_MoveAndWait(plan_mm, target_plan.dir, 0U);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope); /* 含 COMMAND_SWITCH_ABORT */
         }
     }
 
-    return MotorMotion_ReturnWithSpeedScope(NO_ERROR, &speed_scope);
+    return MotorMotion_ReturnWithSpeedScope((uint32_t)NO_ERROR, &speed_scope);
 }
 /**
  * @brief 使用速度点动模式按相对距离运动并等待到位。
@@ -913,22 +913,22 @@ uint32_t MotorCtrl_JogMoveAndWait(float mm, int dir, uint32_t speed_x100)
     uint32_t ret;
 
     if (mm <= 0.0f) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     ret = MotorMotion_CheckReadyForProtectedMotion(false, true);
     CHECK_ERROR(ret);
 
     ret = MotorMotion_RefreshActivePositionMm(&start_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorMotion_BuildRelativeTargetPlan(start_mm, mm, dir, &target_plan);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     return MotorMotion_JogMoveToTargetInternal(target_plan.target_mm, target_plan.dir, speed_x100);
@@ -956,7 +956,7 @@ uint32_t MotorCtrl_JogMoveToPosition(float target_mm, uint32_t speed_x100)
     CHECK_ERROR(ret);
 
     ret = MotorMotion_RefreshActivePositionMm(&cur_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -964,11 +964,11 @@ uint32_t MotorCtrl_JogMoveToPosition(float target_mm, uint32_t speed_x100)
                                               target_mm,
                                               MOTOR_JOG_POSITION_EPS_MM,
                                               &target_plan);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (target_plan.already_reached) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     return MotorMotion_JogMoveToTargetInternal(target_plan.target_mm, target_plan.dir, speed_x100);
@@ -985,7 +985,7 @@ uint32_t MotorCtrl_QuickStop(void)
 
     /* 急停必须主动尝试下发停止命令，避免驱动状态读取失败时跳过停机。 */
     ret = MotorDriver_StopAndMarkStopped();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -993,14 +993,14 @@ uint32_t MotorCtrl_QuickStop(void)
     HAL_Delay(4000);
     stpr_enableDriver(&stepper);
 
-    MotorPosition_SyncDebugDrumState(&stepper);
+    (void)MotorPosition_SyncDebugDrumState(&stepper);
     MotorMotion_ClearActiveState();
     /*
      * 快停确认停稳后也强制保存编码器基线；只在编码器作为位置源且位置/首帧均可信时执行。
      */
     if ((!MotorCtrl_IsPositionSourceMotor()) && Encoder_IsReady()) {
         ret = Encoder_SaveCurrentPosition();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
@@ -1017,14 +1017,14 @@ uint32_t MotorCtrl_SlowStop(void)
     uint32_t ret;
 
     ret = MotorDriver_StopAndMarkStopped();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     /* 慢停后必须等 RAMPSTAT.vzero 确认停稳，再恢复软件速度设定。
      * 否则 TMC5130 仍处于速度模式时写回 VMAX，可能导致电机继续运行。 */
     ret = MotorMotion_WaitStoppedAfterStopCommand(MOTOR_STOP_WAIT_TIMEOUT_MS);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -1034,7 +1034,7 @@ uint32_t MotorCtrl_SlowStop(void)
      */
     if ((!MotorCtrl_IsPositionSourceMotor()) && Encoder_IsReady()) {
         ret = Encoder_SaveCurrentPosition();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
@@ -1071,7 +1071,7 @@ uint32_t MotorCtrl_GetDisplayState(void)
     }
 
     ret = MotorDriver_ReadMovingState(&stepper, &is_moving);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_IsDisplayStateActive(motor_state) ? motor_state : 0U;
     }
 
@@ -1160,29 +1160,29 @@ static uint32_t MotorMotion_MoveBlockingNoDetectInternal(float mm,
     MotorMotionSpeedScope speed_scope = { false, 0U };
     uint32_t ret;
 
-    if (mm <= 0.0f) return PARAM_RANGE_ERROR;
-    if (!MotorDriver_IsDirValid(dir)) return PARAM_RANGE_ERROR;
+    if (mm <= 0.0f) { return (uint32_t)PARAM_RANGE_ERROR; }
+    if ((MotorDriver_IsDirValid(dir) == 0)) { return (uint32_t)PARAM_RANGE_ERROR; }
 
     /* 无检测只跳过撞底/丢步检测；强制调试入口才允许额外绕过编码器首帧。 */
     ret = MotorMotion_CheckReadyForProtectedMotion(ignore_encoder_ready, true);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     /* 该接口是“无检测”版本，只保留基础运动和日志。
      * 但为了让语义一致，临时速度恢复策略仍然与其他阻塞接口保持一致。 */
     ret = MotorMotion_BeginSpeedScope(&speed_scope, speed_x100);
-    if (ret != NO_ERROR) {
-        printf("无检测阻塞运动：速度设置失败 错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("无检测阻塞运动：速度设置失败 错误码：0x%08lX\r\n", (uint32_t)ret);
         return ret;
     }
 
     if (verbose) {
-        printf("无检测阻塞运动：距离=%.2f, 方向：%s\r\n", mm, MotorCtrl_DirectionText(dir));
+        (void)printf("无检测阻塞运动：距离=%.2f, 方向：%s\r\n", mm, MotorCtrl_DirectionText(dir));
     }
 
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
@@ -1191,7 +1191,7 @@ static uint32_t MotorMotion_MoveBlockingNoDetectInternal(float mm,
     int32_t ticks = 0;
 
     ret = MotorMotion_DistanceToTicks(mm, dir, Lcur_mm, &ticks);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
@@ -1199,18 +1199,18 @@ static uint32_t MotorMotion_MoveBlockingNoDetectInternal(float mm,
     s_motor_driver.applied_velocity = velocity;
 
     ret = MotorDriver_StopIfCommandSwitchRequested();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
     ret = stpr_moveBy(&stepper, &ticks, velocity);
-    if (ret != NO_ERROR) {
-        printf("无检测阻塞运动：目标位置越界 错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("无检测阻塞运动：目标位置越界 错误码：0x%08lX\r\n", (uint32_t)ret);
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
     MotorMotion_SetActiveState(MotorMotion_DisplayStateFromDirection(dir), true);
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
@@ -1220,14 +1220,14 @@ static uint32_t MotorMotion_MoveBlockingNoDetectInternal(float mm,
     bool is_moving = true;
     while (1) {
         ret = MotorCtrl_IsDriverMoving(&stepper, &is_moving);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
         if (!is_moving) {
             break;
         }
         ret = MotorMotion_CheckAbortRefreshAndHealth(&stepper, &last_vel_refresh_tick);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
@@ -1238,18 +1238,18 @@ static uint32_t MotorMotion_MoveBlockingNoDetectInternal(float mm,
 
     MotorMotion_ClearActiveState();
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorMotion_EndSpeedScope(&speed_scope);
-    if (ret != NO_ERROR) {
-        printf("无检测阻塞运动：恢复默认速度失败 错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("无检测阻塞运动：恢复默认速度失败 错误码：0x%08lX\r\n", (uint32_t)ret);
         return ret;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1275,13 +1275,13 @@ static uint32_t MotorMotion_WaitTicksStartChanged(int32_t requested_ticks,
 
     do {
         ret = MotorMotion_CheckAbortRefreshAndHealth(&stepper, &last_vel_refresh_tick);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 提前退出前先恢复临时速度，避免下一条命令沿用本次速度。 */
             return MotorMotion_ReturnWithSpeedScope(ret, speed_scope);
         }
         if (stpr_tryReadInt(&stepper, TMC5130_XACTUAL, &xactual_after) &&
             (xactual_after != xactual_before)) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         HAL_Delay(10);
     } while ((HAL_GetTick() - start_wait_tick) < 500U);
@@ -1290,28 +1290,28 @@ static uint32_t MotorMotion_WaitTicksStartChanged(int32_t requested_ticks,
     (void)stpr_tryReadInt(&stepper, TMC5130_RAMPSTAT, &rampstat_after);
     (void)stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat_after);
     (void)MotorMotion_EndSpeedScope(speed_scope);
-    snprintf(detail, sizeof(detail),
+    (void)snprintf(detail, sizeof(detail),
              "变化前：%ld,变化后：%ld,目标：%ld,目标寄存器：%ld,斜坡状态：0x%08lX,全局状态：0x%08lX",
-             (long)xactual_before,
-             (long)xactual_after,
-             (long)requested_ticks,
-             (long)xtarget_after,
-             (unsigned long)rampstat_after,
-             (unsigned long)gstat_after);
+             (int32_t)xactual_before,
+             (int32_t)xactual_after,
+             (int32_t)requested_ticks,
+             (int32_t)xtarget_after,
+             (uint32_t)rampstat_after,
+             (uint32_t)gstat_after);
     ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                         ERROR_LOG_OP_STEP_MOTION,
-                        ErrorLog_GetReasonByCode(MOTOR_STEP_ERROR),
+                        ErrorLog_GetReasonByCode((uint32_t)MOTOR_STEP_ERROR),
                         ERROR_LOG_ACTION_STOP_MOTOR,
                         detail);
-    printf("步进运动失败 | 500ms内XACTUAL未变化 | 变化前：%ld | 变化后：%ld | 目标：%ld | XTARGET=%ld | RAMPSTAT=0x%08lX | GSTAT=0x%08lX\r\n",
-           (long)xactual_before,
-           (long)xactual_after,
-           (long)requested_ticks,
-           (long)xtarget_after,
-           (unsigned long)rampstat_after,
-           (unsigned long)gstat_after);
+    (void)printf("步进运动失败 | 500ms内XACTUAL未变化 | 变化前：%ld | 变化后：%ld | 目标：%ld | XTARGET=%ld | RAMPSTAT=0x%08lX | GSTAT=0x%08lX\r\n",
+           (int32_t)xactual_before,
+           (int32_t)xactual_after,
+           (int32_t)requested_ticks,
+           (int32_t)xtarget_after,
+           (uint32_t)rampstat_after,
+           (uint32_t)gstat_after);
     MotorMotion_ClearActiveState();
-    return MOTOR_STEP_ERROR;
+    return (uint32_t)MOTOR_STEP_ERROR;
 }
 
 /**
@@ -1338,19 +1338,19 @@ static uint32_t MotorMotion_WaitTicksReachTarget(int32_t target_ticks,
         int32_t diff_ticks;
 
         ret = MotorDriver_StopIfCommandSwitchRequested();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (!stpr_tryReadInt(&stepper, TMC5130_XACTUAL, &xactual_now)) {
-            snprintf(detail, detail_size,
+            (void)snprintf(detail, detail_size,
                      "寄存器：XACTUAL,目标位置：%ld",
-                     (long)target_ticks);
+                     (int32_t)target_ticks);
             ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                                 ERROR_LOG_OP_WAIT_STOP,
                                 ERROR_LOG_REASON_COMM_FAIL,
                                 ERROR_LOG_ACTION_STOP_MOTOR,
                                 detail);
-            return MOTOR_TMC_COMM_ERROR;
+            return (uint32_t)MOTOR_TMC_COMM_ERROR;
         }
 
         diff_ticks = xactual_now - target_ticks;
@@ -1358,30 +1358,30 @@ static uint32_t MotorMotion_WaitTicksReachTarget(int32_t target_ticks,
             diff_ticks = -diff_ticks;
         }
         if (diff_ticks <= target_tolerance_ticks) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         /* 电机已停但实际位置长期未进入目标容差时按到位等待超时处理，并保留目标、实测和差值现场。 */
         if ((HAL_GetTick() - settle_start_tick) > MOTOR_STOP_WAIT_TIMEOUT_MS) {
-            snprintf(detail, detail_size,
+            (void)snprintf(detail, detail_size,
                      "实际位置：%ld,目标位置：%ld,差值：%ld,超时：%lums",
-                     (long)xactual_now,
-                     (long)target_ticks,
-                     (long)diff_ticks,
-                     (unsigned long)MOTOR_STOP_WAIT_TIMEOUT_MS);
+                     (int32_t)xactual_now,
+                     (int32_t)target_ticks,
+                     (int32_t)diff_ticks,
+                     (uint32_t)MOTOR_STOP_WAIT_TIMEOUT_MS);
             ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                                 ERROR_LOG_OP_WAIT_STOP,
-                                ErrorLog_GetReasonByCode(MOTOR_ARRIVAL_WAIT_TIMEOUT),
+                                ErrorLog_GetReasonByCode((uint32_t)MOTOR_ARRIVAL_WAIT_TIMEOUT),
                                 ERROR_LOG_ACTION_STOP_MOTOR,
                                 detail);
-            printf("ticks运动等待到位超时 | 实际位置：%ld | 目标位置：%ld | 差值：%ld\r\n",
-                   (long)xactual_now,
-                   (long)target_ticks,
-                   (long)diff_ticks);
-            return MOTOR_ARRIVAL_WAIT_TIMEOUT;
+            (void)printf("ticks运动等待到位超时 | 实际位置：%ld | 目标位置：%ld | 差值：%ld\r\n",
+                   (int32_t)xactual_now,
+                   (int32_t)target_ticks,
+                   (int32_t)diff_ticks);
+            return (uint32_t)MOTOR_ARRIVAL_WAIT_TIMEOUT;
         }
         MotorDriver_RefreshVelocityDuringRun(&stepper, &last_vel_refresh_tick);
         ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         HAL_Delay(10U);
@@ -1410,18 +1410,18 @@ static uint32_t MotorMotion_DistanceToTicks(float move_mm,
     int64_t ticks64;
 
     if (ticks == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     *ticks = 0;
 
     if (move_mm < 0.0f) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if (move_mm == 0.0f) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     delta_length_mm = (double)move_mm;
@@ -1443,7 +1443,7 @@ static uint32_t MotorMotion_DistanceToTicks(float move_mm,
         double dn;
 
         if (C0 <= 0.0) {
-            return PARAM_CONFIG_MISSING;
+            return (uint32_t)PARAM_CONFIG_MISSING;
         }
         ncur = MotorPosition_TapeTurnsFromSignedLength(current_length_mm, C0, t);
         ntar = MotorPosition_TapeTurnsFromSignedLength(target_length_mm, C0, t);
@@ -1458,7 +1458,7 @@ static uint32_t MotorMotion_DistanceToTicks(float move_mm,
         ticks64 = (int64_t)INT32_MIN;
     }
     *ticks = (int32_t)ticks64;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1472,7 +1472,7 @@ static uint32_t MotorMotion_BeginSpeedScope(MotorMotionSpeedScope *scope,
                                             uint32_t speed_x100)
 {
     if (scope == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     return MotorDriver_BeginTemporarySpeed(speed_x100,
@@ -1489,7 +1489,7 @@ static uint32_t MotorMotion_BeginSpeedScope(MotorMotionSpeedScope *scope,
 static uint32_t MotorMotion_EndSpeedScope(const MotorMotionSpeedScope *scope)
 {
     if (scope == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     return MotorDriver_EndTemporarySpeed(scope->restore_needed,
@@ -1507,13 +1507,13 @@ static uint32_t MotorMotion_ReturnWithSpeedScope(uint32_t ret,
                                                  const MotorMotionSpeedScope *scope)
 {
     if (scope == NULL) {
-        return (ret != NO_ERROR) ? ret : SYSTEM_CALL_CONDITION_ERROR;
+        return (ret != (uint32_t)NO_ERROR) ? ret : (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     /* 预算截止不是原始硬件错误，速度恢复失败不能被它覆盖。 */
     if (ret == MOTOR_MOVE_DEADLINE_REACHED) {
         uint32_t restore_ret = MotorMotion_EndSpeedScope(scope);
-        return (restore_ret == NO_ERROR) ? ret : restore_ret;
+        return (restore_ret == (uint32_t)NO_ERROR) ? ret : restore_ret;
     }
     return MotorDriver_ReturnAfterTemporarySpeed(ret,
                                                  scope->restore_needed,
@@ -1536,14 +1536,14 @@ static uint32_t MotorMotion_CheckErrorWithSpeedScope(uint32_t ret,
                                                      uint32_t line,
                                                      const char *func)
 {
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         const uint32_t handled_ret = FaultManager_HandleCheckError(ret, file, line, func);
         (void)MotorMotion_EndSpeedScope(scope);
         return handled_ret;
     }
 
     /* 局部检测未返回错误但全局故障已被异步锁存时，仍需走统一故障出口并结束临时速度范围。 */
-    if (g_measurement.device_status.error_code != NO_ERROR) {
+    if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
         const uint32_t handled_ret =
             FaultManager_HandleGlobalError(g_measurement.device_status.error_code,
                                           file,
@@ -1558,15 +1558,15 @@ static uint32_t MotorMotion_CheckErrorWithSpeedScope(uint32_t ret,
         (void)MotorMotion_EndSpeedScope(scope);
         /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
         if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-            printf("电机命令切换退出：位置=%s:%lu，函数=%s，当前命令=%lu，参数待执行命令=%lu，流程返回=0x%08lX\r\n",
-                file, (unsigned long)line, func, (unsigned long)g_measurement.device_status.current_command,
-                (unsigned long)g_deviceParams.command, (unsigned long)switch_ret);
+            (void)printf("电机命令切换退出：位置=%s:%lu，函数=%s，当前命令=%lu，参数待执行命令=%lu，流程返回=0x%08lX\r\n",
+                file, (uint32_t)line, func, (uint32_t)g_measurement.device_status.current_command,
+                (uint32_t)g_deviceParams.command, (uint32_t)switch_ret);
         }
         /* 异常分析打印结束。 */
         return switch_ret;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1583,11 +1583,11 @@ static uint32_t MotorMotion_CheckCommandAbortWithSpeedScope(const MotorMotionSpe
     uint32_t ret;
 
     ret = MotorDriver_StopIfCommandSwitchRequested();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, scope);
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1607,18 +1607,18 @@ static uint32_t MotorMotion_CheckReadyForProtectedMotion(bool ignore_encoder_rea
 
     ret = ignore_encoder_ready ? MotorDriver_CheckMotionReadyForceDebug()
                                : MotorDriver_CheckMotionReady();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     if (check_health) {
         ret = MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_BEFORE_MOTION);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1645,14 +1645,14 @@ static uint32_t MotorMotion_WaitMoveStartObservation(uint32_t command_display_st
     uint32_t prewait_vel_refresh_tick;
 
     prewait_vel_refresh_tick = HAL_GetTick();
-    for (int i = 0; i < 100; i++) {
+    for (int_fast32_t i = 0; i < 100; i++) {
         ret = MotorMotion_CheckCommandAbortWithSpeedScope(speed_scope);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
 
         ret = MotorMotion_CheckDeadline(deadline);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, speed_scope);
         }
 
@@ -1663,7 +1663,7 @@ static uint32_t MotorMotion_WaitMoveStartObservation(uint32_t command_display_st
                                                   file,
                                                   line,
                                                   func);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
 
@@ -1671,7 +1671,7 @@ static uint32_t MotorMotion_WaitMoveStartObservation(uint32_t command_display_st
         HAL_Delay(10);
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1690,21 +1690,21 @@ static uint32_t MotorMotion_CheckAbortRefreshAndHealth(TMC5130TypeDef *tmc5130,
     uint32_t ret;
 
     if ((tmc5130 == NULL) || (last_vel_refresh_tick == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = MotorDriver_StopIfCommandSwitchRequested();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     MotorDriver_RefreshVelocityDuringRun(tmc5130, last_vel_refresh_tick);
     ret = MotorDriver_SyncPositionOrCheckHealth(tmc5130);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1721,16 +1721,16 @@ static uint32_t MotorMotion_CheckStoppedAndRefresh(TMC5130TypeDef *tmc5130)
     uint32_t ret;
 
     if (tmc5130 == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = MotorDriver_SyncPositionOrCheckHealth(tmc5130);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     MotorMotion_ClearActiveState();
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 将业务方向转换为上层显示状态。
@@ -1869,13 +1869,13 @@ static uint32_t MotorMotion_StopAtTargetAndWait(TMC5130TypeDef *tmc5130)
     bool is_moving = true;
 
     ret = MotorDriver_StopAndMarkStopped();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     while (1) {
         ret = MotorCtrl_IsDriverMoving(tmc5130, &is_moving);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (!is_moving) {
@@ -1888,7 +1888,7 @@ static uint32_t MotorMotion_StopAtTargetAndWait(TMC5130TypeDef *tmc5130)
     }
 
     MotorMotion_ClearActiveState();
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /* ===================== 私有函数实现 ===================== */
 
@@ -1918,8 +1918,8 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
     uint32_t display_state;
     TMC5130DiagnosticSnapshot before_check = {0};
 
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     ret = MotorMotion_CheckReadyForProtectedMotion(false, true);
@@ -1932,42 +1932,42 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
     fast_velocity = velocity;
 
     ret = MotorDriver_StopIfCommandSwitchRequested();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorMotion_RefreshJogPositionChecked(&cur_mm, target_mm, dir);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     ret = MotorMotion_CalcJogSlowdownDistanceMm(cur_mm, fast_velocity, &slowdown_distance_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
     remaining_mm = MotorMotion_RemainingDistanceToTarget(cur_mm, target_mm, dir);
     if (remaining_mm <= MOTOR_JOG_POSITION_EPS_MM) {
-        return MotorMotion_ReturnWithSpeedScope(NO_ERROR, &speed_scope);
+        return MotorMotion_ReturnWithSpeedScope((uint32_t)NO_ERROR, &speed_scope);
     }
 
     if (remaining_mm <= slowdown_distance_mm) {
         ret = MotorDriver_SetSpeedQuiet(MOTOR_JOG_CREEP_SPEED_X100);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
         MotorDriver_UpdateVelocityFromParams();
-        printf("Jog start creep | target=%.3fmm | current=%.3fmm | remaining=%.3fmm | slowdown=%.3fmm | VMAX=%lu\r\n",
+        (void)printf("Jog start creep | target=%.3fmm | current=%.3fmm | remaining=%.3fmm | slowdown=%.3fmm | VMAX=%lu\r\n",
                target_mm,
                cur_mm,
                remaining_mm,
                slowdown_distance_mm,
-               (unsigned long)velocity);
+               (uint32_t)velocity);
         slow_mode = true;
     }
 
@@ -1975,7 +1975,7 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
         velocity = fast_velocity;
     }
     ret = MotorMotion_StartJogVelocity(dir);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
     }
 
@@ -1989,21 +1989,21 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
         bool is_moving = true;
 
         ret = MotorDriver_StopIfCommandSwitchRequested();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_ReturnWithSpeedScope(ret, &speed_scope);
         }
 
         TMC5130_GetDiagnosticSnapshot(&before_check);
 
         ret = MotorDriver_SyncPositionOrCheckHealth(&stepper);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_StopJogAndRestore(ret, &speed_scope, target_mm, dir, before_check.sequence);
         }
 
         TMC5130_GetDiagnosticSnapshot(&before_check);
 
         ret = MotorMotion_RefreshJogPositionChecked(&cur_mm, target_mm, dir);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return MotorMotion_StopJogAndRestore(ret, &speed_scope, target_mm, dir, before_check.sequence);
         }
 
@@ -2011,10 +2011,10 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
         if (remaining_mm <= MOTOR_JOG_STOP_TRIGGER_MM) {
             /* 先保存原打印所用的触发值，再执行原收尾；不让串口输出推迟停止。 */
             const uint32_t trigger_velocity = (s_motor_driver.applied_velocity != 0U) ? s_motor_driver.applied_velocity : velocity;
-            const uint32_t exit_ret = MotorMotion_StopJogAndRestore(NO_ERROR, &speed_scope, target_mm, dir, 0U);
-            printf("电机点动停止触发：目标=%.3fmm，检测时位置=%.3fmm，检测时剩余=%.3fmm，触发阈值=%.3fmm，触发时VMAX=%lu，原收尾返回=0x%08lX\r\n",
+            const uint32_t exit_ret = MotorMotion_StopJogAndRestore((uint32_t)NO_ERROR, &speed_scope, target_mm, dir, 0U);
+            (void)printf("电机点动停止触发：目标=%.3fmm，检测时位置=%.3fmm，检测时剩余=%.3fmm，触发阈值=%.3fmm，触发时VMAX=%lu，原收尾返回=0x%08lX\r\n",
                    target_mm, cur_mm, remaining_mm, MOTOR_JOG_STOP_TRIGGER_MM,
-                   (unsigned long)trigger_velocity, (unsigned long)exit_ret);
+                   (uint32_t)trigger_velocity, (uint32_t)exit_ret);
             return exit_ret;
         }
 
@@ -2023,19 +2023,19 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
             /* 接近目标后改用低速 VMAX 继续速度模式，减少停止惯性造成的过冲。 */
             TMC5130_GetDiagnosticSnapshot(&before_check);
             ret = MotorDriver_SetSpeedQuiet(MOTOR_JOG_CREEP_SPEED_X100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return MotorMotion_StopJogAndRestore(ret, &speed_scope, target_mm, dir, before_check.sequence);
             }
             MotorDriver_UpdateVelocityFromParams();
-            printf("Jog switch creep | target=%.3fmm | current=%.3fmm | remaining=%.3fmm | slowdown=%.3fmm | VMAX=%lu\r\n",
+            (void)printf("Jog switch creep | target=%.3fmm | current=%.3fmm | remaining=%.3fmm | slowdown=%.3fmm | VMAX=%lu\r\n",
                    target_mm,
                    cur_mm,
                    remaining_mm,
                    slowdown_distance_mm,
-                   (unsigned long)velocity);
+                   (uint32_t)velocity);
             TMC5130_GetDiagnosticSnapshot(&before_check);
             ret = MotorMotion_StartJogVelocity(dir);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return MotorMotion_StopJogAndRestore(ret, &speed_scope, target_mm, dir, before_check.sequence);
             }
             slow_mode = true;
@@ -2047,9 +2047,9 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
         WeightCollisionSnapshot collision_snapshot = { 0 };
         TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = MotorMotion_CheckJogRuntimeGuards(start_tick, &is_moving, &collision_snapshot);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             const uint32_t exit_ret = MotorMotion_StopJogAndRestore(ret, &speed_scope, target_mm, dir, before_check.sequence);
-            if (ret == WEIGHT_COLLISION_DETECTED) {
+            if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                 Weight_PrintCollisionSnapshot(&collision_snapshot);
             }
             return exit_ret;
@@ -2068,12 +2068,12 @@ static uint32_t MotorMotion_JogMoveToTargetInternal(float target_mm,
 static uint32_t MotorMotion_RefreshActivePositionMm(float *pos_mm)
 {
     if (pos_mm == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     MotorCtrl_RefreshPositionFromActiveSource();
     MotorCtrl_SnapshotSensorPositionMm(pos_mm);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2117,7 +2117,7 @@ static uint32_t MotorMotion_BuildRelativeTargetPlan(float start_mm,
     uint32_t ret;
 
     if (plan == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     plan->start_mm = start_mm;
@@ -2128,24 +2128,24 @@ static uint32_t MotorMotion_BuildRelativeTargetPlan(float start_mm,
 
     if (move_mm <= 0.0f) {
         plan->already_reached = true;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if (!MotorMotion_IsPositionSnapshotValid(start_mm)) {
-        return POSITION_DATA_INVALID;
+        return (uint32_t)POSITION_DATA_INVALID;
     }
 
     plan->distance_mm = move_mm;
     plan->target_mm = start_mm + ((dir == MOTOR_DIRECTION_UP) ? move_mm : -move_mm);
 
     ret = MotorMotion_CheckAbsoluteTargetRange(plan->target_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2169,7 +2169,7 @@ static uint32_t MotorMotion_BuildAbsoluteTargetPlan(float current_mm,
     uint32_t ret;
 
     if (plan == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     plan->start_mm = current_mm;
@@ -2179,11 +2179,11 @@ static uint32_t MotorMotion_BuildAbsoluteTargetPlan(float current_mm,
     plan->already_reached = false;
 
     ret = MotorMotion_CheckAbsoluteTargetRange(target_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (!MotorMotion_IsPositionSnapshotValid(current_mm)) {
-        return POSITION_DATA_INVALID;
+        return (uint32_t)POSITION_DATA_INVALID;
     }
 
     if (eps_mm < 0.0f) {
@@ -2192,12 +2192,12 @@ static uint32_t MotorMotion_BuildAbsoluteTargetPlan(float current_mm,
     delta_mm = target_mm - current_mm;
     if (fabsf(delta_mm) <= eps_mm) {
         plan->already_reached = true;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     plan->dir = (delta_mm > 0.0f) ? MOTOR_DIRECTION_UP : MOTOR_DIRECTION_DOWN;
     plan->distance_mm = fabsf(delta_mm);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2210,24 +2210,24 @@ static uint32_t MotorMotion_CheckAbsoluteTargetRange(float target_mm)
 {
     float tank_height_mm = (float)g_deviceParams.tankHeight / 10.0f;
 
-    if (!isfinite(target_mm)) {
-        printf("电机目标拒绝：阶段=目标非有限值，目标=%.3fmm\r\n", target_mm);
-        return PARAM_RANGE_ERROR;
+    if ((isfinite(target_mm) == 0)) {
+        (void)printf("电机目标拒绝：阶段=目标非有限值，目标=%.3fmm\r\n", target_mm);
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if ((tank_height_mm <= 0.0f) || (tank_height_mm > 500000.0f)) {
-        printf("电机目标拒绝：阶段=罐高参数非法，目标=%.3fmm，罐高=%.3fmm\r\n",
+        (void)printf("电机目标拒绝：阶段=罐高参数非法，目标=%.3fmm，罐高=%.3fmm\r\n",
                target_mm,
                tank_height_mm);
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if ((target_mm < 0.0f) || (target_mm > tank_height_mm)) {
-        printf("电机目标拒绝：阶段=机械行程限制，目标=%.3fmm，允许=0.000~%.3fmm\r\n",
+        (void)printf("电机目标拒绝：阶段=机械行程限制，目标=%.3fmm，允许=0.000~%.3fmm\r\n",
                target_mm,
                tank_height_mm);
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2297,20 +2297,20 @@ static uint32_t MotorMotion_RefreshJogPositionChecked(float *cur_mm,
     uint32_t ret;
 
     ret = MotorMotion_RefreshActivePositionMm(cur_mm);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (!MotorMotion_IsPositionSnapshotValid(*cur_mm)) {
-        return POSITION_DATA_INVALID;
+        return (uint32_t)POSITION_DATA_INVALID;
     }
     if (MotorMotion_IsOvershotPastTarget(*cur_mm,
                                          target_mm,
                                          dir,
                                          MOTOR_JOG_OVERSHOOT_LIMIT_MM)) {
-        return POSITION_TARGET_OVERRUN;
+        return (uint32_t)POSITION_TARGET_OVERRUN;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2330,37 +2330,37 @@ static uint32_t MotorMotion_CheckJogRuntimeGuards(uint32_t start_tick,
     uint32_t ret;
 
     if (is_moving == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_RUNNING);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = Weight_CheckCollisionWithSnapshot(collision_snapshot);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     ret = MotorCtrl_IsDriverMoving(&stepper, is_moving);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if ((!(*is_moving)) && ((HAL_GetTick() - start_tick) > MOTOR_JOG_START_GRACE_MS)) {
-        return MOTOR_STEP_ERROR;
+        return (uint32_t)MOTOR_STEP_ERROR;
     }
 
     if ((HAL_GetTick() - start_tick) > MOTOR_JOG_MAX_RUN_MS) {
-        return MOTOR_RUN_TIMEOUT;
+        return (uint32_t)MOTOR_RUN_TIMEOUT;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 根据 TMC5130 当前斜坡参数估算点动模式提前减速距离。
@@ -2392,17 +2392,17 @@ static uint32_t MotorMotion_CalcJogSlowdownDistanceMm(float current_mm,
     double tape_length_mm;
 
     if (slowdown_mm == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     *slowdown_mm = MOTOR_JOG_SLOWDOWN_DISTANCE_MM;
     if (fast_velocity == 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* current_mm 是传感器位置，卷筒速度换算必须使用当前尺带长度。 */
     tape_length_mm = ((double)g_deviceParams.tankHeight * 0.1) - (double)current_mm;
-    if ((!isfinite(tape_length_mm)) || (tape_length_mm < 0.0)) {
+    if (((isfinite(tape_length_mm) == 0)) || (tape_length_mm < 0.0)) {
         tape_length_mm = (double)g_measurement.debug_data.cable_length * 0.1;
     }
     if (tape_length_mm < 0.0) {
@@ -2412,7 +2412,7 @@ static uint32_t MotorMotion_CalcJogSlowdownDistanceMm(float current_mm,
     creep_velocity = MotorMotion_CalcVelocityFromSpeedX100(MOTOR_JOG_CREEP_SPEED_X100,
                                                            (float)tape_length_mm);
     if (creep_velocity == 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     dmax_valid = stpr_tryReadInt(&stepper, TMC5130_DMAX, &dmax_reg) &&
@@ -2431,19 +2431,19 @@ static uint32_t MotorMotion_CalcJogSlowdownDistanceMm(float current_mm,
         decel_reg = (uint32_t)d1_reg;
     } else if (amax_valid) {
         decel_reg = (uint32_t)amax_reg;
-    }
+    } else { /* No action. */ }
 
     fast_usteps_s = MotorMotion_TmcVelocityToUstepsPerSec(fast_velocity);
     creep_usteps_s = MotorMotion_TmcVelocityToUstepsPerSec(creep_velocity);
     if (fast_usteps_s <= creep_usteps_s) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     accel_usteps_s2 = MotorMotion_TmcAccelerationToUstepsPerSec2(decel_reg);
     ticks_per_rev = (double)MotorPosition_TapeTicksPerRev();
     circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(tape_length_mm);
     if ((accel_usteps_s2 <= 1e-6) || (ticks_per_rev <= 1e-6) || (circumference_mm <= 1e-6)) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     brake_usteps = ((fast_usteps_s * fast_usteps_s) -
@@ -2458,18 +2458,18 @@ static uint32_t MotorMotion_CalcJogSlowdownDistanceMm(float current_mm,
         *slowdown_mm = (float)brake_mm;
     }
 
-    printf("Jog slowdown calc | current=%.3fmm | tape=%.3fmm | fastVMAX=%lu | creepVMAX=%lu | decel=%lu | DMAX=%ld | D1=%ld | AMAX=%ld | slowdown=%.3fmm\r\n",
+    (void)printf("Jog slowdown calc | current=%.3fmm | tape=%.3fmm | fastVMAX=%lu | creepVMAX=%lu | decel=%lu | DMAX=%ld | D1=%ld | AMAX=%ld | slowdown=%.3fmm\r\n",
            current_mm,
            tape_length_mm,
-           (unsigned long)fast_velocity,
-           (unsigned long)creep_velocity,
-           (unsigned long)decel_reg,
-           (long)dmax_reg,
-           (long)d1_reg,
-           (long)amax_reg,
+           (uint32_t)fast_velocity,
+           (uint32_t)creep_velocity,
+           (uint32_t)decel_reg,
+           (int32_t)dmax_reg,
+           (int32_t)d1_reg,
+           (int32_t)amax_reg,
            *slowdown_mm);
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 将 TMC5130 VMAX 寄存器值换算为微步每秒。
@@ -2567,7 +2567,7 @@ uint32_t MotorCtrl_ProjectInterfaceVelocity(uint32_t requested_speed_x100,
     length_mm = (float)cable_length_01mm / 10.0f;
     circumference = MotorPosition_TapeInstantCircumferenceFromLength((double)length_mm);
     ticks = (double)MotorPosition_TapeTicksPerRev();
-    if (!isfinite(circumference) || circumference <= 1e-6 || !isfinite(ticks) || ticks <= 0.0) {
+    if ((isfinite(circumference) == 0) || circumference <= 1e-6 || (isfinite(ticks) == 0) || ticks <= 0.0) {
         return PARAM_CONFIG_MISSING;
     }
     if (requested_speed_x100 != 0U) {
@@ -2578,7 +2578,7 @@ uint32_t MotorCtrl_ProjectInterfaceVelocity(uint32_t requested_speed_x100,
     /* 使用同一原始时钟与卷筒模型反算工程速度。 */
     actual_speed = MotorMotion_TmcVelocityToUstepsPerSec(observed_raw_velocity) *
         6.0 * circumference / ticks;
-    if (!isfinite(actual_speed) || actual_speed < 0.0 || actual_speed > (double)UINT32_MAX - 0.5) {
+    if ((isfinite(actual_speed) == 0) || actual_speed < 0.0 || actual_speed > (double)UINT32_MAX - 0.5) {
         return SYSTEM_CALCULATION_ERROR;
     }
     *out_requested_raw = requested_raw;
@@ -2607,14 +2607,14 @@ static uint32_t MotorMotion_StartJogVelocity(int dir)
 {
     int32_t signed_velocity;
 
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if (velocity == 0U) {
         MotorDriver_UpdateVelocityFromParams();
     }
     if ((velocity == 0U) || (velocity > (uint32_t)INT32_MAX)) {
-        return PARAM_CONFIG_MISSING;
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
 
     signed_velocity = (int32_t)velocity;
@@ -2643,77 +2643,77 @@ static uint32_t MotorMotion_StopJogAndRestore(uint32_t ret,
 {
     uint32_t stop_ret;
     uint32_t restore_ret;
-    uint32_t verify_ret = NO_ERROR;
+    uint32_t verify_ret = (uint32_t)NO_ERROR;
     float final_mm = 0.0f;
     TMC5130DiagnosticSnapshot original_snapshot = {0};
     TMC5130DiagnosticSnapshot before_cleanup = {0};
 
     /* 只有上方已核实的真实检查点传入前序号；未命中时不把最近同码事件冒充首因。 */
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         (void)TMC5130_GetNewDiagnosticSnapshot(ret, sequence_before_check, &original_snapshot);
     }
     TMC5130_GetDiagnosticSnapshot(&before_cleanup);
 
     stop_ret = MotorCtrl_SlowStop();
     /* 运动成功而原慢停首次失败时，先保留该返回对应事件，再执行速度恢复。 */
-    if ((ret == NO_ERROR) && (stop_ret != NO_ERROR)) {
+    if ((ret == (uint32_t)NO_ERROR) && (stop_ret != (uint32_t)NO_ERROR)) {
         (void)TMC5130_GetNewDiagnosticSnapshot(stop_ret, before_cleanup.sequence, &original_snapshot);
     }
     /* 只有运动过程和慢停都成功，才读取最终位置进行到位复核；已有错误时不得用后续读位置结果覆盖根因。 */
-    if ((ret == NO_ERROR) && (stop_ret == NO_ERROR)) {
+    if ((ret == (uint32_t)NO_ERROR) && (stop_ret == (uint32_t)NO_ERROR)) {
         TMC5130_GetDiagnosticSnapshot(&before_cleanup);
         verify_ret = MotorMotion_RefreshActivePositionMm(&final_mm);
-        if (verify_ret != NO_ERROR) {
+        if (verify_ret != (uint32_t)NO_ERROR) {
             (void)TMC5130_GetNewDiagnosticSnapshot(verify_ret, before_cleanup.sequence, &original_snapshot);
         }
         /* 最终位置快照无效或与目标偏差超过容差时，把本次 Jog 判为到位偏差而不是成功。 */
-        if ((verify_ret == NO_ERROR) &&
+        if ((verify_ret == (uint32_t)NO_ERROR) &&
             ((!MotorMotion_IsPositionSnapshotValid(final_mm)) ||
              (fabsf(final_mm - target_mm) > MOTOR_JOG_FINAL_ERROR_LIMIT_MM))) {
-            printf("电机到位复核异常：原因=%s，目标=%.3fmm，最终读回值=%.3fmm，绝对偏差=%.3fmm，允许偏差=%.3fmm\r\n",
+            (void)printf("电机到位复核异常：原因=%s，目标=%.3fmm，最终读回值=%.3fmm，绝对偏差=%.3fmm，允许偏差=%.3fmm\r\n",
                    MotorMotion_IsPositionSnapshotValid(final_mm) ? "最终位置偏差超限" : "最终读回值无效",
                    target_mm,
                    final_mm,
                    fabsf(final_mm - target_mm),
                    MOTOR_JOG_FINAL_ERROR_LIMIT_MM);
-            verify_ret = POSITION_ARRIVAL_DEVIATION;
+            verify_ret = (uint32_t)POSITION_ARRIVAL_DEVIATION;
         }
     }
 
     TMC5130_GetDiagnosticSnapshot(&before_cleanup);
     restore_ret = MotorMotion_EndSpeedScope(speed_scope);
-    if ((ret == NO_ERROR) && (stop_ret == NO_ERROR) && (verify_ret == NO_ERROR) && (restore_ret != NO_ERROR)) {
+    if ((ret == (uint32_t)NO_ERROR) && (stop_ret == (uint32_t)NO_ERROR) && (verify_ret == (uint32_t)NO_ERROR) && (restore_ret != (uint32_t)NO_ERROR)) {
         (void)TMC5130_GetNewDiagnosticSnapshot(restore_ret, before_cleanup.sequence, &original_snapshot);
     }
     /* 原停止和速度恢复均完成后，最终字段使用已保存首故障；不追加停机。 */
     if (original_snapshot.sequence != 0U) {
-        const uint32_t original_ret = (ret != NO_ERROR) ? ret :
-            ((stop_ret != NO_ERROR) ? stop_ret : ((verify_ret != NO_ERROR) ? verify_ret : restore_ret));
+        const uint32_t original_ret = (ret != (uint32_t)NO_ERROR) ? ret :
+            ((stop_ret != (uint32_t)NO_ERROR) ? stop_ret : ((verify_ret != (uint32_t)NO_ERROR) ? verify_ret : restore_ret));
         FaultManager_ReportErrorExitWithTmcSnapshot(original_ret,
             GetShortFilename(__FILE__), __LINE__, __func__, &original_snapshot);
     }
     /* 异常分析打印：原慢停、复核及速度恢复之后；不更改首个返回优先级。 */
-    if ((ret != NO_ERROR) || (stop_ret != NO_ERROR) || (verify_ret != NO_ERROR) || (restore_ret != NO_ERROR)) {
+    if ((ret != (uint32_t)NO_ERROR) || (stop_ret != (uint32_t)NO_ERROR) || (verify_ret != (uint32_t)NO_ERROR) || (restore_ret != (uint32_t)NO_ERROR)) {
         /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
         if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-            printf("电机点动退出分析：运动返回=0x%08lX，慢停返回=0x%08lX，到位复核=%s，复核返回(仅已执行有效)=0x%08lX，速度恢复返回=0x%08lX，当前缓存位置=%.3fmm，目标=%.3fmm，方向=%d，越界容许=%.3fmm，故障码=0x%08lX\r\n",
-                (unsigned long)ret, (unsigned long)stop_ret,
-                ((ret == NO_ERROR) && (stop_ret == NO_ERROR)) ? "已执行" : "未执行复核",
-                (unsigned long)verify_ret, (unsigned long)restore_ret,
+            (void)printf("电机点动退出分析：运动返回=0x%08lX，慢停返回=0x%08lX，到位复核=%s，复核返回(仅已执行有效)=0x%08lX，速度恢复返回=0x%08lX，当前缓存位置=%.3fmm，目标=%.3fmm，方向=%d，越界容许=%.3fmm，故障码=0x%08lX\r\n",
+                (uint32_t)ret, (uint32_t)stop_ret,
+                ((ret == (uint32_t)NO_ERROR) && (stop_ret == (uint32_t)NO_ERROR)) ? "已执行" : "未执行复核",
+                (uint32_t)verify_ret, (uint32_t)restore_ret,
                 (double)g_measurement.debug_data.sensor_position / 10.0, (double)target_mm, dir,
-                (double)MOTOR_JOG_OVERSHOOT_LIMIT_MM, (unsigned long)g_measurement.device_status.error_code);
+                (double)MOTOR_JOG_OVERSHOOT_LIMIT_MM, (uint32_t)g_measurement.device_status.error_code);
         }
         /* 异常分析打印结束。 */
     }
     /* 异常分析打印结束。 */
 
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
-    if (stop_ret != NO_ERROR) {
+    if (stop_ret != (uint32_t)NO_ERROR) {
         return stop_ret;
     }
-    if (verify_ret != NO_ERROR) {
+    if (verify_ret != (uint32_t)NO_ERROR) {
         return verify_ret;
     }
     return restore_ret;
@@ -2733,14 +2733,14 @@ static uint32_t MotorMotion_WaitStopAbortable(uint32_t poll_ms)
 
     while (1) {
         ret = MotorCtrl_IsDriverMoving(&stepper, &is_moving);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (!is_moving) {
             break;
         }
         ret = MotorMotion_CheckAbortRefreshAndHealth(&stepper, &last_vel_refresh_tick);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         HAL_Delay(poll_ms);
@@ -2766,7 +2766,7 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
                                                 uint32_t max_wait_ms,
                                                 const MotorMoveDeadline *deadline)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     uint32_t startTick = HAL_GetTick();
     uint32_t last_vel_refresh_tick = startTick;
     uint32_t elapsed_ms;
@@ -2777,7 +2777,7 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
 
     while (1) {
         ret = MotorCtrl_IsDriverMoving(tmc5130, &is_moving);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (!is_moving) {
@@ -2787,19 +2787,19 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
         MotorMotion_SetActiveState(command_display_state, true);
         CHECK_COMMAND_SWITCH_AND_STOP(COMMAND_SWITCH_ABORT);
         ret = MotorMotion_CheckDeadline(deadline);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         MotorDriver_RefreshVelocityDuringRun(tmc5130, &last_vel_refresh_tick);
         /* 每轮等待都刷新位置并检查驱动健康，覆盖运行中 24V 断电。 */
         TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = MotorDriver_SyncPositionOrCheckHealth(tmc5130);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             TMC5130DiagnosticSnapshot original_snapshot = {0};
             (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
             return FaultManager_HandleCheckErrorWithTmcSnapshot(ret,
                 GetShortFilename(__FILE__), __LINE__, __func__,
-                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+                (original_snapshot.sequence != 0U) ? &original_snapshot : NULL);
         }
         CHECK_ERROR(ret);
 
@@ -2814,10 +2814,10 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
         /* 4) 碰撞/极限检测 */
         WeightCollisionSnapshot collision_snapshot = { 0 };
         ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             /* 与原CHECK_ERROR失败分支同一处理入口；先原停机，再输出检测时现场。 */
             const uint32_t exit_ret = FaultManager_HandleCheckError(ret, GetShortFilename(__FILE__), __LINE__, __func__);
-            if (ret == WEIGHT_COLLISION_DETECTED) {
+            if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                 Weight_PrintCollisionSnapshot(&collision_snapshot);
             }
             return exit_ret;
@@ -2827,34 +2827,34 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
         /* 5) 驱动健康检测：统一检查 GSTAT/DRV_STATUS、配置和功率级状态。 */
         TMC5130_GetDiagnosticSnapshot(&before_check);
         ret = MotorDriver_CheckHealth(MOTOR_DRIVER_HEALTH_RUNNING);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             TMC5130DiagnosticSnapshot original_snapshot = {0};
             (void)TMC5130_GetNewDiagnosticSnapshot(ret, before_check.sequence, &original_snapshot);
             return FaultManager_HandleCheckErrorWithTmcSnapshot(ret,
                 GetShortFilename(__FILE__), __LINE__, __func__,
-                original_snapshot.sequence != 0U ? &original_snapshot : NULL);
+                (original_snapshot.sequence != 0U) ? &original_snapshot : NULL);
         }
         CHECK_ERROR(ret);
 
         /* 6) 超时保护 */
         elapsed_ms = HAL_GetTick() - startTick;
         if (elapsed_ms > max_wait_ms) {
-            snprintf(detail, sizeof(detail),
+            (void)snprintf(detail, sizeof(detail),
                      "当前位置=%.2f,目标位置：%.2f,已运行：%lums,允许：%lums",
                      (double)cur_mm,
                      (double)target_mm,
-                     (unsigned long)elapsed_ms,
-                     (unsigned long)max_wait_ms);
+                     (uint32_t)elapsed_ms,
+                     (uint32_t)max_wait_ms);
             ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                                 ERROR_LOG_OP_WAIT_STOP,
-                                ErrorLog_GetReasonByCode(MOTOR_RUN_TIMEOUT),
+                                ErrorLog_GetReasonByCode((uint32_t)MOTOR_RUN_TIMEOUT),
                                 ERROR_LOG_ACTION_STOP_MOTOR,
                                 detail);
-            printf("TMC5130等待停止超时 | 当前位置=%.2fmm | 目标位置：%.2fmm | 已运行：%lums | 允许：%lums\r\n",
+            (void)printf("TMC5130等待停止超时 | 当前位置=%.2fmm | 目标位置：%.2fmm | 已运行：%lums | 允许：%lums\r\n",
                    (double)cur_mm,
                    (double)target_mm,
-                   (unsigned long)elapsed_ms,
-                   (unsigned long)max_wait_ms);
+                   (uint32_t)elapsed_ms,
+                   (uint32_t)max_wait_ms);
             RETURN_ERROR(MOTOR_RUN_TIMEOUT);
         }
 
@@ -2863,7 +2863,7 @@ static uint32_t MotorMotion_WaitUntilStopWithTarget(TMC5130TypeDef *tmc5130,
 
     ret = MotorMotion_CheckStoppedAndRefresh(tmc5130);
     CHECK_ERROR(ret);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -2879,16 +2879,16 @@ static uint32_t MotorMotion_WaitStoppedAfterStopCommand(uint32_t timeout_ms)
     uint32_t start_tick = HAL_GetTick();
     bool is_moving = true;
     char detail[80];
-
+    uint32_t effective_timeout_ms = timeout_ms;
     /* 调用方传入 0 表示使用统一停止等待门限，避免 0 ms 被误解释为立即超时。 */
-    if (timeout_ms == 0U) {
-        timeout_ms = MOTOR_STOP_WAIT_TIMEOUT_MS;
+    if (effective_timeout_ms == 0U) {
+        effective_timeout_ms = MOTOR_STOP_WAIT_TIMEOUT_MS;
     }
 
     while (1) {
         ret = MotorDriver_ReadStoppingState(&stepper, &is_moving);
-        if (ret != NO_ERROR) {
-            snprintf(detail, sizeof(detail), "moving state error=0x%08lX", (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)snprintf(detail, sizeof(detail), "moving state error=0x%08lX", (uint32_t)ret);
             ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                                 ERROR_LOG_OP_WAIT_STOP,
                                 ERROR_LOG_REASON_COMM_FAIL,
@@ -2902,17 +2902,17 @@ static uint32_t MotorMotion_WaitStoppedAfterStopCommand(uint32_t timeout_ms)
         }
 
         /* 停止状态轮询超过调用方门限时记录超时详情并返回，不能把尚在运动的电机标记为停稳。 */
-        if ((HAL_GetTick() - start_tick) > timeout_ms) {
-            snprintf(detail, sizeof(detail),
+        if ((HAL_GetTick() - start_tick) > effective_timeout_ms) {
+            (void)snprintf(detail, sizeof(detail),
                      "timeout=%lums",
-                     (unsigned long)timeout_ms);
+                     (uint32_t)effective_timeout_ms);
             ErrorLog_WarnDetail(ERROR_LOG_MODULE_MOTOR,
                                 ERROR_LOG_OP_WAIT_STOP,
-                                ErrorLog_GetReasonByCode(MOTOR_STOP_WAIT_TIMEOUT),
+                                ErrorLog_GetReasonByCode((uint32_t)MOTOR_STOP_WAIT_TIMEOUT),
                                 ERROR_LOG_ACTION_STOP_MOTOR,
                                 detail);
-            printf("motor stop wait timeout | timeout=%lums\r\n", (unsigned long)timeout_ms);
-            return MOTOR_STOP_WAIT_TIMEOUT;
+            (void)printf("motor stop wait timeout | timeout=%lums\r\n", (uint32_t)effective_timeout_ms);
+            return (uint32_t)MOTOR_STOP_WAIT_TIMEOUT;
         }
 
         HAL_Delay(10U);
@@ -2928,11 +2928,11 @@ uint32_t MotorCtrl_RequestStopNoWait(void)
 {
     if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
         (__get_BASEPRI() != 0U) || (__get_FAULTMASK() != 0U)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if ((!MotorCtrl_IsDriverInitValid()) || (stepper.spi == NULL) ||
         (stepper.cs_port == NULL)) {
-        return MOTOR_DRIVER_NOT_INITIALIZED;
+        return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
     return stpr_stop(&stepper);
 }
@@ -2954,19 +2954,19 @@ uint32_t MotorCtrl_ReadMotionObservation(
     uint32_t velocity24;
 
     if (observation == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     *observation = value;
     if ((clock == NULL) || (__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
         (__get_BASEPRI() != 0U) || (__get_FAULTMASK() != 0U)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if ((!MotorCtrl_IsDriverInitValid()) || (stepper.spi == NULL) ||
         (stepper.cs_port == NULL)) {
-        return MOTOR_DRIVER_NOT_INITIALIZED;
+        return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
     if (clock(clock_context, &value.read_started_at_ms) == 0U) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     /*
      * 原始读取每项只调用一次已有两帧流水线读，不改驱动诊断和访问错误。
@@ -2976,14 +2976,14 @@ uint32_t MotorCtrl_ReadMotionObservation(
         (!stpr_tryReadInt(&stepper, TMC5130_VACTUAL, &vactual)) ||
         (!stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat)) ||
         (!stpr_tryReadInt(&stepper, TMC5130_DRVSTATUS, &drv_status))) {
-        return MOTOR_TMC_COMM_ERROR;
+        return (uint32_t)MOTOR_TMC_COMM_ERROR;
     }
     if ((clock(clock_context, &value.read_completed_at_ms) == 0U) ||
         (value.read_completed_at_ms < value.read_started_at_ms)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (!MotorCtrl_IsDriverInitValid()) {
-        return MOTOR_DRIVER_NOT_INITIALIZED;
+        return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
     value.vactual_raw = (uint32_t)vactual;
     velocity24 = value.vactual_raw & 0x00FFFFFFUL;
@@ -2992,9 +2992,9 @@ uint32_t MotorCtrl_ReadMotionObservation(
     value.rampstat_raw = (uint32_t)rampstat;
     value.gstat_raw = (uint32_t)gstat;
     value.drv_status_raw = (uint32_t)drv_status;
-    value.vzero = (uint8_t)((value.rampstat_raw & TMC5130_RS_VZERO) != 0U);
+    value.vzero = (((value.rampstat_raw & TMC5130_RS_VZERO) != 0U) ? 1U : 0U);
     *observation = value;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -3006,16 +3006,16 @@ uint32_t MotorCtrl_SubmitRawVelocity(int32_t signed_raw_velocity)
 {
     if ((__get_IPSR() != 0U) || (__get_PRIMASK() != 0U) ||
         (__get_BASEPRI() != 0U) || (__get_FAULTMASK() != 0U)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if ((!MotorCtrl_IsDriverInitValid()) || (stepper.spi == NULL) ||
         (stepper.cs_port == NULL)) {
-        return MOTOR_DRIVER_NOT_INITIALIZED;
+        return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
     /* 非零有符号 24 位速度；停止必须使用独立原停止命令。 */
     if ((signed_raw_velocity == 0) || (signed_raw_velocity < -8388607) ||
         (signed_raw_velocity > 8388607)) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     return stpr_rotate(&stepper, signed_raw_velocity);
 }

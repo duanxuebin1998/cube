@@ -64,10 +64,10 @@ uint32_t WirelessPairing_UpdateConnectionStatusSnapshot(void);
  *
  * 该接口用于上电识别、传感器通信超时归因、配对收尾和串口维护测试；只允许在任务上下文调用，不执行扫描、断开或默认连接保存。
  *
- * @param status 用于返回本次 AT 查询得到的临时连接状态；可读取 MAC、RSSI、有效标志和业务错误码。
+ * @param status_out 用于返回本次 AT 查询得到的临时连接状态；可读取 MAC、RSSI、有效标志和业务错误码。
  * @return NO_ERROR 表示蓝牙主机可查询且从机连接有效；其他值区分 AT 查询失败、主机未连接从机和命令切换。
  */
-uint32_t WirelessPairing_CheckBluetoothLinkDetailed(WirelessConnectionStatus *status);
+uint32_t WirelessPairing_CheckBluetoothLinkDetailed(WirelessConnectionStatus *status_out);
 
 /**
  * @brief 检查蓝牙主机是否可查询且蓝牙从机是否已连接。

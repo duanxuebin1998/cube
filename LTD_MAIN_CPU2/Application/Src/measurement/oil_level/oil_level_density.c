@@ -67,20 +67,20 @@ static uint32_t DensityLevel_ReadCurrent(float *density, float *frequency, float
     uint32_t ret;
 
     if ((density == NULL) || (frequency == NULL) || (temperature == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = SensorService_ReadDensity(frequency, density, temperature);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     if ((*density <= 0.0f) || (*density > 3000.0f)) {
-        printf("密度找液位\t密度值无效\t密度=%.3f\r\n", (double)*density);
-        return DENSITY_INVALID;
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("密度找液位\t密度值无效\t密度=%.3f\r\n", (double)*density);
+        return (uint32_t)DENSITY_INVALID;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -164,15 +164,15 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
     uint32_t start_tick;
     uint32_t stable_count = 0U;
     uint32_t invalid_density_count = 0U;
-    int active_dir = OIL_LEVEL_DIRECTION_NONE;
+    int_fast32_t active_dir = OIL_LEVEL_DIRECTION_NONE;
     uint32_t active_speed_x100 = 0U;
     float target_density;
     float deadband;
     float follow_deadband;
 
     if (g_deviceParams.oilLevelDensity == 0U) {
-        printf("密度找液位\t目标密度未配置\r\n");
-        return PARAM_CONFIG_MISSING;
+        (void)printf("密度找液位\t目标密度未配置\r\n");
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
 
     target_density = RAW_TO_DENSITY(g_deviceParams.oilLevelDensity);
@@ -186,11 +186,11 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
     g_measurement.oil_measurement.liquid_stable = 0U;
 
     ret = SensorService_EnableDensityMode();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return DensityLevel_StopAndReturn(ret, "切换密度模式失败");
     }
 
-    printf("密度找液位\t开始闭环\t模式=%s\t目标密度=%.3f\t死区=%.3f\r\n",
+    (void)printf("密度找液位\t开始闭环\t模式=%s\t目标密度=%.3f\t死区=%.3f\r\n",
            (follow_mode != 0U) ? "跟随" : "查找",
            (double)target_density,
            (double)deadband);
@@ -202,29 +202,29 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         float temperature = 0.0f;
         float density_error;
         uint32_t speed_x100;
-        int dir;
+        int_fast32_t dir;
 
         if (HasEffectiveCommandSwitchRequest()) {
-            return DensityLevel_StopAndReturn(STATE_SWITCH, "命令切换");
+            return DensityLevel_StopAndReturn((uint32_t)STATE_SWITCH, "命令切换");
         }
 
         ret = DensityLevel_ReadCurrent(&density, &frequency, &temperature);
-        if (ret == DENSITY_INVALID) {
+        if (ret == (uint32_t)DENSITY_INVALID) {
             if (follow_mode != 0U) {
                 uint32_t refresh_ret = OilLevelReferenceRefresh_DensitySample(false, density, frequency, temperature);
-                if (refresh_ret != NO_ERROR) { return DensityLevel_StopAndReturn(refresh_ret, "密度周期复核退出"); }
+                if (refresh_ret != (uint32_t)NO_ERROR) { return DensityLevel_StopAndReturn(refresh_ret, "密度周期复核退出"); }
             }
             invalid_density_count++;
             if (invalid_density_count >= DENSITY_LEVEL_INVALID_DENSITY_LIMIT) {
-                return DensityLevel_StopAndReturn(DENSITY_INVALID, "连续密度无效");
+                return DensityLevel_StopAndReturn((uint32_t)DENSITY_INVALID, "连续密度无效");
             }
             ret = AbortableDelay_CommandSwitch(DENSITY_LEVEL_SAMPLE_DELAY_MS, 50U);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return DensityLevel_StopAndReturn(ret, "命令切换");
             }
             continue;
         }
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "读取密度失败");
         }
         invalid_density_count = 0U;
@@ -232,7 +232,7 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         density_error = target_density - density;
         g_measurement.oil_measurement.current_frequency = (uint32_t)(frequency + 0.5f);
 
-        printf("密度找液位\t当前密度=%.3f\t目标=%.3f\t偏差=%.3f\t温度=%.3f\r\n",
+        (void)printf("密度找液位\t当前密度=%.3f\t目标=%.3f\t偏差=%.3f\t温度=%.3f\r\n",
                (double)density,
                (double)target_density,
                (double)density_error,
@@ -248,32 +248,32 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
 
         if (dir == OIL_LEVEL_DIRECTION_NONE) {
             ret = LevelVelocity_StartOrUpdateMotion(dir, 0U, &active_dir, &active_speed_x100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return DensityLevel_StopAndReturn(ret, "停止确认失败");
             }
             stable_count++;
-            printf("密度找液位\t进入死区\t稳定计数=%lu/%lu\r\n",
-                   (unsigned long)stable_count,
-                   (unsigned long)DENSITY_LEVEL_STABLE_COUNT);
+            (void)printf("密度找液位\t进入死区\t稳定计数=%lu/%lu\r\n",
+                   (uint32_t)stable_count,
+                   (uint32_t)DENSITY_LEVEL_STABLE_COUNT);
             if (stable_count >= DENSITY_LEVEL_STABLE_COUNT) {
                 DensityLevel_RecordCurrentPosition((follow_mode != 0U) ? "密度跟随" : "密度查找");
                 if (follow_mode == 0U) {
-                    return NO_ERROR;
+                    return (uint32_t)NO_ERROR;
                 }
                 stable_count = DENSITY_LEVEL_STABLE_COUNT;
             }
             if (follow_mode != 0U) {
                 ret = OilLevelReferenceRefresh_DensitySample(stable_count >= DENSITY_LEVEL_STABLE_COUNT,
                                                              density, frequency, temperature);
-                if (ret != NO_ERROR) { return DensityLevel_StopAndReturn(ret, "密度周期复核退出"); }
+                if (ret != (uint32_t)NO_ERROR) { return DensityLevel_StopAndReturn(ret, "密度周期复核退出"); }
             }
             ret = AbortableDelay_CommandSwitch(DensityLevel_GetStableDelayMs(), 100U);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return DensityLevel_StopAndReturn(ret, "命令切换");
             }
             if (follow_mode != 0U) {
                 FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-                if (g_measurement.device_status.error_code != NO_ERROR) {
+                if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
                     /* 异步保护已经接管错误码，仍需统一停机并使密度闭环 AO 样本失效。 */
                     return DensityLevel_StopAndReturn(
                             g_measurement.device_status.error_code,
@@ -286,51 +286,51 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         stable_count = 0U;
         if (follow_mode != 0U) {
             ret = OilLevelReferenceRefresh_DensitySample(false, density, frequency, temperature);
-            if (ret != NO_ERROR) { return DensityLevel_StopAndReturn(ret, "密度周期复核退出"); }
+            if (ret != (uint32_t)NO_ERROR) { return DensityLevel_StopAndReturn(ret, "密度周期复核退出"); }
         }
         g_measurement.oil_measurement.probe_at_liquid_level = 0U;
         g_measurement.oil_measurement.liquid_stable = 0U;
         speed_x100 = DensityLevel_ComputeSpeedX100(density_error, deadband, MotorCtrl_GetDefaultSpeedX100());
-        printf("密度找液位\t速度闭环\t方向=%s\t速度=%.2f m/min\r\n",
+        (void)printf("密度找液位\t速度闭环\t方向=%s\t速度=%.2f m/min\r\n",
                MotorCtrl_DirectionText(dir),
                (double)speed_x100 / 100.0);
 
         ret = LevelVelocity_StartOrUpdateMotion(dir, speed_x100, &active_dir, &active_speed_x100);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "启动速度模式失败");
         }
 
         ret = OilLevel_UpdatePositionAndCheckBounds();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "位置越界");
         }
 
         WeightCollisionSnapshot collision_snapshot = { 0 };
         ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             const uint32_t exit_ret = DensityLevel_StopAndReturn(ret, "扭力碰撞");
-            if (ret == WEIGHT_COLLISION_DETECTED) {
+            if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                 Weight_PrintCollisionSnapshot(&collision_snapshot);
             }
             return exit_ret;
         }
 
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "丢步检测失败");
         }
         if ((follow_mode == 0U) &&
             ((HAL_GetTick() - start_tick) > DENSITY_LEVEL_SEARCH_TIMEOUT_MS)) {
-            return DensityLevel_StopAndReturn(MEASUREMENT_DENSITY_LEVEL_TIMEOUT, "密度闭环超时");
+            return DensityLevel_StopAndReturn((uint32_t)MEASUREMENT_DENSITY_LEVEL_TIMEOUT, "密度闭环超时");
         }
 
         ret = AbortableDelay_CommandSwitch(DENSITY_LEVEL_SAMPLE_DELAY_MS, 50U);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "命令切换");
         }
         if (follow_mode != 0U) {
             FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-            if (g_measurement.device_status.error_code != NO_ERROR) {
+            if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
                 /* 异步保护已经接管错误码，仍需统一停机并使密度闭环 AO 样本失效。 */
                 return DensityLevel_StopAndReturn(
                         g_measurement.device_status.error_code,

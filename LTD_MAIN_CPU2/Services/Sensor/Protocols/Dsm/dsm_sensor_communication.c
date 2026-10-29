@@ -98,17 +98,17 @@ static uint32_t UART6_DrainRX_UntilIdle(uint32_t idle_ms)
             s_uart6_last_error = huart6.ErrorCode;
             __HAL_UART_CLEAR_OREFLAG(&huart6);
             huart6.ErrorCode = HAL_UART_ERROR_NONE;
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         } else if ((now_tick - last_rx_tick) >= idle_ms) {
             __HAL_UART_CLEAR_OREFLAG(&huart6);
-            return NO_ERROR;
-        }
+            return (uint32_t)NO_ERROR;
+        } else { /* No action. */ }
 
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         if ((now_tick - start_tick) >= DSM_UART6_DRAIN_TOTAL_TIMEOUT_MS) {
-            return SENSOR_DEVICE_COMM_TIMEOUT;
+            return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
         }
     }
 }
@@ -122,15 +122,15 @@ typedef struct {
 
 /* DSM 特殊返回值沿用一代子码语义，二代只把类别 3 平移为 13。 */
 static const DsmResponseErrorMap s_dsm_response_errors[] = {
-    {"A+111.11B+111.11", SENSOR_NO_RESONANCE},
-    {"A+222.22B+222.22", SENSOR_POWER_SUPPLY_ERROR},
-    {"A+333.33B+333.33", SENSOR_GYRO_COMM_TIMEOUT},
-    {"A+444.44B+444.44", SENSOR_GYRO_ANGLE_ERROR},
-    {"A+555.55B+555.55", SENSOR_SELF_TEST_FAILED},
-    {"A+666.66B+666.66", SENSOR_REMOTE_INTERNAL_ERROR},
-    {"A+777.88B+777.88", SENSOR_REMOTE_INTERNAL_ERROR},
-    {"A+888.88B+888.88", SENSOR_INTERNAL_CPU_COMM_TIMEOUT},
-    {"A+999.99B+999.99", SENSOR_INTERNAL_COMM_CHECK_ERROR}
+    {"A+111.11B+111.11", (uint32_t)SENSOR_NO_RESONANCE},
+    {"A+222.22B+222.22", (uint32_t)SENSOR_POWER_SUPPLY_ERROR},
+    {"A+333.33B+333.33", (uint32_t)SENSOR_GYRO_COMM_TIMEOUT},
+    {"A+444.44B+444.44", (uint32_t)SENSOR_GYRO_ANGLE_ERROR},
+    {"A+555.55B+555.55", (uint32_t)SENSOR_SELF_TEST_FAILED},
+    {"A+666.66B+666.66", (uint32_t)SENSOR_REMOTE_INTERNAL_ERROR},
+    {"A+777.88B+777.88", (uint32_t)SENSOR_REMOTE_INTERNAL_ERROR},
+    {"A+888.88B+888.88", (uint32_t)SENSOR_INTERNAL_CPU_COMM_TIMEOUT},
+    {"A+999.99B+999.99", (uint32_t)SENSOR_INTERNAL_COMM_CHECK_ERROR}
 };
 /* DSM 响应错误映射表条目数；由 s_dsm_response_errors 数组长度自动推导。 */
 #define DSM_RESPONSE_ERROR_COUNT (sizeof(s_dsm_response_errors) / sizeof(s_dsm_response_errors[0]))
@@ -143,7 +143,7 @@ static const DsmResponseErrorMap s_dsm_response_errors[] = {
 static void DSM_LogLowVoltageFrame(const char *resp)
 {
     if ((resp != NULL) && (resp[0] == 'E')) {
-        printf("DSM传感器电压过低\r\n");
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("DSM传感器电压过低\r\n");
     }
 }
 
@@ -157,7 +157,7 @@ static uint32_t DSM_MapErrorResponse(const char *resp, uint16_t recv_len)
 {
     if ((resp == NULL) || (recv_len != 19U) ||
         (resp[17] != '\r') || (resp[18] != '\n')) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
     for (uint32_t i = 0U; i < DSM_RESPONSE_ERROR_COUNT; i++) {
         if (memcmp(resp,
@@ -166,7 +166,7 @@ static uint32_t DSM_MapErrorResponse(const char *resp, uint16_t recv_len)
             return s_dsm_response_errors[i].error_code;
         }
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -303,23 +303,23 @@ static uint32_t UART6_WaitTransmitDmaDone(uint32_t timeout)
     while ((HAL_GetTick() - startTick) < timeout) {
         if (HasEffectiveCommandSwitchRequest()) {
             UART6_StopDmaReceive();
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         if (huart6.gState == HAL_UART_STATE_READY) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         /* 等待发送 DMA 完成期间发现 UART6 硬件错误时先锁存 HAL 错误位并停止 DMA，避免下一事务继承故障状态。 */
         if (huart6.ErrorCode != HAL_UART_ERROR_NONE) {
             s_uart6_last_error = huart6.ErrorCode;
             UART6_StopDmaReceive();
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         }
         /* 发送 DMA 等待循环每 1 ms 让出一次 CPU，避免在超时窗口内持续忙等。 */
         HAL_Delay(1);
     }
 
     UART6_StopDmaReceive();
-    return COMM_UART_TRANSFER_ERROR;
+    return (uint32_t)COMM_UART_TRANSFER_ERROR;
 }
 
 /**
@@ -339,7 +339,7 @@ static uint32_t UART6_StartTextReceiveDma(uint16_t maxLen,
     uint16_t dma_len;
 
     if ((dma_len_out == NULL) || (spec == NULL) || (maxLen < 2U)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     max_frame_len = (spec->normal_len > spec->error_len)
@@ -348,18 +348,18 @@ static uint32_t UART6_StartTextReceiveDma(uint16_t maxLen,
     /* 多接收 1 字节用于发现已经进入 DMA 缓冲区的超长帧；精确长度到达后不依赖 CR/LF。 */
     dma_len = (uint16_t)(max_frame_len + 1U);
     if ((dma_len >= maxLen) || (dma_len > (uint16_t)sizeof(s_uart6_dma_rx_buf))) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
-    memset(s_uart6_dma_rx_buf, 0, sizeof(s_uart6_dma_rx_buf));
+    (void)memset(s_uart6_dma_rx_buf, 0, sizeof(s_uart6_dma_rx_buf));
     *dma_len_out = dma_len;
 
     UART6_StopDmaReceive();
     if (HAL_UART_Receive_DMA(&huart6, s_uart6_dma_rx_buf, dma_len) != HAL_OK) {
         UART6_StopDmaReceive();
-        return COMM_UART_TRANSFER_ERROR;
+        return (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -383,7 +383,7 @@ static uint32_t UART6_WaitTextReceiveDma(char *response,
     uint32_t startTick;
 
     if ((response == NULL) || (dma_len == 0U) || (spec == NULL)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     startTick = HAL_GetTick();
@@ -393,44 +393,50 @@ static uint32_t UART6_WaitTextReceiveDma(char *response,
 
         if (HasEffectiveCommandSwitchRequest()) {
             UART6_StopDmaReceive();
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
 
         /* 接收期间发现硬件错误时立即锁存并停止 DMA，部分字节不得继续进入协议解析。 */
         if (huart6.ErrorCode != HAL_UART_ERROR_NONE) {
             s_uart6_last_error |= huart6.ErrorCode;
             UART6_StopDmaReceive();
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         }
 
         if ((expectedLen == 0U) || (recvLen > expectedLen)) {
-            memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            /* 零字节时只返回帧状态，不调用内存复制。 */
+            if (recvLen > 0U) {
+                (void)memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            }
             response[recvLen] = '\0';
             if (recv_len_out != NULL) {
                 *recv_len_out = recvLen;
             }
             UART6_StopDmaReceive();
-            return SENSOR_RESP_FORMAT_ERROR;
+            return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
 
         if (DSM_IsFixedFrameCandidateComplete(spec, s_uart6_dma_rx_buf, recvLen) != 0U) {
-            memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            /* 零字节时只返回帧状态，不调用内存复制。 */
+            if (recvLen > 0U) {
+                (void)memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            }
             response[recvLen] = '\0';
             if (recv_len_out != NULL) {
                 *recv_len_out = recvLen;
             }
             UART6_StopDmaReceive();
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
 
         if (recvLen >= dma_len) {
-            memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            (void)memcpy(response, s_uart6_dma_rx_buf, recvLen);
             response[recvLen] = '\0';
             if (recv_len_out != NULL) {
                 *recv_len_out = recvLen;
             }
             UART6_StopDmaReceive();
-            return SENSOR_RESP_FORMAT_ERROR;
+            return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
         HAL_Delay(1);
     }
@@ -438,14 +444,14 @@ static uint32_t UART6_WaitTextReceiveDma(char *response,
     {
         uint16_t recvLen = UART6_GetDmaReceivedLength(dma_len);
         if (recvLen > 0U) {
-            memcpy(response, s_uart6_dma_rx_buf, recvLen);
+            (void)memcpy(response, s_uart6_dma_rx_buf, recvLen);
             response[recvLen] = '\0';
         }
         if (recv_len_out != NULL) {
             *recv_len_out = recvLen;
         }
         UART6_StopDmaReceive();
-        return (recvLen == 0U) ? SENSOR_DEVICE_COMM_TIMEOUT : SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)((recvLen == 0U) ? SENSOR_DEVICE_COMM_TIMEOUT : SENSOR_RESP_FORMAT_ERROR);
     }
 }
 
@@ -489,7 +495,7 @@ static void UART6_FormatHexDetail(const char *prefix,
                                   char *detail,
                                   size_t detail_size)
 {
-    int used;
+    int_fast32_t used;
     uint16_t i;
 
     if ((detail == NULL) || (detail_size == 0U)) {
@@ -500,8 +506,8 @@ static void UART6_FormatHexDetail(const char *prefix,
                     "%s,cmd=%s,len=%u,uart=0x%08lX,hex=",
                     (prefix != NULL) ? prefix : "UART6",
                     (cmd != NULL) ? cmd : "",
-                    (unsigned int)recv_len,
-                    (unsigned long)uart_error);
+                    (uint_fast32_t)recv_len,
+                    (uint32_t)uart_error);
     if (used < 0) {
         detail[0] = '\0';
         return;
@@ -511,11 +517,11 @@ static void UART6_FormatHexDetail(const char *prefix,
         return;
     }
 
-    for (i = 0; (i < recv_len) && ((size_t)used + 4U < detail_size); i++) {
+    for (i = 0; (i < recv_len) && (((size_t)used + 4U) < detail_size); i++) {
         used += snprintf(&detail[used],
                          detail_size - (size_t)used,
                          "%02X ",
-                         (unsigned int)(uint8_t)response[i]);
+                         (uint_fast32_t)(uint8_t)response[i]);
     }
 }
 
@@ -531,7 +537,7 @@ static bool DSM_IsSevenDigitInteger(const char *value)
         return false;
     }
     for (uint8_t i = 0U; i < 7U; i++) {
-        if (!isdigit((unsigned char)value[i])) {
+        if (!isdigit((uint8_t)value[i])) {
             return false;
         }
     }
@@ -554,9 +560,9 @@ static bool DSM_IsSevenDigitValue(const char *value)
     for (uint8_t i = 0U; i < 7U; i++) {
         if (value[i] == '.') {
             dot_count++;
-        } else if (!isdigit((unsigned char)value[i])) {
+        } else if (!isdigit((uint8_t)value[i])) {
             return false;
-        }
+        } else { /* No action. */ }
     }
     return dot_count == 1U;
 }
@@ -578,9 +584,9 @@ static bool DSM_IsSignedSevenDigitValue(const char *value, uint8_t require_decim
     for (uint8_t i = 1U; i < 7U; i++) {
         if (value[i] == '.') {
             dot_count++;
-        } else if (!isdigit((unsigned char)value[i])) {
+        } else if (!isdigit((uint8_t)value[i])) {
             return false;
-        }
+        } else { /* No action. */ }
     }
     return (dot_count <= 1U) && ((require_decimal == 0U) || (dot_count == 1U));
 }
@@ -596,7 +602,7 @@ static bool DSM_IsSignedSevenDigitInteger(const char *value)
         return false;
     }
     for (uint8_t i = 1U; i < 7U; i++) {
-        if (!isdigit((unsigned char)value[i])) {
+        if (!isdigit((uint8_t)value[i])) {
             return false;
         }
     }
@@ -619,10 +625,10 @@ static bool DSM_ParseSevenByteFloat(const char *value, float *result_out)
     if ((value == NULL) || (result_out == NULL)) {
         return false;
     }
-    memcpy(field, value, 7U);
+    (void)memcpy(field, value, 7U);
     field[7] = '\0';
     parsed = strtod(field, &end);
-    if ((end != &field[7]) || !isfinite(parsed)) {
+    if ((end != &field[7]) || (isfinite(parsed) == 0)) {
         return false;
     }
     *result_out = (float)parsed;
@@ -645,102 +651,102 @@ static uint32_t DSM_ValidateFixedFrame(const DsmCommandFrameSpec *spec,
     uint8_t normal_shape = 0U;
 
     if ((spec == NULL) || (response == NULL)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if ((recv_len != spec->normal_len) &&
         ((spec->error_len == 0U) || (recv_len != spec->error_len))) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     if (spec->frame_type == DSM_FRAME_ACK) {
         static const uint8_t exact_ack[3] = {0x25U, 0x0DU, 0x0AU};
-        return ((recv_len == 3U) && (memcmp(response, exact_ack, sizeof(exact_ack)) == 0))
+        return (uint32_t)(((recv_len == 3U) && (memcmp(response, exact_ack, sizeof(exact_ack)) == 0))
                ? NO_ERROR
-               : SENSOR_RESP_FORMAT_ERROR;
+               : SENSOR_RESP_FORMAT_ERROR);
     }
 
     if ((spec->frame_type == DSM_FRAME_COMBINED_VERSION) ||
         (spec->frame_type == DSM_FRAME_CPU1_VERSION)) {
         if (recv_len != 6U) {
-            return SENSOR_RESP_FORMAT_ERROR;
+            return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
         if (spec->frame_type == DSM_FRAME_COMBINED_VERSION) {
-            normal_shape = (uint8_t)(isxdigit((unsigned char)response[0]) &&
-                                     isxdigit((unsigned char)response[1]) &&
-                                     isdigit((unsigned char)response[2]) &&
-                                     isdigit((unsigned char)response[3]) &&
-                                     isdigit((unsigned char)response[4]));
+            normal_shape = ((isxdigit((uint8_t)response[0]) &&
+                                     isxdigit((uint8_t)response[1]) &&
+                                     isdigit((uint8_t)response[2]) &&
+                                     isdigit((uint8_t)response[3]) &&
+                                     isdigit((uint8_t)response[4])) ? 1U : 0U);
         } else {
-            normal_shape = (uint8_t)(((isdigit((unsigned char)response[0])) ||
+            normal_shape = ((((isdigit((uint8_t)response[0])) ||
                                       (response[0] == 'E') || (response[0] == 'e')) &&
-                                     isdigit((unsigned char)response[1]) &&
+                                     isdigit((uint8_t)response[1]) &&
                                      (response[2] == '.') &&
-                                     isdigit((unsigned char)response[3]) &&
-                                     isdigit((unsigned char)response[4]));
+                                     isdigit((uint8_t)response[3]) &&
+                                     isdigit((uint8_t)response[4])) ? 1U : 0U);
         }
         if (normal_shape == 0U) {
-            return SENSOR_RESP_FORMAT_ERROR;
+            return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
-        return (CalculationBCC_DSM((char *)response, 5) == response[5])
+        return (uint32_t)((CalculationBCC_DSM((char *)response, 5) == response[5])
                ? NO_ERROR
-               : SENSOR_BCC_ERROR;
+               : SENSOR_BCC_ERROR);
     }
 
     if ((recv_len < 3U) ||
         (response[recv_len - 2U] != '\r') ||
         (response[recv_len - 1U] != '\n')) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     mapped_error = DSM_MapErrorResponse(response, recv_len);
-    if (mapped_error != NO_ERROR) {
+    if (mapped_error != (uint32_t)NO_ERROR) {
         normal_shape = 1U;
     } else {
         switch (spec->frame_type) {
         case DSM_FRAME_SENSOR_NUMBER:
-            normal_shape = (uint8_t)((recv_len == 11U) &&
+            normal_shape = (((recv_len == 11U) &&
                                      ((response[0] == 'N') || (response[0] == 'E') || (response[0] == 'e')) &&
-                                     DSM_IsSevenDigitInteger(&response[1]));
+                                     DSM_IsSevenDigitInteger(&response[1])) ? 1U : 0U);
             break;
         case DSM_FRAME_SUPPLY_VOLTAGE:
-            normal_shape = (uint8_t)((recv_len == 11U) &&
+            normal_shape = (((recv_len == 11U) &&
                                      ((response[0] == 'e') || (response[0] == 'E')) &&
-                                     DSM_IsSevenDigitValue(&response[1]));
+                                     DSM_IsSevenDigitValue(&response[1])) ? 1U : 0U);
             break;
         case DSM_FRAME_LEVEL_FREQUENCY:
-            normal_shape = (uint8_t)((recv_len == 11U) &&
+            normal_shape = (((recv_len == 11U) &&
                                      ((response[0] == 'F') || (response[0] == 'E')) &&
-                                     DSM_IsSevenDigitInteger(&response[1]));
+                                     DSM_IsSevenDigitInteger(&response[1])) ? 1U : 0U);
             break;
         case DSM_FRAME_DENSITY:
-            normal_shape = (uint8_t)((recv_len == 27U) &&
+            normal_shape = (((recv_len == 27U) &&
                                      ((response[0] == 'F') || (response[0] == 'E')) &&
                                      (response[8] == 'D') &&
                                      (response[16] == 'T') &&
                                      DSM_IsSignedSevenDigitValue(&response[1], 0U) &&
                                      DSM_IsSignedSevenDigitValue(&response[9], 1U) &&
-                                     DSM_IsSignedSevenDigitValue(&response[17], 1U));
+                                     DSM_IsSignedSevenDigitValue(&response[17], 1U)) ? 1U : 0U);
             break;
         case DSM_FRAME_DENSITY_ANALYSIS:
-            normal_shape = (uint8_t)((recv_len == 27U) &&
+            normal_shape = (((recv_len == 27U) &&
                                      ((response[0] == 'A') || (response[0] == 'E')) &&
                                      (response[8] == 'B') &&
                                      (response[16] == 'C') &&
                                      DSM_IsSignedSevenDigitInteger(&response[1]) &&
                                      DSM_IsSignedSevenDigitInteger(&response[9]) &&
-                                     DSM_IsSignedSevenDigitValue(&response[17], 1U));
+                                     DSM_IsSignedSevenDigitValue(&response[17], 1U)) ? 1U : 0U);
             break;
         case DSM_FRAME_GYRO_ANGLE:
-            normal_shape = (uint8_t)((recv_len == 19U) &&
+            normal_shape = (((recv_len == 19U) &&
                                      ((response[0] == 'A') || (response[0] == 'E')) &&
                                      (response[8] == 'B') &&
                                      DSM_IsSignedSevenDigitValue(&response[1], 1U) &&
-                                     DSM_IsSignedSevenDigitValue(&response[9], 1U));
+                                     DSM_IsSignedSevenDigitValue(&response[9], 1U)) ? 1U : 0U);
             break;
         case DSM_FRAME_WATER_CAPACITANCE:
-            normal_shape = (uint8_t)((recv_len == 11U) &&
+            normal_shape = (((recv_len == 11U) &&
                                      ((response[0] == 'D') || (response[0] == 'E')) &&
-                                     DSM_IsSevenDigitValue(&response[1]));
+                                     DSM_IsSevenDigitValue(&response[1])) ? 1U : 0U);
             break;
         default:
             normal_shape = 0U;
@@ -749,12 +755,12 @@ static uint32_t DSM_ValidateFixedFrame(const DsmCommandFrameSpec *spec,
     }
 
     if (normal_shape == 0U) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
-    if (CalculationBCC_DSM((char *)response, (int)(recv_len - 3U)) != response[recv_len - 3U]) {
-        return SENSOR_BCC_ERROR;
+    if (CalculationBCC_DSM((char *)response, (int_fast32_t)(recv_len - 3U)) != response[recv_len - 3U]) {
+        return (uint32_t)SENSOR_BCC_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -780,7 +786,7 @@ static int UART6_SendCommand(const DsmCommandFrameSpec *frame_spec,
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (int32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     cmd = frame_spec->command;
 
@@ -790,35 +796,35 @@ static int UART6_SendCommand(const DsmCommandFrameSpec *frame_spec,
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        printf("DSM通信\t拒绝发送\tcmd=%s\tUART6状态=%u\r\n",
+        (void)printf("DSM通信\t拒绝发送\tcmd=%s\tUART6状态=%u\r\n",
                cmd,
-               (unsigned)link_state);
-        return SENSOR_MODE_NOT_READY;
+               (uint_fast32_t)link_state);
+        return (int32_t)SENSOR_MODE_NOT_READY;
     }
 
-    memset(response, 0, maxLen);
+    (void)memset(response, 0, maxLen);
     uint16_t recvLen = 0;
 #if DEBUG_UART6
-    printf("[UART6] 发送: %s\n", cmd);
+    (void)printf("[UART6] 发送: %s\n", cmd);
 #endif
 
     s_uart6_last_error = HAL_UART_ERROR_NONE;
     drain_ret = UART6_DrainRX_UntilIdle(5U);
-    if (drain_ret != NO_ERROR) {
+    if (drain_ret != (uint32_t)NO_ERROR) {
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        return (int)drain_ret;
+        return (int_fast32_t)drain_ret;
     }
 
     /* 先启动精确长度接收 DMA，再启动发送 DMA，避免快速应答丢头。 */
     uint16_t dma_len = 0U;
     uint32_t rx_ret = UART6_StartTextReceiveDma(maxLen, frame_spec, &dma_len);
-    if (rx_ret != NO_ERROR) {
+    if (rx_ret != (uint32_t)NO_ERROR) {
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        return (int)rx_ret;
+        return (int_fast32_t)rx_ret;
     }
 
     if (HAL_UART_Transmit_DMA(&huart6, (uint8_t*)cmd, (uint16_t)strlen(cmd)) != HAL_OK) {
@@ -826,26 +832,26 @@ static int UART6_SendCommand(const DsmCommandFrameSpec *frame_spec,
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        return COMM_UART_TRANSFER_ERROR;
+        return (int32_t)COMM_UART_TRANSFER_ERROR;
     }
 
     rx_ret = UART6_WaitTransmitDmaDone(100);
-    if (rx_ret != NO_ERROR) {
+    if (rx_ret != (uint32_t)NO_ERROR) {
         if (recv_len_out != NULL) {
             *recv_len_out = 0U;
         }
-        return (int)rx_ret;
+        return (int_fast32_t)rx_ret;
     }
 
     rx_ret = UART6_WaitTextReceiveDma(response, dma_len, frame_spec, &recvLen, timeout);
-    if (rx_ret != NO_ERROR) {
+    if (rx_ret != (uint32_t)NO_ERROR) {
         uart_error = UART6_TakeHardwareError();
         if (recv_len_out != NULL) {
             *recv_len_out = recvLen;
         }
         return (uart_error != HAL_UART_ERROR_NONE)
                ? COMM_UART_TRANSFER_ERROR
-               : (int)rx_ret;
+               : (int_fast32_t)rx_ret;
     }
     if (recv_len_out != NULL) {
         *recv_len_out = recvLen;
@@ -854,22 +860,22 @@ static int UART6_SendCommand(const DsmCommandFrameSpec *frame_spec,
     /* 停止 DMA 时已经锁存错误；协议解析前必须消费该快照，不能只读已清零的 HAL 字段。 */
     uart_error = UART6_TakeHardwareError();
     if (uart_error != HAL_UART_ERROR_NONE) {
-        return COMM_UART_TRANSFER_ERROR;
+        return (int32_t)COMM_UART_TRANSFER_ERROR;
     }
     if (recvLen == 0U) {
-        return SENSOR_DEVICE_COMM_TIMEOUT;
+        return (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
     }
 
 #if DEBUG_UART6
-    printf("[UART6] 接收成功，共 %d 字节\r\n", recvLen);
-    printf("[UART6] 响应HEX: ");
-    for (int i = 0; i < recvLen; i++) {
-        printf("%02X ", (uint8_t)response[i]);
+    (void)printf("[UART6] 接收成功，共 %d 字节\r\n", recvLen);
+    (void)printf("[UART6] 响应HEX: ");
+    for (int_fast32_t i = 0; i < recvLen; i++) {
+        (void)printf("%02X ", (uint8_t)response[i]);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 #endif
 
-    return (int)DSM_ValidateFixedFrame(frame_spec, response, recvLen);
+    return (int_fast32_t)DSM_ValidateFixedFrame(frame_spec, response, recvLen);
 }
 
 /**
@@ -897,19 +903,19 @@ static void UART6_PrintProbePacket(const char *cmd,
                                    uint16_t length,
                                    uint32_t result)
 {
-    printf("探测包\t协议=DSM\t操作=%s\t尝试=%lu/%lu\t方向=%s\t长度=%u\tHEX=",
+    (void)printf("探测包\t协议=DSM\t操作=%s\t尝试=%lu/%lu\t方向=%s\t长度=%u\tHEX=",
            cmd,
-           (unsigned long)attempt,
-           (unsigned long)max_attempts,
+           (uint32_t)attempt,
+           (uint32_t)max_attempts,
            direction,
-           (unsigned int)length);
-    for (uint16_t index = 0U; index < length; index++) {
-        printf((index == 0U) ? "%02X" : " %02X", bytes[index]);
+           (uint_fast32_t)length);
+    for (uint16_t loop_index = 0U; loop_index < length; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X", bytes[loop_index]);
     }
     if (direction[0] == 'R') {
-        printf("\t结果=0x%08lX", (unsigned long)result);
+        (void)printf("\t结果=0x%08lX", (uint32_t)result);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 static int UART6_SendWithPolicy(const char *cmd,
@@ -920,7 +926,7 @@ static int UART6_SendWithPolicy(const char *cmd,
                                 uint32_t max_attempts,
                                 uint8_t log_retry,
                                 uint8_t trace_probe) {
-    uint32_t ret = SENSOR_DEVICE_COMM_TIMEOUT;
+    uint32_t ret = (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
     uint16_t recvLen = 0;
     char detail[160];
     CH9141Uart6LinkState link_state;
@@ -930,41 +936,41 @@ static int UART6_SendWithPolicy(const char *cmd,
     if ((frame_spec == NULL) ||
         (max_attempts == 0U) ||
         (max_attempts > DSM_UART_MAX_RETRY)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (int32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     operation = frame_spec->operation_name;
 
     if (HasEffectiveCommandSwitchRequest()) {
-        return STATE_SWITCH;
+        return (int32_t)STATE_SWITCH;
     }
 
     link_state = CH9141_AT_GetUart6LinkState();
     if (link_state == CH9141_UART6_NOT_READY) {
         /* NOT_READY 表示上一轮 AT 收尾已经结束但恢复失败；发 DSM 前只执行一次有界恢复。 */
-        printf("DSM通信\tUART6透明链路恢复\tcmd=%s\t原状态=%u\r\n",
+        (void)printf("DSM通信\tUART6透明链路恢复\tcmd=%s\t原状态=%u\r\n",
                cmd,
-               (unsigned)link_state);
+               (uint_fast32_t)link_state);
         ret = CH9141_AT_RecoverRssiQuery();
         link_state = CH9141_AT_GetUart6LinkState();
-        if ((ret != NO_ERROR) || (link_state != CH9141_UART6_TRANSPARENT_READY)) {
-            printf("DSM通信\tUART6透明链路恢复失败\tcmd=%s\t结果=0x%08lX\t状态=%u\r\n",
+        if ((ret != (uint32_t)NO_ERROR) || (link_state != CH9141_UART6_TRANSPARENT_READY)) {
+            (void)printf("DSM通信\tUART6透明链路恢复失败\tcmd=%s\t结果=0x%08lX\t状态=%u\r\n",
                    cmd,
-                   (unsigned long)ret,
-                   (unsigned)link_state);
-            return (ret != NO_ERROR) ? (int)ret : SENSOR_MODE_NOT_READY;
+                   (uint32_t)ret,
+                   (uint_fast32_t)link_state);
+            return (ret != (uint32_t)NO_ERROR) ? (int_fast32_t)ret : SENSOR_MODE_NOT_READY;
         }
-        printf("DSM通信\tUART6透明链路恢复成功\tcmd=%s\r\n", cmd);
+        (void)printf("DSM通信\tUART6透明链路恢复成功\tcmd=%s\r\n", cmd);
     } else if (link_state != CH9141_UART6_TRANSPARENT_READY) {
         /* ENTERING_AT、AT_ACTIVE 或 RECOVERING 都属于正在执行的事务，DSM 不得抢占。 */
-        printf("DSM通信\tUART6透明链路忙\tcmd=%s\t状态=%u\r\n",
+        (void)printf("DSM通信\tUART6透明链路忙\tcmd=%s\t状态=%u\r\n",
                cmd,
-               (unsigned)link_state);
-        return SENSOR_MODE_NOT_READY;
-    }
+               (uint_fast32_t)link_state);
+        return (int32_t)SENSOR_MODE_NOT_READY;
+    } else { /* No action. */ }
 
     for (uint32_t i = 0U; i < max_attempts; i++) {
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (int32_t)STATE_SWITCH;
         }
         if (i > 0U) {
             HAL_Delay(DSM_PRE_SEND_DELAY);
@@ -972,29 +978,29 @@ static int UART6_SendWithPolicy(const char *cmd,
         if (trace_probe != 0U) {
             UART6_PrintProbePacket(cmd, "TX", i + 1U, max_attempts,
                                    (const uint8_t *)cmd,
-                                   (uint16_t)strlen(cmd), NO_ERROR);
+                                   (uint16_t)strlen(cmd), (uint32_t)NO_ERROR);
         }
         if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_DSM) == 0U) {
-            return SENSOR_MODE_NOT_READY;
+            return (int32_t)SENSOR_MODE_NOT_READY;
         }
-        ret = UART6_SendCommand(frame_spec, response, maxLen, &recvLen, timeout);
+        ret = (uint32_t)UART6_SendCommand(frame_spec, response, maxLen, &recvLen, timeout);
         (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_DSM);
         if (trace_probe != 0U) {
             UART6_PrintProbePacket(cmd, "RX", i + 1U, max_attempts,
                                    (const uint8_t *)response, recvLen, ret);
         }
-        if (ret == STATE_SWITCH) {
-            return STATE_SWITCH;
+        if (ret == (uint32_t)STATE_SWITCH) {
+            return (int32_t)STATE_SWITCH;
         }
-        if (ret == SENSOR_MODE_NOT_READY) {
-            return SENSOR_MODE_NOT_READY;
+        if (ret == (uint32_t)SENSOR_MODE_NOT_READY) {
+            return (int32_t)SENSOR_MODE_NOT_READY;
         }
-        if (ret == NO_ERROR) {
+        if (ret == (uint32_t)NO_ERROR) {
             uint32_t response_error;
 
             DSM_LogLowVoltageFrame(response);
             response_error = DSM_MapErrorResponse(response, recvLen);
-            if (response_error == NO_ERROR) {
+            if (response_error == (uint32_t)NO_ERROR) {
                 if (recv_len_out != NULL) {
                     *recv_len_out = recvLen;
                 }
@@ -1006,7 +1012,7 @@ static int UART6_SendWithPolicy(const char *cmd,
                                      i + 1U,
                                      max_attempts);
                 }
-                return NO_ERROR;
+                return (int32_t)NO_ERROR;
             }
 
             if (log_retry != 0U) {
@@ -1035,9 +1041,9 @@ static int UART6_SendWithPolicy(const char *cmd,
                                  max_attempts,
                                  ret,
                                  detail);
-        }
+        } else { /* No action. */ }
     }
-    return ret;
+    return (int32_t)ret;
 }
 
 /**
@@ -1083,10 +1089,10 @@ static int UART6_SendProbeWithRetry(const char *cmd,
  */
 static uint16_t DSM_ParseCpu1VersionX100(const char *version)
 {
-    uint16_t major = (uint16_t)(((uint16_t)(version[0] - '0') * 10U) +
-                                (uint16_t)(version[1] - '0'));
-    uint16_t minor = (uint16_t)(((uint16_t)(version[3] - '0') * 10U) +
-                                (uint16_t)(version[4] - '0'));
+    uint16_t major = (uint16_t)(((uint16_t)((uint32_t)(uint8_t)version[0] - (uint32_t)'0') * 10U) +
+                                (uint16_t)((uint32_t)(uint8_t)version[1] - (uint32_t)'0'));
+    uint16_t minor = (uint16_t)(((uint16_t)((uint32_t)(uint8_t)version[3] - (uint32_t)'0') * 10U) +
+                                (uint16_t)((uint32_t)(uint8_t)version[4] - (uint32_t)'0'));
     return (uint16_t)((major * 100U) + minor);
 }
 
@@ -1125,17 +1131,17 @@ uint32_t DSM_ReadVersionContext(void)
     uint32_t cpu1_ret;
     uint32_t ret;
 
-    memset(&s_dsm_session_context, 0, sizeof(s_dsm_session_context));
+    (void)memset(&s_dsm_session_context, 0, sizeof(s_dsm_session_context));
     s_dsm_session_context.profile = DSM_VERSION_PROFILE_UNREAD;
 
     /* V3.02 以前不支持 Cv；只静默探测一次，避免旧设备产生三轮超时和错误日志。 */
-    cpu1_ret = UART6_SendWithPolicy("Cv", resp, RX_BUF_LEN, NULL,
+    cpu1_ret = (uint32_t)UART6_SendWithPolicy("Cv", resp, RX_BUF_LEN, NULL,
                                     500U, 1U, 0U, 1U);
-    if (cpu1_ret == STATE_SWITCH) {
-        return STATE_SWITCH;
+    if (cpu1_ret == (uint32_t)STATE_SWITCH) {
+        return (uint32_t)STATE_SWITCH;
     }
-    if (cpu1_ret == NO_ERROR) {
-        memcpy(s_dsm_session_context.cpu1_version, resp, 5U);
+    if (cpu1_ret == (uint32_t)NO_ERROR) {
+        (void)memcpy(s_dsm_session_context.cpu1_version, resp, 5U);
         s_dsm_session_context.cpu1_version[5] = '\0';
         if ((resp[0] == 'E') || (resp[0] == 'e')) {
             s_dsm_session_context.cpu1_version[0] = '0';
@@ -1149,10 +1155,10 @@ uint32_t DSM_ReadVersionContext(void)
     }
 
     /* Cv 失败时仍读取所有历史版本都支持的 CV，保留可用的 CPU0 组合版本。 */
-    memset(resp, 0, sizeof(resp));
-    ret = UART6_SendProbeWithRetry("CV", resp, RX_BUF_LEN, NULL, 500U);
-    if (ret != NO_ERROR) {
-        if (cpu1_ret != NO_ERROR) {
+    (void)memset(resp, 0, sizeof(resp));
+    ret = (uint32_t)UART6_SendProbeWithRetry("CV", resp, RX_BUF_LEN, NULL, 500U);
+    if (ret != (uint32_t)NO_ERROR) {
+        if (cpu1_ret != (uint32_t)NO_ERROR) {
             s_dsm_session_context.profile = DSM_VERSION_PROFILE_UNKNOWN;
         }
         return ret;
@@ -1163,25 +1169,25 @@ uint32_t DSM_ReadVersionContext(void)
     s_dsm_session_context.combined_prefix[1] = resp[1];
     s_dsm_session_context.combined_prefix[2] = '\0';
     s_dsm_session_context.cpu0_version_x100 =
-        (uint16_t)(((uint16_t)(resp[2] - '0') * 100U) +
-                   ((uint16_t)(resp[3] - '0') * 10U) +
-                   (uint16_t)(resp[4] - '0'));
+        (uint16_t)(((uint16_t)((uint32_t)(uint8_t)resp[2] - (uint32_t)'0') * 100U) +
+                   ((uint16_t)((uint32_t)(uint8_t)resp[3] - (uint32_t)'0') * 10U) +
+                   (uint16_t)((uint32_t)(uint8_t)resp[4] - (uint32_t)'0'));
     s_dsm_session_context.cpu0_valid = 1U;
     if ((resp[0] == 'E') || (resp[0] == 'e')) {
         s_dsm_session_context.low_voltage = 1U;
     }
 
-    if (cpu1_ret != NO_ERROR) {
-        if ((cpu1_ret == SENSOR_DEVICE_COMM_TIMEOUT) &&
+    if (cpu1_ret != (uint32_t)NO_ERROR) {
+        if ((cpu1_ret == (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) &&
             (strcmp(s_dsm_session_context.combined_prefix, "07") == 0)) {
             /* 前缀 07 覆盖 V1/V2、历史过渡线和 V3；Cv 未响应时保留可用的 CV 上下文。 */
             s_dsm_session_context.profile = DSM_VERSION_PROFILE_CV07_AMBIGUOUS;
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         s_dsm_session_context.profile = DSM_VERSION_PROFILE_UNKNOWN;
         return cpu1_ret;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1205,21 +1211,21 @@ uint32_t Read_Sensor_Voltage(float *voltage_out) {
     float voltage;
 
     if (voltage_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     dsmsensor_data.Power_Voltage_Valid = 0U;
-    ret = UART6_SendWithRetry("CK", resp, RX_BUF_LEN, NULL, 500);
-    if (ret != NO_ERROR) {
+    ret = (uint32_t)UART6_SendWithRetry("CK", resp, RX_BUF_LEN, NULL, 500);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (!DSM_ParseSevenByteFloat(&resp[1], &voltage)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     dsmsensor_data.Power_Voltage = voltage;
     dsmsensor_data.Power_Voltage_Valid = 1U;
     *voltage_out = voltage;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1242,18 +1248,18 @@ uint32_t DSM_ReadDensityAnalysis(float *period_225_out,
     if ((period_225_out == NULL) ||
         (period_45_out == NULL) ||
         (dynamic_viscosity_out == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     dsmsensor_data.Density_Analysis_Valid = 0U;
-    ret = UART6_SendWithRetry("CM", resp, RX_BUF_LEN, NULL, 500U);
-    if (ret != NO_ERROR) {
+    ret = (uint32_t)UART6_SendWithRetry("CM", resp, RX_BUF_LEN, NULL, 500U);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (!DSM_ParseSevenByteFloat(&resp[1], &parsed_period_225) ||
         !DSM_ParseSevenByteFloat(&resp[9], &parsed_period_45) ||
         !DSM_ParseSevenByteFloat(&resp[17], &parsed_dynamic_viscosity)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* 三个字段全部解析成功后一次性发布，避免调用方观察到混合新旧值。 */
@@ -1264,7 +1270,7 @@ uint32_t DSM_ReadDensityAnalysis(float *period_225_out,
     *period_225_out = parsed_period_225;
     *period_45_out = parsed_period_45;
     *dynamic_viscosity_out = parsed_dynamic_viscosity;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1276,12 +1282,12 @@ int Probe_EnableWaterSensor(void) {
     char resp[RX_BUF_LEN];
     uint32_t ret;
 
-    ret = UART6_SendWithRetry("CL", resp, RX_BUF_LEN, NULL, 500);
-    if (ret == NO_ERROR) {
-        printf("[探针] 开启测水探针响应: %%\r\n");
-        printf("[探针] 测水探针开启成功！\r\n");
+    ret = (uint32_t)UART6_SendWithRetry("CL", resp, RX_BUF_LEN, NULL, 500);
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("[探针] 开启测水探针响应: %%\r\n");
+        (void)printf("[探针] 测水探针开启成功！\r\n");
     }
-    return (int)ret;
+    return (int_fast32_t)ret;
 }
 
 /**
@@ -1293,12 +1299,12 @@ int DSM_EnableLevelMode(void) {
     char resp[RX_BUF_LEN];
     uint32_t ret;
 
-    ret = UART6_SendWithRetry("CB", resp, RX_BUF_LEN, NULL, 500);
-    if (ret == NO_ERROR) {
-        printf("[液位模式] 开启液位模式响应: %%\r\n");
-        printf("[液位模式] 开启成功！\r\n");
+    ret = (uint32_t)UART6_SendWithRetry("CB", resp, RX_BUF_LEN, NULL, 500);
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("[液位模式] 开启液位模式响应: %%\r\n");
+        (void)printf("[液位模式] 开启成功！\r\n");
     }
-    return (int)ret;
+    return (int_fast32_t)ret;
 }
 
 /**
@@ -1310,12 +1316,12 @@ int DSM_EnableDensityMode(void) {
     char resp[RX_BUF_LEN];
     uint32_t ret;
 
-    ret = UART6_SendWithRetry("CD", resp, RX_BUF_LEN, NULL, 500);
-    if (ret == NO_ERROR) {
-        printf("[密度模式] 开启密度模式响应: %%\r\n");
-        printf("[密度模式] 开启成功！\r\n");
+    ret = (uint32_t)UART6_SendWithRetry("CD", resp, RX_BUF_LEN, NULL, 500);
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("[密度模式] 开启密度模式响应: %%\r\n");
+        (void)printf("[密度模式] 开启成功！\r\n");
     }
-    return (int)ret;
+    return (int_fast32_t)ret;
 }
 
 /**
@@ -1328,7 +1334,7 @@ int DSM_EnableDensityMode(void) {
 static int parse_freq_response(const char *resp, float *out_hz)
 {
     if ((resp == NULL) || (out_hz == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (int32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     return DSM_ParseSevenByteFloat(&resp[1], out_hz) ? 0 : SENSOR_RESP_FORMAT_ERROR;
 }
@@ -1341,24 +1347,24 @@ static int parse_freq_response(const char *resp, float *out_hz)
  */
 uint32_t Read_Level_Frequency(uint32_t *frequency_out)
 {
-    if (!frequency_out) return SYSTEM_CALL_CONDITION_ERROR;
+    if ((frequency_out == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
     char resp[RX_BUF_LEN] = {0};
-    uint32_t ret = UART6_SendWithRetry("Cb", resp, RX_BUF_LEN, NULL, 500);
-    if (ret != NO_ERROR) {
+    uint32_t ret = (uint32_t)UART6_SendWithRetry("Cb", resp, RX_BUF_LEN, NULL, 500);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    printf("[UART6] 接收成功: %s\r\n", resp);
+    (void)printf("[UART6] 接收成功: %s\r\n", resp);
 
     float hz = 0.0f;
-    int perr = parse_freq_response(resp, &hz);
+    int_fast32_t perr = parse_freq_response(resp, &hz);
     if (perr != 0) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     *frequency_out = (uint32_t)hz;   /* Hz */
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1371,30 +1377,30 @@ uint32_t Read_Level_Frequency(uint32_t *frequency_out)
  *         表示应答字段不完整；其他值为 UART6 发送或接收错误码。
  */
 int DSM_Read_Frequency_Density_Temp(float *frequency, float *density, float *temp) {
-    int ret;
+    int_fast32_t ret;
     char resp[RX_BUF_LEN];
     float parsed_frequency;
     float parsed_density;
     float parsed_temp;
 
     if ((frequency == NULL) || (density == NULL) || (temp == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (int32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = UART6_SendWithRetry("Cd", resp, RX_BUF_LEN, NULL, 500);
-    if (ret != NO_ERROR) {
+    if (ret != (int32_t)NO_ERROR) {
         return ret;
     }
     if (!DSM_ParseSevenByteFloat(&resp[1], &parsed_frequency) ||
         !DSM_ParseSevenByteFloat(&resp[9], &parsed_density) ||
         !DSM_ParseSevenByteFloat(&resp[17], &parsed_temp)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (int32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     *frequency = parsed_frequency;
     *density = parsed_density;
     *temp = parsed_temp;
-    return NO_ERROR;
+    return (int32_t)NO_ERROR;
 }
 
 /**
@@ -1410,7 +1416,7 @@ int DSM_Read_Frequency_Density_Temp(float *frequency, float *density, float *tem
 static char CalculationBCC_DSM(char command[], int count) {
     char i, bcc;
     bcc = command[0];
-    for (i = 1; i < count - 1; i++) {
+    for (i = 1; i < (count - 1); i++) {
         bcc = (char)(bcc ^ command[i + 1]);
     }
     return bcc;
@@ -1425,53 +1431,53 @@ static char CalculationBCC_DSM(char command[], int count) {
  */
 uint32_t Read_VibrationTube_ID(char *id_out, size_t id_out_size)
 {
-    if ((id_out == NULL) || (id_out_size == 0)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+    if ((id_out == NULL) || (id_out_size == 0U)) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     char resp[RX_BUF_LEN] = {0};
 
     /* 发送 CN 指令 */
-    uint32_t ret = UART6_SendProbeWithRetry("CN", resp, RX_BUF_LEN, NULL, 500U);
-    if (ret != NO_ERROR) {
+    uint32_t ret = (uint32_t)UART6_SendProbeWithRetry("CN", resp, RX_BUF_LEN, NULL, 500U);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    printf("[UART6] CN 响应: %s\r\n", resp);
+    (void)printf("[UART6] CN 响应: %s\r\n", resp);
 
     /* 解析响应: 去掉前导空白 */
     char *p = resp;
-    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
+    while ((*p == ' ') || (*p == '\t') || (*p == '\r') || (*p == '\n')) {
         p++;
     }
 
     /* CN 低电压响应可能以 E/e 开头，但仍携带编号数字，继续解析。 */
     if ((*p != 'N') && (*p != 'E') && (*p != 'e')) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* 找到行尾 / 结束符（遇到 CR/LF/ * 就停） */
     char *end = p;
-    while (*end != '\0' && *end != '\r' && *end != '\n' && *end != '*') {
+    while ((*end != '\0') && (*end != '\r') && (*end != '\n') && (*end != '*')) {
         end++;
     }
 
     size_t id_len = (size_t)(end - p);
-    if (id_len == 0) {
-        printf("振动管ID长度为 0，原始: %s\r\n", resp);
-        return SENSOR_RESP_FORMAT_ERROR;
+    if (id_len == 0U) {
+        (void)printf("振动管ID长度为 0，原始: %s\r\n", resp);
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* 拷贝到输出缓冲区，确保以 '\0' 结尾 */
     if (id_len >= id_out_size) {
-        id_len = id_out_size - 1;   /* 截断，避免越界 */
+        id_len = id_out_size - 1U;   /* 截断，避免越界 */
     }
-    memcpy(id_out, p, id_len);
+    (void)memcpy(id_out, p, id_len);
     id_out[id_len] = '\0';
 
-    printf("振动管ID: %s\r\n", id_out);
+    (void)printf("振动管ID: %s\r\n", id_out);
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1489,48 +1495,48 @@ uint32_t Read_VibrationTube_ID(char *id_out, size_t id_out_size)
 uint32_t Read_Water_Capacitance(float *cap_out)
 {
     if (cap_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;   /* 你工程里若叫 SYSTEM_CALL_CONDITION_ERROR/PARAM_RANGE_ERROR 请替换 */
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;   /* 你工程里若叫 SYSTEM_CALL_CONDITION_ERROR/PARAM_RANGE_ERROR 请替换 */
     }
 
     char resp[RX_BUF_LEN] = {0};
     uint16_t recv_len = 0;
-    uint32_t ret = UART6_SendWithRetry("Cl", resp, RX_BUF_LEN, &recv_len, 500);
-    if (ret != NO_ERROR) {
+    uint32_t ret = (uint32_t)UART6_SendWithRetry("Cl", resp, RX_BUF_LEN, &recv_len, 500);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     if (recv_len != 11U) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* 格式检查：起始必须是 D 或 E，且以 \r\n 结束 */
     if (!((resp[0] == 'D') || (resp[0] == 'E'))) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
-    if (!(resp[9] == '\r' && resp[10] == '\n')) {
-        return SENSOR_RESP_FORMAT_ERROR;
+    if (!((resp[9] == '\r') && (resp[10] == '\n'))) {
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if (!DSM_IsSevenDigitValue(&resp[1])) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* BCC 校验：WaterSendPack 的 BCC 在 resp[8]，覆盖 resp[0..7]。 */
     char bcc = CalculationBCC_DSM(resp, 8);
     if (bcc != resp[8]) {
-        return SENSOR_BCC_ERROR;
+        return (uint32_t)SENSOR_BCC_ERROR;
     }
     /* resp[0]=='E' 只提示传感器电压过低，不影响水位电容值解析。 */
 
     /* 只解析固定 7 字节字段，避免原始 BCC 恰好为数字时被 atof 继续消费。 */
     float parsed_cap;
     if (!DSM_ParseSevenByteFloat(&resp[1], &parsed_cap)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     *cap_out = parsed_cap;
 	if (*cap_out < 30.0f) {
-		*cap_out = 99999.9;
+		*cap_out = 99999.9f;
 	}
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 读取陀螺仪角度（Ch 指令）。
@@ -1547,22 +1553,22 @@ uint32_t Read_Gyro_Angle(float *angle_x_deg, float *angle_y_deg)
     float ay;
 
     if ((angle_x_deg == NULL) || (angle_y_deg == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
-    ret = UART6_SendWithRetry("Ch", resp, RX_BUF_LEN, NULL, 500);
-    if (ret != NO_ERROR) {
+    ret = (uint32_t)UART6_SendWithRetry("Ch", resp, RX_BUF_LEN, NULL, 500);
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (!DSM_ParseSevenByteFloat(&resp[1], &ax) ||
         !DSM_ParseSevenByteFloat(&resp[9], &ay)) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     *angle_x_deg = ax;
     *angle_y_deg = ay;
     g_measurement.debug_data.angle_x = ax * 100.0f;
     g_measurement.debug_data.angle_y = ay * 100.0f;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 

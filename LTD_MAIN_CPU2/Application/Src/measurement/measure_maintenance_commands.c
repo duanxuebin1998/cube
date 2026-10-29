@@ -33,15 +33,15 @@ void CMD_CancelMeasurement(void)
      */
     g_measurement.device_status.current_command = CMD_NONE;
     if ((!Encoder_HasLatchedFault()) &&
-        (g_measurement.device_status.error_code == STATE_SWITCH)) {
-        g_measurement.device_status.error_code = NO_ERROR;
+        (g_measurement.device_status.error_code == (uint32_t)STATE_SWITCH)) {
+        g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
     }
 
     stop_ret = MotorCtrl_SlowStop();
     /* 清理和慢停调用结束后汇总结果；软件待机状态不代替电机停止确认。 */
     g_measurement.device_status.device_state = STATE_STANDBY;
-    printf("取消测量已处理\t恢复/SI清理已执行\t停止返回=0x%08lX\t错误名=%s\t软件状态=待机\r\n",
-           (unsigned long)stop_ret, ErrorLog_GetCodeName(stop_ret));
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("取消测量已处理\t恢复/SI清理已执行\t停止返回=0x%08lX\t错误名=%s\t软件状态=待机\r\n",
+           (uint32_t)stop_ret, ErrorLog_GetCodeName(stop_ret));
 }
 
 /**
@@ -51,7 +51,7 @@ void CMD_EnterMaintenanceMode(void)
 {
     /* 维护模式只叠加报警输出屏蔽，不占用设备状态，也不阻塞后续指令和测量。 */
     g_measurement.device_status.maintenance_mode_active = 1U;
-    printf("维护模式已开启\r\n");
+    (void)printf("维护模式已开启\r\n");
 }
 
 /**
@@ -61,7 +61,7 @@ void CMD_EnterMaintenanceMode(void)
 void CMD_ExitMaintenanceMode(void)
 {
     g_measurement.device_status.maintenance_mode_active = 0U;
-    printf("维护模式已退出\r\n");
+    (void)printf("维护模式已退出\r\n");
 }
 
 /**
@@ -71,7 +71,7 @@ void CMD_ExitMaintenanceMode(void)
 void CMD_ClearAllRelayLatchedAlarms(void)
 {
     RelayOutput_RequestClearAllLatchedAlarms();
-    printf("已请求清除全部继电器锁存报警\r\n");
+    (void)printf("已请求清除全部继电器锁存报警\r\n");
 }
 
 /**
@@ -83,7 +83,7 @@ void CMD_MoveUp(void)
 {
     uint32_t ret = 0;
 
-    printf("电机上行操作\n");
+    (void)printf("电机上行操作\n");
     /* 仅发布当前未使用的液位更新抑制兼容状态；人工运动不改变继电器报警屏蔽。 */
     g_measurement.oil_measurement.manual_level_update_inhibit = 1U;
     g_measurement.device_status.device_state = STATE_RUNUPING;
@@ -93,19 +93,19 @@ void CMD_MoveUp(void)
             MOTOR_DIRECTION_UP,
             MotorCtrl_GetDefaultSpeedX100());
 
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        printf("手动上行\t命令切换，结束当前阶段\r\n");
+        (void)printf("手动上行\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
         SET_ERROR(ret);
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_RUNUPOVER;
-    printf("手动上行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
+    (void)printf("手动上行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (int32_t)g_measurement.debug_data.sensor_position);
     return;
 }
 
@@ -118,7 +118,7 @@ void CMD_MoveDown(void)
 {
     uint32_t ret = 0;
 
-    printf("电机下行操作\n");
+    (void)printf("电机下行操作\n");
     /* 仅发布当前未使用的液位更新抑制兼容状态；人工运动不改变继电器报警屏蔽。 */
     g_measurement.oil_measurement.manual_level_update_inhibit = 1U;
     g_measurement.device_status.device_state = STATE_RUNDOWNING;
@@ -128,19 +128,19 @@ void CMD_MoveDown(void)
             MOTOR_DIRECTION_DOWN,
             MotorCtrl_GetDefaultSpeedX100());
 
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        printf("手动下行\t命令切换，结束当前阶段\r\n");
+        (void)printf("手动下行\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
         SET_ERROR(ret);
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_RUNDOWNOVER;
-    printf("手动下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
+    (void)printf("手动下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (int32_t)g_measurement.debug_data.sensor_position);
     return;
 }
 
@@ -151,26 +151,26 @@ void CMD_ForceMoveUp(void)
 {
     uint32_t ret;
 
-    printf("电机强制上行操作\r\n");
+    (void)printf("电机强制上行操作\r\n");
     /* 仅发布当前未使用的液位更新抑制兼容状态；人工运动不改变继电器报警屏蔽。 */
     g_measurement.oil_measurement.manual_level_update_inhibit = 1U;
     g_measurement.device_status.device_state = STATE_FORCE_RUNUPING;
-    printf("强制上行距离: %.1f mm\r\n", (float) DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f);
+    (void)printf("强制上行距离: %.1f mm\r\n", (float) DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f);
     /* 强制调试运动允许忽略编码器首帧未就绪，但不绕过驱动安全检查。 */
     ret = MotorCtrl_MoveBlockingNoDetectForceDebug(
         (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
         MOTOR_DIRECTION_UP,
         MotorCtrl_GetDefaultSpeedX100());
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        printf("强制上行\t命令切换，结束当前阶段\r\n");
+        (void)printf("强制上行\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
         SET_ERROR(ret);
     }
-    printf("电机强制上行操作完成\r\n");
+    (void)printf("电机强制上行操作完成\r\n");
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
 /* MotorCtrl_MoveAndWait( */
 /* (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f, */
@@ -186,7 +186,7 @@ void CMD_ForceMoveDown(void)
 {
     uint32_t ret;
 
-    printf("电机强制下行操作\r\n");
+    (void)printf("电机强制下行操作\r\n");
     /* 仅发布当前未使用的液位更新抑制兼容状态；人工运动不改变继电器报警屏蔽。 */
     g_measurement.oil_measurement.manual_level_update_inhibit = 1U;
     g_measurement.device_status.device_state = STATE_FORCE_RUNDOWNING;
@@ -196,19 +196,19 @@ void CMD_ForceMoveDown(void)
         (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
         MOTOR_DIRECTION_DOWN,
         MotorCtrl_GetDefaultSpeedX100());
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        printf("强制下行\t命令切换，结束当前阶段\r\n");
+        (void)printf("强制下行\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
         SET_ERROR(ret);
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
     g_measurement.device_status.device_state = STATE_FORCE_RUNDOWN_OVER;
-    printf("强制下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (long)g_measurement.debug_data.sensor_position);
+    (void)printf("强制下行\t动作完成\t当前位置=%ld(0.1mm)\r\n", (int32_t)g_measurement.debug_data.sensor_position);
     return;
 }
 
@@ -222,12 +222,12 @@ void CMD_SetEmptyWeight(void)
 {
     uint32_t ret = 0;
 
-    printf("执行设置空载扭力指令\n");
+    (void)printf("执行设置空载扭力指令\n");
     g_measurement.device_status.device_state = STATE_GET_EMPTYWEIGHT;
 
     ret = get_empty_weight();
 
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         /* 命令切换属于正常退出，不发布本次无效的空载采集完成状态。 */
         return;
     }
@@ -247,12 +247,12 @@ void CMD_SetFullWeight(void)
 {
     uint32_t ret = 0;
 
-    printf("执行设置满载扭力指令\n");
+    (void)printf("执行设置满载扭力指令\n");
     g_measurement.device_status.device_state = STATE_GET_FULLWEIGHT;
 
     ret = get_full_weight();
 
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         /* 命令切换属于正常退出，不发布本次无效的满载采集完成状态。 */
         return;
     }
@@ -272,7 +272,7 @@ void CMD_SetFullWeight(void)
  */
 void CMD_RunToPosition(void)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     float target_mm = 0.0f;
 
     g_measurement.device_status.device_state = STATE_RUN_TO_POSITIONING;
@@ -284,21 +284,21 @@ void CMD_RunToPosition(void)
     /* MotorCtrl_JogMoveToPosition 里如果你也加了 CHECK_COMMAND_SWITCH，就能更快退出；
        若没加，这里至少在调用前/后能响应一次切换。 */
 
-    if (ret == STATE_SWITCH) {
-        printf("运行到指定位置\t命令切换，中止\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("运行到指定位置\t命令切换，中止\r\n");
         /* 中止：通常不记为错误，回到待机或保持上层状态机处理 */
         g_measurement.device_status.device_state = STATE_STANDBY;
         return;
     }
 
-    if (ret != NO_ERROR) {
-        printf("运行到指定位置\t失败 错误码：0x%lX\r\n", ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("运行到指定位置\t失败 错误码：0x%lX\r\n", ret);
         SET_ERROR(ret);
         g_measurement.device_status.device_state = STATE_ERROR;
         return;
     }
 
     /* 3) 成功完成 */
-    printf("运行到指定位置\t完成\r\n");
+    (void)printf("运行到指定位置\t完成\r\n");
     g_measurement.device_status.device_state = STATE_RUN_TO_POSITION_OVER;
 }

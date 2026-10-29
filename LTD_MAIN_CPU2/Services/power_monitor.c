@@ -34,9 +34,9 @@ static volatile uint8_t s_motor_power_inhibited = 1U; /* Çý¶¯Ê¹ÄÜÓ²ÃÅ½û£¬Ä¬ÈÏ°²È
 static volatile uint8_t s_power_monitor_ready = 0U; /* ÊÇ·ñÒÑÓÐ¿ÉÓÃÓÚ°²È«ÅÐ¶ÏµÄÐÂ²ÉÑù¡£ */
 static volatile uint8_t s_emergency_persistence_armed = 0U; /* ¿ÉÐÅÎ»ÖÃ½¨Á¢ºóµÄµôµç±£´æ²¼·À¡£ */
 static volatile uint8_t s_emergency_request_sent = 0U; /* µ±Ç°µÍÑ¹ÊÂ¼þÊÇ·ñÒÑÍ¶µÝÒ»´Î½ô¼±±£´æ¡£ */
-static volatile uint32_t s_first_fault_code = NO_ERROR; /* µ±Ç°Ëø´æÖÜÆÚµÄÊ×¸ö¹ÊÕÏÔ­Òò¡£ */
-static volatile uint32_t s_latched_fault_code = NO_ERROR; /* °´ÓÅÏÈ¼¶±£ÁôµÄ¶ÔÍâ¹ÊÕÏÂë¡£ */
-static volatile uint32_t s_recovery_cause_code = NO_ERROR; /* ±¾ÂÖ¾Ö²¿»Ö¸´µÄÔ­Ê¼Ô­Òò¡£ */
+static volatile uint32_t s_first_fault_code = (uint32_t)NO_ERROR; /* µ±Ç°Ëø´æÖÜÆÚµÄÊ×¸ö¹ÊÕÏÔ­Òò¡£ */
+static volatile uint32_t s_latched_fault_code = (uint32_t)NO_ERROR; /* °´ÓÅÏÈ¼¶±£ÁôµÄ¶ÔÍâ¹ÊÕÏÂë¡£ */
+static volatile uint32_t s_recovery_cause_code = (uint32_t)NO_ERROR; /* ±¾ÂÖ¾Ö²¿»Ö¸´µÄÔ­Ê¼Ô­Òò¡£ */
 static volatile uint8_t s_fault_report_pending = 0U; /* µÈ´ýÖ÷Ñ­»··¢²¼¹ÊÕÏ¿ìÕÕ¡£ */
 static volatile uint8_t s_recovery_attempts = 0U; /* µ±Ç°Ô­ÒòÒÑÖ´ÐÐµÄ¾Ö²¿»Ö¸´´ÎÊý¡£ */
 static volatile PowerMonitorState s_monitor_state = POWER_MONITOR_STATE_STOPPED; /* ADC/DMAÁ´Â·×´Ì¬»ú¡£ */
@@ -67,16 +67,16 @@ static void PowerMonitor_ForceSafeState(void)
 static uint8_t PowerMonitor_GetFaultPriority(uint32_t error_code)
 {
     switch (error_code) {
-    case POWER_LOSS_POSITION_SAVE_FAILED:
+    /* ÓëÎÞ·ûºÅ¿ØÖÆÖµ±£³ÖÔ­ÓÐÊýÖµÆ¥Åä¡£ */ case (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED:
         return 6U;
-    case POWER_MONITOR_RECOVERY_FAILED:
+    case (uint32_t)POWER_MONITOR_RECOVERY_FAILED:
         return 5U;
-    case POWER_SUPPLY_24V_UNDERVOLTAGE:
+    case (uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE:
         return 4U;
-    case POWER_MONITOR_ADC_OVERRUN:
-    case POWER_MONITOR_DMA_STOPPED:
+    case (uint32_t)POWER_MONITOR_ADC_OVERRUN:
+    case (uint32_t)POWER_MONITOR_DMA_STOPPED:
         return 3U;
-    case POWER_MONITOR_INIT_FAILED:
+    case (uint32_t)POWER_MONITOR_INIT_FAILED:
         return 2U;
     default:
         return 0U;
@@ -103,12 +103,12 @@ static void PowerMonitor_LatchFault(uint32_t error_code)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if (s_first_fault_code == NO_ERROR) {
+    if (s_first_fault_code == (uint32_t)NO_ERROR) {
         s_first_fault_code = error_code;
     }
     current_priority = PowerMonitor_GetFaultPriority(s_latched_fault_code);
     new_priority = PowerMonitor_GetFaultPriority(error_code);
-    if ((s_latched_fault_code == NO_ERROR) ||
+    if ((s_latched_fault_code == (uint32_t)NO_ERROR) ||
         (new_priority > current_priority)) {
         s_latched_fault_code = error_code;
         s_fault_report_pending = 1U;
@@ -131,11 +131,11 @@ static void PowerMonitor_LatchFault(uint32_t error_code)
 static uint32_t PowerMonitor_AdcTo24VMillivolts(uint32_t adc_sample)
 {
     uint64_t numerator;
-
-    if (adc_sample > POWER_MONITOR_ADC_FULL_SCALE_COUNTS) {
-        adc_sample = POWER_MONITOR_ADC_FULL_SCALE_COUNTS;
+    uint32_t effective_adc_sample = adc_sample;
+    if (effective_adc_sample > POWER_MONITOR_ADC_FULL_SCALE_COUNTS) {
+        effective_adc_sample = POWER_MONITOR_ADC_FULL_SCALE_COUNTS;
     }
-    numerator = (uint64_t)adc_sample *
+    numerator = (uint64_t)effective_adc_sample *
                 POWER_MONITOR_VDDA_MV *
                 POWER_MONITOR_DIVIDER_RATIO_NUMERATOR;
     numerator += POWER_MONITOR_ADC_FULL_SCALE_COUNTS / 2U;
@@ -189,7 +189,7 @@ static uint8_t PowerMonitor_HasAdcOverrun(void)
     if ((hadc1.ErrorCode & HAL_ADC_ERROR_OVR) != 0U) {
         return 1U;
     }
-    return (__HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_OVR) != RESET) ? 1U : 0U;
+    return __HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_OVR) ? 1U : 0U;
 }
 
 /**
@@ -213,8 +213,8 @@ static bool PowerMonitor_TryStartAdcDma(void)
     __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
     hal_result = HAL_ADC_Stop_DMA(&hadc1);
     if (hal_result != HAL_OK) {
-        printf("µçÔ´¼à²âÖØÆô	½×¶Î£ºÍ£Ö¹¾ÉADC/DMA	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX	ËµÃ÷£ºÈÔ°´Ô­Á÷³Ì³¢ÊÔÖØÆô\r\n",
-            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
+        /* ±¾ÎÄ¼þÌáÊ¾Êä³ö½ö¹©¹Û²ì£¬²»²ÎÓë¶¯×÷»ò¹ÊÕÏÅÐ¶Ï¡£ */ (void)printf("µçÔ´¼à²âÖØÆô	½×¶Î£ºÍ£Ö¹¾ÉADC/DMA	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX	ËµÃ÷£ºÈÔ°´Ô­Á÷³Ì³¢ÊÔÖØÆô\r\n",
+            (uint_fast32_t)hal_result, (uint32_t)hadc1.ErrorCode);
     }
     s_power_adc_dma_sample = POWER_MONITOR_INVALID_ADC_SAMPLE;
     hadc1.ErrorCode = HAL_ADC_ERROR_NONE;
@@ -228,14 +228,14 @@ static bool PowerMonitor_TryStartAdcDma(void)
     watchdog.ITMode = DISABLE;
     hal_result = HAL_ADC_AnalogWDGConfig(&hadc1, &watchdog);
     if (hal_result != HAL_OK) {
-        printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÅäÖÃÄ£Äâ¿´ÃÅ¹·	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX\r\n",
-            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
+        (void)printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÅäÖÃÄ£Äâ¿´ÃÅ¹·	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX\r\n",
+            (uint_fast32_t)hal_result, (uint32_t)hadc1.ErrorCode);
         return false;
     }
     hal_result = HAL_ADC_Start_DMA(&hadc1, (uint32_t *)&s_power_adc_dma_sample, 1U);
     if (hal_result != HAL_OK) {
-        printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÆô¶¯ADCÑ­»·DMA	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX\r\n",
-            (unsigned int)hal_result, (unsigned long)hadc1.ErrorCode);
+        (void)printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÆô¶¯ADCÑ­»·DMA	HAL·µ»Ø£º%u	ADC´íÎó£º0x%08lX\r\n",
+            (uint_fast32_t)hal_result, (uint32_t)hadc1.ErrorCode);
         return false;
     }
 
@@ -252,9 +252,9 @@ static bool PowerMonitor_TryStartAdcDma(void)
         if ((HAL_GetTick() - start_tick) >=
             POWER_MONITOR_SAMPLE_TIMEOUT_MS) {
             (void)HAL_ADC_Stop_DMA(&hadc1);
-            printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºµÈ´ýÊ×¸öDMAÑù±¾³¬Ê±	µÈ´ýºÁÃë£º%lu	Ñù±¾£º%lu	ADC´íÎó£º0x%08lX\r\n",
-                (unsigned long)(HAL_GetTick() - start_tick), (unsigned long)s_power_adc_dma_sample,
-                (unsigned long)hadc1.ErrorCode);
+            (void)printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºµÈ´ýÊ×¸öDMAÑù±¾³¬Ê±	µÈ´ýºÁÃë£º%lu	Ñù±¾£º%lu	ADC´íÎó£º0x%08lX\r\n",
+                (uint32_t)(HAL_GetTick() - start_tick), (uint32_t)s_power_adc_dma_sample,
+                (uint32_t)hadc1.ErrorCode);
             return false;
         }
     }
@@ -262,8 +262,8 @@ static bool PowerMonitor_TryStartAdcDma(void)
     if ((PowerMonitor_IsDmaRunning() == 0U) ||
         (PowerMonitor_HasAdcOverrun() != 0U)) {
         (void)HAL_ADC_Stop_DMA(&hadc1);
-        printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÊ×Ñù±¾ºóDMA»òADC½¡¿µ¼ì²é	Ñù±¾£º%lu	ADC´íÎó£º0x%08lX\r\n",
-            (unsigned long)s_power_adc_dma_sample, (unsigned long)hadc1.ErrorCode);
+        (void)printf("µçÔ´¼à²âÆô¶¯Ê§°Ü	½×¶Î£ºÊ×Ñù±¾ºóDMA»òADC½¡¿µ¼ì²é	Ñù±¾£º%lu	ADC´íÎó£º0x%08lX\r\n",
+            (uint32_t)s_power_adc_dma_sample, (uint32_t)hadc1.ErrorCode);
         return false;
     }
     s_last_24v_adc_sample = s_power_adc_dma_sample;
@@ -293,13 +293,13 @@ static void PowerMonitor_ApplyRestartSample(void)
         s_power_fail_active = 1U;
         s_recover_stable_ms = 0U;
         __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
-        PowerMonitor_LatchFault(POWER_SUPPLY_24V_UNDERVOLTAGE);
+        PowerMonitor_LatchFault((uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE);
     } else {
         /* Ê×Ñù±¾ÒÑ¸ßÓÚ»Ö¸´ãÐÖµ£¬ÖØÐÂ¿ª·Å¿´ÃÅ¹·£»¼ÈÓÐ¹ÊÕÏËø´æÈÔÓÉÐÂÁ÷³ÌÇå³ý¡£ */
         __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD);
         __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD);
         FRAM_SetNormalWriteInhibitedFromISR(false);
-        if (s_latched_fault_code == NO_ERROR) {
+        if (s_latched_fault_code == (uint32_t)NO_ERROR) {
             s_motor_power_inhibited = 0U;
         }
     }
@@ -324,9 +324,9 @@ uint32_t PowerMonitor_Start(void)
     s_power_monitor_ready = 0U;
     s_emergency_persistence_armed = 0U;
     s_emergency_request_sent = 0U;
-    s_first_fault_code = NO_ERROR;
-    s_latched_fault_code = NO_ERROR;
-    s_recovery_cause_code = NO_ERROR;
+    s_first_fault_code = (uint32_t)NO_ERROR;
+    s_latched_fault_code = (uint32_t)NO_ERROR;
+    s_recovery_cause_code = (uint32_t)NO_ERROR;
     s_fault_report_pending = 0U;
     s_recovery_attempts = 0U;
     s_monitor_state = POWER_MONITOR_STATE_STOPPED;
@@ -335,23 +335,23 @@ uint32_t PowerMonitor_Start(void)
 
     if (!PowerMonitor_TryStartAdcDma()) {
         s_monitor_state = POWER_MONITOR_STATE_RECOVERY_PENDING;
-        s_recovery_cause_code = POWER_MONITOR_INIT_FAILED;
-        PowerMonitor_LatchFault(POWER_MONITOR_INIT_FAILED);
-        printf("POWER_BOOT µçÔ´¼à²âÆô¶¯£º½á¹û=Ê§°Ü£¬¹ÊÕÏÂë=0x%08lX£¬ºóÐø=Ö÷Ñ­»·¾Ö²¿»Ö¸´\r\n",
-               (unsigned long)POWER_MONITOR_INIT_FAILED);
-        return POWER_MONITOR_INIT_FAILED;
+        s_recovery_cause_code = (uint32_t)POWER_MONITOR_INIT_FAILED;
+        PowerMonitor_LatchFault((uint32_t)POWER_MONITOR_INIT_FAILED);
+        (void)printf("POWER_BOOT µçÔ´¼à²âÆô¶¯£º½á¹û=Ê§°Ü£¬¹ÊÕÏÂë=0x%08lX£¬ºóÐø=Ö÷Ñ­»·¾Ö²¿»Ö¸´\r\n",
+               (uint32_t)POWER_MONITOR_INIT_FAILED);
+        return (uint32_t)POWER_MONITOR_INIT_FAILED;
     }
 
     PowerMonitor_ApplyRestartSample();
-    printf("POWER_BOOT µçÔ´¼à²âÆô¶¯£º½á¹û=³É¹¦£¬ADC=%lu£¬24VµçÑ¹=%luºÁ·ü£¬µÍÑ¹ãÐÖµADC=%u£¬»Ö¸´ãÐÖµADC=%u£¬DMAÔËÐÐ=%u£¬µç»úµçÔ´Ëø´æ=%u£¬¹ÊÕÏÂë=0x%08lX\r\n",
-           (unsigned long)s_last_24v_adc_sample,
-           (unsigned long)PowerMonitor_AdcTo24VMillivolts(
+    (void)printf("POWER_BOOT µçÔ´¼à²âÆô¶¯£º½á¹û=³É¹¦£¬ADC=%lu£¬24VµçÑ¹=%luºÁ·ü£¬µÍÑ¹ãÐÖµADC=%u£¬»Ö¸´ãÐÖµADC=%u£¬DMAÔËÐÐ=%u£¬µç»úµçÔ´Ëø´æ=%u£¬¹ÊÕÏÂë=0x%08lX\r\n",
+           (uint32_t)s_last_24v_adc_sample,
+           (uint32_t)PowerMonitor_AdcTo24VMillivolts(
                s_last_24v_adc_sample),
-           (unsigned int)POWER_MONITOR_24V_FAIL_ADC_COUNTS,
-           (unsigned int)POWER_MONITOR_24V_RECOVER_ADC_COUNTS,
-           (unsigned int)PowerMonitor_IsDmaRunning(),
-           (unsigned int)s_motor_power_inhibited,
-           (unsigned long)s_latched_fault_code);
+           (uint_fast32_t)POWER_MONITOR_24V_FAIL_ADC_COUNTS,
+           (uint_fast32_t)POWER_MONITOR_24V_RECOVER_ADC_COUNTS,
+           (uint_fast32_t)PowerMonitor_IsDmaRunning(),
+           (uint_fast32_t)s_motor_power_inhibited,
+           (uint32_t)s_latched_fault_code);
     return s_latched_fault_code;
 }
 
@@ -374,11 +374,11 @@ void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample)
         /* Ö»ÔÚµÍÑ¹±ßÑØÍ³¼ÆÒ»´Î²¢±£´æÖ¤¾Ý£¬µÍÑ¹³ÖÐøÆÚ¼ä²»ÖØ¸´ÀÛ¼Æ¡£ */
         s_power_fail_active = 1U;
         s_recover_stable_ms = 0U;
-        s_power_fail_trip_count++;
+        s_power_fail_trip_count += 1U;
         s_last_trip_adc_sample = adc_sample;
     }
     __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
-    PowerMonitor_LatchFault(POWER_SUPPLY_24V_UNDERVOLTAGE);
+    PowerMonitor_LatchFault((uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE);
 
     /*
      * Ã¿¸öµÍÑ¹ÊÂ¼þ×î¶àÍ¶µÝÒ»´Î¡£FRAMÔ¤Ô¼ÏÈÓÚPendSVÇëÇó·¢²¼£¬·ÀÖ¹ÐÂµÄÆÕÍ¨ÊÂÎñ
@@ -443,12 +443,12 @@ void PowerMonitor_TickFromISR(void)
         (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) {
         if (PowerMonitor_HasAdcOverrun() != 0U) {
             /* printf("µçÔ´ADCÒç³ö£ºISR½ö°´Ô­Â·¾¶ÉêÇë»Ö¸´£¬½ûÖ¹´òÓ¡\r\n"); */
-            PowerMonitor_RequestRecovery(POWER_MONITOR_ADC_OVERRUN);
+            PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_ADC_OVERRUN);
             return;
         }
         if (PowerMonitor_IsDmaRunning() == 0U) {
             /* printf("µçÔ´DMAÍ£Ö¹£ºISR½ö°´Ô­Â·¾¶ÉêÇë»Ö¸´£¬½ûÖ¹´òÓ¡\r\n"); */
-            PowerMonitor_RequestRecovery(POWER_MONITOR_DMA_STOPPED);
+            PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_DMA_STOPPED);
             return;
         }
     }
@@ -461,7 +461,7 @@ void PowerMonitor_TickFromISR(void)
     s_last_24v_adc_sample = adc_sample;
     if (adc_sample >= POWER_MONITOR_24V_RECOVER_ADC_COUNTS) {
         if (s_recover_stable_ms < POWER_MONITOR_RECOVER_STABLE_MS) {
-            s_recover_stable_ms++;
+            s_recover_stable_ms += 1U;
         }
     } else {
         s_recover_stable_ms = 0U;
@@ -498,7 +498,7 @@ void PowerMonitor_TickFromISR(void)
 uint32_t PowerMonitor_ProcessDeferred(void)
 {
     uint32_t recovery_cause;
-    uint32_t report_code = NO_ERROR;
+    uint32_t report_code = (uint32_t)NO_ERROR;
     uint32_t primask;
 
     if (s_monitor_state == POWER_MONITOR_STATE_RECOVERY_PENDING) {
@@ -508,7 +508,7 @@ uint32_t PowerMonitor_ProcessDeferred(void)
          */
         recovery_cause = s_recovery_cause_code;
         if (s_recovery_attempts < POWER_MONITOR_RECOVERY_RETRY_LIMIT) {
-            s_recovery_attempts++;
+            s_recovery_attempts += 1U;
         }
         ErrorLog_Retry(ERROR_LOG_MODULE_SYSTEM,
                        "»Ö¸´24VµçÔ´¼à²â",
@@ -528,8 +528,8 @@ uint32_t PowerMonitor_ProcessDeferred(void)
                    POWER_MONITOR_RECOVERY_RETRY_LIMIT) {
             s_power_monitor_ready = 0U;
             s_monitor_state = POWER_MONITOR_STATE_RECOVERY_FAILED;
-            PowerMonitor_LatchFault(POWER_MONITOR_RECOVERY_FAILED);
-        }
+            PowerMonitor_LatchFault((uint32_t)POWER_MONITOR_RECOVERY_FAILED);
+        } else { /* No action. */ }
     }
 
     primask = __get_PRIMASK();
@@ -546,11 +546,11 @@ uint32_t PowerMonitor_ProcessDeferred(void)
     if (primask == 0U) {
         __enable_irq();
     }
-    if ((report_code != NO_ERROR) && (__get_IPSR() == 0U) &&
+    if ((report_code != (uint32_t)NO_ERROR) && (__get_IPSR() == 0U) &&
         ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
-        printf("µçÔ´±£»¤ÖÐ¶Ï²âÁ¿	´íÎóÂë£º0x%08lX	24VÔ­Ê¼ADC£º%lu	¼à²â×´Ì¬£º%u	»Ö¸´³¢ÊÔ£º%u	ËµÃ÷£ºÔ­À´Ô´¹ÊÕÏÒÑËø´æ\r\n",
-            (unsigned long)report_code, (unsigned long)s_last_24v_adc_sample,
-            (unsigned int)s_monitor_state, (unsigned int)s_recovery_attempts);
+        (void)printf("µçÔ´±£»¤ÖÐ¶Ï²âÁ¿	´íÎóÂë£º0x%08lX	24VÔ­Ê¼ADC£º%lu	¼à²â×´Ì¬£º%u	»Ö¸´³¢ÊÔ£º%u	ËµÃ÷£ºÔ­À´Ô´¹ÊÕÏÒÑËø´æ\r\n",
+            (uint32_t)report_code, (uint32_t)s_last_24v_adc_sample,
+            (uint_fast32_t)s_monitor_state, (uint_fast32_t)s_recovery_attempts);
     }
     return report_code;
 }
@@ -614,7 +614,7 @@ bool PowerMonitor_IsMotorInhibited(void)
  */
 bool PowerMonitor_HasLatchedFault(void)
 {
-    return s_latched_fault_code != NO_ERROR;
+    return s_latched_fault_code != (uint32_t)NO_ERROR;
 }
 
 /**
@@ -643,11 +643,11 @@ uint32_t PowerMonitor_BeginNewProcess(void)
 
     if ((s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
         (PowerMonitor_HasAdcOverrun() != 0U)) {
-        PowerMonitor_RequestRecovery(POWER_MONITOR_ADC_OVERRUN);
+        PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_ADC_OVERRUN);
     } else if ((s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
                (PowerMonitor_IsDmaRunning() == 0U)) {
-        PowerMonitor_RequestRecovery(POWER_MONITOR_DMA_STOPPED);
-    }
+        PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_DMA_STOPPED);
+    } else { /* No action. */ }
 
     adc_sample = PowerMonitor_ReadLatestAdcSample();
     if ((s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
@@ -667,20 +667,20 @@ uint32_t PowerMonitor_BeginNewProcess(void)
         (PowerMonitor_HasAdcOverrun() == 0U) &&
         (s_power_fail_active == 0U) &&
         (adc_sample >= POWER_MONITOR_24V_RECOVER_ADC_COUNTS)) {
-        s_latched_fault_code = NO_ERROR;
-        s_first_fault_code = NO_ERROR;
-        s_recovery_cause_code = NO_ERROR;
+        s_latched_fault_code = (uint32_t)NO_ERROR;
+        s_first_fault_code = (uint32_t)NO_ERROR;
+        s_recovery_cause_code = (uint32_t)NO_ERROR;
         s_recovery_attempts = 0U;
         s_fault_report_pending = 0U;
         s_motor_power_inhibited = 0U;
         FRAM_SetNormalWriteInhibitedFromISR(false);
         FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_POWER);
         __DMB();
-        error_code = NO_ERROR;
+        error_code = (uint32_t)NO_ERROR;
     } else {
         error_code = s_latched_fault_code;
-        if (error_code == NO_ERROR) {
-            error_code = POWER_MONITOR_INIT_FAILED;
+        if (error_code == (uint32_t)NO_ERROR) {
+            error_code = (uint32_t)POWER_MONITOR_INIT_FAILED;
         }
     }
     if (primask == 0U) {
@@ -704,7 +704,7 @@ uint32_t PowerMonitor_GetLast24VAdcSample(void)
  */
 void PowerMonitor_ReportEmergencyPersistenceFailure(void)
 {
-    PowerMonitor_LatchFault(POWER_LOSS_POSITION_SAVE_FAILED);
+    PowerMonitor_LatchFault((uint32_t)POWER_LOSS_POSITION_SAVE_FAILED);
 }
 
 /**

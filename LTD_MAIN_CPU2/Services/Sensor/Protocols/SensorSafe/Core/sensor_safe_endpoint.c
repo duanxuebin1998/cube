@@ -30,10 +30,10 @@ static uint8_t SensorSafeEndpoint_ProfileKeyEqual(
     if ((left == NULL) || (right == NULL)) {
         return 0U;
     }
-    return (uint8_t)((left->sensor_type == right->sensor_type) &&
+    return (((left->sensor_type == right->sensor_type) &&
                      (left->profile_id == right->profile_id) &&
                      (left->profile_version == right->profile_version) &&
-                     (left->safety_function_id == right->safety_function_id));
+                     (left->safety_function_id == right->safety_function_id)) ? 1U : 0U);
 }
 
 /*
@@ -45,7 +45,7 @@ static uint8_t SensorSafeEndpoint_IsSessionRepeated(
     const SensorSafeEndpointContext *context,
     uint64_t session_id)
 {
-    uint8_t index;
+    uint8_t local_index;
 
     if ((context == NULL) || (session_id == 0U)) {
         return 1U;
@@ -53,8 +53,8 @@ static uint8_t SensorSafeEndpoint_IsSessionRepeated(
     if (context->session_id == session_id) {
         return 1U;
     }
-    for (index = 0U; index < SENSOR_SAFE_INVALID_SESSION_HISTORY; index++) {
-        if (context->invalid_sessions[index] == session_id) {
+    for (local_index = 0U; local_index < SENSOR_SAFE_INVALID_SESSION_HISTORY; local_index++) {
+        if (context->invalid_sessions[local_index] == session_id) {
             return 1U;
         }
     }

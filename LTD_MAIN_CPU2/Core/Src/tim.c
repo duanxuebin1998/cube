@@ -108,7 +108,7 @@ void MX_TIM4_Init(void)
   /* 定时基准启动失败会影响超时与保护轮询，仅说明实际结果，不改变启动流程。 */
   const HAL_StatusTypeDef start_status = HAL_TIM_Base_Start_IT(&htim4);
   if (start_status != HAL_OK) {
-    printf("TIM4中断定时器启动失败：HAL返回=%u，后续超时和保护轮询可能无法正常推进\r\n",
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("TIM4中断定时器启动失败：HAL返回=%u，后续超时和保护轮询可能无法正常推进\r\n",
         (unsigned)start_status);
   }
   /* USER CODE END TIM4_Init 2 */

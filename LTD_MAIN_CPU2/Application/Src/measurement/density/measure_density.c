@@ -82,9 +82,9 @@ static inline int32_t i32_abs(int32_t x) { return (x >= 0) ? x : -x; }
 uint32_t DensityInternal_ValueToU01mmClamped(int32_t value_01mm, const char *tag)
 {
     if (value_01mm < 0) {
-        printf("密度测量\t%s为负：%ld(0.1mm)，按0上报\r\n",
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("密度测量\t%s为负：%ld(0.1mm)，按0上报\r\n",
                (tag != NULL) ? tag : "位置",
-               (long)value_01mm);
+               (int32_t)value_01mm);
         return 0U;
     }
 
@@ -110,7 +110,7 @@ void DensityProfile_Begin(void)
 {
     g_measurement.density_distribution.profile_complete_latched = 0U;
     __DMB();
-    g_measurement.density_distribution.profile_source = PROFILE_SOURCE_NONE;
+    g_measurement.density_distribution.profile_source = (uint32_t)PROFILE_SOURCE_NONE;
     g_measurement.density_distribution.profile_blocked_by_process = 0U;
     g_measurement.density_distribution.profile_temp_deviation_alarm = 0U;
     g_measurement.density_distribution.profile_density_deviation_alarm = 0U;
@@ -136,7 +136,7 @@ void DensityProfile_PublishResult(DensityDistribution *candidate, ProfileSource 
             g_measurement.density_distribution.profile_complete_counter;
     candidate->profile_complete_counter = previous_complete_counter;
     candidate->profile_complete_latched = 1U;
-    candidate->profile_source = source;
+    candidate->profile_source = (uint32_t)source;
     g_measurement.density_distribution = *candidate;
     __DMB();
     g_measurement.density_distribution.profile_complete_counter =
@@ -156,11 +156,11 @@ void DensityProfile_PublishResult(DensityDistribution *candidate, ProfileSource 
  */
 void DensityInternal_PrintPoints01mm(const char *tag, const int32_t *p01, uint32_t n)
 {
-    printf("%s 取点 点数=%lu: ", tag, (unsigned long)n);
+    (void)printf("%s 取点 点数=%lu: ", tag, (uint32_t)n);
     for (uint32_t i = 0; i < n; i++) {
-        printf("%ld(%.1fmm) ", (long)p01[i], (double)p01[i] / 10.0);
+        (void)printf("%ld(%.1fmm) ", (int32_t)p01[i], (double)p01[i] / 10.0);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 /**
@@ -182,10 +182,10 @@ static uint32_t Density_RunPoints01mmWithDwell(const int32_t *p01,
                                       DensityDistribution *dist,
                                       uint32_t dwell_time_s)
 {
-    if (!p01 || !dist) return SYSTEM_CALL_CONDITION_ERROR;
-    if (n == 0 || n > MAX_MEASUREMENT_POINTS) return MEASUREMENT_DENSITY_PLAN_INVALID;
+    if ((p01 == NULL) || (dist == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
+    if ((n == 0U) || (n > (uint32_t)MAX_MEASUREMENT_POINTS)) { return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID; }
 
-    memset(dist, 0, sizeof(*dist));
+    (void)memset(dist, 0, sizeof(*dist));
 
     uint32_t valid = 0;
     uint64_t sum_temp_raw = 0;
@@ -198,33 +198,33 @@ static uint32_t Density_RunPoints01mmWithDwell(const int32_t *p01,
     for (uint32_t i = 0; i < n; i++) {
 
         float pos_mm = (float)p01[i] / 10.0f;
-        printf("分布测量 移动到位置 %.1f mm\r\n", pos_mm);
+        (void)printf("分布测量 移动到位置 %.1f mm\r\n", pos_mm);
 
         uint32_t ret = MotorCtrl_JogMoveToPosition(pos_mm, MotorCtrl_GetDefaultSpeedX100());
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
-        if (ret != NO_ERROR) {
-            printf("分布测量 电机移动失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("分布测量 电机移动失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (uint32_t)ret);
             return ret;
         }
 
-        if (hover_ms > 0) {
+        if (hover_ms > 0U) {
             ret = AbortableDelay_CommandSwitch(hover_ms, 100U);
-            if (ret == STATE_SWITCH) {
+            if (ret == (uint32_t)STATE_SWITCH) {
                 /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-                return STATE_SWITCH;
+                return (uint32_t)STATE_SWITCH;
             }
         }
 
         ret = DensityInternal_ReadSensorWithStableWindow(&dist->single_density_data[valid], hover_ms, NULL);
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
-        if (ret != NO_ERROR) {
-            printf("分布测量 单点读取失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("分布测量 单点读取失败: 位置=%.1fmm 错误码=%lu\r\n", pos_mm, (uint32_t)ret);
             return ret;
         }
 
@@ -234,16 +234,16 @@ static uint32_t Density_RunPoints01mmWithDwell(const int32_t *p01,
 
         /* 命令切换退出：用于上位机/按键打断当前过程 */
         if (HasEffectiveCommandSwitchRequest()) {
-            printf("检测到命令切换请求，停止当前分布测量\r\n");
-            return STATE_SWITCH;
+            (void)printf("检测到命令切换请求，停止当前分布测量\r\n");
+            return (uint32_t)STATE_SWITCH;
         }
 
-        if (valid >= MAX_MEASUREMENT_POINTS) break;
+        if (valid >= (uint32_t)MAX_MEASUREMENT_POINTS) { break; }
     }
 
-    if (valid == 0) {
-        printf("分布测量 未得到任何有效测点\r\n");
-        return MEASUREMENT_DENSITY_NO_VALID_POINT;
+    if (valid == 0U) {
+        (void)printf("分布测量 未得到任何有效测点\r\n");
+        return (uint32_t)MEASUREMENT_DENSITY_NO_VALID_POINT;
     }
 
     /* 平均值（RAW 平均） */
@@ -258,7 +258,7 @@ static uint32_t Density_RunPoints01mmWithDwell(const int32_t *p01,
     dist->average_vcf20            = 0;
     dist->average_weight_density   = dist->average_density;
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -301,72 +301,72 @@ static uint32_t BuildPoints_Spread_Exact(int32_t oil_level_01mm,
                                         int32_t *out_p01,
                                         uint32_t *out_n)
 {
-    if (!out_p01 || !out_n) return SYSTEM_CALL_CONDITION_ERROR;
+    if ((out_p01 == NULL) || (out_n == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
     uint32_t NumOfPoints = 0;
 
     int32_t high     = oil_level_01mm;                               /* 0.1mm */
     int32_t top      = (int32_t)g_deviceParams.spreadTopLimit;       /* 0.1mm */
-    int32_t floor    = (int32_t)g_deviceParams.spreadBottomLimit;    /* 0.1mm */
+    int32_t bottom_limit    = (int32_t)g_deviceParams.spreadBottomLimit;    /* 0.1mm */
     int32_t fade0    = (int32_t)g_deviceParams.blindZone;            /* 0.1mm */
 
     uint32_t N_req   = g_deviceParams.spreadMeasurementCount;        /* 期望点数 */
     int32_t  distmin = (int32_t)g_deviceParams.spreadMeasurementDistance; /* 0.1mm */
 
-    floor = i32_max(floor, fade0);
+    bottom_limit = i32_max(bottom_limit, fade0);
 
     /* 例程：distance>=1000(0.1mm)=100mm */
-    if (distmin < 1000) distmin = 1000;
+    if (distmin < 1000) { distmin = 1000; }
 
-    if (high <= 0) return MEASUREMENT_DENSITY_PLAN_INVALID;
-    if (N_req == 0) return MEASUREMENT_DENSITY_PLAN_INVALID;
-    if (N_req > MAX_MEASUREMENT_POINTS) N_req = MAX_MEASUREMENT_POINTS;
+    if (high <= 0) { return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID; }
+    if (N_req == 0U) { return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID; }
+    if (N_req > (uint32_t)MAX_MEASUREMENT_POINTS) { N_req = MAX_MEASUREMENT_POINTS; }
 
-    int32_t high_min = high - top - floor;
+    int32_t high_min = high - top - bottom_limit;
 
     /* 退化：液位不足、点数=1、有效高度不足 -> 只取 1 点（液位中点，且不低于盲区） */
-    if (high <= distmin || N_req == 1 || high_min <= 0 || high_min < distmin) {
+    if ((high <= distmin) || (N_req == 1U) || (high_min <= 0) || (high_min < distmin)) {
         NumOfPoints = 1;
         int32_t p = high / 2;
-        if (p < fade0) p = fade0;
+        if (p < fade0) { p = fade0; }
         out_p01[0] = p;
         *out_n = NumOfPoints;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* 例程：依据 high_min 和 distmin 计算可允许最大点数 */
     uint32_t num_measuring;
-    if ((high_min % distmin) == 0) num_measuring = (uint32_t)(high_min / distmin) + 1;
-    else                            num_measuring = (uint32_t)(high_min / distmin) + 2;
-    if (num_measuring > 100) num_measuring = 100;
+    if ((high_min % distmin) == 0) { num_measuring = (uint32_t)(high_min / distmin) + 1U; }
+    else                            { num_measuring = (uint32_t)(high_min / distmin) + 2U; }
+    if (num_measuring > 100U) { num_measuring = 100; }
 
     NumOfPoints = N_req;
-    if (NumOfPoints > num_measuring) NumOfPoints = num_measuring;
-    if (NumOfPoints < 2) NumOfPoints = 2;
-    if (NumOfPoints > MAX_MEASUREMENT_POINTS) NumOfPoints = MAX_MEASUREMENT_POINTS;
+    if (NumOfPoints > num_measuring) { NumOfPoints = num_measuring; }
+    if (NumOfPoints < 2U) { NumOfPoints = 2; }
+    if (NumOfPoints > (uint32_t)MAX_MEASUREMENT_POINTS) { NumOfPoints = MAX_MEASUREMENT_POINTS; }
 
     /* 等分有效高度 */
-    float dis = (float)high_min / (float)(NumOfPoints - 1);
+    float dis = (float)high_min / (float)(NumOfPoints - 1U);
 
     /* 0=上->下，1=下->上 */
     uint32_t order = g_deviceParams.spreadMeasurementOrder;
 
     for (uint32_t i = 0; i < NumOfPoints; i++) {
         float v;
-        if (order == 0) v = (float)(high - top) - dis * (float)i;
-        else            v = (float)(high - top) - dis * (float)(NumOfPoints - 1 - i);
+        if (order == 0U) { v = (float)(high - top) - (dis * (float)i); }
+        else            { v = (float)(high - top) - (dis * (float)(NumOfPoints - 1U - i)); }
 
         int32_t p = (int32_t)lroundf(v);
 
         /* 裁剪到 [floor, high-top] */
-        if (p < floor) p = floor;
-        if (p > (high - top)) p = (high - top);
+        if (p < bottom_limit) { p = bottom_limit; }
+        if (p > (high - top)) { p = (high - top); }
 
         out_p01[i] = p;
     }
 
     *out_n = NumOfPoints;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -392,55 +392,55 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
 
     if (high_01mm <= Spread_Gb_Onepiont_Posion) {
         NumOfPoints = 1;
-        out_p01[0] = (int32_t)(high_01mm / 2);
-        if (out_p01[0] < FadeZero) out_p01[0] = FadeZero;
+        out_p01[0] = (int32_t)(high_01mm / 2U);
+        if (out_p01[0] < FadeZero) { out_p01[0] = FadeZero; }
     }
     else if (high_01mm <= Spread_Gb_Twopiont_Posion) {
-        if (((int32_t)(high_01mm * 5 / 6)) < FadeZero) {
+        if (((int32_t)(high_01mm * 5U / 6U)) < FadeZero) {
             NumOfPoints = 1;
             out_p01[0] = FadeZero;
         }
-        else if (((int32_t)(high_01mm / 2)) < FadeZero) {
+        else if (((int32_t)(high_01mm / 2U)) < FadeZero) {
             NumOfPoints = 2;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
-                out_p01[0] = (int32_t)(high_01mm * 5 / 6);
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
+                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
                 out_p01[1] = FadeZero;
             } else {
                 out_p01[0] = FadeZero;
-                out_p01[1] = (int32_t)(high_01mm * 5 / 6);
+                out_p01[1] = (int32_t)(high_01mm * 5U / 6U);
             }
         }
-        else if (((int32_t)(high_01mm * 1 / 6)) < FadeZero) {
+        else if (((int32_t)(high_01mm * 1U / 6U)) < FadeZero) {
             NumOfPoints = 3;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
-                out_p01[0] = (int32_t)(high_01mm * 5 / 6);
-                out_p01[1] = (int32_t)(high_01mm * 1 / 2);
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
+                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
                 out_p01[2] = FadeZero;
             } else {
                 out_p01[0] = FadeZero;
-                out_p01[1] = (int32_t)(high_01mm * 1 / 2);
-                out_p01[2] = (int32_t)(high_01mm * 5 / 6);
+                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
+                out_p01[2] = (int32_t)(high_01mm * 5U / 6U);
             }
         }
         else {
             NumOfPoints = 3;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
-                out_p01[0] = (int32_t)(high_01mm * 5 / 6);
-                out_p01[1] = (int32_t)(high_01mm * 1 / 2);
-                out_p01[2] = (int32_t)(high_01mm * 1 / 6);
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
+                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
+                out_p01[2] = (int32_t)(high_01mm * 1U / 6U);
             } else {
-                out_p01[0] = (int32_t)(high_01mm * 1 / 6);
-                out_p01[1] = (int32_t)(high_01mm * 1 / 2);
-                out_p01[2] = (int32_t)(high_01mm * 5 / 6);
+                out_p01[0] = (int32_t)(high_01mm * 1U / 6U);
+                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
+                out_p01[2] = (int32_t)(high_01mm * 5U / 6U);
             }
         }
     }
     else {
-        int32_t p1 = (int32_t)(high_01mm * 1 / 6);
-        int32_t p2 = (int32_t)(high_01mm * 2 / 6);
-        int32_t p3 = (int32_t)(high_01mm * 3 / 6);
-        int32_t p4 = (int32_t)(high_01mm * 4 / 6);
-        int32_t p5 = (int32_t)(high_01mm * 5 / 6);
+        int32_t p1 = (int32_t)(high_01mm * 1U / 6U);
+        int32_t p2 = (int32_t)(high_01mm * 2U / 6U);
+        int32_t p3 = (int32_t)(high_01mm * 3U / 6U);
+        int32_t p4 = (int32_t)(high_01mm * 4U / 6U);
+        int32_t p5 = (int32_t)(high_01mm * 5U / 6U);
 
         if (p5 < FadeZero) {
             NumOfPoints = 1;
@@ -448,7 +448,7 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
         }
         else if (p4 < FadeZero) {
             NumOfPoints = 2;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
                 out_p01[0] = p5;
                 out_p01[1] = FadeZero;
             } else {
@@ -458,7 +458,7 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
         }
         else if (p3 < FadeZero) {
             NumOfPoints = 3;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
                 out_p01[0] = p5;
                 out_p01[1] = p4;
                 out_p01[2] = FadeZero;
@@ -470,7 +470,7 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
         }
         else if (p2 < FadeZero) {
             NumOfPoints = 4;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
                 out_p01[0] = p5;
                 out_p01[1] = p4;
                 out_p01[2] = p3;
@@ -484,7 +484,7 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
         }
         else if (p1 < FadeZero) {
             NumOfPoints = 5;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
                 out_p01[0] = p5;
                 out_p01[1] = p4;
                 out_p01[2] = p3;
@@ -500,7 +500,7 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
         }
         else {
             NumOfPoints = 5;
-            if (g_deviceParams.spreadMeasurementOrder == 0) {
+            if (g_deviceParams.spreadMeasurementOrder == 0U) {
                 out_p01[0] = p5;
                 out_p01[1] = p4;
                 out_p01[2] = p3;
@@ -539,57 +539,57 @@ static uint32_t BuildPoints_Meter_Exact(int32_t oil_level_01mm,
                                        int32_t *out_p01,
                                        uint32_t *out_n)
 {
-    if (!out_p01 || !out_n) return SYSTEM_CALL_CONDITION_ERROR;
+    if ((out_p01 == NULL) || (out_n == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
     int32_t high  = oil_level_01mm;
     int32_t top   = (int32_t)g_deviceParams.spreadTopLimit;
-    int32_t floor = (int32_t)g_deviceParams.spreadBottomLimit;
+    int32_t bottom_limit = (int32_t)g_deviceParams.spreadBottomLimit;
     int32_t fade0 = (int32_t)g_deviceParams.blindZone;
 
-    floor = i32_max(floor, fade0);
+    bottom_limit = i32_max(bottom_limit, fade0);
 
     int32_t meter = METER_STEP_01MM;
-    int32_t dis01 = high - top - floor;
+    int32_t dis01 = high - top - bottom_limit;
     if (dis01 < meter) {
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
     uint32_t NumMeter = 0;
     uint32_t mode = g_deviceParams.spreadMeasurementOrder; /* 0上->下 1下->上 */
 
-    if (mode == 0) {
+    if (mode == 0U) {
         int32_t c_num = top / meter;
-        if (top == meter) c_num = 0;
+        if (top == meter) { c_num = 0; }
 
         uint32_t dis = (uint32_t)(dis01 / meter);
 
-        for (uint32_t i = 0; i <= dis && NumMeter < MAX_MEASUREMENT_POINTS; i++) {
-            int32_t p = (high - (c_num + 1) * meter) - (int32_t)i * meter;
-            out_p01[NumMeter++] = p;
+        for (uint32_t i = 0; (i <= dis) && (NumMeter < (uint32_t)MAX_MEASUREMENT_POINTS); i++) {
+            int32_t p = (high - ((c_num + 1) * meter)) - ((int32_t)i * meter);
+            out_p01[NumMeter] = p; NumMeter += 1U;
         }
 
-        if (NumMeter > 0) {
-            int32_t last = out_p01[NumMeter - 1];
-            if (last < floor || last < 0) {
+        if (NumMeter > 0U) {
+            int32_t last = out_p01[NumMeter - 1U];
+            if ((last < bottom_limit) || (last < 0)) {
                 NumMeter--;
             }
         }
     } else {
-        int32_t c_num = floor / meter;
-        if (floor == meter) c_num = 0;
+        int32_t c_num = bottom_limit / meter;
+        if (bottom_limit == meter) { c_num = 0; }
 
         int32_t high_edge = high - top;
-        for (uint32_t i = 0; i < MAX_MEASUREMENT_POINTS; i++) {
+        for (uint32_t i = 0; i < (uint32_t)MAX_MEASUREMENT_POINTS; i++) {
             int32_t p = (c_num + (int32_t)i + 1) * meter;
-            if (p > high_edge) break;
-            out_p01[NumMeter++] = p;
+            if (p > high_edge) { break; }
+            out_p01[NumMeter] = p; NumMeter += 1U;
         }
     }
 
-    if (NumMeter == 0) return MEASUREMENT_DENSITY_PLAN_INVALID;
+    if (NumMeter == 0U) { return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID; }
 
     *out_n = NumMeter;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -614,9 +614,9 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
                                            uint32_t out_capacity,
                                            uint32_t *out_n)
 {
-    if (!out_n) return SYSTEM_CALL_CONDITION_ERROR;
+    if ((out_n == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
     *out_n = 0U;
-    if (!out_p01) return SYSTEM_CALL_CONDITION_ERROR;
+    if ((out_p01 == NULL)) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
     uint32_t high_min;
     int32_t  high_a, high_b;
@@ -633,32 +633,32 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
     high_a = oil_level_01mm - (int32_t)g_deviceParams.intervalMeasurementTopLimit;
     high_b = (int32_t)g_deviceParams.intervalMeasurementBottomLimit;
 
-    if (high_b >= high_a) return MEASUREMENT_DENSITY_PLAN_INVALID;
+    if (high_b >= high_a) { return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID; }
 
     c_num = g_deviceParams.spreadMeasurementCount;
     /* 点数必须在调用方容量内，非法配置不得静默钳位或部分写入。 */
     if ((c_num == 0U) ||
-        (c_num > MAX_MEASUREMENT_POINTS) ||
+        (c_num > (uint32_t)MAX_MEASUREMENT_POINTS) ||
         (c_num > out_capacity)) {
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
     if (high_a >= (int32_t)g_deviceParams.tankHeight) {
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     } else if (high_b < (int32_t)high_min) {
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     } else if (high_a <= 0) {
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
-    }
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
+    } else { /* No action. */ }
 
     if (c_num == 1U) {
-        out_p01[0] = (g_deviceParams.spreadMeasurementOrder == 0) ? high_a : high_b;
+        out_p01[0] = (g_deviceParams.spreadMeasurementOrder == 0U) ? high_a : high_b;
         *out_n = 1U;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (c_num == 2U) {
-        if (g_deviceParams.spreadMeasurementOrder == 0) {
+        if (g_deviceParams.spreadMeasurementOrder == 0U) {
             out_p01[0] = high_a;
             out_p01[1] = high_b;
         } else {
@@ -666,25 +666,25 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
             out_p01[1] = high_a;
         }
         *out_n = 2U;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     dis = (uint32_t)i32_abs(high_a - high_b) / (c_num - 1U);
 
-    if (g_deviceParams.spreadMeasurementOrder == 0) {
+    if (g_deviceParams.spreadMeasurementOrder == 0U) {
         for (i = 0; i < c_num; i++) {
             out_p01[i] = high_a - (int32_t)(dis * i);
         }
-        out_p01[c_num - 1] = high_b;
+        out_p01[c_num - 1U] = high_b;
     } else {
         for (i = 0; i < c_num; i++) {
             out_p01[i] = high_b + (int32_t)(dis * i);
         }
-        out_p01[c_num - 1] = high_a;
+        out_p01[c_num - 1U] = high_a;
     }
 
     *out_n = c_num;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -697,26 +697,26 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
 
 uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistribution *out_dist)
 {
-    if (!out_dist) {
-        printf("密度分布流程\t结果对象缺失，未执行测量\r\n");
-        return SYSTEM_CALL_CONDITION_ERROR;
+    if ((out_dist == NULL)) {
+        (void)printf("密度分布流程\t结果对象缺失，未执行测量\r\n");
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     uint32_t ret;
 
     /* 1) 先液位搜索 */
     ret = SearchOilLevel();
-    if (ret != NO_ERROR) {
-        printf("密度测量\t液位搜索%s，返回=0x%08lX\r\n",
-               (ret == STATE_SWITCH) ? "被命令切换打断" : "未完成", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("密度测量\t液位搜索%s，返回=0x%08lX\r\n",
+               (ret == (uint32_t)STATE_SWITCH) ? "被命令切换打断" : "未完成", (uint32_t)ret);
         return ret;
     }
 
     /* 2) 切密度模式；模式切换失败时不能继续规划测点或读取旧模式数据。 */
     ret = SensorService_EnableDensityMode();
-    if (ret != NO_ERROR) {
-        printf("密度测量\t切换密度模式%s，返回=0x%08lX\r\n",
-               (ret == STATE_SWITCH) ? "被命令切换打断" : "未完成", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("密度测量\t切换密度模式%s，返回=0x%08lX\r\n",
+               (ret == (uint32_t)STATE_SWITCH) ? "被命令切换打断" : "未完成", (uint32_t)ret);
         return ret;
     }
 
@@ -724,31 +724,31 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
 
     int32_t points01[MAX_MEASUREMENT_POINTS];
     uint32_t n = 0;
-    memset(points01, 0, sizeof(points01));
+    (void)memset(points01, 0, sizeof(points01));
 
     /* 3) 按模式取点 */
     if (mode == DENS_MODE_SPREAD) {
         ret = BuildPoints_Spread_Exact(oil_level_01mm, points01, &n);
-        if (ret != NO_ERROR) {
-            printf("密度分布流程\t阶段：普通分布取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
-                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("密度分布流程\t阶段：普通分布取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (uint_fast32_t)mode, (int32_t)oil_level_01mm, (uint32_t)n, (uint32_t)ret);
             return ret;
         }
         DensityInternal_PrintPoints01mm("普通分布测", points01, n);
     }
     else if (mode == DENS_MODE_GB) {
         BuildPoints_GB4575_Exact((uint32_t)oil_level_01mm, points01, &n);
-        if (n == 0) {
-            printf("密度分布流程\t国标取点为空\t液位=%ld(0.1mm)\r\n", (long)oil_level_01mm);
-            return MEASUREMENT_DENSITY_PLAN_INVALID;
+        if (n == 0U) {
+            (void)printf("密度分布流程\t国标取点为空\t液位=%ld(0.1mm)\r\n", (int32_t)oil_level_01mm);
+            return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
         }
         DensityInternal_PrintPoints01mm("国标测", points01, n);
     }
     else if (mode == DENS_MODE_METER) {
         ret = BuildPoints_Meter_Exact(oil_level_01mm, points01, &n);
-        if (ret != NO_ERROR) {
-            printf("密度分布流程\t阶段：每米取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
-                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("密度分布流程\t阶段：每米取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (uint_fast32_t)mode, (int32_t)oil_level_01mm, (uint32_t)n, (uint32_t)ret);
             return ret;
         }
         DensityInternal_PrintPoints01mm("每米测", points01, n);
@@ -759,21 +759,21 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
             points01,
             (uint32_t)(sizeof(points01) / sizeof(points01[0])),
             &n);
-        if (ret != NO_ERROR) {
-            printf("密度分布流程\t阶段：区间取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
-                (unsigned int)mode, (long)oil_level_01mm, (unsigned long)n, (unsigned long)ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("密度分布流程\t阶段：区间取点未完成\t模式=%u\t液位=%ld(0.1mm)\t点数=%lu\t返回=0x%08lX\r\n",
+                (uint_fast32_t)mode, (int32_t)oil_level_01mm, (uint32_t)n, (uint32_t)ret);
             return ret;
         }
         DensityInternal_PrintPoints01mm("区间测", points01, n);
     }
     else {
-        printf("密度分布流程\t测量模式不支持\t模式=%u\r\n", (unsigned int)mode);
-        return MEASUREMENT_DENSITY_PLAN_INVALID;
+        (void)printf("密度分布流程\t测量模式不支持\t模式=%u\r\n", (uint_fast32_t)mode);
+        return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
     /* 4) 统一执行测量 */
     ret = Density_RunPoints01mm(points01, n, oil_level_01mm, out_dist);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -790,9 +790,9 @@ uint32_t Density_MeasureByMode_Exact(DensitySpreadModeId mode, DensityDistributi
         DensityInternal_FilterGbPointsByDensity20(out_dist, oil_level_01mm, g_deviceParams.spreadMeasurementOrder, oil_standard_th);
     }
 
-    printf("密度分布流程\t采点与后处理完成\t模式=%u\t有效点数=%lu\r\n",
-        (unsigned int)mode, (unsigned long)out_dist->measurement_points);
-    return NO_ERROR;
+    (void)printf("密度分布流程\t采点与后处理完成\t模式=%u\t有效点数=%lu\r\n",
+        (uint_fast32_t)mode, (uint32_t)out_dist->measurement_points);
+    return (uint32_t)NO_ERROR;
 }
 
 /* SI 剖面单测点临时结果；同时保存原始测量、换算后的频率/密度/温度以及气相判定依据。 */

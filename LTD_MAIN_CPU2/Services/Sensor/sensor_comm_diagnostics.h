@@ -21,6 +21,6 @@ void SensorComm_PrintFailurePackets(uint32_t result, const char *context);
  * 调用场景：SensorService和部件诊断收到通信超时时调用。
  * 关键约束：非超时错误原样返回；命令切换不记为故障。
  */
-uint32_t SensorComm_DiagnoseTimeout(uint32_t result, const char *context);
+uint32_t SensorComm_DiagnoseTimeout(uint32_t ret, const char *context);
 
 #endif /* SENSOR_COMM_DIAGNOSTICS_H_ */

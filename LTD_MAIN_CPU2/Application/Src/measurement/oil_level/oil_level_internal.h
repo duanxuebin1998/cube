@@ -88,7 +88,7 @@ uint32_t OilLevel_GetFollowChangeConfirmTimeMs(void);
 /** 在确认窗口内持续检查跟随偏差；检测失败时通过 ret_code 返回错误。 */
 uint8_t OilLevel_ConfirmFollowDeviation(uint32_t *ret_code);
 /** 清除一次找液位使用的临时运行状态。 */
-void OilLevel_ResetSearchRuntimeState(void);
+uint32_t OilLevel_ResetSearchRuntimeState(void);
 /** 打印当前跟随位置和位置源诊断信息。 */
 void OilLevel_PrintFollowPositionInfo(void);
 /** 尝试停机后返回调用方给出的原错误码。 */
@@ -143,6 +143,6 @@ int SearchOil(void);
 /** 传统步进流程向空气侧搜索液位边界。 */
 int SearchAir(void);
 /** 按单位距离频率变化执行传统精找。 */
-int SearchOilPrecise(float per_mm_frequency);
+int SearchOilPrecise(float per_mm_Frequency);
 
 #endif /* INC_OIL_LEVEL_INTERNAL_H_ */

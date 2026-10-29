@@ -193,7 +193,7 @@ SafetyOutputAccessResult SafetyOutputAccess_EndOrdinary(SafetyOutputAccessLease 
             result = (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ?
                      SAFETY_OUTPUT_ACCESS_STATE_ERROR : SAFETY_OUTPUT_ACCESS_RELEASED;
         }
-    }
+    } else { /* No action. */ }
     return result;
 }
 
@@ -216,7 +216,7 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinary(SafetyOutputAccessLeas
                (lease.ticket != UINT64_C(0)) && (lease.ticket != UINT64_MAX) &&
                (safety_output_access_state.active[lease.resource] == lease.ticket)) {
         result = SAFETY_OUTPUT_ACCESS_GRANTED;
-    }
+    } else { /* No action. */ }
     return result;
 }
 
@@ -297,7 +297,7 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinaryActivity(SafetyOutputAc
                (activity.ticket != UINT64_MAX) &&
                (safety_output_access_state.activity_ticket == activity.ticket)) {
         result = SAFETY_OUTPUT_ACCESS_GRANTED;
-    }
+    } else { /* No action. */ }
     return result;
 }
 
@@ -407,7 +407,7 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckFinalPersistence(SafetyOutputAc
                 result = SAFETY_OUTPUT_ACCESS_BUSY;
             }
         }
-    }
+    } else { /* No action. */ }
     return result;
 }
 

@@ -11,7 +11,7 @@
 
 #include "AS5145.h"
 #include "system_parameter.h"
-/* #include "motor_ctrl.h" */
+
 
 #define IMPACT_WEIGHT_THRESHOLD 4000.0 /* 扭力处理参数：冲击 扭力 阈值。 */
 #define WEIGHT_ABSOLUTE_MIN 500 /* 固定绝对重量下限，通用下行保护与探底入口/释放校验共用；非配置参数。 */

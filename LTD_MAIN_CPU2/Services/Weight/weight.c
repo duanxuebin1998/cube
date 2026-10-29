@@ -50,8 +50,8 @@ static uint8_t Weight_IsZeroSearchState(void)
 {
     DeviceState state = g_measurement.device_status.device_state;
 
-    return (state == STATE_BACKZEROING) ||
-           (state == STATE_FINDZEROING);
+    return ((state == STATE_BACKZEROING) ||
+           (state == STATE_FINDZEROING)) ? 1U : 0U;
 }
 
 /**
@@ -61,7 +61,7 @@ static uint8_t Weight_IsZeroSearchState(void)
  * @return true 表示错误码属于扭力模块通信超时、帧校验或数据失效故障；否则返回 false。
  */
 static uint8_t Weight_IsCommErrorCode(uint32_t error_code) {
-	return (error_code == WEIGHT_COMM_TIMEOUT);
+	return ((error_code == (uint32_t)WEIGHT_COMM_TIMEOUT)) ? 1U : 0U;
 }
 
 
@@ -72,14 +72,14 @@ static uint8_t Weight_IsCommErrorCode(uint32_t error_code) {
  */
 uint32_t weight_init(void) {
 	weight_parament.empty_weight = g_deviceParams.empty_weight;           /* 从设备参数中获取空载扭力 */
-	weight_parament.full_weight = g_deviceParams.full_weight;           /* 从设备参数中获取满载扭力 */
+	weight_parament.full_weight = (int32_t)g_deviceParams.full_weight;           /* 从设备参数中获取满载扭力 */
 	g_measurement.debug_data.torque_temperature_bits = TORQUE_TEMPERATURE_INVALID_BITS;
 	s_weight_last_rx_tick = HAL_GetTick();
 	s_weight_timeout_reported = 0U;
-    printf("扭力采集初始化：空载=%ld，满载=%ld，等待有效帧，超时阈值=%lums\r\n",
-        (long)weight_parament.empty_weight, (long)weight_parament.full_weight,
-        (unsigned long)WEIGHT_COMM_TIMEOUT_MS);
-	return NO_ERROR;
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("扭力采集初始化：空载=%ld，满载=%ld，等待有效帧，超时阈值=%lums\r\n",
+        (int32_t)weight_parament.empty_weight, (int32_t)weight_parament.full_weight,
+        (uint32_t)WEIGHT_COMM_TIMEOUT_MS);
+	return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -97,12 +97,12 @@ void Weight_MarkFrameReceived(void) {
 	uint32_t now = HAL_GetTick();
 	s_weight_last_rx_tick = now;
 	/* 调用前当前重量已更新；只记录序号，不在此增加等待或打印。 */
-	s_weight_frame_sequence++;
+	s_weight_frame_sequence += 1U;
 	s_weight_timeout_reported = 0U;
 	/* 收到新扭力帧后只清除扭力通信类故障，其他模块已经锁存的错误不得被覆盖。 */
-	if (Weight_IsCommErrorCode(g_measurement.device_status.error_code)) {
+	if (Weight_IsCommErrorCode(g_measurement.device_status.error_code) != 0U) {
         /* 此处只沿原条件清除扭力超时，不在接收回调打印。 */
-		g_measurement.device_status.error_code = NO_ERROR;
+		g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
 	}
 }
 
@@ -118,32 +118,32 @@ static uint32_t Weight_CheckCommunicationTimeoutInternal(uint8_t keep_global_err
 	uint32_t error_code = g_measurement.device_status.error_code;
 
 	/* 调用方要求保留全局错误时，非扭力通信故障具有更高优先级，超时检查不得把它替换为扭力超时。 */
-	if (keep_global_error &&
-		(error_code != NO_ERROR) &&
-		(error_code != STATE_SWITCH) &&
-		(!Weight_IsCommErrorCode(error_code))) {
+	if ((keep_global_error != 0U) &&
+		(error_code != (uint32_t)NO_ERROR) &&
+		(error_code != (uint32_t)STATE_SWITCH) &&
+		(Weight_IsCommErrorCode(error_code) == 0U)) {
 		return error_code;
 	}
 
 	/* 距离最近一帧尚未达到通信超时门限时返回正常，避免低帧率链路被提前判故障。 */
 	if ((now - s_weight_last_rx_tick) < WEIGHT_COMM_TIMEOUT_MS) {
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 
 	/* 同一次连续失联只在首次越过门限时输出告警；收到下一帧后 s_weight_timeout_reported 才会复位。 */
-	if (!s_weight_timeout_reported) {
+	if ((s_weight_timeout_reported == 0U)) {
 		s_weight_timeout_reported = 1U;
 		ErrorLog_Warn(ERROR_LOG_MODULE_WEIGHT,
 		              ERROR_LOG_OP_READ_INT_PARAM,
 		              ERROR_LOG_REASON_WEIGHT_TIMEOUT,
 		              ERROR_LOG_ACTION_CONTINUE);
-		printf("扭力通信超时 | 超时阈值=%lums | 距上次接收=%lums\r\n",
-		       (unsigned long)WEIGHT_COMM_TIMEOUT_MS,
-		       (unsigned long)(now - s_weight_last_rx_tick));
+		(void)printf("扭力通信超时 | 超时阈值=%lums | 距上次接收=%lums\r\n",
+		       (uint32_t)WEIGHT_COMM_TIMEOUT_MS,
+		       (uint32_t)(now - s_weight_last_rx_tick));
 	}
 
-	g_measurement.device_status.error_code = WEIGHT_COMM_TIMEOUT;
-	return WEIGHT_COMM_TIMEOUT;
+	g_measurement.device_status.error_code = (uint32_t)WEIGHT_COMM_TIMEOUT;
+	return (uint32_t)WEIGHT_COMM_TIMEOUT;
 }
 
 /**
@@ -179,33 +179,33 @@ uint32_t Weight_CheckOwnCommunicationTimeout(void)
  * @return NO_ERROR 表示空载等待完成并记录空载扭力；等待被命令切换、通信故障或超时终止时返回相应 wait_ret。
  */
 uint32_t get_empty_weight(void) {
-	printf("正在获取空载扭力值...\r\n"); /* 打印获取空载扭力信息 */
+	(void)printf("正在获取空载扭力值...\r\n"); /* 打印获取空载扭力信息 */
 	uint32_t wait_ret = AbortableDelay_CommandSwitch(5000U, 100U); /* 等待5秒，确保扭力稳定 */
-	if (wait_ret != NO_ERROR) {
+	if (wait_ret != (uint32_t)NO_ERROR) {
 		return wait_ret;
 	}
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
-    uint32_t result = NO_ERROR;
+    uint32_t result = (uint32_t)NO_ERROR;
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 	weight_parament.empty_weight = g_weight; /* 记录空载扭力 */
 	if (abs(weight_parament.empty_weight) > MAX_EMPTY_WEIGHT) { /* 检查空载扭力是否在合理范围内 */
-		printf("空载扭力值异常，请检查传感器或重新校准\r\n");
-		result = WEIGHT_DRIFT_ERROR;
+		(void)printf("空载扭力值异常，请检查传感器或重新校准\r\n");
+		result = (uint32_t)WEIGHT_DRIFT_ERROR;
 	} else {
 		g_deviceParams.empty_weight = weight_parament.empty_weight; /* 更新设备参数中的空载扭力 */
 		result = DeviceParams_SaveInMutation(mutation);
 	}
     if ((DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) &&
-        (result == NO_ERROR)) {
-        result = SYSTEM_CALL_CONDITION_ERROR;
+        (result == (uint32_t)NO_ERROR)) {
+        result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (result != NO_ERROR) {
+    if (result != (uint32_t)NO_ERROR) {
         RETURN_ERROR(result);
     }
-		printf("空载扭力值获取成功\t空载扭力：\t%d\r\n", weight_parament.empty_weight); /* 打印空载扭力 */
-	return NO_ERROR; /* 获取空载扭力成功，返回无错误状态 */
+		(void)printf("空载扭力值获取成功\t空载扭力：\t%d\r\n", weight_parament.empty_weight); /* 打印空载扭力 */
+	return (uint32_t)NO_ERROR; /* 获取空载扭力成功，返回无错误状态 */
 }
 /**
  * @brief 获取满载扭力
@@ -215,39 +215,39 @@ uint32_t get_empty_weight(void) {
  * @return NO_ERROR 表示满载等待完成并记录满载扭力；等待被命令切换、通信故障或超时终止时返回相应 wait_ret。
  */
 uint32_t get_full_weight(void) {
-	printf("正在等待扭力值稳定...\r\n"); /* 打印等待信息 */
+	(void)printf("正在等待扭力值稳定...\r\n"); /* 打印等待信息 */
 	uint32_t wait_ret = AbortableDelay_CommandSwitch(5000U, 100U); /* 等待5秒，确保扭力稳定 */
-	if (wait_ret != NO_ERROR) {
+	if (wait_ret != (uint32_t)NO_ERROR) {
 		return wait_ret;
 	}
 
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
-    uint32_t result = NO_ERROR;
+    uint32_t result = (uint32_t)NO_ERROR;
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 	weight_parament.full_weight = weight_parament.current_weight; /* 计算满载扭力 */
 
 	if (weight_parament.full_weight < MIN_WEIGHT) {
-		printf("满载扭力小于最小限制，可能需要重新校准\r\n");
-		result = WEIGHT_UNDER_RANGE;
+		(void)printf("满载扭力小于最小限制，可能需要重新校准\r\n");
+		result = (uint32_t)WEIGHT_UNDER_RANGE;
 	} else if (weight_parament.full_weight > MAX_WEIGHT) {
-		printf("满载扭力超出范围，可能需要重新校准\r\n");
-		result = WEIGHT_OUT_OF_RANGE;
+		(void)printf("满载扭力超出范围，可能需要重新校准\r\n");
+		result = (uint32_t)WEIGHT_OUT_OF_RANGE;
 	} else {
-		g_deviceParams.full_weight = weight_parament.full_weight; /* 更新设备参数中的满载扭力 */
+		g_deviceParams.full_weight = (uint32_t)weight_parament.full_weight; /* 更新设备参数中的满载扭力 */
 		result = DeviceParams_SaveInMutation(mutation);
 	}
 
     if ((DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) &&
-        (result == NO_ERROR)) {
-        result = SYSTEM_CALL_CONDITION_ERROR;
+        (result == (uint32_t)NO_ERROR)) {
+        result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (result != NO_ERROR) {
+    if (result != (uint32_t)NO_ERROR) {
         RETURN_ERROR(result);
     }
-	printf("满载扭力值获取成功\t满载的扭力：\t%d\r\n", weight_parament.full_weight); /* 打印满载扭力 */
-	return NO_ERROR; /* 获取成功 */
+	(void)printf("满载扭力值获取成功\t满载的扭力：\t%d\r\n", weight_parament.full_weight); /* 打印满载扭力 */
+	return (uint32_t)NO_ERROR; /* 获取成功 */
 }
 
 
@@ -257,11 +257,11 @@ uint32_t get_full_weight(void) {
  */
 Weight_StateTypeDef check_zero_point_status(void)
 {
-    int threshold_ratio = g_deviceParams.zero_weight_threshold_ratio;  /* % */
-    int full_weight    = weight_parament.full_weight;
-    int current        = weight_parament.current_weight;
+    int_fast32_t threshold_ratio = (int32_t)g_deviceParams.zero_weight_threshold_ratio;  /* % */
+    int_fast32_t full_weight    = weight_parament.full_weight;
+    int_fast32_t current        = weight_parament.current_weight;
 
-    int upper_limit;
+    int_fast32_t upper_limit;
     Weight_StateTypeDef state;
 
     /* ---------- 防御性处理 ---------- */
@@ -283,7 +283,7 @@ Weight_StateTypeDef check_zero_point_status(void)
     }
 
     /* ---------- 日志输出 ---------- */
-    printf("零点状态检测 | 当前:%d | 满载:%d | 阈值:+%d%% | 判定:%s\r\n",
+    (void)printf("零点状态检测 | 当前:%d | 满载:%d | 阈值:+%d%% | 判定:%s\r\n",
            current,
            full_weight,
            threshold_ratio,
@@ -316,7 +316,7 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
         snapshot->reason = WEIGHT_COLLISION_NONE;
     }
 	uint32_t comm_ret = Weight_CheckCommunicationTimeout();
-	if (comm_ret != NO_ERROR) {
+	if (comm_ret != (uint32_t)NO_ERROR) {
 		return comm_ret;
 	}
 
@@ -329,7 +329,7 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 	uint32_t motor_dir = (uint32_t)g_measurement.debug_data.motor_state;
 
 	/* 尺带长度/位置（debug_data: 0.1mm） */
-	float cable_mm	= g_measurement.debug_data.cable_length / 10.0f;
+	float cable_mm	= (float)g_measurement.debug_data.cable_length / 10.0f;
 #ifdef WEIGHT_DEBUG
 	float sensor_mm	= g_measurement.debug_data.sensor_position / 10.0f;
 #endif
@@ -337,24 +337,24 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 	/* ==========================
 	 *  保护：零点附近不做碰撞检测
 	 * ========================== */
-	if (cable_mm < (float)g_deviceParams.weight_ignore_zone/10.0) {
+	if (cable_mm < ((float)g_deviceParams.weight_ignore_zone/10.0)) {
 #ifdef WEIGHT_DEBUG
-		printf("扭力跳过 | 原因:零点保护 | 方向：%lu 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
-				(unsigned long)motor_dir,
-				(long)cur_weight,
-				(long)stable_weight,
-				(long)diff,
-				(long)full_weight,
+		(void)printf("扭力跳过 | 原因:零点保护 | 方向：%lu 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
+				(uint32_t)motor_dir,
+				(int32_t)cur_weight,
+				(int32_t)stable_weight,
+				(int32_t)diff,
+				(int32_t)full_weight,
 				cable_mm);
 		MotorCtrl_PrintPositionRefs();
-		printf(" 传感器位置=%.1f | 零点保护区=%lu\r\n",
+		(void)printf(" 传感器位置=%.1f | 零点保护区=%lu\r\n",
 				sensor_mm,
-				(unsigned long)g_deviceParams.weight_ignore_zone);
+				(uint32_t)g_deviceParams.weight_ignore_zone);
 #else
         /* 关闭详情只减少打印，原位置刷新及其业务副作用仍恰好执行一次。 */
         MotorCtrl_RefreshDebugDrumState();
 #endif
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 
 	/* ==========================
@@ -362,21 +362,21 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 	 * ========================== */
 	if ((motor_dir != 1U) && (motor_dir != 2U)) {
 #ifdef WEIGHT_DEBUG
-		printf("扭力检测 | 方向：%lu(无效) 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
-				(unsigned long)motor_dir,
-				(long)cur_weight,
-				(long)stable_weight,
-				(long)diff,
-				(long)full_weight,
+		(void)printf("扭力检测 | 方向：%lu(无效) 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
+				(uint32_t)motor_dir,
+				(int32_t)cur_weight,
+				(int32_t)stable_weight,
+				(int32_t)diff,
+				(int32_t)full_weight,
 				cable_mm);
 		MotorCtrl_PrintPositionRefs();
-		printf(" 传感器位置=%.1f\r\n",
+		(void)printf(" 传感器位置=%.1f\r\n",
 				sensor_mm);
 #else
         /* 关闭详情只减少打印，原位置刷新及其业务副作用仍恰好执行一次。 */
         MotorCtrl_RefreshDebugDrumState();
 #endif
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 
 	/* ==========================
@@ -402,9 +402,9 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 
 		/* 1) 零点阈值 */
 		if (cur_weight > zero_limit) {
-			if (Weight_IsZeroSearchState()) {
+			if (Weight_IsZeroSearchState() != 0U) {
 				/* 回零/标零上行时，超过零点阈值是正常到零点信号，不能被通用防撞抢先报 18-3。 */
-				return NO_ERROR;
+				return (uint32_t)NO_ERROR;
 			}
             /* 原详情打印附带的位置刷新仍执行一次，不能因关闭日志而省略业务副作用。 */
             MotorCtrl_RefreshDebugDrumState();
@@ -417,7 +417,7 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
                 snapshot->threshold = zero_limit;
                 snapshot->direction = motor_dir;
             }
-            return WEIGHT_COLLISION_DETECTED;
+            return (uint32_t)WEIGHT_COLLISION_DETECTED;
 		}
 
 		/* 2) 相对变重阈值 */
@@ -433,26 +433,26 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
                 snapshot->threshold = upper_threshold;
                 snapshot->direction = motor_dir;
             }
-            return WEIGHT_COLLISION_DETECTED;
+            return (uint32_t)WEIGHT_COLLISION_DETECTED;
 		}
 
 #ifdef WEIGHT_DEBUG
-		printf("扭力正常 | 方向:上行 | 当前:%ld | 稳定:%ld | 变化:%+ld | 零点阈值:%ld | 上限阈值:%ld | 满载:%ld | 尺带:%.1fmm",
-				(long)cur_weight,
-				(long)stable_weight,
-				(long)diff,
-				(long)zero_limit,
-				(long)upper_threshold,
-				(long)full_weight,
+		(void)printf("扭力正常 | 方向:上行 | 当前:%ld | 稳定:%ld | 变化:%+ld | 零点阈值:%ld | 上限阈值:%ld | 满载:%ld | 尺带:%.1fmm",
+				(int32_t)cur_weight,
+				(int32_t)stable_weight,
+				(int32_t)diff,
+				(int32_t)zero_limit,
+				(int32_t)upper_threshold,
+				(int32_t)full_weight,
 				cable_mm);
 		MotorCtrl_PrintPositionRefs();
-		printf(" | 位置:%.1fmm\r\n",
+		(void)printf(" | 位置:%.1fmm\r\n",
 				sensor_mm);
 #else
         /* 关闭详情只减少打印，原位置刷新及其业务副作用仍恰好执行一次。 */
         MotorCtrl_RefreshDebugDrumState();
 #endif
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 
 	/* ==========================
@@ -472,27 +472,27 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
                 snapshot->threshold = (cur_weight <= bottom_limit) ? bottom_limit : lower_threshold;
                 snapshot->direction = motor_dir;
             }
-            return WEIGHT_COLLISION_DETECTED;
+            return (uint32_t)WEIGHT_COLLISION_DETECTED;
 		}
 
 #ifdef WEIGHT_DEBUG
-		printf("扭力正常 | 方向:下行 | 当前:%ld | 稳定:%ld | 变化:%+ld | 绝对下限:%ld | 下限阈值:%ld | 满载:%ld | 尺带:%.1fmm",
-				(long)cur_weight,
-				(long)stable_weight,
-				(long)diff,
-				(long)bottom_limit,
-				(long)lower_threshold,
-				(long)full_weight,
+		(void)printf("扭力正常 | 方向:下行 | 当前:%ld | 稳定:%ld | 变化:%+ld | 绝对下限:%ld | 下限阈值:%ld | 满载:%ld | 尺带:%.1fmm",
+				(int32_t)cur_weight,
+				(int32_t)stable_weight,
+				(int32_t)diff,
+				(int32_t)bottom_limit,
+				(int32_t)lower_threshold,
+				(int32_t)full_weight,
 				cable_mm);
 		MotorCtrl_PrintPositionRefs();
-		printf(" | 位置:%.1fmm | 罐底模式=%lu\r\n",
+		(void)printf(" | 位置:%.1fmm | 罐底模式=%lu\r\n",
 				sensor_mm,
-				(unsigned long)g_deviceParams.bottom_detect_mode);
+				(uint32_t)g_deviceParams.bottom_detect_mode);
 #else
         /* 关闭详情只减少打印，原位置刷新及其业务副作用仍恰好执行一次。 */
         MotorCtrl_RefreshDebugDrumState();
 #endif
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 }
 
@@ -527,10 +527,10 @@ void Weight_PrintCollisionSnapshot(const WeightCollisionSnapshot *snapshot)
     case WEIGHT_COLLISION_LOWER_CHANGE: reason = "扭力减少超过相对下限"; break;
     default: return;
     }
-    printf("扭力碰撞现场：原因=%s，方向=%lu，当前=%ld，稳态基线=%ld，差值(当前减基线)=%ld，触发阈值=%ld，说明=原停机处理后输出检测时快照\r\n",
-           reason, (unsigned long)snapshot->direction,
-           (long)snapshot->current_weight, (long)snapshot->stable_weight,
-           (long)snapshot->difference, (long)snapshot->threshold);
+    (void)printf("扭力碰撞现场：原因=%s，方向=%lu，当前=%ld，稳态基线=%ld，差值(当前减基线)=%ld，触发阈值=%ld，说明=原停机处理后输出检测时快照\r\n",
+           reason, (uint32_t)snapshot->direction,
+           (int32_t)snapshot->current_weight, (int32_t)snapshot->stable_weight,
+           (int32_t)snapshot->difference, (int32_t)snapshot->threshold);
 }
 
 /**
@@ -545,18 +545,18 @@ void Weight_Update(int32_t currWeight) {
 	uint32_t now = HAL_GetTick();
 	int64_t filtered_sum;
 
-	if (now - lastTime < WEIGHT_SAMPLE_INTERVAL)
-		return;  /* 每200ms更新一次 */
+	if ((now - lastTime) < (uint32_t)WEIGHT_SAMPLE_INTERVAL) {
+		return; }  /* 每200ms更新一次 */
 	lastTime = now;
 
-	filtered_sum = (int64_t)weight_parament.stable_weight * WEIGHT_FILTER_OLD_FACTOR +
-			(int64_t)currWeight * WEIGHT_FILTER_NEW_FACTOR;
+	filtered_sum = ((int64_t)weight_parament.stable_weight * WEIGHT_FILTER_OLD_FACTOR) +
+			((int64_t)currWeight * WEIGHT_FILTER_NEW_FACTOR);
 	if (filtered_sum >= 0) {
 		weight_parament.stable_weight = (int32_t)((filtered_sum + (WEIGHT_FILTER_DIVISOR / 2)) / WEIGHT_FILTER_DIVISOR);
 	} else {
 		weight_parament.stable_weight = (int32_t)((filtered_sum - (WEIGHT_FILTER_DIVISOR / 2)) / WEIGHT_FILTER_DIVISOR);
 	}
-	g_measurement.debug_data.current_weight = currWeight; /* 更新当前扭力到调试数据 */
+	g_measurement.debug_data.current_weight = (uint32_t)currWeight; /* 更新当前扭力到调试数据 */
 	/* 可选调试输出 */
 	/* printf("稳态扭力: %ld\n", weightFilter.stableWeight); */
 

@@ -33,9 +33,9 @@ typedef enum {
  */
 static inline uint8_t MULTIPARAM_V3_CalcSum(const uint8_t f[8]) {
 	uint32_t s = 0;
-	for (int i = 0; i < 7; ++i)
-		s += f[i];
-	return (uint8_t) (s & 0xFF);
+	for (int_fast32_t i = 0; i < 7; ++i) {
+		s += f[i]; }
+	return (uint8_t) (s & 0xFFU);
 }
 
 /**
@@ -50,10 +50,10 @@ static inline uint8_t MULTIPARAM_V3_CalcSum(const uint8_t f[8]) {
 static inline void MULTIPARAM_V3_MakeFrame(uint8_t out[8], uint8_t func, uint32_t data_be, uint8_t param) {
 	out[0] = 0x00;
 	out[1] = func;
-	out[2] = (uint8_t) ((data_be >> 24) & 0xFF);
-	out[3] = (uint8_t) ((data_be >> 16) & 0xFF);
-	out[4] = (uint8_t) ((data_be >> 8) & 0xFF);
-	out[5] = (uint8_t) (data_be & 0xFF);
+	out[2] = (uint8_t) ((data_be >> 24) & 0xFFU);
+	out[3] = (uint8_t) ((data_be >> 16) & 0xFFU);
+	out[4] = (uint8_t) ((data_be >> 8) & 0xFFU);
+	out[5] = (uint8_t) (data_be & 0xFFU);
 	out[6] = param;
 	out[7] = MULTIPARAM_V3_CalcSum(out);
 }
@@ -73,7 +73,7 @@ static void UART6_DrainRX_UntilIdle(uint32_t idle_ms) {
         if (HAL_UART_Receive(&huart6, &dump, 1, 1) == HAL_OK) {
             last = HAL_GetTick(); /* 读到了字节，刷新“最近一次活动时间” */
         } else {
-            if ((HAL_GetTick() - last) >= idle_ms) break; /* 空闲>=idle_ms 认为干净 */
+            if ((HAL_GetTick() - last) >= idle_ms) { break; } /* 空闲>=idle_ms 认为干净 */
         }
     }
 
@@ -115,20 +115,20 @@ static void MULTIPARAM_V3_PrintProbePacket(const char *direction,
 {
     uint16_t print_length = (length > 8U) ? 8U : length;
 
-    printf("探测包\t协议=V3\t操作=R22\t尝试=%lu/%u\t方向=%s\t长度=%u\tHEX=",
-           (unsigned long)attempt,
-           (unsigned int)MULTIPARAM_V3_MAX_RETRY,
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("探测包\t协议=V3\t操作=R22\t尝试=%lu/%u\t方向=%s\t长度=%u\tHEX=",
+           (uint32_t)attempt,
+           (uint_fast32_t)MULTIPARAM_V3_MAX_RETRY,
            direction,
-           (unsigned int)print_length);
-    for (uint16_t index = 0U; index < print_length; index++) {
-        printf((index == 0U) ? "%02X" : " %02X", frame[index]);
+           (uint_fast32_t)print_length);
+    for (uint16_t loop_index = 0U; loop_index < print_length; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X", frame[loop_index]);
     }
     if (direction[0] == 'R') {
-        printf("\t结果=0x%08lX\t阶段=%s",
-               (unsigned long)result,
+        (void)printf("\t结果=0x%08lX\t阶段=%s",
+               (uint32_t)result,
                s_multiparam_v3_last_stage);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 /* Print direct-write packet bytes for field diagnostics. */
@@ -140,20 +140,20 @@ static void MULTIPARAM_V3_PrintWritePacket(const char *direction,
 {
     uint16_t print_length = (length > 8U) ? 8U : length;
 
-    printf("V3 write packet direction=%s attempt=%lu/%u length=%u HEX=",
+    (void)printf("V3 write packet direction=%s attempt=%lu/%u length=%u HEX=",
            direction,
-           (unsigned long)attempt,
-           (unsigned int)MULTIPARAM_V3_MAX_RETRY,
-           (unsigned int)print_length);
-    for (uint16_t index = 0U; index < print_length; index++) {
-        printf((index == 0U) ? "%02X" : " %02X", frame[index]);
+           (uint32_t)attempt,
+           (uint_fast32_t)MULTIPARAM_V3_MAX_RETRY,
+           (uint_fast32_t)print_length);
+    for (uint16_t loop_index = 0U; loop_index < print_length; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X", frame[loop_index]);
     }
     if (direction[0] == 'R') {
-        printf(" result=0x%08lX stage=%s",
-               (unsigned long)result,
+        (void)printf(" result=0x%08lX stage=%s",
+               (uint32_t)result,
                s_multiparam_v3_last_stage);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 /**
  * @brief 在统一重试日志中附带完整的 8 字节请求和当前应答。
@@ -176,8 +176,8 @@ static void MULTIPARAM_V3_LogRetry(const char *operation,
                    sizeof(detail),
                    "阶段=%s,UART错误=0x%08lX,接收长度=%u,发送=%02X %02X %02X %02X %02X %02X %02X %02X,接收=%02X %02X %02X %02X %02X %02X %02X %02X",
                    s_multiparam_v3_last_stage,
-                   (unsigned long)s_multiparam_v3_last_uart_error,
-                   (unsigned int)s_multiparam_v3_last_received_length,
+                   (uint32_t)s_multiparam_v3_last_uart_error,
+                   (uint_fast32_t)s_multiparam_v3_last_received_length,
                    tx[0], tx[1], tx[2], tx[3], tx[4], tx[5], tx[6], tx[7],
                    rx[0], rx[1], rx[2], rx[3], rx[4], rx[5], rx[6], rx[7]);
     ErrorLog_RetryDetail(ERROR_LOG_MODULE_SENSOR,
@@ -238,16 +238,16 @@ static uint32_t MULTIPARAM_V3_WaitTransmitDmaDone(uint32_t timeout)
     while ((HAL_GetTick() - startTick) < timeout) {
         if (HasEffectiveCommandSwitchRequest()) {
             MULTIPARAM_V3_StopDmaReceive();
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         if (huart6.gState == HAL_UART_STATE_READY) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         /* 等待 LTD 发送 DMA 完成时发现 UART6 硬件错误，先记录发送阶段诊断并停止 DMA，再返回传输失败。 */
         if (huart6.ErrorCode != HAL_UART_ERROR_NONE) {
             MULTIPARAM_V3_RecordDiagnostic("发送DMA硬件错误", 0U);
             MULTIPARAM_V3_StopDmaReceive();
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         }
         /* LTD 发送 DMA 等待循环每 1 ms 让出 CPU，并在下一轮继续检查完成、超时和 UART 错误。 */
         HAL_Delay(1);
@@ -255,7 +255,7 @@ static uint32_t MULTIPARAM_V3_WaitTransmitDmaDone(uint32_t timeout)
 
     MULTIPARAM_V3_RecordDiagnostic("发送DMA等待超时", 0U);
     MULTIPARAM_V3_StopDmaReceive();
-    return COMM_UART_TRANSFER_ERROR;
+    return (uint32_t)COMM_UART_TRANSFER_ERROR;
 }
 
 /**
@@ -271,7 +271,7 @@ static uint32_t MULTIPARAM_V3_StartFixedReceiveDma(uint8_t rx[8])
     const uint16_t expect_len = 8U;
 
     if (rx == NULL) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     for (uint16_t i = 0U; i < expect_len; i++) {
         s_multiparam_v3_dma_rx_buf[i] = 0U;
@@ -282,9 +282,9 @@ static uint32_t MULTIPARAM_V3_StartFixedReceiveDma(uint8_t rx[8])
     if (HAL_UART_Receive_DMA(&huart6, s_multiparam_v3_dma_rx_buf, expect_len) != HAL_OK) {
         MULTIPARAM_V3_RecordDiagnostic("接收DMA启动失败", 0U);
         MULTIPARAM_V3_StopDmaReceive();
-        return COMM_UART_TRANSFER_ERROR;
+        return (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -302,7 +302,7 @@ static uint32_t MULTIPARAM_V3_WaitFixedReceiveDma(uint8_t rx[8], uint32_t timeou
     uint32_t startTick;
 
     if (rx == NULL) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     startTick = HAL_GetTick();
@@ -311,20 +311,20 @@ static uint32_t MULTIPARAM_V3_WaitFixedReceiveDma(uint8_t rx[8], uint32_t timeou
 
         if (HasEffectiveCommandSwitchRequest()) {
             MULTIPARAM_V3_StopDmaReceive();
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         /* 固定长度应答尚未收满时若 UART6 报错，记录当时已收字节数并停止 DMA，禁止把短帧继续交给校验。 */
         if (huart6.ErrorCode != HAL_UART_ERROR_NONE) {
             MULTIPARAM_V3_RecordDiagnostic("接收DMA硬件错误", got);
             MULTIPARAM_V3_StopDmaReceive();
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         }
         if (got >= expect_len) {
             for (uint16_t i = 0U; i < expect_len; i++) {
                 rx[i] = s_multiparam_v3_dma_rx_buf[i];
             }
             MULTIPARAM_V3_StopDmaReceive();
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         /* 固定长度应答轮询每 1 ms 检查一次 DMA 已收长度，避免在接收门限内持续忙等。 */
         HAL_Delay(1);
@@ -337,7 +337,7 @@ static uint32_t MULTIPARAM_V3_WaitFixedReceiveDma(uint8_t rx[8], uint32_t timeou
         }
         MULTIPARAM_V3_RecordDiagnostic((got == 0U) ? "等待应答超时" : "应答长度不足", got);
         MULTIPARAM_V3_StopDmaReceive();
-        return (got == 0U) ? SENSOR_DEVICE_COMM_TIMEOUT : SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)((got == 0U) ? SENSOR_DEVICE_COMM_TIMEOUT : SENSOR_RESP_FORMAT_ERROR);
     }
 }
 /**
@@ -352,15 +352,15 @@ static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
     s_multiparam_v3_last_uart_error = HAL_UART_ERROR_NONE;
     s_multiparam_v3_last_received_length = 0U;
 #ifdef DEBUG_DSM
-	printf("[多参数协议V3.0] 发送: ");
-	for (int i = 0; i < 8; i++)
-		printf("%02X ", tx[i]);
-	printf("\r\n");
+	(void)printf("[多参数协议V3.0] 发送: ");
+	for (int_fast32_t i = 0; i < 8; i++)
+		(void)printf("%02X ", tx[i]);
+	(void)printf("\r\n");
 #endif
 	UART6_DrainRX_UntilIdle(5); /* 发前清空残留数据 */
 	uint32_t rx_ret = MULTIPARAM_V3_StartFixedReceiveDma(rx);
-	if (rx_ret != NO_ERROR) {
-		return (int)rx_ret;
+	if (rx_ret != (uint32_t)NO_ERROR) {
+		return (int_fast32_t)rx_ret;
 	}
 
 	if (HAL_UART_Transmit_DMA(&huart6, (uint8_t*) tx, 8) != HAL_OK) {
@@ -368,33 +368,33 @@ static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
 #endif
 		MULTIPARAM_V3_RecordDiagnostic("发送DMA启动失败", 0U);
 		MULTIPARAM_V3_StopDmaReceive();
-		return COMM_UART_TRANSFER_ERROR;
+		return (int32_t)COMM_UART_TRANSFER_ERROR;
 	}
 
 	rx_ret = MULTIPARAM_V3_WaitTransmitDmaDone(DSM_CMD_TIMEOUT);
-	if (rx_ret != NO_ERROR) {
-		return (int)rx_ret;
+	if (rx_ret != (uint32_t)NO_ERROR) {
+		return (int_fast32_t)rx_ret;
 	}
 
 	rx_ret = MULTIPARAM_V3_WaitFixedReceiveDma(rx, MULTIPARAM_V3_RX_TIMEOUT);
-	if (rx_ret != NO_ERROR) {
-		return (int)rx_ret;
+	if (rx_ret != (uint32_t)NO_ERROR) {
+		return (int_fast32_t)rx_ret;
 	}
     MULTIPARAM_V3_RecordDiagnostic("接收完成", 8U);
 #ifdef DEBUG_DSM
-	printf("[多参数协议V3.0] 接收: ");
-	for (int i = 0; i < 8; i++)
-		printf("%02X ", rx[i]);
-	printf("\r\n");
+	(void)printf("[多参数协议V3.0] 接收: ");
+	for (int_fast32_t i = 0; i < 8; i++)
+		(void)printf("%02X ", rx[i]);
+	(void)printf("\r\n");
 #endif
 
 	if (MULTIPARAM_V3_CalcSum(rx) != rx[7]) {
 #ifdef DEBUG_DSM
 #endif
 		MULTIPARAM_V3_RecordDiagnostic("应答求和校验错误", 8U);
-		return SENSOR_BCC_ERROR;
+		return (int32_t)SENSOR_BCC_ERROR;
 	}
-	return NO_ERROR;
+	return (int32_t)NO_ERROR;
 }
 
 /**
@@ -406,40 +406,40 @@ static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
  */
 static int MULTIPARAM_V3_Transceive(const uint8_t tx[8], uint8_t rx[8])
 {
-    int result;
+    int_fast32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_MULTIPARAM_V3) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (int32_t)SENSOR_MODE_NOT_READY;
     }
     result = MULTIPARAM_V3_TransceiveOwned(tx, rx);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_MULTIPARAM_V3);
     return result;
 }
 static int MULTIPARAM_V3_CheckReply(const uint8_t tx[8], const uint8_t rx[8]) {
-	uint8_t expect_func = tx[1] | 0x80; /* 从机高位置1 */
+	uint8_t expect_func = tx[1] | 0x80U; /* 从机高位置1 */
 	uint8_t expect_param = ((tx[1] == (uint8_t)MULTIPARAM_V3_MODE_LEVEL) ||
 	                        (tx[1] == (uint8_t)MULTIPARAM_V3_MODE_DENSITY)) ? 0x00U : tx[6];
 
 	if (rx[1] != expect_func) {
 #ifdef DEBUG_DSM
-		printf("[多参数协议V3.0] 接收功能码不匹配: 期望：%02X, 实际=%02X\r\n", expect_func, rx[1]);
+		(void)printf("[多参数协议V3.0] 接收功能码不匹配: 期望：%02X, 实际=%02X\r\n", expect_func, rx[1]);
 #endif
 		MULTIPARAM_V3_RecordDiagnostic("应答功能码不匹配", 8U);
-		return SENSOR_RESP_FORMAT_ERROR;
+		return (int32_t)SENSOR_RESP_FORMAT_ERROR;
 	}
 	if (rx[6] == 0xFFU) {
 		/* 远端仅给出粗粒度失败，不解析数据或猜测更具体原因。 */
 		MULTIPARAM_V3_RecordDiagnostic("应答远端粗粒度失败", 8U);
-		return SENSOR_REMOTE_INTERNAL_ERROR;
+		return (int32_t)SENSOR_REMOTE_INTERNAL_ERROR;
 	}
 	if (rx[6] != expect_param) {
 #ifdef DEBUG_DSM
-		printf("[多参数协议V3.0] 接收参数不匹配: 期望：%02X, 实际=%02X\r\n", expect_param, rx[6]);
+		(void)printf("[多参数协议V3.0] 接收参数不匹配: 期望：%02X, 实际=%02X\r\n", expect_param, rx[6]);
 #endif
 		MULTIPARAM_V3_RecordDiagnostic("应答参数码不匹配", 8U);
-		return SENSOR_RESP_FORMAT_ERROR;
+		return (int32_t)SENSOR_RESP_FORMAT_ERROR;
 	}
-	return NO_ERROR;
+	return (int32_t)NO_ERROR;
 }
 
 /**
@@ -449,7 +449,7 @@ static int MULTIPARAM_V3_CheckReply(const uint8_t tx[8], const uint8_t rx[8]) {
  * @return 返回从连续 4 字节低字节在前数据还原的 32 位有符号整数。
  */
 static inline int32_t MULTIPARAM_V3_ParseInt32_LE(const uint8_t *d) {
-	return (int32_t) ((uint32_t) d[3] << 24 | (uint32_t) d[2] << 16 | (uint32_t) d[1] << 8 | (uint32_t) d[0]);
+	return (int32_t) (((uint32_t) d[3] << 24) | ((uint32_t) d[2] << 16) | ((uint32_t) d[1] << 8) | (uint32_t) d[0]);
 }
 /**
  * @brief 按小端字节序解析 float，用于 多参数传感器通信协议 V3.0 协议浮点参数。
@@ -463,7 +463,7 @@ static inline float MULTIPARAM_V3_ParseFloat_LE(const uint8_t *d) {
 		uint32_t u; /* 按无符号整数字项解释的同一位模式视图。 */
 		float f; /* 按 IEEE 754 单精度浮点数解释的位模式视图。 */
 	} cvt;
-	cvt.u = (uint32_t) d[3] << 24 | (uint32_t) d[2] << 16 | (uint32_t) d[1] << 8 | (uint32_t) d[0];
+	cvt.u = ((uint32_t) d[3] << 24) | ((uint32_t) d[2] << 16) | ((uint32_t) d[1] << 8) | (uint32_t) d[0];
 	return cvt.f;
 }
 
@@ -475,61 +475,61 @@ static inline float MULTIPARAM_V3_ParseFloat_LE(const uint8_t *d) {
  */
 int MULTIPARAM_V3_SwitchMode(multiparam_v3_mode_t mode) {
 	uint8_t tx[8], rx[8];
-	int last_err = SENSOR_DEVICE_COMM_TIMEOUT;
+	int_fast32_t last_err = (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) mode, 0x00000000u, 0x00U); /* 模式切换帧参数码固定为 0x00 */
 
-	for (int attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
 		/* 每次模式切换命令前等待 DSM_PRE_SEND_DELAY，为上一帧收尾和 UART6 事务切换留出间隔。 */
 		HAL_Delay(DSM_PRE_SEND_DELAY);
-		int ret = MULTIPARAM_V3_Transceive(tx, rx);
-		if (ret == STATE_SWITCH) {
+		int_fast32_t ret = MULTIPARAM_V3_Transceive(tx, rx);
+		if (ret == (int32_t)STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret != NO_ERROR) {
+		if (ret != (int32_t)NO_ERROR) {
 			last_err = ret;
 			MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_SWITCH_MODE,
 			                (uint32_t)ret,
-			                (uint32_t)(attempt + 1),
+			                ((uint32_t)attempt + 1U),
 			                tx,
 			                rx);
 			continue;
 		}
 
 		ret = MULTIPARAM_V3_CheckReply(tx, rx);
-		if (ret == STATE_SWITCH) {
+		if (ret == (int32_t)STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret == NO_ERROR) {
+		if (ret == (int32_t)NO_ERROR) {
 			if (attempt > 0) {
 				ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
 				                 ERROR_LOG_OP_SWITCH_MODE,
 				                 ErrorLog_GetReasonByCode((uint32_t)last_err),
-				                 (uint32_t)(attempt + 1),
+				                 ((uint32_t)attempt + 1U),
 				                 MULTIPARAM_V3_MAX_RETRY);
 			}
 #ifdef DEBUG_DSM
-			printf("[多参数协议V3.0] 切换模式'%c'成功\r\n", (char) mode);
+			(void)printf("[多参数协议V3.0] 切换模式'%c'成功\r\n", (char) mode);
 #endif
-			return NO_ERROR;
+			return (int32_t)NO_ERROR;
 		}
 		last_err = ret;
 		MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_SWITCH_MODE,
 		                (uint32_t)ret,
-		                (uint32_t)(attempt + 1),
+		                ((uint32_t)attempt + 1U),
 		                tx,
 		                rx);
 		/* 本次模式切换校验未通过时等待 DSM_BCC_DELAY 后再重试，避免上一应答尾部污染下一帧。 */
 		HAL_Delay(DSM_BCC_DELAY);
 	}
 #ifdef DEBUG_DSM
-	printf("[多参数协议V3.0] 切换模式'%c'失败, 错误码：%d\r\n", (char) mode, last_err);
+	(void)printf("[多参数协议V3.0] 切换模式'%c'失败, 错误码：%d\r\n", (char) mode, last_err);
 #endif
 	return last_err;
 }
@@ -556,60 +556,60 @@ int MULTIPARAM_V3_SwitchToDensityMode(void) {
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
 int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
-	if (!out_value)
-		return SYSTEM_CALL_CONDITION_ERROR;
+	if ((out_value == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
 	uint8_t tx[8], rx[8];
-	int last_err = SENSOR_DEVICE_COMM_TIMEOUT;
+	int_fast32_t last_err = (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) MULTIPARAM_V3_FUNC_R, 0x00000000u, param);
 
-	for (int attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
 		/* 读取浮点参数前等待 DSM_PRE_SEND_DELAY，确保上一条 LTD 事务已经完全结束。 */
 		HAL_Delay(DSM_PRE_SEND_DELAY);
-		int ret = MULTIPARAM_V3_Transceive(tx, rx);
-		if (ret == STATE_SWITCH) {
+		int_fast32_t ret = MULTIPARAM_V3_Transceive(tx, rx);
+		if (ret == (int32_t)STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret != NO_ERROR) {
+		if (ret != (int32_t)NO_ERROR) {
 			last_err = ret;
 			MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_READ_FLOAT_PARAM,
 			                (uint32_t)ret,
-			                (uint32_t)(attempt + 1),
+			                ((uint32_t)attempt + 1U),
 			                tx,
 			                rx);
 			continue;
 		}
 
 		ret = MULTIPARAM_V3_CheckReply(tx, rx);
-		if (ret == STATE_SWITCH) {
+		if (ret == (int32_t)STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret == NO_ERROR) {
+		if (ret == (int32_t)NO_ERROR) {
 			float v = MULTIPARAM_V3_ParseFloat_LE(rx + 2);
 			*out_value = v;
             if (attempt > 0) {
                 ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
                                  ERROR_LOG_OP_READ_FLOAT_PARAM,
                                  ErrorLog_GetReasonByCode((uint32_t)last_err),
-                                 (uint32_t)(attempt + 1),
+                                 ((uint32_t)attempt + 1U),
                                  MULTIPARAM_V3_MAX_RETRY);
             }
 #ifdef DEBUG_DSM
-			printf("[多参数协议V3.0] 读取浮点寄存器 R%u: %f\r\n", (unsigned) param, (double) v);
+			(void)printf("[多参数协议V3.0] 读取浮点寄存器 R%u: %f\r\n", (uint_fast32_t) param, (double) v);
 #endif
-			return NO_ERROR;
+			return (int32_t)NO_ERROR;
 		}
 		last_err = ret;
 		MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_READ_FLOAT_PARAM,
 		                (uint32_t)ret,
-		                (uint32_t)(attempt + 1),
+		                ((uint32_t)attempt + 1U),
 		                tx,
 		                rx);
 		/* 浮点参数读取失败后等待 DSM_BCC_DELAY 再重试，避免连续请求压缩传感器应答间隔。 */
@@ -631,39 +631,39 @@ int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
  * @note 不改变通信重试次数和返回码，只控制是否打印统一错误日志。
  */
 static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value, uint8_t log_retry) {
-	if (!out_value)
-		return SYSTEM_CALL_CONDITION_ERROR;
+	if ((out_value == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
 	uint8_t tx[8], rx[8];
-	int last_err = SENSOR_DEVICE_COMM_TIMEOUT;
+	int_fast32_t last_err = (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) MULTIPARAM_V3_FUNC_R, 0x00000000u, param);
 
-	for (int attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
 		/* 读取整数参数前等待 DSM_PRE_SEND_DELAY，确保 UART6 和传感器均已退出上一事务。 */
 		HAL_Delay(DSM_PRE_SEND_DELAY);
         if (log_retry == 0U) {
-            MULTIPARAM_V3_PrintProbePacket("TX", (uint32_t)(attempt + 1),
-                                           tx, 8U, NO_ERROR);
+            MULTIPARAM_V3_PrintProbePacket("TX", ((uint32_t)attempt + 1U),
+                                           tx, 8U, (uint32_t)NO_ERROR);
         }
-		int ret = MULTIPARAM_V3_Transceive(tx, rx);
-		if (ret == STATE_SWITCH) {
+		int_fast32_t ret = MULTIPARAM_V3_Transceive(tx, rx);
+		if (ret == (int32_t)STATE_SWITCH) {
             if (log_retry == 0U) {
-                MULTIPARAM_V3_PrintProbePacket("RX", (uint32_t)(attempt + 1),
+                MULTIPARAM_V3_PrintProbePacket("RX", ((uint32_t)attempt + 1U),
                                                rx,
                                                s_multiparam_v3_last_received_length,
                                                (uint32_t)ret);
             }
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret != NO_ERROR) {
+		if (ret != (int32_t)NO_ERROR) {
             if (log_retry == 0U) {
-                MULTIPARAM_V3_PrintProbePacket("RX", (uint32_t)(attempt + 1),
+                MULTIPARAM_V3_PrintProbePacket("RX", ((uint32_t)attempt + 1U),
                                                rx,
                                                s_multiparam_v3_last_received_length,
                                                (uint32_t)ret);
@@ -672,7 +672,7 @@ static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value
 			if (log_retry != 0U) {
 				MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_READ_INT_PARAM,
 				                (uint32_t)ret,
-				                (uint32_t)(attempt + 1),
+				                ((uint32_t)attempt + 1U),
 				                tx,
 				                rx);
 			}
@@ -681,35 +681,35 @@ static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value
 
 		ret = MULTIPARAM_V3_CheckReply(tx, rx);
         if (log_retry == 0U) {
-            MULTIPARAM_V3_PrintProbePacket("RX", (uint32_t)(attempt + 1),
+            MULTIPARAM_V3_PrintProbePacket("RX", ((uint32_t)attempt + 1U),
                                            rx,
                                            s_multiparam_v3_last_received_length,
                                            (uint32_t)ret);
         }
-		if (ret == STATE_SWITCH) {
+		if (ret == (int32_t)STATE_SWITCH) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-			return STATE_SWITCH;
+			return (int32_t)STATE_SWITCH;
 		}
-		if (ret == NO_ERROR) {
+		if (ret == (int32_t)NO_ERROR) {
 			int32_t v = MULTIPARAM_V3_ParseInt32_LE(rx + 2);
 			*out_value = v;
 			if ((attempt > 0) && (log_retry != 0U)) {
 				ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
 				                 ERROR_LOG_OP_READ_INT_PARAM,
 				                 ErrorLog_GetReasonByCode((uint32_t)last_err),
-				                 (uint32_t)(attempt + 1),
+				                 ((uint32_t)attempt + 1U),
 				                 MULTIPARAM_V3_MAX_RETRY);
 			}
 #ifdef DEBUG_DSM
-			printf("[多参数协议V3.0] 读取整数寄存器 R%u: %ld (0x%08lX)\r\n", (unsigned) param, (long) v, (unsigned long) v);
+			(void)printf("[多参数协议V3.0] 读取整数寄存器 R%u: %ld (0x%08lX)\r\n", (uint_fast32_t) param, (int32_t) v, (uint32_t) v);
 #endif
-			return NO_ERROR;
+			return (int32_t)NO_ERROR;
 		}
 		last_err = ret;
 		if (log_retry != 0U) {
 			MULTIPARAM_V3_LogRetry(ERROR_LOG_OP_READ_INT_PARAM,
 			                (uint32_t)ret,
-			                (uint32_t)(attempt + 1),
+			                ((uint32_t)attempt + 1U),
 			                tx,
 			                rx);
 		}
@@ -738,7 +738,7 @@ int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
 {
     uint8_t tx[8];
     uint8_t rx[8];
-    int last_err = SENSOR_DEVICE_COMM_TIMEOUT;
+    int_fast32_t last_err = (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
     /* Keep V3 writes aligned with the established request-frame byte order. */
     MULTIPARAM_V3_MakeFrame(tx,
@@ -746,24 +746,24 @@ int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
                              raw_value,
                              param);
 
-    for (int attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+    for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (int32_t)STATE_SWITCH;
         }
         HAL_Delay(DSM_PRE_SEND_DELAY);
-        MULTIPARAM_V3_PrintWritePacket("TX", (uint32_t)(attempt + 1), tx, 8U, NO_ERROR);
+        MULTIPARAM_V3_PrintWritePacket("TX", ((uint32_t)attempt + 1U), tx, 8U, (uint32_t)NO_ERROR);
 
-        int ret = MULTIPARAM_V3_Transceive(tx, rx);
-        if (ret != NO_ERROR) {
+        int_fast32_t ret = MULTIPARAM_V3_Transceive(tx, rx);
+        if (ret != (int32_t)NO_ERROR) {
             MULTIPARAM_V3_PrintWritePacket("RX",
-                                           (uint32_t)(attempt + 1),
+                                           ((uint32_t)attempt + 1U),
                                            rx,
                                            s_multiparam_v3_last_received_length,
                                            (uint32_t)ret);
             last_err = ret;
             MULTIPARAM_V3_LogRetry("V3_WRITE_PARAM",
                                    (uint32_t)ret,
-                                   (uint32_t)(attempt + 1),
+                                   ((uint32_t)attempt + 1U),
                                    tx,
                                    rx);
             continue;
@@ -771,17 +771,17 @@ int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
 
         ret = MULTIPARAM_V3_CheckReply(tx, rx);
         MULTIPARAM_V3_PrintWritePacket("RX",
-                                       (uint32_t)(attempt + 1),
+                                       ((uint32_t)attempt + 1U),
                                        rx,
                                        s_multiparam_v3_last_received_length,
                                        (uint32_t)ret);
-        if (ret == NO_ERROR) {
-            return NO_ERROR;
+        if (ret == (int32_t)NO_ERROR) {
+            return (int32_t)NO_ERROR;
         }
         last_err = ret;
         MULTIPARAM_V3_LogRetry("V3_WRITE_PARAM",
                                (uint32_t)ret,
-                               (uint32_t)(attempt + 1),
+                               ((uint32_t)attempt + 1U),
                                tx,
                                rx);
         HAL_Delay(DSM_BCC_DELAY);
@@ -858,11 +858,11 @@ int MULTIPARAM_V3_Read_MeanSquare22p5(float *msq22p5) {
  * @note 该接口读取参数码 R04 的液位频率整数值。
  */
 int MULTIPARAM_V3_Read_LevelFrequency(uint32_t *freq_hz) {
-	if (!freq_hz)
-		return SYSTEM_CALL_CONDITION_ERROR;
+	if ((freq_hz == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;
-	int ret = MULTIPARAM_V3_Read_IntParam(0x04, &v);   /* 参数码 0x04 = R04 */
-	if (ret == NO_ERROR) {
+	int_fast32_t ret = MULTIPARAM_V3_Read_IntParam(0x04, &v);   /* 参数码 0x04 = R04 */
+	if (ret == (int32_t)NO_ERROR) {
 		if (v < 0) {
 			v = -v;
 		}
@@ -883,24 +883,24 @@ int MULTIPARAM_V3_Read_LevelFrequency(uint32_t *freq_hz) {
  * @note 该接口读取参数码 R16 的密度通道频率整数值；旧注释中的“液位频率”属于复制错误。
  */
 int MULTIPARAM_V3_Read_DensityFrequency(float *freq_hz,float *freq_45,float *freq_225) {
-	if (!freq_hz || !freq_45 || !freq_225)
-		return SYSTEM_CALL_CONDITION_ERROR;
-	float v = 0;
-	int ret = MULTIPARAM_V3_Read_FloatParam(0x11, &v);   /* 参数码 0x11 = 45度扫频平方均值 */
-	if (ret == NO_ERROR) {
+	if ((freq_hz == NULL) || (freq_45 == NULL) || (freq_225 == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
+	float v = 0.0f;
+	int_fast32_t ret = MULTIPARAM_V3_Read_FloatParam(0x11, &v);   /* 参数码 0x11 = 45度扫频平方均值 */
+	if (ret == (int32_t)NO_ERROR) {
 		*freq_45 = v;
 		if (v > 0.0f) {
 			*freq_hz = (float)sqrt(1000000000000.0/(double) v);
 		} else {
 			*freq_hz = 0.0f;
-			printf("LTD频率周期平方均值为0，等待稳定/未测到\r\n");
+			(void)printf("LTD频率周期平方均值为0，等待稳定/未测到\r\n");
 		}
 	}
 	ret = MULTIPARAM_V3_Read_FloatParam(0x12, &v);   /* 参数码 0x12 = 22.5度扫频平方均值 */
-	if (ret == NO_ERROR) {
+	if (ret == (int32_t)NO_ERROR) {
 		*freq_225 =  v;
 		if (v <= 0.0f) {
-			printf("LTD 22.5度扫频周期平方均值为0，等待稳定/未测到\r\n");
+			(void)printf("LTD 22.5度扫频周期平方均值为0，等待稳定/未测到\r\n");
 		}
 	}
 	return ret;
@@ -912,15 +912,15 @@ int MULTIPARAM_V3_Read_DensityFrequency(float *freq_hz,float *freq_45,float *fre
  * @return NO_ERROR 表示设备编号应答已通过校验并写入 sensor_id；输出指针为空返回 SYSTEM_CALL_CONDITION_ERROR，其他值为请求收发、格式、校验或远端错误。
  */
 int MULTIPARAM_V3_Read_SensorID(uint32_t *sensor_id) {
-	if (!sensor_id)
-		return SYSTEM_CALL_CONDITION_ERROR;
+	if ((sensor_id == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;
-	int ret = MULTIPARAM_V3_Read_IntParam(0x16, &v); /* 22 */
+	int_fast32_t ret = MULTIPARAM_V3_Read_IntParam(0x16, &v); /* 22 */
 	/* 传感器编号采用年月流水号，零或负值表示未配置或响应内容无效。 */
-	if ((ret == NO_ERROR) && (v <= 0))
-		return SENSOR_RESP_FORMAT_ERROR;
-	if (ret == NO_ERROR)
-		*sensor_id = (uint32_t) v;
+	if ((ret == (int32_t)NO_ERROR) && (v <= 0)) {
+		return (int32_t)SENSOR_RESP_FORMAT_ERROR; }
+	if (ret == (int32_t)NO_ERROR) {
+		*sensor_id = (uint32_t) v; }
 	return ret;
 }
 
@@ -935,16 +935,16 @@ int MULTIPARAM_V3_Read_SensorID(uint32_t *sensor_id) {
  * @note 探测失败仅作为候选未命中返回；底层读取关闭重试错误日志，避免自动识别阶段反复刷屏。
  */
 int MULTIPARAM_V3_Probe_SensorID(uint32_t *sensor_id) {
-	if (!sensor_id)
-		return SYSTEM_CALL_CONDITION_ERROR;
+	if ((sensor_id == NULL)) {
+		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;
-	int ret = MULTIPARAM_V3_Read_IntParamInternal(0x16, &v, 0U); /* 22 */
+	int_fast32_t ret = MULTIPARAM_V3_Read_IntParamInternal(0x16, &v, 0U); /* 22 */
 	/* 识别成功必须同时满足通信有效和编号为正，禁止有符号负值转换成伪造的大编号。 */
-	if ((ret == NO_ERROR) && (v <= 0))
-		return SENSOR_RESP_FORMAT_ERROR;
+	if ((ret == (int32_t)NO_ERROR) && (v <= 0)) {
+		return (int32_t)SENSOR_RESP_FORMAT_ERROR; }
 	/* 识别阶段的协议探测失败属于候选未命中，不打印错误重试。 */
-	if (ret == NO_ERROR)
-		*sensor_id = (uint32_t) v;
+	if (ret == (int32_t)NO_ERROR) {
+		*sensor_id = (uint32_t) v; }
 	return ret;
 }
 

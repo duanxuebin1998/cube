@@ -42,15 +42,15 @@ static uint32_t FaultManager_SelectAsyncErrorLocked(void)
         FAULT_ASYNC_SOURCE_AO_OUTPUT,
         FAULT_ASYNC_SOURCE_RELAY_OUTPUT
     };
-    uint32_t index;
+    uint32_t local_index;
 
-    for (index = 0U; index < (uint32_t)(sizeof(priority) / sizeof(priority[0])); index++) {
-        uint32_t error_code = s_async_error_codes[priority[index]];
-        if (error_code != NO_ERROR) {
+    for (local_index = 0U; local_index < (uint32_t)(sizeof(priority) / sizeof(priority[0])); local_index++) {
+        uint32_t error_code = s_async_error_codes[priority[local_index]];
+        if (error_code != (uint32_t)NO_ERROR) {
             return error_code;
         }
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -88,15 +88,15 @@ static void FaultManager_StoreAsyncError(FaultAsyncSource source,
     uint32_t selected_error;
 
     if ((source >= FAULT_ASYNC_SOURCE_COUNT) ||
-        (error_code == NO_ERROR) ||
-        (error_code == STATE_SWITCH)) {
+        (error_code == (uint32_t)NO_ERROR) ||
+        (error_code == (uint32_t)STATE_SWITCH)) {
         return;
     }
 
     primask = __get_PRIMASK();
     __disable_irq();
     if ((preserve_first == 0U) ||
-        (s_async_error_codes[source] == NO_ERROR)) {
+        (s_async_error_codes[source] == (uint32_t)NO_ERROR)) {
         s_async_error_codes[source] = error_code;
     }
     selected_error = FaultManager_SelectAsyncErrorLocked();
@@ -146,10 +146,10 @@ void FaultManager_ClearAsyncError(FaultAsyncSource source)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    s_async_error_codes[source] = NO_ERROR;
+    s_async_error_codes[source] = (uint32_t)NO_ERROR;
     selected_error = FaultManager_SelectAsyncErrorLocked();
     __DMB();
-    if (selected_error != NO_ERROR) {
+    if (selected_error != (uint32_t)NO_ERROR) {
         FaultManager_PublishErrorSnapshot(selected_error);
     }
     __set_PRIMASK(primask);
@@ -182,10 +182,10 @@ uint32_t FaultManager_GetLatchedAsyncError(void)
 static uint8_t FaultManager_IsTmcDiagnosticError(uint32_t code)
 {
     switch (code) {
-    case MOTOR_TMC_COMM_ERROR: case MOTOR_TMC_CONFIG_LOST: case MOTOR_DISABLED:
-    case MOTOR_UNKNOWN_FEEDBACK: case MOTOR_OVERTEMPERATURE: case MOTOR_DRIVER_OVERTEMP_WARNING:
-    case MOTOR_STALL_ERROR: case MOTOR_PHASE_SHORT_ERROR: case MOTOR_PHASE_OPEN_ERROR:
-    case MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)MOTOR_TMC_COMM_ERROR: case (uint32_t)MOTOR_TMC_CONFIG_LOST: case (uint32_t)MOTOR_DISABLED:
+    case (uint32_t)MOTOR_UNKNOWN_FEEDBACK: case (uint32_t)MOTOR_OVERTEMPERATURE: case (uint32_t)MOTOR_DRIVER_OVERTEMP_WARNING:
+    case (uint32_t)MOTOR_STALL_ERROR: case (uint32_t)MOTOR_PHASE_SHORT_ERROR: case (uint32_t)MOTOR_PHASE_OPEN_ERROR:
+    case (uint32_t)MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
         return 1U;
     default: return 0U;
     }
@@ -280,32 +280,32 @@ static void FaultManager_AppendTmcDiagnostic(uint32_t error_code,
 
     /* 只有调用者在真实检测点保存的显式栈快照能称原故障；默认最近事件可能来自停止或恢复。 */
     (void)snprintf(detail + used, detail_size - used, ",TMC来源：%s",
-                   original_snapshot != 0U ? "原故障" : "出口最近(归属未确认)");
+                   (original_snapshot != 0U) ? "原故障" : "出口最近(归属未确认)");
     used = strlen(detail);
     if (used >= detail_size) { return; }
     if (snapshot.stage == TMC5130_DIAG_STAGE_STATUS_CLEAR_FAILED) {
         (void)snprintf(detail + used, detail_size - used,
                        ",TMC清写寄存器：0x%02X,HAL：%lu,GSTAT：0x%08lX,DRV：0x%08lX,DRV有效：%u,清写阶段：%s,写入：0x%08lX,响应：0x%02X",
-                       (unsigned int)snapshot.address, (unsigned long)snapshot.hal_status,
-                       (unsigned long)(uint32_t)snapshot.sample_first, (unsigned long)snapshot.actual_value,
-                       (unsigned int)(snapshot.sample_second != 0),
+                       (uint_fast32_t)snapshot.address, (uint32_t)snapshot.hal_status,
+                       (uint32_t)(uint32_t)snapshot.sample_first, (uint32_t)snapshot.actual_value,
+                       ((snapshot.sample_second != 0) ? 1U : 0U),
                        FaultManager_GetTmcStageText((uint8_t)snapshot.sample_third),
-                       (unsigned long)snapshot.expected_value, (unsigned int)snapshot.response_status);
+                       (uint32_t)snapshot.expected_value, (uint_fast32_t)snapshot.response_status);
         return;
     }
     if (snapshot.stage == TMC5130_DIAG_STAGE_DRIVER_STATUS) {
         (void)snprintf(detail + used, detail_size - used,
                        ",TMC阶段：驱动状态检查,GSTAT：0x%08lX,DRV_STATUS原值：0x%08lX,DRV_STATUS读取有效：%u,快照错误码：0x%08lX",
-                       (unsigned long)(uint32_t)snapshot.sample_first,
-                       (unsigned long)snapshot.actual_value, (unsigned int)(snapshot.sample_second != 0),
-                       (unsigned long)snapshot.error_code);
+                       (uint32_t)(uint32_t)snapshot.sample_first,
+                       (uint32_t)snapshot.actual_value, ((snapshot.sample_second != 0) ? 1U : 0U),
+                       (uint32_t)snapshot.error_code);
         return;
     }
     if (snapshot.stage == TMC5130_DIAG_STAGE_POWER_NOT_READY) {
         (void)snprintf(detail + used, detail_size - used,
                        ",TMC阶段：驱动功率未建立,DRV_STATUS原值：0x%08lX,CS_ACTUAL：%lu,快照错误码：0x%08lX",
-                       (unsigned long)snapshot.actual_value, (unsigned long)((snapshot.actual_value >> 16) & 31U),
-                       (unsigned long)snapshot.error_code);
+                       (uint32_t)snapshot.actual_value, (uint32_t)((snapshot.actual_value >> 16) & 31U),
+                       (uint32_t)snapshot.error_code);
         return;
     }
     (void)snprintf(detail + used,
@@ -313,15 +313,15 @@ static void FaultManager_AppendTmcDiagnostic(uint32_t error_code,
                    ",TMC阶段：%s,方向：%s,寄存器：0x%02X,HAL：%lu,响应：0x%02X,快照码：%lu,期望值：0x%08lX,实际值：0x%08lX,连续读数：%ld/%ld/%ld",
                    FaultManager_GetTmcStageText(snapshot.stage),
                    FaultManager_GetTmcDirectionText(snapshot.direction),
-                   (unsigned int)snapshot.address,
-                   (unsigned long)snapshot.hal_status,
-                   (unsigned int)snapshot.response_status,
-                   (unsigned long)snapshot.error_code,
-                   (unsigned long)snapshot.expected_value,
-                   (unsigned long)snapshot.actual_value,
-                   (long)snapshot.sample_first,
-                   (long)snapshot.sample_second,
-                   (long)snapshot.sample_third);
+                   (uint_fast32_t)snapshot.address,
+                   (uint32_t)snapshot.hal_status,
+                   (uint_fast32_t)snapshot.response_status,
+                   (uint32_t)snapshot.error_code,
+                   (uint32_t)snapshot.expected_value,
+                   (uint32_t)snapshot.actual_value,
+                   (int32_t)snapshot.sample_first,
+                   (int32_t)snapshot.sample_second,
+                   (int32_t)snapshot.sample_third);
 }
 
 /*
@@ -333,13 +333,13 @@ static void FaultManager_ReportErrorExitInternal(uint32_t error_code, uint8_t st
                                                  const TMC5130DiagnosticSnapshot *saved_snapshot,
                                                  const ErrorInfo *saved_context)
 {
-    const ErrorInfo original_context = saved_context != NULL ? *saved_context : s_error_context;
-    const uint8_t original_snapshot = (uint8_t)((saved_snapshot != NULL) &&
-        (saved_snapshot->sequence != 0U) && (saved_snapshot->error_code == error_code));
+    const ErrorInfo original_context = (saved_context != NULL) ? *saved_context : s_error_context;
+    const uint8_t original_snapshot = (((saved_snapshot != NULL) &&
+        (saved_snapshot->sequence != 0U) && (saved_snapshot->error_code == error_code)) ? 1U : 0U);
     TMC5130DiagnosticSnapshot snapshot = {0};
     char detail[320];
-    const uint8_t report = (uint8_t)((error_code != NO_ERROR) && (error_code != STATE_SWITCH) &&
-        (ErrorLog_TakeRecentReport(error_code) == 0U));
+    const uint8_t report = (((error_code != (uint32_t)NO_ERROR) && (error_code != (uint32_t)STATE_SWITCH) &&
+        (ErrorLog_TakeRecentReport(error_code) == 0U)) ? 1U : 0U);
 
     if ((report != 0U) && (FaultManager_IsTmcDiagnosticError(error_code) != 0U)) {
         if (original_snapshot != 0U) { snapshot = *saved_snapshot; }
@@ -347,11 +347,11 @@ static void FaultManager_ReportErrorExitInternal(uint32_t error_code, uint8_t st
     }
     if (stop_before_report != 0U) { HandleError(); }
     if (report == 0U) { return; }
-    snprintf(detail, sizeof(detail),
+    (void)snprintf(detail, sizeof(detail),
              "文件：%s,行号：%lu,函数：%s",
-             original_context.file != NULL ? original_context.file : "未知",
-             (unsigned long)original_context.line,
-             original_context.func != NULL ? original_context.func : "未知");
+             (original_context.file != NULL) ? original_context.file : "未知",
+             (uint32_t)original_context.line,
+             (original_context.func != NULL) ? original_context.func : "未知");
     FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail), &snapshot, original_snapshot);
     ErrorLog_ReportDetail(ErrorLog_GetModuleByCode(error_code),
                           ERROR_LOG_OP_ERROR_EXIT,
@@ -407,8 +407,8 @@ static void FaultManager_ReportGlobalErrorExit(uint32_t error_code,
     const uint32_t original_command = (uint32_t)g_measurement.device_status.current_command;
     const uint32_t original_state = (uint32_t)g_measurement.device_status.device_state;
     char detail[384];
-    const uint8_t report = (uint8_t)((error_code != NO_ERROR) && (error_code != STATE_SWITCH) &&
-        (ErrorLog_TakeRecentReport(error_code) == 0U));
+    const uint8_t report = (((error_code != (uint32_t)NO_ERROR) && (error_code != (uint32_t)STATE_SWITCH) &&
+        (ErrorLog_TakeRecentReport(error_code) == 0U)) ? 1U : 0U);
 
     /* 只保存RAM现场；全局错误既有停止职责在格式化和串口输出前执行。 */
     if ((report != 0U) && (FaultManager_IsTmcDiagnosticError(error_code) != 0U)) {
@@ -416,10 +416,10 @@ static void FaultManager_ReportGlobalErrorExit(uint32_t error_code,
     }
     HandleError();
     if (report == 0U) { return; }
-    snprintf(detail, sizeof(detail),
+    (void)snprintf(detail, sizeof(detail),
              "来源：全局错误状态,触发检查点：%s,行号：%lu,函数：%s,当前命令：%lu,当前状态：0x%04lX",
-             file != NULL ? file : "未知", (unsigned long)line, func != NULL ? func : "未知",
-             (unsigned long)original_command, (unsigned long)original_state);
+             (file != NULL) ? file : "未知", (uint32_t)line, (func != NULL) ? func : "未知",
+             (uint32_t)original_command, (uint32_t)original_state);
     FaultManager_AppendTmcDiagnostic(error_code, detail, sizeof(detail), &snapshot, 0U);
     ErrorLog_ReportDetail(ErrorLog_GetModuleByCode(error_code),
                          "检查全局错误状态", ErrorLog_GetReasonByCode(error_code),
@@ -458,11 +458,11 @@ uint32_t FaultManager_HandleCheckErrorWithTmcSnapshot(uint32_t error_code,
 
     FaultManager_ReportErrorExitInternal(s_error_context.error_code, 1U, snapshot, NULL);
     /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
-    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
-        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
-            file, (unsigned long)line, func,
-            (unsigned long)g_measurement.device_status.current_command,
-            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    if ((error_code == (uint32_t)STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (uint32_t)line, func,
+            (uint32_t)g_measurement.device_status.current_command,
+            (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission());
     }
     return s_error_context.error_code;
 }
@@ -491,11 +491,11 @@ uint32_t FaultManager_HandleGlobalError(uint32_t error_code,
 
     FaultManager_ReportGlobalErrorExit(s_error_context.error_code, file, line, func);
     /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
-    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
-        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
-            file, (unsigned long)line, func,
-            (unsigned long)g_measurement.device_status.current_command,
-            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    if ((error_code == (uint32_t)STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        (void)printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (uint32_t)line, func,
+            (uint32_t)g_measurement.device_status.current_command,
+            (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission());
     }
     return s_error_context.error_code;
 }
@@ -531,11 +531,11 @@ uint32_t FaultManager_HandleReturnErrorWithTmcSnapshot(uint32_t error_code,
     /* 保存原首因及TMC现场后执行既有停止，再输出最终可读错误日志。 */
     FaultManager_ReportErrorExitInternal(s_error_context.error_code, 1U, snapshot, NULL);
     /* 切换不是故障报警，但仍需解释本层停止和退出的位置。 */
-    if ((error_code == STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
-        printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
-            file, (unsigned long)line, func,
-            (unsigned long)g_measurement.device_status.current_command,
-            (unsigned long)g_deviceParams.command, (unsigned)SafetyOutputAccess_CheckOrdinaryAdmission());
+    if ((error_code == (uint32_t)STATE_SWITCH) && (__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
+        (void)printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
+            file, (uint32_t)line, func,
+            (uint32_t)g_measurement.device_status.current_command,
+            (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission());
     }
     return s_error_context.error_code;
 }
@@ -546,7 +546,7 @@ uint32_t FaultManager_HandleReturnErrorWithTmcSnapshot(uint32_t error_code,
  */
 uint32_t FaultManager_HandleCommandSwitch(void)
 {
-    s_error_context.error_code = STATE_SWITCH;
+    s_error_context.error_code = (uint32_t)STATE_SWITCH;
     HandleError();
     return s_error_context.error_code;
 }
@@ -610,7 +610,7 @@ void HandleError(void)
     if (!MotorCtrl_IsDriverInitValid()) {
         /* 驱动尚未初始化时无法执行慢停；等待自动恢复期间只提示一次，避免主循环反复刷同一条跳过日志。 */
         if (s_handle_error_skip_logged == 0U) {
-            printf("错误停机跳过 | 电机驱动未初始化，等待自动恢复重新初始化\r\n");
+            (void)printf("错误停机跳过 | 电机驱动未初始化，等待自动恢复重新初始化\r\n");
             s_handle_error_skip_logged = 1U;
         }
         return;
@@ -619,12 +619,12 @@ void HandleError(void)
 
     ret = MotorCtrl_SlowStop();
     /* 错误停机中的慢停失败只补充诊断，不能用新的停机错误覆盖触发 HandleError 的原始故障。 */
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
-            printf("错误停机失败：慢停返回=0x%08lX（%s），保留原故障=0x%08lX，当前命令=%lu\r\n",
-                (unsigned long)ret, ErrorLog_GetReasonByCode(ret),
-                (unsigned long)g_measurement.device_status.error_code,
-                (unsigned long)g_measurement.device_status.current_command);
+            (void)printf("错误停机失败：慢停返回=0x%08lX（%s），保留原故障=0x%08lX，当前命令=%lu\r\n",
+                (uint32_t)ret, ErrorLog_GetReasonByCode(ret),
+                (uint32_t)g_measurement.device_status.error_code,
+                (uint32_t)g_measurement.device_status.current_command);
         }
     }
 }
@@ -637,7 +637,7 @@ void HandleError(void)
 const char* GetShortFilename(const char* fullpath) {
     const char* p = fullpath + strlen(fullpath);
     while (p > fullpath) {
-        if (*(p - 1) == '/' || *(p - 1) == '\\') break;
+        if ((*(p - 1) == '/') || (*(p - 1) == '\\')) { break; }
         p--;
     }
     return p;
@@ -649,22 +649,28 @@ const char* GetShortFilename(const char* fullpath) {
  * @brief 在测量或内部子流程初始化时停止电机并尝试清除同步错误状态。
  * @note 任一异步来源仍活动时保留公开故障；异步槽位只能由各自来源的恢复边界清除。
  */
-void fault_info_init(void)
+uint32_t fault_info_init(void)
 {
     uint32_t primask;
+    uint32_t stop_ret;
 
-    MotorCtrl_SlowStop(); /* 初始化时确保电机停止 */
+    /* 停机失败不能清除已有故障或允许调用方继续运动。 */
+    stop_ret = MotorCtrl_SlowStop();
+    if (stop_ret != (uint32_t)NO_ERROR) {
+        return stop_ret;
+    }
     /*
      * 异步故障只能由对应来源在满足恢复条件后解除锁存。
      * 内部重试即使调用本函数，也不能越权清除任何异步来源。
      */
     primask = __get_PRIMASK();
     __disable_irq();
-    if (FaultManager_SelectAsyncErrorLocked() == NO_ERROR) {
-        g_measurement.device_status.error_code = NO_ERROR;
+    if (FaultManager_SelectAsyncErrorLocked() == (uint32_t)NO_ERROR) {
+        g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
         __DMB();
     }
     __set_PRIMASK(primask);
+    return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -680,7 +686,7 @@ uint8_t FaultManager_HasAsyncError(FaultAsyncSource source)
     if ((uint32_t)source < (uint32_t)FAULT_ASYNC_SOURCE_COUNT) {
         primask = __get_PRIMASK();
         __disable_irq();
-        active = (uint8_t)((s_async_error_codes[source] != NO_ERROR) ? 1U : 0U);
+        active = (uint8_t)((s_async_error_codes[source] != (uint32_t)NO_ERROR) ? 1U : 0U);
         __set_PRIMASK(primask);
     }
     return active;

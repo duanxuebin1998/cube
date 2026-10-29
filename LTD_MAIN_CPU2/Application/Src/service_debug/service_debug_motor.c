@@ -5,6 +5,7 @@
  *
  * 本文件是 service_debug 中唯一允许包含 motor_ctrl_internal.h 的实现，
  * 原始驱动状态只用于受控维护命令，不作为正常测量流程依赖。
+ * 维护信息输出仅供人工查看；输出失败不作为运动状态或故障判断依据。
  */
 
 #include "service_debug_internal.h"
@@ -73,18 +74,18 @@ static void Test_MotorTextRestoreRampNoError(const MotorTextRampSnapshot *snapsh
 static uint32_t Test_MotorTextCheckMotionStart(const char *operation)
 {
     uint32_t ret = AoOutput_CheckMeasurementStart();
-    if (ret == NO_ERROR) {
+    if (ret == (uint32_t)NO_ERROR) {
         ret = RelayOutput_CheckMeasurementStart();
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             /* 明确提示本段未执行，不把反馈等待记录成硬件故障。 */
-            printf("继电器反馈尚未确认，维护运动未执行，请待稳定后重发。\r\n");
+            (void)printf("继电器反馈尚未确认，维护运动未执行，请待稳定后重发。\r\n");
         }
     }
 
-    if ((ret != NO_ERROR) && (ret != STATE_SWITCH)) {
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)STATE_SWITCH)) {
         char detail[32];
 
-        (void)snprintf(detail, sizeof(detail), "错误码=0x%08lX", (unsigned long)ret);
+        (void)snprintf(detail, sizeof(detail), "错误码=0x%08lX", (uint32_t)ret);
         /* 打印下一段维护运动被输出就绪条件拒绝的原因，不改写进入前业务故障。 */
         ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
                       operation,
@@ -138,7 +139,7 @@ uint8_t Test_ShouldAbortForCommandSwitch(void)
 
     {
         const uint32_t stop_ret = MotorCtrl_SlowStop();
-        printf("串口测试取消\t命令切换\t停止返回=0x%08lX\r\n", (unsigned long)stop_ret);
+        (void)printf("串口测试取消\t命令切换\t停止返回=0x%08lX\r\n", (uint32_t)stop_ret);
     }
     return 1;
 }
@@ -149,7 +150,7 @@ uint8_t Test_ShouldAbortForCommandSwitch(void)
  */
 static void Test_MotorTextClearIgnoredError(void)
 {
-    g_measurement.device_status.error_code = NO_ERROR;
+    g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
     if (g_measurement.device_status.device_state == STATE_ERROR) {
         g_measurement.device_status.device_state = STATE_DEBUG_MODE;
     }
@@ -178,12 +179,12 @@ static void Test_MotorTextFinishAoRejectedEncoder(
     if (s_motor_driver.motion_command_active || s_motor_driver.continuous_velocity_active) {
         const uint32_t stop_ret = MotorDriver_StopAndMarkStopped();
 
-        if (stop_ret == NO_ERROR) {
+        if (stop_ret == (uint32_t)NO_ERROR) {
             MotorMotion_ClearActiveState();
         } else {
             char detail[32];
 
-            (void)snprintf(detail, sizeof(detail), "停止未确认=0x%08lX", (unsigned long)stop_ret);
+            (void)snprintf(detail, sizeof(detail), "停止未确认=0x%08lX", (uint32_t)stop_ret);
             /* 打印连续运动拒绝下一段后的实际停止失败，不能把退出当作停稳证据。 */
             ErrorLog_Warn(ERROR_LOG_MODULE_COMM,
                           "BE拒绝新段停止",
@@ -213,8 +214,8 @@ static uint8_t Test_ShouldAbortForCommandSwitchNoError(void)
     }
 
     stop_ret = MotorDriver_StopAndMarkStopped();
-    printf("A/B/BE串口测试取消\t命令切换\t停止等待及位置模式切回=%s\t返回=0x%08lX\r\n",
-           (stop_ret == NO_ERROR) ? "完成" : "失败", (unsigned long)stop_ret);
+    (void)printf("A/B/BE串口测试取消\t命令切换\t停止等待及位置模式切回=%s\t返回=0x%08lX\r\n",
+           (stop_ret == (uint32_t)NO_ERROR) ? "完成" : "失败", (uint32_t)stop_ret);
     MotorMotion_ClearActiveState();
     Test_MotorTextClearIgnoredError();
     return 1U;
@@ -287,20 +288,20 @@ static void Test_MotorTextRecoverDriverAfterCommandSwitch(const char *phase_name
     MotorMotion_ClearActiveState();
 
     ret = MotorCtrl_Init();
-    if (ret != NO_ERROR) {
-        printf("%s\t退出恢复\t电机重新初始化失败\t返回=0x%08lX\r\n",
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("%s\t退出恢复\t电机重新初始化失败\t返回=0x%08lX\r\n",
                name,
-               (unsigned long)ret);
+               (uint32_t)ret);
     } else {
-        printf("%s\t退出恢复\t电机已重新初始化\t模式=位置模式\r\n", name);
+        (void)printf("%s\t退出恢复\t电机已重新初始化\t模式=位置模式\r\n", name);
         if ((ramp_snapshot != NULL) && (ramp_snapshot->valid != 0U)) {
             Test_MotorTextRestoreRampNoError(ramp_snapshot);
-            printf("%s\t退出恢复\tBE加速度已恢复\tA1=%ld\tAMAX=%ld\tD1=%ld\tDMAX=%ld\r\n",
+            (void)printf("%s\t退出恢复\tBE加速度已恢复\tA1=%ld\tAMAX=%ld\tD1=%ld\tDMAX=%ld\r\n",
                    name,
-                   (long)ramp_snapshot->a1,
-                   (long)ramp_snapshot->amax,
-                   (long)ramp_snapshot->d1,
-                   (long)ramp_snapshot->dmax);
+                   (int32_t)ramp_snapshot->a1,
+                   (int32_t)ramp_snapshot->amax,
+                   (int32_t)ramp_snapshot->d1,
+                   (int32_t)ramp_snapshot->dmax);
         }
     }
 
@@ -317,7 +318,7 @@ static void Test_MotorTextRecoverDriverAfterCommandSwitch(const char *phase_name
 static uint8_t Test_MotorTextPrepareNoExit(const char *name)
 {
     (void)name;
-    if (Test_ShouldAbortForCommandSwitchNoError()) {
+    if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
         return 0U;
     }
     Test_MotorTextRawInit();
@@ -342,17 +343,17 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
     bool use_local_circ;
 
     if (ticks_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (move_mm < 0.0f) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     if (move_mm == 0.0f) {
         *ticks_out = 0;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     Lcur_mm = (double)g_measurement.debug_data.cable_length * 0.1;
@@ -377,7 +378,7 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
         double ncur;
         double ntar;
         if (C0 <= 0.0) {
-            return PARAM_CONFIG_MISSING;
+            return (uint32_t)PARAM_CONFIG_MISSING;
         }
         ncur = MotorPosition_TapeTurnsFromSignedLength(Lcur_mm, C0, t);
         ntar = MotorPosition_TapeTurnsFromSignedLength(Ltar_mm, C0, t);
@@ -393,7 +394,7 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
     }
 
     *ticks_out = (int32_t)ticks64;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -596,7 +597,7 @@ static void Test_MotorTextCaptureRampNoError(MotorTextRampSnapshot *snapshot)
     }
 
     if (ok == 0U) {
-        printf("BE编码器测试\t加速度基准读取失败，使用默认1档\r\n");
+        (void)printf("BE编码器测试\t加速度基准读取失败，使用默认1档\r\n");
     }
     Test_MotorTextClearIgnoredError();
 }
@@ -633,12 +634,12 @@ static void Test_MotorTextApplyRampNoError(const MotorTextRampSnapshot *snapshot
     (void)stpr_writeInt(&stepper, TMC5130_AMAX, amax);
     (void)stpr_writeInt(&stepper, TMC5130_D1, d1);
     (void)stpr_writeInt(&stepper, TMC5130_DMAX, dmax);
-    printf("BE编码器测试\t加速度设置\t倍率=%lu\tA1=%ld\tAMAX=%ld\tD1=%ld\tDMAX=%ld\r\n",
-           (unsigned long)multiplier,
-           (long)a1,
-           (long)amax,
-           (long)d1,
-           (long)dmax);
+    (void)printf("BE编码器测试\t加速度设置\t倍率=%lu\tA1=%ld\tAMAX=%ld\tD1=%ld\tDMAX=%ld\r\n",
+           (uint32_t)multiplier,
+           (int32_t)a1,
+           (int32_t)amax,
+           (int32_t)d1,
+           (int32_t)dmax);
     Test_MotorTextClearIgnoredError();
 }
 
@@ -679,28 +680,28 @@ static uint32_t Test_MotorTextReinitForRestartNoExit(const char *phase_name,
     while (1) {
         uint32_t ret;
 
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
-            return STATE_SWITCH;
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
+            return (uint32_t)STATE_SWITCH;
         }
 
         retry_count++;
         MotorMotion_ClearActiveState();
 
         ret = MotorCtrl_Init();
-        if (ret == NO_ERROR) {
+        if (ret == (uint32_t)NO_ERROR) {
             Test_MotorTextApplyRampNoError(ramp_snapshot, accel_multiplier);
-            printf("%s\t重启恢复\t电机已重新初始化\t重试=%lu\t加速度倍率=%lu\r\n",
+            (void)printf("%s\t重启恢复\t电机已重新初始化\t重试=%lu\t加速度倍率=%lu\r\n",
                    name,
-                   (unsigned long)retry_count,
-                   (unsigned long)Test_MotorTextClampMultiplier(accel_multiplier));
+                   (uint32_t)retry_count,
+                   (uint32_t)Test_MotorTextClampMultiplier(accel_multiplier));
             Test_MotorTextClearIgnoredError();
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
 
-        printf("%s\t重启恢复\t电机初始化失败，继续重试\t重试=%lu\t返回=0x%08lX\r\n",
+        (void)printf("%s\t重启恢复\t电机初始化失败，继续重试\t重试=%lu\t返回=0x%08lX\r\n",
                name,
-               (unsigned long)retry_count,
-               (unsigned long)ret);
+               (uint32_t)retry_count,
+               (uint32_t)ret);
         Test_MotorTextClearIgnoredError();
         HAL_Delay(MOTOR_TEXT_RETRY_DELAY_MS);
     }
@@ -749,7 +750,7 @@ static uint8_t Test_MotorTextIsStoppedNoError(uint8_t *known)
     if (known != NULL) {
         *known = 1U;
     }
-    return ((rampstat & TMC5130_RS_VZERO) != 0) ? 1U : 0U;
+    return (((uint32_t)rampstat & TMC5130_RS_VZERO) != 0U) ? 1U : 0U;
 }
 
 /**
@@ -777,7 +778,7 @@ static uint8_t Test_MotorTextConfirmStoppedNoError(const char *phase_name, uint8
     }
 
     HAL_Delay(MOTOR_TEXT_STOP_CONFIRM_MS);
-    if (Test_ShouldAbortForCommandSwitchNoError()) {
+    if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
         return 0U;
     }
 
@@ -811,7 +812,7 @@ static uint8_t Test_WaitMotorStoppedNoErrorCheck(const char *phase_name)
         uint8_t known = 0U;
         uint32_t now;
 
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
             return 0U;
         }
 
@@ -827,7 +828,7 @@ static uint8_t Test_WaitMotorStoppedNoErrorCheck(const char *phase_name)
         if ((known == 0U) &&
             ((last_log_tick == 0U) ||
              ((now - last_log_tick) >= MOTOR_TEXT_RETRY_LOG_INTERVAL_MS))) {
-            printf("%s\t等待停稳\t读取RAMPSTAT失败，继续等待\r\n", name);
+            (void)printf("%s\t等待停稳\t读取RAMPSTAT失败，继续等待\r\n", name);
             last_log_tick = now;
         }
 
@@ -853,7 +854,7 @@ static uint8_t Test_MotorTextRunMoveStageNoExit(const char *phase_name,
                                                 float move_mm,
                                                 int dir)
 {
-    if (Test_ShouldAbortForCommandSwitchNoError()) {
+    if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
         return 0U;
     }
 
@@ -863,14 +864,14 @@ static uint8_t Test_MotorTextRunMoveStageNoExit(const char *phase_name,
         Test_MotorTextMoveByNoCheck(move_mm, dir);
     }
 
-    printf("[第%lu轮]\t%s\t开始\r\n",
-           (unsigned long)(loop_index + 1U),
+    (void)printf("[第%lu轮]\t%s\t开始\r\n",
+           (uint32_t)(loop_index + 1U),
            phase_name);
     if (Test_WaitMotorStoppedNoErrorCheck(phase_name) == 0U) {
         return 0U;
     }
-    printf("[第%lu轮]\t%s\t完成\r\n",
-           (unsigned long)(loop_index + 1U),
+    (void)printf("[第%lu轮]\t%s\t完成\r\n",
+           (uint32_t)(loop_index + 1U),
            phase_name);
     Test_MotorTextClearIgnoredError();
     return 1U;
@@ -960,7 +961,7 @@ static uint32_t Test_MotorTextComputeLegTimeoutMs(float distance_mm, uint32_t sp
     }
 
     expected_ms = ((double)distance_mm * 6000.0) / effective_speed_x100;
-    timeout_ms = expected_ms * (double)MOTOR_TEXT_ENCODER_TIMEOUT_SCALE +
+    timeout_ms = (expected_ms * (double)MOTOR_TEXT_ENCODER_TIMEOUT_SCALE) +
                  (double)MOTOR_TEXT_ENCODER_TIMEOUT_MARGIN_MS;
 
     if (timeout_ms < (double)MOTOR_TEXT_ENCODER_TIMEOUT_MIN_MS) {
@@ -1033,28 +1034,28 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
 
     *ao_start_rejected = 0U;
 
-    if (Test_ShouldAbortForCommandSwitchNoError()) {
-        return STATE_SWITCH;
+    if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
+        return (uint32_t)STATE_SWITCH;
     }
-    if (!MotorDriver_IsDirValid(dir)) {
-        return PARAM_RANGE_ERROR;
+    if ((MotorDriver_IsDirValid(dir) == 0)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
-    if (Test_EncoderTargetReached(Test_GetEncoderValue(), target_encoder, dir)) {
-        return NO_ERROR;
+    if (Test_EncoderTargetReached(Test_GetEncoderValue(), target_encoder, dir) != 0U) {
+        return (uint32_t)NO_ERROR;
     }
 
     ao_ret = Test_MotorTextCheckMotionStart(name);
-    if (ao_ret != NO_ERROR) {
+    if (ao_ret != (uint32_t)NO_ERROR) {
         *ao_start_rejected = 1U;
         return ao_ret;
     }
     Test_MotorTextStartJogNoCheck(dir, speed_x100);
-    printf("%s\t长距离运动已下发\t模式=点动连续\t速度=%.2fm/min\t速度x100=%lu\t超时=%lums\r\n",
+    (void)printf("%s\t长距离运动已下发\t模式=点动连续\t速度=%.2fm/min\t速度x100=%lu\t超时=%lums\r\n",
            name,
            (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
-           (unsigned long)Test_MotorTextEffectiveSpeedX100(speed_x100),
-           (unsigned long)timeout_ms);
+           (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
+           (uint32_t)timeout_ms);
     start_tick = HAL_GetTick();
 
     while (1) {
@@ -1064,24 +1065,24 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
         uint8_t stopped_known = 0U;
         uint32_t now_tick;
 
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
-            return STATE_SWITCH;
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
+            return (uint32_t)STATE_SWITCH;
         }
 
         now_tick = HAL_GetTick();
         current_encoder = Test_GetEncoderValue();
 
-        if (Test_EncoderTargetReached(current_encoder, target_encoder, dir)) {
+        if (Test_EncoderTargetReached(current_encoder, target_encoder, dir) != 0U) {
             trigger_error = current_encoder - target_encoder;
-            printf("%s\t编码器到位换向\t当前位置=%ld(%.2fmm)\t目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
+            (void)printf("%s\t编码器到位换向\t当前位置=%ld(%.2fmm)\t目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
                    name,
-                   (long)current_encoder,
+                   (int32_t)current_encoder,
                    Test_EncoderCountToDistanceMm(current_encoder - origin_encoder),
-                   (long)target_encoder,
+                   (int32_t)target_encoder,
                    Test_EncoderCountToDistanceMm(target_encoder - origin_encoder),
                    Test_EncoderCountToDistanceMm(trigger_error));
             Test_MotorTextClearIgnoredError();
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
 
         Test_MotorTextSensorCommDuringRun(name, enable_sensor_comm, &last_comm_tick);
@@ -1089,21 +1090,21 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
         if ((timeout_ms > 0U) && ((now_tick - start_tick) >= timeout_ms)) {
             restart_error = current_encoder - target_encoder;
             restart_count++;
-            printf("%s\t到位超时重启\t重启=%lu\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
+            (void)printf("%s\t到位超时重启\t重启=%lu\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
                    name,
-                   (unsigned long)restart_count,
-                   (long)current_encoder,
+                   (uint32_t)restart_count,
+                   (int32_t)current_encoder,
                    Test_EncoderCountToDistanceMm(current_encoder - origin_encoder),
-                   (long)origin_encoder,
-                   (long)target_encoder,
+                   (int32_t)origin_encoder,
+                   (int32_t)target_encoder,
                    Test_EncoderCountToDistanceMm(target_encoder - origin_encoder),
                    Test_EncoderCountToDistanceMm(restart_error));
-            if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == STATE_SWITCH) {
-                return STATE_SWITCH;
+            if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == (uint32_t)STATE_SWITCH) {
+                return (uint32_t)STATE_SWITCH;
             }
             /* 原重建已经收口旧尝试，只复核新的下发，不在等待轮询中新增急停。 */
             ao_ret = Test_MotorTextCheckMotionStart(name);
-            if (ao_ret != NO_ERROR) {
+            if (ao_ret != (uint32_t)NO_ERROR) {
                 *ao_start_rejected = 1U;
                 return ao_ret;
             }
@@ -1117,21 +1118,21 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
             (Test_MotorTextConfirmStoppedNoError(name, &stopped_known) != 0U)) {
             restart_error = current_encoder - target_encoder;
             restart_count++;
-            printf("%s\t提前停稳重启\t重启=%lu\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
+            (void)printf("%s\t提前停稳重启\t重启=%lu\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
                    name,
-                   (unsigned long)restart_count,
-                   (long)current_encoder,
+                   (uint32_t)restart_count,
+                   (int32_t)current_encoder,
                    Test_EncoderCountToDistanceMm(current_encoder - origin_encoder),
-                   (long)origin_encoder,
-                   (long)target_encoder,
+                   (int32_t)origin_encoder,
+                   (int32_t)target_encoder,
                    Test_EncoderCountToDistanceMm(target_encoder - origin_encoder),
                    Test_EncoderCountToDistanceMm(restart_error));
-            if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == STATE_SWITCH) {
-                return STATE_SWITCH;
+            if (Test_MotorTextReinitForRestartNoExit(name, ramp_snapshot, accel_multiplier) == (uint32_t)STATE_SWITCH) {
+                return (uint32_t)STATE_SWITCH;
             }
             /* 停稳重建后是新运动尝试，不能沿用上一段的 AO 就绪状态。 */
             ao_ret = Test_MotorTextCheckMotionStart(name);
-            if (ao_ret != NO_ERROR) {
+            if (ao_ret != (uint32_t)NO_ERROR) {
                 *ao_start_rejected = 1U;
                 return ao_ret;
             }
@@ -1155,41 +1156,41 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
  * @note 该维护测试最多循环 24000 次并真实驱动电机；命令切换会立即返回，当前提前返回路径不会执行末尾的驱动关闭。
  */
 void motor_step_up_text(void) {
-    int i = 0;
+    int_fast32_t i = 0;
     int32_t ticks = 4 * 32;
-    if (Test_MotorTextCheckMotionStart("步进上行启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("步进上行启动") != (uint32_t)NO_ERROR) {
         return;
     }
-    printf("motor STEP text start\n");
+    (void)printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
-    printf("start up\n");
+    (void)printf("start up\n");
     for (i = 0; i < 24000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = -4 * 32;
-        if (Test_MotorTextCheckMotionStart("步进上行新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进上行新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
     stpr_disableDriver(&stepper);
-    printf("motor text over\n");
+    (void)printf("motor text over\n");
 }
 
 /**
@@ -1200,42 +1201,42 @@ void motor_step_up_text(void) {
  * @note 该维护测试最多循环 24000 次并真实驱动电机；命令切换会立即返回，当前提前返回路径不会执行末尾的驱动关闭。
  */
 void motor_step_down_text(void) {
-    int i = 0;
+    int_fast32_t i = 0;
     int32_t ticks = 4 * 32;
-    if (Test_MotorTextCheckMotionStart("步进下行启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("步进下行启动") != (uint32_t)NO_ERROR) {
         return;
     }
-    printf("motor STEP text start\n");
+    (void)printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
-    printf("start down\n");
+    (void)printf("start down\n");
     for (i = 0; i < 24000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = 4 * 32;
-        if (Test_MotorTextCheckMotionStart("步进下行新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进下行新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
-    printf("down over!\n");
+    (void)printf("down over!\n");
     stpr_disableDriver(&stepper);
-    printf("motor text over\n");
+    (void)printf("motor text over\n");
 }
 
 /**
@@ -1247,184 +1248,184 @@ void motor_step_down_text(void) {
  * @note 该维护测试会真实、长时间驱动电机；每次移动后等待并连续采集编码器与扭力。收到命令切换时会立即返回，当前提前返回路径不会执行函数末尾的驱动关闭。
  */
 void motor_step_text(void) {
-    int i = 0;
+    int_fast32_t i = 0;
     int32_t ticks = 4 * 32;
-    if (Test_MotorTextCheckMotionStart("步进往返启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("步进往返启动") != (uint32_t)NO_ERROR) {
         return;
     }
-    printf("motor STEP text start\n");
+    (void)printf("motor STEP text start\n");
     stpr_enableDriver(&stepper);
 
-    printf("4步进测试\n");
-    printf("start down\n");
+    (void)printf("4步进测试\n");
+    (void)printf("start down\n");
     for (i = 0; i < 24000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = 4 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
-    printf("down over!\n");
-    printf("start up\n");
+    (void)printf("down over!\n");
+    (void)printf("start up\n");
     for (i = 0; i < 24000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = -4 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
-    printf("8步进测试\n");
-    printf("start down\n");
+    (void)printf("8步进测试\n");
+    (void)printf("start down\n");
     for (i = 0; i < 12000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = 8 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
-    printf("down over!\n");
-    printf("start up\n");
+    (void)printf("down over!\n");
+    (void)printf("start up\n");
     for (i = 0; i < 12000; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = -8 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
-    printf("40步进测试\n");
-    printf("start down\n");
+    (void)printf("40步进测试\n");
+    (void)printf("start down\n");
     for (i = 0; i < 2400; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = 40 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
-    printf("down over!\n");
-    printf("start up\n");
+    (void)printf("down over!\n");
+    (void)printf("start up\n");
     for (i = 0; i < 2400; i++) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
         ticks = -40 * 32;
-        if (Test_MotorTextCheckMotionStart("步进往返新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("步进往返新段") != (uint32_t)NO_ERROR) {
             return;
         }
-        stpr_moveBy(&stepper, &ticks, velocity);
+        (void)stpr_moveBy(&stepper, &ticks, velocity);
         HAL_Delay(2000);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t{encoder}%d\t{torque}%d\t", i, (int)g_encoder_count, weight_parament.current_weight);
+        (void)printf("%d\t{encoder}%d\t{torque}%d\t", i, (int_fast32_t)g_encoder_count, weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\t", weight_parament.current_weight);
+        (void)printf("%d\t", weight_parament.current_weight);
         HAL_Delay(100);
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        printf("%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\r\n", weight_parament.current_weight);
     }
 
     stpr_disableDriver(&stepper);
-    printf("motor text over\n");
+    (void)printf("motor text over\n");
 }
 
 /**
@@ -1439,7 +1440,7 @@ void motor_text_manual_stop(void)
     (void)stpr_writeInt(&stepper, TMC5130_VMAX, 0);
     MotorMotion_ClearActiveState();
     Test_MotorTextClearIgnoredError();
-    printf("A指令\t停止命令已下发\r\n");
+    (void)printf("A指令\t停止命令已下发\r\n");
     Test_MotorTextExit(&error_snapshot);
 }
 
@@ -1455,14 +1456,14 @@ void motor_text_manual_once(float run_distance_mm, int dir)
     const char *phase_name;
     MotorTextErrorSnapshot error_snapshot;
 
-    if (Test_MotorTextCheckMotionStart("手动运动启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("手动运动启动") != (uint32_t)NO_ERROR) {
         return;
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
     if ((run_distance_mm <= 0.0f) ||
         ((dir != MOTOR_DIRECTION_UP) && (dir != MOTOR_DIRECTION_DOWN))) {
-        printf("A指令\t参数异常\t距离=%.2fmm\t方向=%d\r\n", run_distance_mm, dir);
+        (void)printf("A指令\t参数异常\t距离=%.2fmm\t方向=%d\r\n", run_distance_mm, dir);
         Test_MotorTextExit(&error_snapshot);
         return;
     }
@@ -1479,7 +1480,7 @@ void motor_text_manual_once(float run_distance_mm, int dir)
     (void)stpr_writeInt(&stepper, TMC5130_XACTUAL, 0);
     (void)stpr_writeInt(&stepper, TMC5130_XTARGET, 0);
     Test_MotorTextMoveByNoCheck(run_distance_mm, dir);
-    printf("%s\t运动已下发\t距离=%.2fmm\r\n", phase_name, run_distance_mm);
+    (void)printf("%s\t运动已下发\t距离=%.2fmm\r\n", phase_name, run_distance_mm);
 
     if (Test_WaitMotorStoppedNoErrorCheck(phase_name) == 0U) {
         Test_MotorTextRecoverDriverAfterCommandSwitch(phase_name, NULL);
@@ -1489,7 +1490,7 @@ void motor_text_manual_once(float run_distance_mm, int dir)
 
     MotorMotion_ClearActiveState();
     Test_MotorTextClearIgnoredError();
-    printf("%s\t运动完成\r\n", phase_name);
+    (void)printf("%s\t运动完成\r\n", phase_name);
     Test_MotorTextExit(&error_snapshot);
 }
 /**
@@ -1522,13 +1523,13 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
     float end_mm;
     uint32_t ret;
 
-    if (Test_MotorTextCheckMotionStart("相对点动启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("相对点动启动") != (uint32_t)NO_ERROR) {
         return;
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
-    if ((run_distance_mm <= 0.0f) || (!MotorDriver_IsDirValid(dir))) {
-        printf("BJ点动测试\t参数异常\t距离=%.2fmm\t方向=%d\r\n",
+    if ((run_distance_mm <= 0.0f) || ((MotorDriver_IsDirValid(dir) == 0))) {
+        (void)printf("BJ点动测试\t参数异常\t距离=%.2fmm\t方向=%d\r\n",
                run_distance_mm,
                dir);
         Test_MotorTextExit(&error_snapshot);
@@ -1537,24 +1538,24 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
 
     Test_MotorTextClearIgnoredError();
     ret = MotorCtrl_Init();
-    if (ret != NO_ERROR) {
-        printf("BJ点动测试\t初始化失败\t返回=0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("BJ点动测试\t初始化失败\t返回=0x%08lX\r\n", (uint32_t)ret);
         Test_MotorTextExit(&error_snapshot);
         return;
     }
 
     start_mm = Test_MotorJogSnapshotPositionMm();
-    printf("BJ点动测试\t开始\t模式=相对\t方向=%s\t距离=%.2fmm\t速度=%.2fm/min\t速度x100=%lu\t起点=%.3fmm\r\n",
+    (void)printf("BJ点动测试\t开始\t模式=相对\t方向=%s\t距离=%.2fmm\t速度=%.2fm/min\t速度x100=%lu\t起点=%.3fmm\r\n",
            MotorCtrl_DirectionText(dir),
            run_distance_mm,
            (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
-           (unsigned long)Test_MotorTextEffectiveSpeedX100(speed_x100),
+           (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
            start_mm);
 
     ret = MotorCtrl_JogMoveAndWait(run_distance_mm, dir, speed_x100);
     end_mm = Test_MotorJogSnapshotPositionMm();
-    printf("BJ点动测试\t结束\t返回=0x%08lX\t起点=%.3fmm\t终点=%.3fmm\t变化=%.3fmm\r\n",
-           (unsigned long)ret,
+    (void)printf("BJ点动测试\t结束\t返回=0x%08lX\t起点=%.3fmm\t终点=%.3fmm\t变化=%.3fmm\r\n",
+           (uint32_t)ret,
            start_mm,
            end_mm,
            end_mm - start_mm);
@@ -1578,32 +1579,32 @@ void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
     float delta_mm;
     uint32_t ret;
 
-    if (Test_MotorTextCheckMotionStart("绝对点动启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("绝对点动启动") != (uint32_t)NO_ERROR) {
         return;
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
     Test_MotorTextClearIgnoredError();
     ret = MotorCtrl_Init();
-    if (ret != NO_ERROR) {
-        printf("BJP点动到位测试\t初始化失败\t返回=0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("BJP点动到位测试\t初始化失败\t返回=0x%08lX\r\n", (uint32_t)ret);
         Test_MotorTextExit(&error_snapshot);
         return;
     }
 
     start_mm = Test_MotorJogSnapshotPositionMm();
     delta_mm = target_mm - start_mm;
-    printf("BJP点动到位测试\t开始\t目标=%.3fmm\t当前位置=%.3fmm\t剩余=%.3fmm\t速度=%.2fm/min\t速度x100=%lu\r\n",
+    (void)printf("BJP点动到位测试\t开始\t目标=%.3fmm\t当前位置=%.3fmm\t剩余=%.3fmm\t速度=%.2fm/min\t速度x100=%lu\r\n",
            target_mm,
            start_mm,
            delta_mm,
            (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
-           (unsigned long)Test_MotorTextEffectiveSpeedX100(speed_x100));
+           (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100));
 
     ret = MotorCtrl_JogMoveToPosition(target_mm, speed_x100);
     end_mm = Test_MotorJogSnapshotPositionMm();
-    printf("BJP点动到位测试\t结束\t返回=0x%08lX\t目标=%.3fmm\t终点=%.3fmm\t误差=%.3fmm\r\n",
-           (unsigned long)ret,
+    (void)printf("BJP点动到位测试\t结束\t返回=0x%08lX\t目标=%.3fmm\t终点=%.3fmm\t误差=%.3fmm\r\n",
+           (uint32_t)ret,
            target_mm,
            end_mm,
            end_mm - target_mm);
@@ -1622,22 +1623,22 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
     uint32_t loop_cnt = 0U;
     MotorTextErrorSnapshot error_snapshot;
 
-    if (Test_MotorTextCheckMotionStart("往返运动启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("往返运动启动") != (uint32_t)NO_ERROR) {
         return;
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
     if (run_distance_mm <= 0.0f) {
-        printf("B电机测试\t参数异常\t运行距离=%.2fmm\r\n", run_distance_mm);
+        (void)printf("B电机测试\t参数异常\t运行距离=%.2fmm\r\n", run_distance_mm);
         Test_MotorTextExit(&error_snapshot);
         return;
     }
 
     s_motor_text_raw_target = 0;
     Test_MotorTextClearIgnoredError();
-    printf("B电机测试\t开始\t距离=%.2fmm\t传感器通信=%u\r\n",
+    (void)printf("B电机测试\t开始\t距离=%.2fmm\t传感器通信=%u\r\n",
            run_distance_mm,
-           (unsigned int)enable_sensor_comm);
+           (uint_fast32_t)enable_sensor_comm);
 
     if (Test_MotorTextPrepareNoExit("B") == 0U) {
         Test_MotorTextExit(&error_snapshot);
@@ -1650,13 +1651,13 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
     (void)stpr_writeInt(&stepper, TMC5130_XTARGET, 0);
     Test_MotorTextClearIgnoredError();
     while (1) {
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("B电机测试", NULL);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
 
-        if (Test_MotorTextCheckMotionStart("B下行新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("B下行新段") != (uint32_t)NO_ERROR) {
             Test_MotorTextExit(&error_snapshot);
             return;
         }
@@ -1672,12 +1673,12 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
             Test_MotorTextClearIgnoredError();
         }
 
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("B电机测试", NULL);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
-        if (Test_MotorTextCheckMotionStart("B上行新段") != NO_ERROR) {
+        if (Test_MotorTextCheckMotionStart("B上行新段") != (uint32_t)NO_ERROR) {
             Test_MotorTextExit(&error_snapshot);
             return;
         }
@@ -1694,7 +1695,7 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
         }
 
         loop_cnt++;
-        printf("[第%lu轮]\tB电机测试\t往返完成\r\n", (unsigned long)loop_cnt);
+        (void)printf("[第%lu轮]\tB电机测试\t往返完成\r\n", (uint32_t)loop_cnt);
     }
 }
 
@@ -1724,21 +1725,21 @@ void motor_text_encoder(float run_distance_mm,
     MotorTextRampSnapshot ramp_snapshot = {0};
     MotorTextErrorSnapshot error_snapshot;
 
-    if (Test_MotorTextCheckMotionStart("编码往返运动启动") != NO_ERROR) {
+    if (Test_MotorTextCheckMotionStart("编码往返运动启动") != (uint32_t)NO_ERROR) {
         return;
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
     if (run_distance_mm <= 0.0f) {
-        printf("BE编码器测试\t参数异常\t运行距离=%.2fmm\r\n", run_distance_mm);
+        (void)printf("BE编码器测试\t参数异常\t运行距离=%.2fmm\r\n", run_distance_mm);
         Test_MotorTextExit(&error_snapshot);
         return;
     }
 
     run_encoder_count = Test_EncoderDistanceMmToCount(run_distance_mm);
     if (run_encoder_count <= 0) {
-        printf("BE编码器测试\t参数异常\t编码轮周长=%lu\t运行距离=%.2fmm\r\n",
-               (unsigned long)g_deviceParams.encoder_wheel_circumference_mm,
+        (void)printf("BE编码器测试\t参数异常\t编码轮周长=%lu\t运行距离=%.2fmm\r\n",
+               (uint32_t)g_deviceParams.encoder_wheel_circumference_mm,
                run_distance_mm);
         Test_MotorTextExit(&error_snapshot);
         return;
@@ -1758,33 +1759,33 @@ void motor_text_encoder(float run_distance_mm,
     origin_encoder = Test_GetEncoderValue();
     down_target_encoder = origin_encoder + run_encoder_count;
 
-    printf("BE编码器测试\t开始\t距离=%.2fmm\t原点=%ld(0.00mm)\t下行目标=%ld(%.2fmm)\t编码增量=%ld(%.2fmm)\t方式=连续换向\t速度=%.2fm/min\t速度x100=%lu\t加速度倍率=%lu\t单段超时=%lums\t运动中传感器通信=%u\r\n",
+    (void)printf("BE编码器测试\t开始\t距离=%.2fmm\t原点=%ld(0.00mm)\t下行目标=%ld(%.2fmm)\t编码增量=%ld(%.2fmm)\t方式=连续换向\t速度=%.2fm/min\t速度x100=%lu\t加速度倍率=%lu\t单段超时=%lums\t运动中传感器通信=%u\r\n",
            run_distance_mm,
-           (long)origin_encoder,
-           (long)down_target_encoder,
+           (int32_t)origin_encoder,
+           (int32_t)down_target_encoder,
            Test_EncoderCountToDistanceMm(down_target_encoder - origin_encoder),
-           (long)run_encoder_count,
+           (int32_t)run_encoder_count,
            Test_EncoderCountToDistanceMm(run_encoder_count),
            (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
-           (unsigned long)Test_MotorTextEffectiveSpeedX100(speed_x100),
-           (unsigned long)accel_mul,
-           (unsigned long)leg_timeout_ms,
-           (unsigned int)enable_sensor_comm);
+           (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
+           (uint32_t)accel_mul,
+           (uint32_t)leg_timeout_ms,
+           (uint_fast32_t)enable_sensor_comm);
 
     while (1) {
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
 
         current_encoder = Test_GetEncoderValue();
-        printf("[第%lu轮]\tBE下行\t开始\t当前=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\r\n",
-               (unsigned long)(loop_cnt + 1U),
-               (long)current_encoder,
+        (void)printf("[第%lu轮]\tBE下行\t开始\t当前=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\r\n",
+               (uint32_t)(loop_cnt + 1U),
+               (int32_t)current_encoder,
                Test_EncoderCountToDistanceMm(current_encoder - origin_encoder),
-               (long)origin_encoder,
-               (long)down_target_encoder,
+               (int32_t)origin_encoder,
+               (int32_t)down_target_encoder,
                Test_EncoderCountToDistanceMm(down_target_encoder - origin_encoder));
 
         ret = Test_MoveUntilEncoderTarget(down_target_encoder,
@@ -1801,14 +1802,14 @@ void motor_text_encoder(float run_distance_mm,
             Test_MotorTextFinishAoRejectedEncoder(&ramp_snapshot, &error_snapshot);
             return;
         }
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
-        if (ret != NO_ERROR) {
-            printf("BE下行\t阶段异常，先初始化电机再按固定区间重试\t返回=0x%08lX\r\n", (unsigned long)ret);
-            if (Test_MotorTextReinitForRestartNoExit("BE下行", &ramp_snapshot, accel_mul) == STATE_SWITCH) {
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("BE下行\t阶段异常，先初始化电机再按固定区间重试\t返回=0x%08lX\r\n", (uint32_t)ret);
+            if (Test_MotorTextReinitForRestartNoExit("BE下行", &ramp_snapshot, accel_mul) == (uint32_t)STATE_SWITCH) {
                 Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
                 Test_MotorTextExit(&error_snapshot);
                 return;
@@ -1817,27 +1818,27 @@ void motor_text_encoder(float run_distance_mm,
         }
 
         up_origin_encoder = Test_GetEncoderValue();
-        printf("[第%lu轮]\tBE下行\t到位\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定下行目标=%ld(%.2fmm)\t动作=立即上行\r\n",
-               (unsigned long)(loop_cnt + 1U),
-               (long)up_origin_encoder,
+        (void)printf("[第%lu轮]\tBE下行\t到位\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定下行目标=%ld(%.2fmm)\t动作=立即上行\r\n",
+               (uint32_t)(loop_cnt + 1U),
+               (int32_t)up_origin_encoder,
                Test_EncoderCountToDistanceMm(up_origin_encoder - origin_encoder),
-               (long)origin_encoder,
-               (long)down_target_encoder,
+               (int32_t)origin_encoder,
+               (int32_t)down_target_encoder,
                Test_EncoderCountToDistanceMm(down_target_encoder - origin_encoder));
 
-        if (Test_ShouldAbortForCommandSwitchNoError()) {
+        if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
 
         current_encoder = up_origin_encoder;
-        printf("[第%lu轮]\tBE上行\t开始\t当前=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定下行目标=%ld(%.2fmm)\r\n",
-               (unsigned long)(loop_cnt + 1U),
-               (long)current_encoder,
+        (void)printf("[第%lu轮]\tBE上行\t开始\t当前=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定下行目标=%ld(%.2fmm)\r\n",
+               (uint32_t)(loop_cnt + 1U),
+               (int32_t)current_encoder,
                Test_EncoderCountToDistanceMm(current_encoder - origin_encoder),
-               (long)origin_encoder,
-               (long)down_target_encoder,
+               (int32_t)origin_encoder,
+               (int32_t)down_target_encoder,
                Test_EncoderCountToDistanceMm(down_target_encoder - origin_encoder));
 
         ret = Test_MoveUntilEncoderTarget(origin_encoder,
@@ -1854,14 +1855,14 @@ void motor_text_encoder(float run_distance_mm,
             Test_MotorTextFinishAoRejectedEncoder(&ramp_snapshot, &error_snapshot);
             return;
         }
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
             Test_MotorTextExit(&error_snapshot);
             return;
         }
-        if (ret != NO_ERROR) {
-            printf("BE上行\t阶段异常，先初始化电机再按固定区间重试\t返回=0x%08lX\r\n", (unsigned long)ret);
-            if (Test_MotorTextReinitForRestartNoExit("BE上行", &ramp_snapshot, accel_mul) == STATE_SWITCH) {
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("BE上行\t阶段异常，先初始化电机再按固定区间重试\t返回=0x%08lX\r\n", (uint32_t)ret);
+            if (Test_MotorTextReinitForRestartNoExit("BE上行", &ramp_snapshot, accel_mul) == (uint32_t)STATE_SWITCH) {
                 Test_MotorTextRecoverDriverAfterCommandSwitch("BE编码器测试", &ramp_snapshot);
                 Test_MotorTextExit(&error_snapshot);
                 return;
@@ -1871,9 +1872,9 @@ void motor_text_encoder(float run_distance_mm,
 
         loop_cnt++;
         current_encoder = Test_GetEncoderValue();
-        printf("[第%lu轮]\tBE编码器测试\t往返到位\t当前=%ld(%.2fmm)\t动作=立即下行\r\n",
-               (unsigned long)loop_cnt,
-               (long)current_encoder,
+        (void)printf("[第%lu轮]\tBE编码器测试\t往返到位\t当前=%ld(%.2fmm)\t动作=立即下行\r\n",
+               (uint32_t)loop_cnt,
+               (int32_t)current_encoder,
                Test_EncoderCountToDistanceMm(current_encoder - origin_encoder));
         Test_MotorTextClearIgnoredError();
     }
@@ -1886,7 +1887,7 @@ void motor_text_encoder(float run_distance_mm,
  */
 static uint8_t Test_TMC5130_IsValidGstat(uint32_t gstat)
 {
-    return ((gstat & ~0x07UL) == 0UL);
+    return (((gstat & ~0x07UL) == 0UL)) ? 1U : 0U;
 }
 
 /**
@@ -1915,25 +1916,25 @@ void Test_TMC5130_SPI_Static(void)
     int32_t chopconf = 0;
     int32_t xactual = 0;
 
-    printf("TMC5130 SPI静态测试开始 | loops=%lu | delay=%lums\r\n",
-           (unsigned long)loops,
-           (unsigned long)delay_ms);
-    printf("测试期间不下发运动命令，只读取寄存器；如静止也大量非法，优先检查CS/MISO/供电/复位。\r\n");
+    (void)printf("TMC5130 SPI静态测试开始 | loops=%lu | delay=%lums\r\n",
+           (uint32_t)loops,
+           (uint32_t)delay_ms);
+    (void)printf("测试期间不下发运动命令，只读取寄存器；如静止也大量非法，优先检查CS/MISO/供电/复位。\r\n");
 
     for (uint32_t i = 1U; i <= loops; ++i) {
-        if (Test_ShouldAbortForCommandSwitch()) {
+        if (Test_ShouldAbortForCommandSwitch() != 0U) {
             break;
         }
 
         if (!stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat)) {
             gstat_read_fail++;
-            printf("[TMC SPI %lu] GSTAT读取失败\r\n", (unsigned long)i);
-        } else if (!Test_TMC5130_IsValidGstat((uint32_t)gstat)) {
+            (void)printf("[TMC SPI %lu] GSTAT读取失败\r\n", (uint32_t)i);
+        } else if ((Test_TMC5130_IsValidGstat((uint32_t)gstat) == 0U)) {
             gstat_invalid++;
-            printf("[TMC SPI %lu] GSTAT非法=0x%08lX invalid=0x%08lX\r\n",
-                   (unsigned long)i,
-                   (unsigned long)((uint32_t)gstat),
-                   (unsigned long)(((uint32_t)gstat) & ~0x07UL));
+            (void)printf("[TMC SPI %lu] GSTAT非法=0x%08lX invalid=0x%08lX\r\n",
+                   (uint32_t)i,
+                   (uint32_t)((uint32_t)gstat),
+                   (uint32_t)(((uint32_t)gstat) & ~0x07UL));
         } else {
             gstat_ok++;
         }
@@ -1952,38 +1953,38 @@ void Test_TMC5130_SPI_Static(void)
             chopconf_read_fail++;
         } else if (chopconf == 0) {
             chopconf_zero++;
-        }
+        } else { /* No action. */ }
         /* XACTUAL 单独统计失败次数，便于和运行期“疑似 SPI 全 0”日志对照。 */
         if (!stpr_tryReadInt(&stepper, TMC5130_XACTUAL, &xactual)) {
             xactual_read_fail++;
         }
 
         if ((i == 1U) || ((i % 100U) == 0U)) {
-            printf("[TMC SPI %lu] GSTAT=0x%08lX DRV=0x%08lX IOIN=0x%08lX IFCNT=%ld CHOP=0x%08lX XACTUAL=%ld | ok=%lu invalid=%lu fail=%lu cfg0=%lu\r\n",
-                   (unsigned long)i,
-                   (unsigned long)((uint32_t)gstat),
-                   (unsigned long)((uint32_t)drvstatus),
-                   (unsigned long)((uint32_t)ioin),
-                   (long)ifcnt,
-                   (unsigned long)((uint32_t)chopconf),
-                   (long)xactual,
-                   (unsigned long)gstat_ok,
-                   (unsigned long)gstat_invalid,
-                   (unsigned long)gstat_read_fail,
-                   (unsigned long)chopconf_zero);
+            (void)printf("[TMC SPI %lu] GSTAT=0x%08lX DRV=0x%08lX IOIN=0x%08lX IFCNT=%ld CHOP=0x%08lX XACTUAL=%ld | ok=%lu invalid=%lu fail=%lu cfg0=%lu\r\n",
+                   (uint32_t)i,
+                   (uint32_t)((uint32_t)gstat),
+                   (uint32_t)((uint32_t)drvstatus),
+                   (uint32_t)((uint32_t)ioin),
+                   (int32_t)ifcnt,
+                   (uint32_t)((uint32_t)chopconf),
+                   (int32_t)xactual,
+                   (uint32_t)gstat_ok,
+                   (uint32_t)gstat_invalid,
+                   (uint32_t)gstat_read_fail,
+                   (uint32_t)chopconf_zero);
         }
 
         HAL_Delay(delay_ms);
     }
 
-    printf("TMC5130 SPI静态测试结束 | GSTAT ok=%lu invalid=%lu read_fail=%lu | DRV_fail=%lu IOIN_fail=%lu IFCNT_fail=%lu CHOP_zero=%lu CHOP_fail=%lu XACTUAL_fail=%lu\r\n",
-           (unsigned long)gstat_ok,
-           (unsigned long)gstat_invalid,
-           (unsigned long)gstat_read_fail,
-           (unsigned long)drv_read_fail,
-           (unsigned long)ioin_read_fail,
-           (unsigned long)ifcnt_read_fail,
-           (unsigned long)chopconf_zero,
-           (unsigned long)chopconf_read_fail,
-           (unsigned long)xactual_read_fail);
+    (void)printf("TMC5130 SPI静态测试结束 | GSTAT ok=%lu invalid=%lu read_fail=%lu | DRV_fail=%lu IOIN_fail=%lu IFCNT_fail=%lu CHOP_zero=%lu CHOP_fail=%lu XACTUAL_fail=%lu\r\n",
+           (uint32_t)gstat_ok,
+           (uint32_t)gstat_invalid,
+           (uint32_t)gstat_read_fail,
+           (uint32_t)drv_read_fail,
+           (uint32_t)ioin_read_fail,
+           (uint32_t)ifcnt_read_fail,
+           (uint32_t)chopconf_zero,
+           (uint32_t)chopconf_read_fail,
+           (uint32_t)xactual_read_fail);
 }

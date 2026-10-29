@@ -110,12 +110,12 @@ void WaterLevel_SetAndLog(int32_t lvl)
     AoOutput_PublishProcessSample(AO_PROCESS_SOURCE_WATER_LEVEL, (int32_t)report_lvl, 1U);
 
     if (lvl < 0) {
-        printf("水位更新\t计算水位为负：%ld(0.1mm)，按0上报\r\n", (long)lvl);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("水位更新\t计算水位为负：%ld(0.1mm)，按0上报\r\n", (int32_t)lvl);
     }
 
     if (old_lvl != report_lvl)
     {
-        printf("水位更新\t旧值=%.1fmm 新值=%.1fmm 缆长=%.1fmm\r\n",
+        (void)printf("水位更新\t旧值=%.1fmm 新值=%.1fmm 缆长=%.1fmm\r\n",
                old_lvl / 10.0f,
                report_lvl / 10.0f,
                g_measurement.debug_data.cable_length / 10.0f);
@@ -140,29 +140,29 @@ uint32_t read_zero_capacitance(void)
     float    cap = 0.0f;
 
     ret = SensorService_ReadWaterCapacitance(&cap);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     /* 采样完成后才登记；保留原电容值和倍率，不增加阈值归一化。 */
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        printf("零点电容采集\t样本已读取但参数写入未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
-        return SYSTEM_CALL_CONDITION_ERROR;
+        (void)printf("零点电容采集\t样本已读取但参数写入未获准\t返回=%lu\r\n", (uint32_t)mutation.result);
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     g_deviceParams.zero_cap = 10*cap;
     g_measurement.water_measurement.zero_capacitance = cap;
 
-    printf("零点电容 = %.1f\r\n", cap);
+    (void)printf("零点电容 = %.1f\r\n", cap);
     /* 参数存储 */
     ret = DeviceParams_SaveInMutation(mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-        printf("零点电容采集\t参数事务归还未确认\r\n");
-        return SYSTEM_CALL_CONDITION_ERROR;
+        (void)printf("零点电容采集\t参数事务归还未确认\r\n");
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 /**
  * @brief 根据当前电容和零点电容判断水位探头是否接触水层。
@@ -177,11 +177,11 @@ uint32_t WaterLevel_CheckStatus(WaterLevelState *water_state)
     float    th;
 
     if (water_state == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     ret = SensorService_ReadWaterCapacitance(&cap);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
@@ -196,7 +196,7 @@ uint32_t WaterLevel_CheckStatus(WaterLevelState *water_state)
     }
 
     /* 单行、完整判定信息 */
-    printf("[水位检查] 电容=%.1f  零点：%.1f  阈值=%.1f  电容%s阈值  -> %s\r\n",
+    (void)printf("[水位检查] 电容=%.1f  零点：%.1f  阈值=%.1f  电容%s阈值  -> %s\r\n",
            cap,
            zero,
            th,
@@ -205,5 +205,5 @@ uint32_t WaterLevel_CheckStatus(WaterLevelState *water_state)
 
     g_measurement.water_measurement.current_capacitance = cap;
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }

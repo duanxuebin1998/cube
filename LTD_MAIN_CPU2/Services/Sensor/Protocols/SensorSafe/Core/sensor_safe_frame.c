@@ -85,9 +85,9 @@ static void SensorSafeFrame_WriteU64(uint8_t *data, uint64_t value)
  */
 static uint8_t SensorSafeFrame_IsKnownCommand(uint8_t command)
 {
-    return (uint8_t)((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
+    return (((command == (uint8_t)SENSOR_SAFE_CMD_HELLO) ||
                      (command == (uint8_t)SENSOR_SAFE_CMD_START_STREAM) ||
-                     (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM));
+                     (command == (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM)) ? 1U : 0U);
 }
 
 /*
@@ -185,7 +185,7 @@ static SensorSafeResult SensorSafeFrame_ValidateControlFields(
     } else if ((fields->result_code == (uint8_t)SENSOR_SAFE_WIRE_OK) &&
                (fields->session_id == 0ULL)) {
         return SENSOR_SAFE_BAD_SESSION;
-    }
+    } else { /* No action. */ }
 
     /* 错误响应不得通过解析负载间接授权会话或活动流。 */
     if (fields->result_code != (uint8_t)SENSOR_SAFE_WIRE_OK) {

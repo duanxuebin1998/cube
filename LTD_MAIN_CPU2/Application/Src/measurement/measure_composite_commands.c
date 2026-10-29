@@ -76,17 +76,17 @@ void CMD_SyntheticMeasurement(void) {
 	g_measurement.device_status.device_state = STATE_SYNTHETICING;
 
     /* 密度测量内核统一负责找液位和切换传感器模式，避免入口层重复驱动电机。 */
-    printf("综合测量\t分布测模式参数=%lu, 内核模式=%u\r\n",
-           (unsigned long)g_deviceParams.spreadMeasurementMode,
-           (unsigned int)density_mode);
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("综合测量\t分布测模式参数=%lu, 内核模式=%u\r\n",
+           (uint32_t)g_deviceParams.spreadMeasurementMode,
+           (uint_fast32_t)density_mode);
     ret = Density_MeasureByMode_Exact(density_mode, &temp);
-    if (ret == STATE_SWITCH) {
+    if (ret == (uint32_t)STATE_SWITCH) {
         /* 命令切换属于正常退出，不发布未完成的密度分布结果。 */
-        printf("综合测量\t命令切换，结束当前阶段\r\n");
+        (void)printf("综合测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
-        printf("综合测量\t分布密度测量失败，错误码：0x%08lX\r\n", (unsigned long)ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        (void)printf("综合测量\t分布密度测量失败，错误码：0x%08lX\r\n", (uint32_t)ret);
         SET_ERROR(ret);
         return;
     }
@@ -97,9 +97,9 @@ void CMD_SyntheticMeasurement(void) {
     Print_DensitySpreadResult(&temp);
 /* 测量结束，状态切换为分布测量完成 */
 	g_measurement.device_status.device_state = STATE_SYNTHETICING_OVER;
-    printf("综合测量\t完整结果已发布\t来源=%lu\t点数=%lu\t完成代次=%lu\r\n",
-        (unsigned long)profile_source, (unsigned long)temp.measurement_points,
-        (unsigned long)g_measurement.density_distribution.profile_complete_counter);
+    (void)printf("综合测量\t完整结果已发布\t来源=%lu\t点数=%lu\t完成代次=%lu\r\n",
+        (uint32_t)profile_source, (uint32_t)temp.measurement_points,
+        (uint32_t)g_measurement.density_distribution.profile_complete_counter);
 
 	return;
 }

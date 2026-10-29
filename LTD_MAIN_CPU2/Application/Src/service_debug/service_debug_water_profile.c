@@ -12,6 +12,7 @@
 #include "AoOutput/ao_output.h"
 
 #include <stdio.h>
+/* 维护提示尽力输出；输出返回值不参与动作或故障判断。 */
 #include <stdlib.h>
 /* 找到水位后，开始剖面扫描前的上行避让距离，单位 mm。 */
 #define WATER_SENSOR_TEST_PRE_UP_MM   (50.0f)
@@ -47,11 +48,11 @@ static uint32_t WaterSensorTestScanDirection(const char *phase_name,
     uint32_t ret;
     uint16_t i;
 
-    printf("水位传感器测试\t%s开始，共%u点\r\n", phase_name, (unsigned int)point_count);
+    (void)printf("水位传感器测试\t%s开始，共%u点\r\n", phase_name, (uint_fast32_t)point_count);
 
     for (i = 0; i < point_count; ++i)
     {
-        ret = MotorCtrl_MoveAndWait(WATER_SENSOR_TEST_SCAN_STEP_MM, dir, MotorCtrl_GetDefaultSpeedX100());
+        ret = MotorCtrl_MoveAndWait(WATER_SENSOR_TEST_SCAN_STEP_MM, (int32_t)dir, MotorCtrl_GetDefaultSpeedX100());
         CHECK_COMMAND_SWITCH(ret);
         CHECK_ERROR(ret);
 
@@ -62,15 +63,15 @@ static uint32_t WaterSensorTestScanDirection(const char *phase_name,
         points[i].position_01mm = g_measurement.debug_data.sensor_position;
         g_measurement.water_measurement.current_capacitance = points[i].capacitance;
 
-        printf("水位传感器测试\t%s[%04u/%04u] 位置=%.1fmm 电容值=%.1f\r\n",
+        (void)printf("水位传感器测试\t%s[%04u/%04u] 位置=%.1fmm 电容值=%.1f\r\n",
                phase_name,
-               (unsigned int)(i + 1u),
-               (unsigned int)point_count,
+               ((uint_fast32_t)i + 1U),
+               (uint_fast32_t)point_count,
                points[i].position_01mm / 10.0f,
                points[i].capacitance);
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -88,17 +89,17 @@ static void WaterSensorTestPrintResults(const char *phase_name,
 {
     uint16_t i;
 
-    printf("水位传感器测试\t%s结果开始\r\n", phase_name);
+    (void)printf("水位传感器测试\t%s结果开始\r\n", phase_name);
     for (i = 0; i < point_count; ++i)
     {
-        printf("水位传感器测试\t%s[%04u] 位置=%.1fmm 变化=%+.1fmm 电容=%.1f\r\n",
+        (void)printf("水位传感器测试\t%s[%04u] 位置=%.1fmm 变化=%+.1fmm 电容=%.1f\r\n",
                phase_name,
-               (unsigned int)(i + 1u),
+               ((uint_fast32_t)i + 1U),
                points[i].position_01mm / 10.0f,
                (points[i].position_01mm - water_pos_01mm) / 10.0f,
                points[i].capacitance);
     }
-    printf("水位传感器测试\t%s结果结束\r\n", phase_name);
+    (void)printf("水位传感器测试\t%s结果结束\r\n", phase_name);
 }
 /**
  * @brief 先定位水位，再分别执行下行和上行电容剖面扫描并输出结果。
@@ -109,30 +110,30 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
     uint32_t ret;
     int32_t water_pos_01mm;
 
-    printf("水位传感器测试\t开始\r\n");
+    (void)printf("水位传感器测试\t开始\r\n");
 
     ret = SearchWaterLevel();
-    if (ret == STATE_SWITCH) {
-        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
     }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
     water_pos_01mm = g_measurement.debug_data.sensor_position;
-    printf("水位传感器测试\t找到水位 位置=%.1fmm 水位=%.1fmm\r\n",
+    (void)printf("水位传感器测试\t找到水位 位置=%.1fmm 水位=%.1fmm\r\n",
            water_pos_01mm / 10.0f,
            g_measurement.water_measurement.water_level / 10.0f);
 
     ret = MotorCtrl_MoveAndWait(WATER_SENSOR_TEST_PRE_UP_MM,
                                              MOTOR_DIRECTION_UP,
                                              MotorCtrl_GetDefaultSpeedX100());
-    if (ret == STATE_SWITCH) {
-        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
     }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
-    printf("水位传感器测试\t上行避让%.1fmm后开始扫描，当前位置=%.1fmm\r\n",
+    (void)printf("水位传感器测试\t上行避让%.1fmm后开始扫描，当前位置=%.1fmm\r\n",
            (double)WATER_SENSOR_TEST_PRE_UP_MM,
            g_measurement.debug_data.sensor_position / 10.0f);
 
@@ -140,8 +141,8 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                        MOTOR_DIRECTION_DOWN,
                                        s_water_sensor_test_down_points,
                                        WATER_SENSOR_TEST_POINT_COUNT);
-    if (ret == STATE_SWITCH) {
-        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
     }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
@@ -150,13 +151,13 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                        MOTOR_DIRECTION_UP,
                                        s_water_sensor_test_up_points,
                                        WATER_SENSOR_TEST_POINT_COUNT);
-    if (ret == STATE_SWITCH) {
-        printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("水位电容剖面维护\t命令切换，当前扫描未形成完整结果\r\n");
     }
     CHECK_COMMAND_SWITCH(ret);
     CHECK_ERROR(ret);
 
-    printf("水位传感器测试\t扫描完成，开始打印结果\r\n");
+    (void)printf("水位传感器测试\t扫描完成，开始打印结果\r\n");
     WaterSensorTestPrintResults("下行扫描",
                                 s_water_sensor_test_down_points,
                                 WATER_SENSOR_TEST_POINT_COUNT,
@@ -166,7 +167,7 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                 WATER_SENSOR_TEST_POINT_COUNT,
                                 water_pos_01mm);
 
-    printf("水位传感器测试\t结束 当前位置=%.1fmm\r\n",
+    (void)printf("水位传感器测试\t结束 当前位置=%.1fmm\r\n",
            g_measurement.debug_data.sensor_position / 10.0f);
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }

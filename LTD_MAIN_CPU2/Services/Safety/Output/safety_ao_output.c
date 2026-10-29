@@ -58,8 +58,8 @@ static uint32_t SafetyAoOutput_ConfigOutputOverlap(
     const SafetyAoOutputConfig *config,
     const uint32_t *out_current_mA_x1000)
 {
-    return SafetyValue_ObjectsOverlap((const unsigned char *)config, sizeof(*config),
-        (const unsigned char *)out_current_mA_x1000, sizeof(*out_current_mA_x1000));
+    return (SafetyValue_ObjectsOverlap((const unsigned char *)config, sizeof(*config),
+        (const unsigned char *)out_current_mA_x1000, sizeof(*out_current_mA_x1000))) ? 1U : 0U;
 }
 
 /*
@@ -146,7 +146,7 @@ SafetyAoOutputResult SafetyAoOutput_SelectTarget(
                 result = SAFETY_AO_OUTPUT_RESULT_CURRENT_INVALID;
                 break;
             case SAFETY_AO_OUTPUT_MODE_UNKNOWN:
-            default:
+            default: /* No action. */
                 break;
         }
         if ((result == SAFETY_AO_OUTPUT_RESULT_CURRENT_INVALID) &&

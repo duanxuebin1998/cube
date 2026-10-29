@@ -26,28 +26,28 @@ void OilLevelStrategy_Select(uint32_t raw_method,
     selection->fixed_frequency_target = 0U;
 
     switch (raw_method) {
-    case OIL_LEVEL_METHOD_DENSITY:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)OIL_LEVEL_METHOD_DENSITY:
         selection->family = OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP;
         selection->direct_search = 1U;
         selection->continuous_follow = 1U;
         break;
-    case OIL_LEVEL_METHOD_ULTRASONIC_RESERVED:
+    case (uint32_t)OIL_LEVEL_METHOD_ULTRASONIC_RESERVED:
         selection->family = OIL_LEVEL_ALGORITHM_UNSUPPORTED;
         selection->direct_search = 1U;
         break;
-    case OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
         selection->family = OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP;
         selection->continuous_follow = 1U;
         break;
-    case OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ:
         selection->family = OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP;
         selection->direct_search = 1U;
         selection->continuous_follow = 1U;
         selection->fixed_frequency_target = 1U;
         break;
-    case OIL_LEVEL_METHOD_RELATIVE_FREQ:
-    case OIL_LEVEL_METHOD_FIXED_FREQ:
-    default:
+    case (uint32_t)OIL_LEVEL_METHOD_RELATIVE_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_FIXED_FREQ:
+    default: /* No action. */
         break;
     }
 }

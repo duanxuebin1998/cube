@@ -53,7 +53,7 @@ uint16_t s_last_sequence = 0U;
 uint8_t s_timeout_latched = 0U;
 uint8_t s_quality_alarm_latched = 0U;
 uint32_t s_active_receive_start_tick = 0U;
-volatile uint32_t s_pending_quality_error = NO_ERROR;
+volatile uint32_t s_pending_quality_error = (uint32_t)NO_ERROR;
 
 /* 当前通信方式及最近主动帧结束时间，用于15ms至100ms半双工交互窗口。 */
 multiparam_v4_communication_mode_t s_communication_mode = MULTIPARAM_V4_COMMUNICATION_UNKNOWN;
@@ -83,7 +83,7 @@ void MULTIPARAM_V4_Init(uint8_t expected_address)
     s_timeout_latched = 0U;
     s_quality_alarm_latched = 0U;
     s_active_receive_start_tick = 0U;
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     s_deferred_parse_requested = 0U;
     s_receive_restart_in_progress = 0U;
     s_receive_restart_wait_started = 0U;
@@ -93,11 +93,11 @@ void MULTIPARAM_V4_Init(uint8_t expected_address)
     s_last_active_frame_end_tick = 0U;
     s_last_active_frame_end_valid = 0U;
     s_communication_mode = MULTIPARAM_V4_COMMUNICATION_UNKNOWN;
-    memset(&s_latest_snapshot, 0, sizeof(s_latest_snapshot));
-    memset(s_latest_active_frame, 0, sizeof(s_latest_active_frame));
+    (void)memset(&s_latest_snapshot, 0, sizeof(s_latest_snapshot));
+    (void)memset(s_latest_active_frame, 0, sizeof(s_latest_active_frame));
     s_latest_active_frame_valid = 0U;
-    memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
-    memset(&s_diagnostics, 0, sizeof(s_diagnostics));
+    (void)memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
+    (void)memset(&s_diagnostics, 0, sizeof(s_diagnostics));
 }
 
 /*
@@ -113,7 +113,7 @@ void MULTIPARAM_V4_Deinit(void)
     MULTIPARAM_V4_StopActiveReceive();
     primask = __get_PRIMASK();
     __disable_irq();
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     if (primask == 0U) {
         __enable_irq();
     }

@@ -112,7 +112,7 @@ static void App_ReportOrdinaryActivityResult(uint8_t ending,
     };
     static uint32_t repeats[2];
     static uint32_t last_print_tick[2];
-    const uint8_t index = (ending != 0U) ? 1U : 0U;
+    const uint8_t local_index = (ending != 0U) ? 1U : 0U;
     const SafetyOutputAccessResult expected = (ending != 0U) ?
         SAFETY_OUTPUT_ACCESS_RELEASED : SAFETY_OUTPUT_ACCESS_GRANTED;
     const uint32_t now = HAL_GetTick();
@@ -120,19 +120,19 @@ static void App_ReportOrdinaryActivityResult(uint8_t ending,
     char detail[224];
 
     if (result == expected) {
-        if (previous[index] != expected) {
-            printf("普通调度\t时间：%lums\t阶段：%s恢复\t累计未完成：%lu次\t说明：仅登记恢复，不代表电机使能或测量重启\r\n",
-                (unsigned long)now, (ending != 0U) ? "活动归还" : "活动登记",
-                (unsigned long)repeats[index]);
+        if (previous[local_index] != expected) {
+            /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("普通调度\t时间：%lums\t阶段：%s恢复\t累计未完成：%lu次\t说明：仅登记恢复，不代表电机使能或测量重启\r\n",
+                (uint32_t)now, (ending != 0U) ? "活动归还" : "活动登记",
+                (uint32_t)repeats[local_index]);
         }
-        previous[index] = expected;
-        repeats[index] = 0U;
+        previous[local_index] = expected;
+        repeats[local_index] = 0U;
         return;
     }
-    if (repeats[index] != UINT32_MAX) { ++repeats[index]; }
-    if ((previous[index] == result) && ((now - last_print_tick[index]) < 5000U)) { return; }
-    previous[index] = result;
-    last_print_tick[index] = now;
+    if (repeats[local_index] != UINT32_MAX) { ++repeats[local_index]; }
+    if ((previous[local_index] == result) && ((now - last_print_tick[local_index]) < 5000U)) { return; }
+    previous[local_index] = result;
+    last_print_tick[local_index] = now;
     switch (result) {
     case SAFETY_OUTPUT_ACCESS_BUSY: reason = "已有活动在途"; break;
     case SAFETY_OUTPUT_ACCESS_CLOSED: reason = "普通任务准入已关闭"; break;
@@ -143,15 +143,15 @@ static void App_ReportOrdinaryActivityResult(uint8_t ending,
     }
     (void)snprintf(detail, sizeof(detail),
         "时间=%lums，返回=%lu，原活动=%llu，累计=%lu，当前命令=%lu，原故障=0x%08lX",
-        (unsigned long)now, (unsigned long)result, (unsigned long long)activity.ticket,
-        (unsigned long)repeats[index], (unsigned long)g_measurement.device_status.current_command,
-        (unsigned long)g_measurement.device_status.error_code);
+        (uint32_t)now, (uint32_t)result, (uint64_t)activity.ticket,
+        (uint32_t)repeats[local_index], (uint32_t)g_measurement.device_status.current_command,
+        (uint32_t)g_measurement.device_status.error_code);
     if ((ending == 0U) && ((result == SAFETY_OUTPUT_ACCESS_BUSY) ||
                           (result == SAFETY_OUTPUT_ACCESS_CLOSED))) {
-        printf("普通调度\t阶段：等待准入\t原因：%s\t详情：%s\r\n", reason, detail);
+        (void)printf("普通调度\t阶段：等待准入\t原因：%s\t详情：%s\r\n", reason, detail);
     } else {
         /* 打印：系统活动登记/归还异常，保留实际结果、原故障和现有停止处理。 */
-        printf("错误\t阶段：错误报警\t模块：%s\t操作：%s\t原因：%s\t处理：%s\t详情：%s\r\n",
+        (void)printf("错误\t阶段：错误报警\t模块：%s\t操作：%s\t原因：%s\t处理：%s\t详情：%s\r\n",
             ERROR_LOG_MODULE_SYSTEM,
             (ending != 0U) ? "归还普通活动" : "登记普通活动",
             reason,
@@ -173,8 +173,8 @@ static SafetyOutputActivityLease App_BeginOrdinaryActivity(void)
 #endif
     if (((activity.result == SAFETY_OUTPUT_ACCESS_STATE_ERROR) ||
          (activity.result == SAFETY_OUTPUT_ACCESS_EXHAUSTED)) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
-        g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
+        g_measurement.device_status.error_code = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     __set_PRIMASK(primask);
     return activity;
@@ -438,7 +438,7 @@ SensorSafeResult App_ConfigureInterfaceUart6(
         return SENSOR_SAFE_STATE_ERROR;
     }
 #endif
-    result = SensorSafeUart6_Prepare(App_CaptureInterfaceMonotonicClock, NULL,
+    result = SensorSafeUart6_Prepare(&App_CaptureInterfaceMonotonicClock, NULL,
                                     authority, authority_context, tx_budget_ms);
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeUart6_GetOps(&ops);
@@ -528,23 +528,23 @@ SensorSafeResult App_ReportInterfaceSensorReceiveError(
     SensorSafeResult reason,
     uint64_t frame_attempt_complete_ms)
 {
+    SensorSafeResult local_reason = reason;
     SensorSafeResult result;
-
     if ((App_UpdateInterfaceTime() == 0U) ||
         (s_interface_sensor.initialized == 0U)) {
         return SENSOR_SAFE_STATE_ERROR;
     }
-    if (reason == SENSOR_SAFE_OK) {
-        reason = SENSOR_SAFE_DATA_INVALID;
+    if (local_reason == SENSOR_SAFE_OK) {
+        local_reason = SENSOR_SAFE_DATA_INVALID;
     }
     result = App_CheckInterfaceSensorReceiveTime(frame_attempt_complete_ms,
                                                 frame_attempt_complete_ms);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
-    SensorSafeService_ReportReceiveError(&s_interface_sensor, reason,
+    SensorSafeService_ReportReceiveError(&s_interface_sensor, local_reason,
                                          frame_attempt_complete_ms);
-    return reason;
+    return local_reason;
 }
 
 /* 读取保持 DM4 原生产门禁，失败不留下上次输出供调用方误用。 */
@@ -878,8 +878,8 @@ static void App_EndOrdinaryActivity(SafetyOutputActivityLease activity)
     }
 #endif
     if ((result != SAFETY_OUTPUT_ACCESS_RELEASED) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
-        g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
+        g_measurement.device_status.error_code = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     __set_PRIMASK(primask);
     if (result != SAFETY_OUTPUT_ACCESS_RELEASED) {
@@ -916,18 +916,18 @@ static void App_ExecuteMeasureCommand(CommandType command, SafetyOutputActivityL
     uint8_t command_processed = 0U;
     const uint32_t command_started_ms = HAL_GetTick();
     if (App_CanStartOrdinaryWork(activity)) {
-        printf("当前命令：%d\r\n", command);
+        (void)printf("当前命令：%d\r\n", command);
 
         /* 统一命令分发入口：后续会进入 measure.c，根据命令类型执行具体业务流程。 */
         ProcessMeasureCmd(command, &command_processed);
-        printf("命令执行返回\t命令：%u\t已分发：%u\t设备状态：0x%04lX\t故障码：0x%08lX\t耗时：%lums\t说明：返回不等于测量成功，结果以实际发布为准\r\n",
-            (unsigned int)command, (unsigned int)command_processed,
-            (unsigned long)g_measurement.device_status.device_state,
-            (unsigned long)g_measurement.device_status.error_code,
-            (unsigned long)(HAL_GetTick() - command_started_ms));
+        (void)printf("命令执行返回\t命令：%u\t已分发：%u\t设备状态：0x%04lX\t故障码：0x%08lX\t耗时：%lums\t说明：返回不等于测量成功，结果以实际发布为准\r\n",
+            (uint_fast32_t)command, (uint_fast32_t)command_processed,
+            (uint32_t)g_measurement.device_status.device_state,
+            (uint32_t)g_measurement.device_status.error_code,
+            (uint32_t)(HAL_GetTick() - command_started_ms));
     } else {
-        printf("命令暂未执行\t命令：%u\t原因：原活动或普通准入已关闭\t原活动：%llu\r\n",
-            (unsigned int)command, (unsigned long long)activity.ticket);
+        (void)printf("命令暂未执行\t命令：%u\t原因：原活动或普通准入已关闭\t原活动：%llu\r\n",
+            (uint_fast32_t)command, (uint64_t)activity.ticket);
     }
     /* 命令结束后只更新恢复上下文，不在这里嵌套重跑命令。 */
     if (App_CanStartOrdinaryWork(activity)) {
@@ -959,15 +959,15 @@ static uint8_t App_HandleIdleGlobalError(void) {
 
 	/* 电机记步源模式下，编码器只作为后台采集对象。
 	 * 编码器悬空或 SSI 异常不能再把整机打进错误态。 */
-	if (MotorCtrl_IsPositionSourceMotor() && App_IsEncoderErrorCode(error_code)) {
-		g_measurement.device_status.error_code = NO_ERROR;
-		error_code = NO_ERROR;
+	if (MotorCtrl_IsPositionSourceMotor() && (App_IsEncoderErrorCode(error_code) != 0U)) {
+		g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
+		error_code = (uint32_t)NO_ERROR;
 	}
 
 	if ((g_deviceParams.command == CMD_NONE) &&
 		(g_measurement.device_status.current_command == CMD_NONE) &&
-		(error_code != NO_ERROR) &&
-		(error_code != STATE_SWITCH)) {
+		(error_code != (uint32_t)NO_ERROR) &&
+		(error_code != (uint32_t)STATE_SWITCH)) {
 		/* 空闲且没有待执行命令时发现残留故障码，若尚未进入正式错误态则通过统一入口完成停机和故障现场发布。 */
 		if (g_measurement.device_status.device_state != STATE_ERROR) {
             FaultManager_SetGlobalErrorState(error_code,
@@ -988,7 +988,7 @@ static uint8_t App_HandleIdleGlobalError(void) {
 	if ((g_measurement.device_status.device_state == STATE_ERROR) &&
 		(g_deviceParams.command == CMD_NONE) &&
 		(g_measurement.device_status.current_command == CMD_NONE) &&
-		(error_code == NO_ERROR)) {
+		(error_code == (uint32_t)NO_ERROR)) {
 		g_measurement.device_status.device_state = STATE_STANDBY;
 	}
 
@@ -1012,7 +1012,7 @@ void App_Init(void) {
     uint32_t ao_init_ret;
     uint32_t sensor_detect_ret;
     CommandType power_on_command;
-    uint32_t startup_init_error = NO_ERROR;
+    uint32_t startup_init_error = (uint32_t)NO_ERROR;
     uint32_t power_monitor_start_ret;
     /* 启动只初始化一次空闲值对象；不建立安全会话、不改变普通初始化次序。 */
     s_interface_runtime_result = SafetyRuntime_Init(&s_interface_runtime);
@@ -1025,17 +1025,17 @@ void App_Init(void) {
         s_interface_clock_valid = 1U;
         s_interface_clock_started = 1U;
     }
-    (void)Encoder_BindSampleClock(App_CaptureInterfaceMonotonicClock, NULL);
+    (void)Encoder_BindSampleClock(&App_CaptureInterfaceMonotonicClock, NULL);
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     (void)AppInterfaceEngineering_Init(&s_interface_runtime, App_CaptureInterfaceMonotonicClock, NULL);
 #endif
-	printf("LTD重启！\n");
+	(void)printf("LTD重启！\n");
     /*
      * 电源监控必须先于参数、编码器和电机初始化进入默认安全状态，
      * 防止启动期在24V采样尚不可信时使能驱动或发起普通FRAM写入。
      */
     power_monitor_start_ret = PowerMonitor_Start();
-    if (power_monitor_start_ret != NO_ERROR) {
+    if (power_monitor_start_ret != (uint32_t)NO_ERROR) {
         startup_init_error = power_monitor_start_ret;
     }
 	init_device_params(); /* 初始化设备参数 */
@@ -1046,19 +1046,19 @@ void App_Init(void) {
         if (startup_write_lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) {
             g_deviceParams.command = CMD_NONE;
             if ((DeviceParams_EndMutation(startup_write_lease) != SAFETY_OUTPUT_ACCESS_RELEASED) &&
-                (startup_init_error == NO_ERROR)) {
-                startup_init_error = SYSTEM_CALL_CONDITION_ERROR;
+                (startup_init_error == (uint32_t)NO_ERROR)) {
+                startup_init_error = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
             }
-        } else if (startup_init_error == NO_ERROR) {
-            startup_init_error = SYSTEM_CALL_CONDITION_ERROR;
-        }
+        } else if (startup_init_error == (uint32_t)NO_ERROR) {
+            startup_init_error = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+        } else { /* No action. */ }
     }
 	/* 维护模式属于易失运行态；每次上电都必须关闭并清空对外发布状态。 */
 	g_measurement.device_status.maintenance_mode_active = 0U;
 	g_measurement.device_status.relay_alarm_inhibit_effective = 0U;
 	g_measurement.device_status.relay_alarm_action_mask = 0U;
 	encoder_init_ret = Initialize_Encoder(); /* 初始化编码器 */
-	if (encoder_init_ret != NO_ERROR) {
+	if (encoder_init_ret != (uint32_t)NO_ERROR) {
 		startup_init_error = encoder_init_ret;
 	}
     /*
@@ -1067,7 +1067,7 @@ void App_Init(void) {
      */
     if (Encoder_DidBootDetectPowerLossSaveFailure()) {
         PowerMonitor_ReportEmergencyPersistenceFailure();
-        startup_init_error = POWER_LOSS_POSITION_SAVE_FAILED;
+        startup_init_error = (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED;
     }
     /* 只有已恢复可信位置时才开放掉电保存，避免无效位置使 PendSV 持续重投。 */
     if (Encoder_HasTrustedPosition()) {
@@ -1076,13 +1076,13 @@ void App_Init(void) {
 	/* 这 1 秒延时保留给外设稳定，但必须放在编码器启动之后，让编码器先采集首帧。 */
 	HAL_Delay(1000);
 	HartInit();
-	weight_init();
-	HostCommuInit(); /* 初始化Modbus通信 */
+	(void)weight_init();
+	(void)HostCommuInit(); /* 初始化Modbus通信 */
 	RelayOutput_Init(); /* 初始化继电器报警输出，默认全部释放 */
     ao_init_ret = AoOutput_Init();
-    if (ao_init_ret != NO_ERROR) {
+    if (ao_init_ret != (uint32_t)NO_ERROR) {
         /* 继续收集其它初始化结果；默认和外部业务命令均在测量入口复核 AO。 */
-        printf("AO初始化失败，电流开启时业务测量禁止启动：0x%08lX\r\n", (unsigned long)ao_init_ret);
+        (void)printf("AO初始化失败，电流开启时业务测量禁止启动：0x%08lX\r\n", (uint32_t)ao_init_ret);
     }
     /*
      * 电源门禁已锁存时不触碰电机驱动初始化；仍返回明确故障码，
@@ -1090,26 +1090,32 @@ void App_Init(void) {
      */
     if (PowerMonitor_IsMotorInhibited()) {
         motor_init_ret = PowerMonitor_GetLatchedFaultCode();
-        if (motor_init_ret == NO_ERROR) {
-            motor_init_ret = POWER_MONITOR_INIT_FAILED;
+        if (motor_init_ret == (uint32_t)NO_ERROR) {
+            motor_init_ret = (uint32_t)POWER_MONITOR_INIT_FAILED;
         }
     } else {
         motor_init_ret = MotorCtrl_Init();
     }
 	/* 电机初始化失败时保留真实驱动错误，并只在尚无启动错误时登记为首个失败；后续初始化仍继续执行以收集完整启动状态。 */
-	if (motor_init_ret != NO_ERROR) {
+	if (motor_init_ret != (uint32_t)NO_ERROR) {
 		g_measurement.device_status.error_code = motor_init_ret;
-		if (startup_init_error == NO_ERROR) {
+		if (startup_init_error == (uint32_t)NO_ERROR) {
 			startup_init_error = motor_init_ret;
 		}
-		printf("电机初始化失败：0x%08lX\r\n", (unsigned long)motor_init_ret);
+		(void)printf("电机初始化失败：0x%08lX\r\n", (uint32_t)motor_init_ret);
 	}
-	fault_info_init(); /* 初始化故障信息 */
+    /* 启动失败时保持原故障，不操作尚未就绪的驱动。 */
+    if (MotorCtrl_IsDriverInitValid()) {
+        uint32_t stop_ret = fault_info_init();
+        if ((stop_ret != (uint32_t)NO_ERROR) && (startup_init_error == (uint32_t)NO_ERROR)) {
+            startup_init_error = stop_ret;
+        }
+    }
 	/*
 	 * fault_info_init 只会在没有异步锁存时清普通同步错误；启动阶段汇总错误仍需
 	 * 进入 STARTUP 来源槽位，既保留一次性硬件诊断，也参与统一来源优先级仲裁。
 	 */
-	if (startup_init_error != NO_ERROR) {
+	if (startup_init_error != (uint32_t)NO_ERROR) {
 		FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_STARTUP, startup_init_error);
 	}
 	CH9141_AT_NotifySensorPowerOn();
@@ -1118,26 +1124,26 @@ void App_Init(void) {
 	power_on_command = DefaultCmd_To_MeasureCmd(g_deviceParams.powerOnDefaultCommand);
 	if (power_on_command != CMD_NONE) {
 		/* 启动期已有硬件初始化错误时，先保留错误码并阻止默认命令继续下发。 */
-		if (startup_init_error != NO_ERROR) {
-			printf("上电默认命令被拦截：启动初始化失败 0x%08lX\r\n",
-			       (unsigned long)startup_init_error);
-		} else if (sensor_detect_ret == STATE_SWITCH) {
+		if (startup_init_error != (uint32_t)NO_ERROR) {
+			(void)printf("上电默认命令被拦截：启动初始化失败 0x%08lX\r\n",
+			       (uint32_t)startup_init_error);
+		} else if (sensor_detect_ret == (uint32_t)STATE_SWITCH) {
 			/* 探测被新命令打断时保留新命令优先级，不能再排入上电默认命令。 */
-			printf("上电默认命令被拦截：传感器识别已被新命令打断\r\n");
+			(void)printf("上电默认命令被拦截：传感器识别已被新命令打断\r\n");
 		} else if ((Measure_CommandRequiresDetectedSensor(power_on_command) != 0U) &&
 		           (SensorService_IsDetectionValid() == 0U)) {
 			/* 只有依赖传感器数据的默认命令才要求本次识别有效。 */
-			printf("上电默认命令被拦截：传感器识别失败 0x%08lX\r\n",
-			       (unsigned long)sensor_detect_ret);
+			(void)printf("上电默认命令被拦截：传感器识别失败 0x%08lX\r\n",
+			       (uint32_t)sensor_detect_ret);
 		} else if ((!MotorCtrl_IsPositionSourceMotor()) && (!Encoder_IsReady())) {
 			/* 编码轮记步模式下，上电默认命令不能早于编码器首帧有效位置。 */
-			g_measurement.device_status.error_code = ENCODER_FIRST_SAMPLE_TIMEOUT;
-			printf("上电默认命令被拦截：编码器首帧尚未就绪\r\n");
+			g_measurement.device_status.error_code = (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
+			(void)printf("上电默认命令被拦截：编码器首帧尚未就绪\r\n");
 		} else {
 			if (DeviceCommand_Queue(power_on_command)) {
-				printf("上电默认命令：%d\r\n", (int)power_on_command);
+				(void)printf("上电默认命令：%d\r\n", (int_fast32_t)power_on_command);
 			} else {
-				printf("上电默认命令被拦截：普通命令准入已关闭\r\n");
+				(void)printf("上电默认命令被拦截：普通命令准入已关闭\r\n");
 			}
 		}
 	}
@@ -1147,9 +1153,9 @@ void App_Init(void) {
     (void)AppInterfaceBoardCoordinator_Bootstrap();
     AppInterfaceBinding_Init();
 #endif
-    printf("启动初始化完成\t启动首错：0x%08lX\tAO返回：0x%08lX\t电机返回：0x%08lX\t传感器识别：0x%08lX\r\n",
-        (unsigned long)startup_init_error, (unsigned long)ao_init_ret,
-        (unsigned long)motor_init_ret, (unsigned long)sensor_detect_ret);
+    (void)printf("启动初始化完成\t启动首错：0x%08lX\tAO返回：0x%08lX\t电机返回：0x%08lX\t传感器识别：0x%08lX\r\n",
+        (uint32_t)startup_init_error, (uint32_t)ao_init_ret,
+        (uint32_t)motor_init_ret, (uint32_t)sensor_detect_ret);
 }
 /* 主循环任务 */
 /**
@@ -1296,7 +1302,7 @@ void App_MainLoop(void) {
 	/* 第一优先级：处理刚收到的原始命令。
 	 * 这一层通常来自调试口/串口缓存，process_command() 会把字符命令翻译成具体动作，
 	 * 必要时再写入 g_deviceParams.command。 */
-	if (new_command_ready) {
+	if (new_command_ready != 0U) {
 		/* 先解析完整帧；只有解析确认的控制命令才会取消自动恢复。 */
 		SerialCommand_ProcessReady(activity);
 	}
@@ -1312,9 +1318,9 @@ void App_MainLoop(void) {
     else {
         if (!App_CanStartOrdinaryWork(activity)) { goto ordinary_activity_done; }
         FaultRecoveryResult recovery = FaultRecovery_Poll();
-        if (recovery.handled) {
+        if (recovery.handled != 0U) {
             /* 恢复模块只返回是否需要重跑命令，真正命令分发仍由主循环统一执行。 */
-            if (recovery.should_retry_command) {
+            if (recovery.should_retry_command != 0U) {
                 CommandType selected_command = CMD_NONE;
                 uint32_t primask;
                 bool pending_selected;
@@ -1344,7 +1350,7 @@ void App_MainLoop(void) {
                 } else if (retry_committed) {
                     /* 提交点之后到达的异步事件或新命令属于后续事件，由运行流程继续处理。 */
                     App_ExecuteMeasureCommand(selected_command, activity);
-                }
+                } else { /* No action. */ }
             }
             if (App_CanStartOrdinaryWork(activity)) { process_device_params_deferred_tasks(); }
             /* 普通恢复保留原节拍；已经受理的安全交接立即让回主循环继续。 */
@@ -1355,7 +1361,7 @@ void App_MainLoop(void) {
         /* 第四优先级：没有新命令且没有自动恢复动作时，才做错误态兜底。
          * 也就是说：自动恢复会先保持原错误状态，空闲兜底只处理未纳入恢复流程的全局错误。 */
         if (!App_CanStartOrdinaryWork(activity)) { goto ordinary_activity_done; }
-        if (App_HandleIdleGlobalError()) {
+        if (App_HandleIdleGlobalError() != 0U) {
             if (App_CanStartOrdinaryWork(activity)) { process_device_params_deferred_tasks(); }
             App_FinishOrdinaryCycle(activity); /* 普通错误兜底保留节拍，交接收容不额外延迟。 */
             return;

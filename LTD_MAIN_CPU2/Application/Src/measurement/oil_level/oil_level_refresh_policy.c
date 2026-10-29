@@ -18,7 +18,7 @@ bool OilLevelRefresh_InitSchedule(OilLevelRefreshSchedule *schedule,
     if (schedule == NULL) {
         return false;
     }
-    memset(schedule, 0, sizeof(*schedule));
+    (void)memset(schedule, 0, sizeof(*schedule));
     if ((enabled > 1U) || (interval_min < OIL_LEVEL_REFRESH_INTERVAL_MIN_MIN) ||
         (interval_min > OIL_LEVEL_REFRESH_INTERVAL_MIN_MAX)) {
         return false;
@@ -119,12 +119,12 @@ OilLevelRefreshCandidateResult OilLevelRefresh_BuildFrequencyCandidate(
         return OIL_LEVEL_REFRESH_CANDIDATE_BAD_ARGUMENT;
     }
     switch (method) {
-    case OIL_LEVEL_METHOD_RELATIVE_FREQ:
-    case OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)OIL_LEVEL_METHOD_RELATIVE_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
         fixed = false;
         break;
-    case OIL_LEVEL_METHOD_FIXED_FREQ:
-    case OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_FIXED_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ:
         fixed = true;
         break;
     default:
@@ -158,7 +158,7 @@ bool OilLevelRefresh_StartBudget(OilLevelRefreshBudget *budget,
     if (budget == NULL) {
         return false;
     }
-    memset(budget, 0, sizeof(*budget));
+    (void)memset(budget, 0, sizeof(*budget));
     if ((limits == NULL) || (limits->total_ms == 0U) ||
         (limits->total_ms >= 0x80000000U) || (limits->hold_ms == 0U) ||
         (limits->hold_ms > limits->total_ms) || (limits->rollback_ms == 0U) ||
@@ -199,7 +199,7 @@ OilLevelRefreshBudgetResult OilLevelRefresh_CheckBudget(
                ((elapsed >= (budget->limits.total_ms - budget->limits.rollback_ms)) ||
                 (held >= (budget->limits.hold_ms - budget->limits.rollback_ms)))) {
         return OIL_LEVEL_REFRESH_BUDGET_RETURN_REQUIRED;
-    }
+    } else { /* No action. */ }
     return OIL_LEVEL_REFRESH_BUDGET_CONTINUE;
 }
 

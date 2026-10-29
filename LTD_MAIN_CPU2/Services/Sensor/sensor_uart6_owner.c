@@ -32,9 +32,9 @@ uint8_t SensorUart6Owner_Acquire(SensorUart6Owner owner)
         acquired = 1U;
     } else if ((s_uart6_owner == owner) && (s_uart6_owner_depth < UINT16_MAX)) {
         /* 同一协议栈内部的嵌套调用共享所有权，但每次Acquire都必须对应一次Release。 */
-        s_uart6_owner_depth++;
+        s_uart6_owner_depth += 1U;
         acquired = 1U;
-    }
+    } else { /* No action. */ }
     /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
     if (acquired == 0U) {
         printf("UART6所有权申请拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
@@ -62,7 +62,7 @@ uint8_t SensorUart6Owner_Release(SensorUart6Owner owner)
     if ((owner != SENSOR_UART6_OWNER_NONE) &&
         (s_uart6_owner == owner) &&
         (s_uart6_owner_depth > 0U)) {
-        s_uart6_owner_depth--;
+        s_uart6_owner_depth -= 1U;
         if (s_uart6_owner_depth == 0U) {
             /* 先清深度再释放所有者，使观察者不会看到“无所有者但仍有嵌套层”的状态。 */
             s_uart6_owner = SENSOR_UART6_OWNER_NONE;

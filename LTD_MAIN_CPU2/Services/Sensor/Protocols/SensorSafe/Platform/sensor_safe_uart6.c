@@ -50,8 +50,8 @@ static SensorSafeTransportPlatformContext s_uart6;
 /* 线程收发不能在阻断 HAL 时基的执行域内调用。 */
 static uint8_t SensorSafeUart6_IsThread(void)
 {
-    return (uint8_t)((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) &&
-                     (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U));
+    return (((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) &&
+                     (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) ? 1U : 0U);
 }
 
 /* 首先检查不可变生产合同，未准入时不读取 owner 或 UART 寄存器。 */
@@ -263,8 +263,8 @@ SensorSafeResult SensorSafeUart6_GetOps(SensorSafeTransportOps *ops)
     if ((ops == NULL) || (s_uart6.prepared == 0U)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    ops->send = SensorSafeUart6_Send;
-    ops->receive = SensorSafeUart6_Receive;
+    ops->send = &SensorSafeUart6_Send;
+    ops->receive = &SensorSafeUart6_Receive;
     ops->platform_context = &s_uart6;
     return SENSOR_SAFE_OK;
 }
@@ -342,7 +342,7 @@ SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_ke
 /* 函数用途：报告尚未结清的接管状态；不做 owner 或硬件访问。 */
 uint8_t SensorSafeUart6_IsActive(void)
 {
-    return (uint8_t)((s_uart6.prepared != 0U) && (s_uart6.active != 0U));
+    return (((s_uart6.prepared != 0U) && (s_uart6.active != 0U)) ? 1U : 0U);
 }
 
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
@@ -384,11 +384,11 @@ SensorSafeResult SensorSafeUart6_ReadEngineeringResourceSnapshot(
 /* 只读取持有本端口Ops的实际服务；远端静默和本地关闭是分别完成的义务。 */
 static uint8_t SensorSafeUart6_ServiceStopped(const SensorSafeServiceContext *service)
 {
-    size_t index;
+    size_t local_index;
     if ((service == NULL) || (service->initialized == 0U) ||
         (service->transport.ops.platform_context != &s_uart6) ||
-        (service->transport.ops.send != SensorSafeUart6_Send) ||
-        (service->transport.ops.receive != SensorSafeUart6_Receive) ||
+        (service->transport.ops.send != &SensorSafeUart6_Send) ||
+        (service->transport.ops.receive != &SensorSafeUart6_Receive) ||
         ((service->bus.state != SENSOR_SAFE_BUS_CONTROL_READY)
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
          /* Debug沿原STOP完成的OFFLINE静默事实交回；不能单凭枚举值释放资源。 */
@@ -400,9 +400,9 @@ static uint8_t SensorSafeUart6_ServiceStopped(const SensorSafeServiceContext *se
         (service->monitor.valid != 0U) || (service->monitor.armed != 0U)) {
         return 0U;
     }
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        if ((service->bus.endpoints[index].configured != 0U) &&
-            (service->bus.endpoints[index].silent_confirmed == 0U)) {
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        if ((service->bus.endpoints[local_index].configured != 0U) &&
+            (service->bus.endpoints[local_index].silent_confirmed == 0U)) {
             return 0U;
         }
     }
@@ -528,7 +528,7 @@ static uint8_t SensorSafeUart6_PopByte(SensorSafeUart6CapturedByte *captured)
     }
     *captured = s_uart6.byte_queue[s_uart6.byte_tail];
     s_uart6.byte_tail = (uint16_t)((s_uart6.byte_tail + 1U) % SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY);
-    s_uart6.byte_count--;
+    s_uart6.byte_count -= 1U;
     __set_PRIMASK(primask);
     return 1U;
 }
@@ -619,7 +619,7 @@ uint8_t SensorSafeUart6_OnRxCompleteFromIsr(void)
     s_uart6.byte_queue[s_uart6.byte_head].captured_at_ms = now_ms;
     s_uart6.byte_queue[s_uart6.byte_head].generation = s_uart6.generation;
     s_uart6.byte_head = (uint16_t)((s_uart6.byte_head + 1U) % SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY);
-    s_uart6.byte_count++;
+    s_uart6.byte_count += 1U;
     __set_PRIMASK(primask);
     result = SensorSafeUart6_ArmReceive();
     if (result != SENSOR_SAFE_OK) { SensorSafeUart6_LatchError(result, now_ms, 1U); }

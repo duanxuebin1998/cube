@@ -92,10 +92,10 @@ static uint8_t SensorSafeMonitor_ProfileKeyEqual(
     if ((left == NULL) || (right == NULL)) {
         return 0U;
     }
-    return (uint8_t)((left->sensor_type == right->sensor_type) &&
+    return (((left->sensor_type == right->sensor_type) &&
                      (left->profile_id == right->profile_id) &&
                      (left->profile_version == right->profile_version) &&
-                     (left->safety_function_id == right->safety_function_id));
+                     (left->safety_function_id == right->safety_function_id)) ? 1U : 0U);
 }
 
 /*

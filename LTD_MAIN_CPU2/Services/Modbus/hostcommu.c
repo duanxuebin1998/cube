@@ -67,33 +67,33 @@ static void HostCommu_RecordDeferredLog(HostCommuLogType type,
 {
 	uint32_t now;
 	uint32_t elapsed;
-	HostCommuDeferredLog *log;
+	HostCommuDeferredLog *deferred_log;
 
 	if (type >= HOSTCOMMU_LOG_COUNT) {
 		return;
 	}
 
-	log = &s_hostcommu_deferred_logs[type];
+	deferred_log = &s_hostcommu_deferred_logs[type];
 	now = HAL_GetTick();
-	elapsed = now - log->last_tick;
+	elapsed = now - deferred_log->last_tick;
 	/* 已有待输出日志或 1 秒限频窗口内的同类异常，只累计抑制次数。 */
-	if ((log->pending != 0U) ||
-		((log->last_tick != 0U) &&
+	if ((deferred_log->pending != 0U) ||
+		((deferred_log->last_tick != 0U) &&
 		 (elapsed < HOSTCOMMU_ERROR_LOG_INTERVAL_MS))) {
-		log->suppressed++;
+		deferred_log->suppressed++;
 		return;
 	}
 
-	log->last_tick = now;
-	log->pending_suppressed = log->suppressed;
-	log->suppressed = 0U;
-	log->rcvcount = rcvcount;
-	log->addr = addr;
-	log->functioncode = functioncode;
-	log->startaddress = startaddress;
-	log->registeramount = registeramount;
-	log->reason = reason;
-	log->pending = 1U;
+	deferred_log->last_tick = now;
+	deferred_log->pending_suppressed = deferred_log->suppressed;
+	deferred_log->suppressed = 0U;
+	deferred_log->rcvcount = rcvcount;
+	deferred_log->addr = addr;
+	deferred_log->functioncode = functioncode;
+	deferred_log->startaddress = startaddress;
+	deferred_log->registeramount = registeramount;
+	deferred_log->reason = reason;
+	deferred_log->pending = 1U;
 }
 
 /**
@@ -108,7 +108,7 @@ static void HostCommu_RecordDeferredLog(HostCommuLogType type,
  */
 void HostCommu_ProcessDeferredLogs(void)
 {
-	HostCommuDeferredLog log;
+	HostCommuDeferredLog deferred_log;
 	char detail[128];
 	uint32_t primask;
 
@@ -126,7 +126,7 @@ void HostCommu_ProcessDeferredLogs(void)
 			}
 			continue;
 		}
-		log = s_hostcommu_deferred_logs[type];
+		deferred_log = s_hostcommu_deferred_logs[type];
 		s_hostcommu_deferred_logs[type].pending = 0U;
 		if (primask == 0U) {
 			__enable_irq();
@@ -134,41 +134,41 @@ void HostCommu_ProcessDeferredLogs(void)
 
 		switch (type) {
 		case HOSTCOMMU_LOG_LENGTH:
-			snprintf(detail, sizeof(detail),
+			(void)snprintf(detail, sizeof(detail),
 			         "长度：%d,最大=%d",
-			         log.rcvcount,
+			         deferred_log.rcvcount,
 			         MAXRCVLENGTH);
 			break;
 		case HOSTCOMMU_LOG_ADDRESS:
 		case HOSTCOMMU_LOG_CRC:
-			snprintf(detail, sizeof(detail),
+			(void)snprintf(detail, sizeof(detail),
 			         "地址：%u,长度：%d",
-			         log.addr,
-			         log.rcvcount);
+			         deferred_log.addr,
+			         deferred_log.rcvcount);
 			break;
 		case HOSTCOMMU_LOG_FUNCTION:
 		case HOSTCOMMU_LOG_REGISTER_RANGE:
 		default:
-			snprintf(detail, sizeof(detail),
+			(void)snprintf(detail, sizeof(detail),
 			         "功能码：%d,起始地址：%d,寄存器数：%d",
-			         log.functioncode,
-			         log.startaddress,
-			         log.registeramount);
+			         deferred_log.functioncode,
+			         deferred_log.startaddress,
+			         deferred_log.registeramount);
 			break;
 		}
-		if (log.pending_suppressed != 0U) {
+		if (deferred_log.pending_suppressed != 0U) {
 			size_t used = strlen(detail);
 			if (used < sizeof(detail)) {
-				snprintf(&detail[used],
+				(void)snprintf(&detail[used],
 				         sizeof(detail) - used,
 				         ",抑制：%lu",
-				         (unsigned long)log.pending_suppressed);
+				         (uint32_t)deferred_log.pending_suppressed);
 			}
 		}
 
 		ErrorLog_WarnDetail(ERROR_LOG_MODULE_COMM,
 		                    ERROR_LOG_OP_HOST_FRAME,
-		                    log.reason,
+		                    deferred_log.reason,
 		                    ERROR_LOG_ACTION_CONTINUE,
 		                    detail);
 	}
@@ -188,13 +188,13 @@ static void HostCommuResumeRxDMA(void) {
  * @return 固定返回 0；当前初始化只设置内存中的默认从站地址，不执行可失败的外设访问。
  */
 int HostCommuInit(void) {
-	int ret = 0;
+	int_fast32_t ret = 0;
 
 	/* 设置从站地址（默认为01） */
-	SetSlaveaddress(01);
+	SetSlaveaddress(1);
 	/* 参数加载、启动命令清理和正式主机初始化均已完成，至此才开放保持寄存器参数访问。 */
 	DeviceParams_EnableHostParameterAccess();
-    printf("主机Modbus初始化：从站地址=1，保持寄存器访问已开放，等待主站请求\r\n");
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("主机Modbus初始化：从站地址=1，保持寄存器访问已开放，等待主站请求\r\n");
 
 	return ret;
 }
@@ -209,26 +209,26 @@ int HostCommuInit(void) {
  * @param rcvcount 接收到的数据长度，单位字节；对应 rcvbuff 中实际有效的帧范围，必须大于 3 且小于 MAXRCVLENGTH。
  */
 void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
-	int functioncode;    /* Modbus功能码 */
-	int startaddress;    /* 寄存器起始地址 */
-	int registeramount;  /* 寄存器数量 */
+	int_fast32_t functioncode;    /* Modbus功能码 */
+	int_fast32_t startaddress;    /* 寄存器起始地址 */
+	int_fast32_t registeramount;  /* 寄存器数量 */
 	uint16_t crc;        /* CRC校验值 */
 
 	/* 调试输出：打印接收到的原始帧数据（仅在调试模式启用时） */
 #if DEBUG_HOSTCOMMU
-	int i;
-	printf("主机接收 %d 字节:\t", rcvcount);
+	int_fast32_t i;
+	(void)printf("主机接收 %d 字节:\t", rcvcount);
 	for (i = 0; i < rcvcount; i++) {
-		printf("%02X ", rcvbuff[i]);
+		(void)printf("%02X ", rcvbuff[i]);
 	}
-	printf("\n");
+	(void)printf("\n");
 #endif
 
 	/* 检查1: 接收数据长度有效性 */
 	if ((rcvcount <= 3) || (rcvcount >= MAXRCVLENGTH)) {
 		/* 帧长度过短或过长都不合法 */
 #if DEBUG_HOSTCOMMU
-		printf("主机通信: 长度%d异常\r\n", rcvcount);
+		(void)printf("主机通信: 长度%d异常\r\n", rcvcount);
 #endif
 		HostCommu_RecordDeferredLog(HOSTCOMMU_LOG_LENGTH,
 		                            ERROR_LOG_REASON_LENGTH_ERROR,
@@ -243,12 +243,12 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 	else if (SlaveCheckAddress(rcvbuff, rcvcount) == false) {
 		/* 地址不匹配，不是发给本机的请求 */
 #if DEBUG_HOSTCOMMU
-		printf("主机通信: 地址%d异常\r\n", rcvbuff[0]);
+		(void)printf("主机通信: 地址%d异常\r\n", rcvbuff[0]);
 #endif
 		HostCommu_RecordDeferredLog(HOSTCOMMU_LOG_ADDRESS,
 		                            ERROR_LOG_REASON_ADDRESS_ERROR,
 		                            rcvcount,
-		                            (unsigned int)rcvbuff[0],
+		                            (uint_fast32_t)rcvbuff[0],
 		                            0,
 		                            0,
 		                            0);
@@ -260,7 +260,7 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 		HostCommu_RecordDeferredLog(HOSTCOMMU_LOG_CRC,
 		                            ERROR_LOG_REASON_PARAM_CRC,
 		                            rcvcount,
-		                            (unsigned int)rcvbuff[0],
+		                            (uint_fast32_t)rcvbuff[0],
 		                            0,
 		                            0,
 		                            0);
@@ -287,12 +287,12 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 		if (FunctionCheckIllPack(HCOM_SendBuff, &HCOM_SendCount) == false) {
 			/* 非支持的功能码 */
 #if DEBUG_HOSTCOMMU
-			printf("主机通信: 功能码%d异常\r\n", functioncode);
+			(void)printf("主机通信: 功能码%d异常\r\n", functioncode);
 #endif
 			HostCommu_RecordDeferredLog(HOSTCOMMU_LOG_FUNCTION,
 			                            ERROR_LOG_REASON_FUNCTION_ERROR,
 			                            rcvcount,
-			                            (unsigned int)rcvbuff[0],
+			                            (uint_fast32_t)rcvbuff[0],
 			                            functioncode,
 			                            startaddress,
 			                            registeramount);
@@ -301,12 +301,12 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 		else if (IllegalDataAddressPack(HCOM_SendBuff, &HCOM_SendCount) == false) {
 			/* 请求的寄存器地址或数量超出范围 */
 #if DEBUG_HOSTCOMMU
-			printf("主机通信: 起始地址%d 寄存器数%d异常\r\n", startaddress, registeramount);
+			(void)printf("主机通信: 起始地址%d 寄存器数%d异常\r\n", startaddress, registeramount);
 #endif
 			HostCommu_RecordDeferredLog(HOSTCOMMU_LOG_REGISTER_RANGE,
 			                            ERROR_LOG_REASON_REGISTER_RANGE,
 			                            rcvcount,
-			                            (unsigned int)rcvbuff[0],
+			                            (uint_fast32_t)rcvbuff[0],
 			                            functioncode,
 			                            startaddress,
 			                            registeramount);
@@ -315,15 +315,15 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 		else {
 			/* 根据功能码调用对应的处理函数 */
 			switch (functioncode) {
-			case FUNCTIONCODE_READ_HOLDREGISTER:  /* 03 - 读保持寄存器 */
+			case (int16_t)FUNCTIONCODE_READ_HOLDREGISTER:  /* 03 - 读保持寄存器 */
 				HCOM_SendCount = Response03Process(rcvbuff, HCOM_SendBuff);
 				break;
 
-			case FUNCTIONCODE_READ_INPUTREGISTER: /* 04 - 读输入寄存器 */
+			case (int16_t)FUNCTIONCODE_READ_INPUTREGISTER: /* 04 - 读输入寄存器 */
 				HCOM_SendCount = Response04Process(rcvbuff, HCOM_SendBuff);
 				break;
 
-			case FUNCTIONCODE_WRITE_MULREGISTER:  /* 16 - 写多个寄存器 */
+			case (int16_t)FUNCTIONCODE_WRITE_MULREGISTER:  /* 16 - 写多个寄存器 */
 				HCOM_SendCount = Response10Process(rcvbuff, HCOM_SendBuff);
 				break;
 			}
@@ -331,15 +331,15 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 
 		/* 添加CRC校验到响应帧尾部 */
 		crc = CRC16_Calculate(HCOM_SendBuff, HCOM_SendCount);
-		HCOM_SendBuff[HCOM_SendCount] = crc & 0xff;    /* CRC低字节 */
+		HCOM_SendBuff[HCOM_SendCount] = (uint8_t)(crc & 0xffU);    /* CRC低字节 */
 		HCOM_SendBuff[HCOM_SendCount + 1] = crc >> 8;   /* CRC高字节 */
 		HCOM_SendCount += 2;
 #if DEBUG_HOSTCOMMU
-		printf("主机通信: 发送%d字节:", HCOM_SendCount);
-		for (int i = 0; i < HCOM_SendCount; i++) {
-			printf(" %02X", (unsigned char) HCOM_SendBuff[i]);
+		(void)printf("主机通信: 发送%d字节:", HCOM_SendCount);
+		for (int_fast32_t i = 0; i < HCOM_SendCount; i++) {
+			(void)printf(" %02X", (uint8_t) HCOM_SendBuff[i]);
 		}
-		printf("\r\n");
+		(void)printf("\r\n");
 #endif
 		/* 切换发送模式 */
 		RS485_SET_SEND_MODE();  /* 切换到发送模式 */

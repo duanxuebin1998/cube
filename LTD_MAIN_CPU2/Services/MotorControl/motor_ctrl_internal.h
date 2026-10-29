@@ -106,12 +106,12 @@ extern "C" {
     do {                                                                          \
         if (HasEffectiveCommandSwitchRequest()) {                                 \
             uint32_t stop_ret;                                                    \
-            printf("检测到命令切换请求，停止当前操作\r\n");                       \
+            /* 提示输出失败不改变错误处理。 */ (void)printf("检测到命令切换请求，停止当前操作\r\n");                       \
             stop_ret = MotorDriver_StopAndMarkStopped();                          \
-            if (stop_ret != NO_ERROR) {                                           \
+            if (stop_ret != (uint32_t)NO_ERROR) {                                           \
                 return stop_ret;                                                  \
             }                                                                     \
-            return (retcode);                                                     \
+            return (uint32_t)(retcode);                                                     \
         }                                                                         \
     } while (0)
 
@@ -120,7 +120,7 @@ extern "C" {
 #define CHECK_COMMAND_SWITCH_AND_STOP_NO_RETURN()                                 \
     do {                                                                          \
         if (HasEffectiveCommandSwitchRequest()) {                                 \
-            printf("检测到命令切换请求，停止当前操作\r\n");                       \
+            (void)printf("检测到命令切换请求，停止当前操作\r\n");                       \
             (void)MotorDriver_StopAndMarkStopped();                               \
             return;                                                               \
         }                                                                         \

@@ -35,33 +35,33 @@ static uint32_t FollowOilLevelConfigured(void) {
 	    OilLevelStrategySelection selection;
 
     OilLevelStrategy_Select(g_deviceParams.liquidLevelMeasurementMethod, &selection);
-    printf("液位跟随\t选择算法\t配置方法=%lu\t算法=%s\t固定频率=%u\r\n",
-        (unsigned long)selection.raw_method,
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("液位跟随\t选择算法\t配置方法=%lu\t算法=%s\t固定频率=%u\r\n",
+        (uint32_t)selection.raw_method,
         (selection.family == OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP) ? "频率连续闭环" :
         ((selection.family == OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP) ? "密度连续闭环" :
          ((selection.family == OIL_LEVEL_ALGORITHM_UNSUPPORTED) ? "预留未支持" : "频率步进")),
-        (unsigned int)selection.fixed_frequency_target);
+        (uint_fast32_t)selection.fixed_frequency_target);
     switch (selection.family) {
     case OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP:
         if (selection.fixed_frequency_target != 0U) {
-            return FrequencyLevel_RunFixedClosedLoop(OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+            return FrequencyLevel_RunFixedClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
         }
-        return FrequencyLevel_RunClosedLoop(OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        return FrequencyLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
     case OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP:
-        return DensityLevel_RunClosedLoop(OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        return DensityLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
     case OIL_LEVEL_ALGORITHM_UNSUPPORTED:
-        printf("液位跟随\t方式3为超声预留\r\n");
-        return PARAM_FEATURE_UNSUPPORTED;
-    default:
+        (void)printf("液位跟随\t方式3为超声预留\r\n");
+        return (uint32_t)PARAM_FEATURE_UNSUPPORTED;
+    default: /* No action. */
         break;
     }
 
 	/* 液位跟随主循环 */
 
 	while (1) {
-		printf("液位跟随\t");
+		(void)printf("液位跟随\t");
 		ret = OilLevelReferenceRefresh_Poll(false);
-		if (ret != NO_ERROR) { return ret; }
+		if (ret != (uint32_t)NO_ERROR) { return ret; }
 
 		/* 获取当前频率 */
 		ret = OilLevel_ReadValidatedFrequency(&g_measurement.oil_measurement.current_frequency);
@@ -69,27 +69,27 @@ static uint32_t FollowOilLevelConfigured(void) {
 		/* 稳定性判断（频率波动在阈值内） */
 		if (fabs(OilLevel_GetFrequencyDifference()) < FrequencyLevel_GetCompatThresholdHz(g_deviceParams.oilLevelHysteresisThreshold)) {
 			ret = OilLevelReferenceRefresh_Poll(g_measurement.oil_measurement.liquid_stable != 0U);
-			if (ret != NO_ERROR) { return ret; }
+			if (ret != (uint32_t)NO_ERROR) { return ret; }
 			/* 液位稳定时电机不动作，直接打印寄存器中保存的液位值 */
-			printf("液位稳定,电机不动作\t");
-			printf("液位跟随\t液位值为%ld (0.1mm)", g_measurement.oil_measurement.oil_level);
-			ret = (int)AbortableDelay_CommandSwitch(3000U, 100U);
+			(void)printf("液位稳定,电机不动作\t");
+			(void)printf("液位跟随\t液位值为%ld (0.1mm)", g_measurement.oil_measurement.oil_level);
+			ret = (int_fast32_t)AbortableDelay_CommandSwitch(3000U, 100U);
 			CHECK_COMMAND_SWITCH(ret);
 		} else {
 			/* 检测到液位变动，先按滞后时间确认，避免瞬时波动触发重找。 */
-			printf("识别到液位变动\t");
+			(void)printf("识别到液位变动\t");
 			if (OilLevel_ConfirmFollowDeviation(&ret) == 0U) {
 				CHECK_COMMAND_SWITCH(ret);
 				CHECK_ERROR(ret);
 				continue;
 			}
 			/* 0/1跟随重找期间保持跟随态，按设计允许中间液位继续发布到 AO 和继电器。 */
-			ret = SearchOilPrecise(100);
-			if (ret != NO_ERROR) {
+			ret = (uint32_t)SearchOilPrecise(100.0f);
+			if (ret != (uint32_t)NO_ERROR) {
 				return OilLevel_StopBeforeReturn((uint32_t)ret, "液位流程故障");
 			} else {
 				ret = OilLevel_UpdatePositionAndCheckBounds();
-				if (ret == MEASUREMENT_OILLEVEL_LOW) {
+				if (ret == (uint32_t)MEASUREMENT_OILLEVEL_LOW) {
 					/* 处理盲区状态 */
 					ret = OilLevel_WaitForBlindZone();
 					CHECK_COMMAND_SWITCH(ret);
@@ -100,7 +100,7 @@ static uint32_t FollowOilLevelConfigured(void) {
 			}
 		}
 		FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-		if (g_measurement.device_status.error_code != NO_ERROR) {
+		if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
 			/* 异步保护已经接管错误码，仍需统一停机并使本轮 AO 样本失效。 */
 			return OilLevel_StopBeforeReturn(g_measurement.device_status.error_code,
 			                                 "异步故障接管");
@@ -115,8 +115,8 @@ uint32_t FollowOilLevel(void)
     OilLevelReferenceRefresh_EnterFollow();
     ret = FollowOilLevelConfigured();
     ret = OilLevelReferenceRefresh_LeaveFollow(ret);
-    printf("液位跟随\t本轮跟随退出\t原因=%s\t返回=0x%08lX\r\n",
-        (ret == STATE_SWITCH) ? "命令切换" : ((ret == NO_ERROR) ? "正常结束" : "故障返回"),
-        (unsigned long)ret);
+    (void)printf("液位跟随\t本轮跟随退出\t原因=%s\t返回=0x%08lX\r\n",
+        (ret == (uint32_t)STATE_SWITCH) ? "命令切换" : ((ret == (uint32_t)NO_ERROR) ? "正常结束" : "故障返回"),
+        (uint32_t)ret);
     return ret;
 }

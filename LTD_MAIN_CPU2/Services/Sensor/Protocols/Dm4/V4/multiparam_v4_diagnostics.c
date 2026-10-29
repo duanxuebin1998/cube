@@ -28,7 +28,7 @@ void MULTIPARAM_V4_SetIdentificationProbeMode(uint8_t enabled)
     __disable_irq();
     s_identification_probe_mode = (enabled != 0U) ? 1U : 0U;
     s_quality_alarm_latched = 0U;
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     s_diagnostics.consecutive_abnormal_frames = 0U;
     if (primask == 0U) {
         __enable_irq();
@@ -52,21 +52,21 @@ void MULTIPARAM_V4_PrintProbePacket(const uint8_t request[8],
         return;
     }
 
-    printf("探测包\t协议=V4\t操作=%c%02u\t序号=%lu\t方向=%s\t长度=%u\tHEX=",
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("探测包\t协议=V4\t操作=%c%02u\t序号=%lu\t方向=%s\t长度=%u\tHEX=",
            (char)request[1],
-           (unsigned int)request[6],
-           (unsigned long)s_probe_trace_transaction,
+           (uint_fast32_t)request[6],
+           (uint32_t)s_probe_trace_transaction,
            direction,
-           (unsigned int)length);
-    for (uint16_t index = 0U; index < length; index++) {
-        printf((index == 0U) ? "%02X" : " %02X", bytes[index]);
+           (uint_fast32_t)length);
+    for (uint16_t loop_index = 0U; loop_index < length; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X", bytes[loop_index]);
     }
     if (direction[0] == 'R') {
-        printf("\t结果=0x%08lX\t阶段=%s",
-               (unsigned long)result,
+        (void)printf("\t结果=0x%08lX\t阶段=%s",
+               (uint32_t)result,
                (stage != NULL) ? stage : "未确定");
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 /*
@@ -105,20 +105,20 @@ void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
     uint32_t previous;
     uint16_t capture_length = length;
 
-    if ((error_code == NO_ERROR) || (count == 0U)) {
+    if ((error_code == (uint32_t)NO_ERROR) || (count == 0U)) {
         return;
     }
     if (capture_length > MULTIPARAM_V4_ABNORMAL_FRAME_MAX_SIZE) {
         capture_length = MULTIPARAM_V4_ABNORMAL_FRAME_MAX_SIZE;
     }
 
-    memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
+    (void)memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
     s_last_abnormal_frame.valid = 1U;
     s_last_abnormal_frame.length = capture_length;
     s_last_abnormal_frame.error_code = error_code;
     s_last_abnormal_frame.received_tick = HAL_GetTick();
     if ((data != NULL) && (capture_length != 0U)) {
-        memcpy(s_last_abnormal_frame.data, data, capture_length);
+        (void)memcpy(s_last_abnormal_frame.data, data, capture_length);
     }
 
     previous = s_diagnostics.consecutive_abnormal_frames;
@@ -139,7 +139,7 @@ void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
         s_quality_alarm_latched = 1U;
         s_diagnostics.quality_alarm_events = MULTIPARAM_V4_SaturatingAdd(
             s_diagnostics.quality_alarm_events, 1U);
-        if (s_pending_quality_error == NO_ERROR) {
+        if (s_pending_quality_error == (uint32_t)NO_ERROR) {
             s_pending_quality_error = error_code;
         }
         /* 质量门限可能在线程态事务中达到，显式挂起PendSV保证故障锁存不依赖主循环。 */
@@ -165,7 +165,7 @@ void MULTIPARAM_V4_RecordQualitySuccess(void)
     s_diagnostics.consecutive_abnormal_frames = 0U;
     s_quality_alarm_latched = 0U;
     /* 避免同一 PendSV 前半段产生、尚未 Take 的旧错误在有效帧后重新锁存。 */
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     __DMB();
     FaultManager_ClearAsyncError(FAULT_ASYNC_SOURCE_V4_QUALITY);
     __set_PRIMASK(primask);
@@ -183,21 +183,21 @@ void MULTIPARAM_V4_PrintActiveProbePacket(const char *operation, uint32_t result
     uint32_t primask = __get_PRIMASK();
 
     __disable_irq();
-    if ((result == NO_ERROR) && (s_latest_active_frame_valid != 0U)) {
-        memcpy(frame, s_latest_active_frame, sizeof(frame));
+    if ((result == (uint32_t)NO_ERROR) && (s_latest_active_frame_valid != 0U)) {
+        (void)memcpy(frame, s_latest_active_frame, sizeof(frame));
         length = MULTIPARAM_V4_ACTIVE_FRAME_SIZE;
     }
     if (primask == 0U) {
         __enable_irq();
     }
 
-    printf("探测包\t协议=V4\t操作=%s\t方向=RX\t长度=%u\tHEX=",
+    (void)printf("探测包\t协议=V4\t操作=%s\t方向=RX\t长度=%u\tHEX=",
            (operation != NULL) ? operation : "主动帧",
-           (unsigned int)length);
-    for (uint16_t index = 0U; index < length; index++) {
-        printf((index == 0U) ? "%02X" : " %02X", frame[index]);
+           (uint_fast32_t)length);
+    for (uint16_t loop_index = 0U; loop_index < length; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X", frame[loop_index]);
     }
-    printf("\t结果=0x%08lX\r\n", (unsigned long)result);
+    (void)printf("\t结果=0x%08lX\r\n", (uint32_t)result);
 }
 
 /*
@@ -214,7 +214,7 @@ void MULTIPARAM_V4_GetDiagnostics(multiparam_v4_diagnostics_t *diagnostics)
     }
     primask = __get_PRIMASK();
     __disable_irq();
-    memcpy(diagnostics, &s_diagnostics, sizeof(*diagnostics));
+    (void)memcpy(diagnostics, &s_diagnostics, sizeof(*diagnostics));
     if (primask == 0U) {
         __enable_irq();
     }
@@ -234,7 +234,7 @@ void MULTIPARAM_V4_GetLastAbnormalFrame(multiparam_v4_abnormal_frame_t *frame)
     }
     primask = __get_PRIMASK();
     __disable_irq();
-    memcpy(frame, &s_last_abnormal_frame, sizeof(*frame));
+    (void)memcpy(frame, &s_last_abnormal_frame, sizeof(*frame));
     if (primask == 0U) {
         __enable_irq();
     }
@@ -252,7 +252,7 @@ uint32_t MULTIPARAM_V4_TakeQualityError(void)
 
     __disable_irq();
     error_code = s_pending_quality_error;
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     if (primask == 0U) {
         __enable_irq();
     }
@@ -269,10 +269,10 @@ void MULTIPARAM_V4_ClearDiagnostics(void)
     uint32_t primask = __get_PRIMASK();
 
     __disable_irq();
-    memset(&s_diagnostics, 0, sizeof(s_diagnostics));
-    memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
+    (void)memset(&s_diagnostics, 0, sizeof(s_diagnostics));
+    (void)memset(&s_last_abnormal_frame, 0, sizeof(s_last_abnormal_frame));
     s_quality_alarm_latched = 0U;
-    s_pending_quality_error = NO_ERROR;
+    s_pending_quality_error = (uint32_t)NO_ERROR;
     if (primask == 0U) {
         __enable_irq();
     }
@@ -285,9 +285,9 @@ void MULTIPARAM_V4_ClearDiagnostics(void)
  */
 void MULTIPARAM_V4_BeginTransactionDiagnostic(const uint8_t request[8])
 {
-    memset(&s_last_transaction_diagnostic, 0, sizeof(s_last_transaction_diagnostic));
+    (void)memset(&s_last_transaction_diagnostic, 0, sizeof(s_last_transaction_diagnostic));
     if (request != NULL) {
-        memcpy(s_last_transaction_diagnostic.request, request, 8U);
+        (void)memcpy(s_last_transaction_diagnostic.request, request, 8U);
         s_last_transaction_diagnostic.valid = 1U;
     }
 }
@@ -307,10 +307,10 @@ void MULTIPARAM_V4_RecordTransactionDiagnostic(const uint8_t reply[8],
     if (copy_length > MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE) {
         copy_length = MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE;
     }
-    memset(s_last_transaction_diagnostic.reply, 0,
+    (void)memset(s_last_transaction_diagnostic.reply, 0,
            sizeof(s_last_transaction_diagnostic.reply));
     if ((reply != NULL) && (copy_length > 0U)) {
-        memcpy(s_last_transaction_diagnostic.reply, reply, copy_length);
+        (void)memcpy(s_last_transaction_diagnostic.reply, reply, copy_length);
     }
     s_last_transaction_diagnostic.received_length = copy_length;
     s_last_transaction_diagnostic.elapsed_ms = HAL_GetTick() - start_tick;
@@ -332,12 +332,12 @@ static void MULTIPARAM_V4_FormatReplyBytes(char *text, size_t text_size)
         return;
     }
     text[0] = '\0';
-    for (uint16_t index = 0U;
-         index < s_last_transaction_diagnostic.received_length;
-         index++) {
-        int written = snprintf(text + used, text_size - used,
-                               (index == 0U) ? "%02X" : " %02X",
-                               s_last_transaction_diagnostic.reply[index]);
+    for (uint16_t loop_index = 0U;
+         loop_index < s_last_transaction_diagnostic.received_length;
+         loop_index++) {
+        int_fast32_t written = snprintf(text + used, text_size - used,
+                               (loop_index == 0U) ? "%02X" : " %02X",
+                               s_last_transaction_diagnostic.reply[loop_index]);
         if ((written < 0) || ((size_t)written >= (text_size - used))) {
             text[text_size - 1U] = '\0';
             break;
@@ -359,64 +359,64 @@ static void MULTIPARAM_V4_PrintLastTransactionPacketsForScene(
     uint32_t max_attempts)
 {
     const char *stage = s_last_transaction_diagnostic.stage;
-
+    const char *effective_scene = scene;
+    const char *effective_operation = operation;
     if (s_last_transaction_diagnostic.valid == 0U) {
         return;
     }
-    if (scene == NULL) {
-        scene = "未指定";
+    if (effective_scene == NULL) {
+        effective_scene = "未指定";
     }
-    if (operation == NULL) {
-        operation = "未指定";
+    if (effective_operation == NULL) {
+        effective_operation = "未指定";
     }
     if (stage == NULL) {
         stage = "未确定";
-    } else if ((result != NO_ERROR) && (strcmp(stage, "校验通过") == 0)) {
+    } else if ((result != (uint32_t)NO_ERROR) && (strcmp(stage, "校验通过") == 0)) {
         stage = "帧校验通过，业务校验失败";
-    }
-
-    printf("通信包\t协议=V4\t场景=%s\t操作=%s\t指令=%c%02u",
-           scene,
-           operation,
+    } else { /* No action. */ }
+    (void)printf("通信包\t协议=V4\t场景=%s\t操作=%s\t指令=%c%02u",
+           effective_scene,
+           effective_operation,
            (char)s_last_transaction_diagnostic.request[1],
-           (unsigned int)s_last_transaction_diagnostic.request[6]);
+           (uint_fast32_t)s_last_transaction_diagnostic.request[6]);
     if (max_attempts != 0U) {
-        printf("\t尝试=%lu/%lu",
-               (unsigned long)attempt,
-               (unsigned long)max_attempts);
+        (void)printf("\t尝试=%lu/%lu",
+               (uint32_t)attempt,
+               (uint32_t)max_attempts);
     }
-    printf("\t方向=TX\t长度=8\tHEX=");
-    for (uint16_t index = 0U; index < MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE; index++) {
-        printf((index == 0U) ? "%02X" : " %02X",
-               s_last_transaction_diagnostic.request[index]);
+    (void)printf("\t方向=TX\t长度=8\tHEX=");
+    for (uint16_t loop_index = 0U; loop_index < MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE; loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X",
+               s_last_transaction_diagnostic.request[loop_index]);
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 
-    printf("通信包\t协议=V4\t场景=%s\t操作=%s\t指令=%c%02u",
-           scene,
-           operation,
+    (void)printf("通信包\t协议=V4\t场景=%s\t操作=%s\t指令=%c%02u",
+           effective_scene,
+           effective_operation,
            (char)s_last_transaction_diagnostic.request[1],
-           (unsigned int)s_last_transaction_diagnostic.request[6]);
+           (uint_fast32_t)s_last_transaction_diagnostic.request[6]);
     if (max_attempts != 0U) {
-        printf("\t尝试=%lu/%lu",
-               (unsigned long)attempt,
-               (unsigned long)max_attempts);
+        (void)printf("\t尝试=%lu/%lu",
+               (uint32_t)attempt,
+               (uint32_t)max_attempts);
     }
-    printf("\t方向=RX\t长度=%u\tHEX=",
-           (unsigned int)s_last_transaction_diagnostic.received_length);
-    for (uint16_t index = 0U;
-         index < s_last_transaction_diagnostic.received_length;
-         index++) {
-        printf((index == 0U) ? "%02X" : " %02X",
-               s_last_transaction_diagnostic.reply[index]);
+    (void)printf("\t方向=RX\t长度=%u\tHEX=",
+           (uint_fast32_t)s_last_transaction_diagnostic.received_length);
+    for (uint16_t loop_index = 0U;
+         loop_index < s_last_transaction_diagnostic.received_length;
+         loop_index++) {
+        (void)printf((loop_index == 0U) ? "%02X" : " %02X",
+               s_last_transaction_diagnostic.reply[loop_index]);
     }
-    printf("\t结果=0x%08lX\t阶段=%s\t耗时=%lu ms"
+    (void)printf("\t结果=0x%08lX\t阶段=%s\t耗时=%lu ms"
            "\tUART状态=0x%08lX\tUART错误=0x%08lX\r\n",
-           (unsigned long)result,
+           (uint32_t)result,
            stage,
-           (unsigned long)s_last_transaction_diagnostic.elapsed_ms,
-           (unsigned long)s_last_transaction_diagnostic.uart_state,
-           (unsigned long)s_last_transaction_diagnostic.uart_error);
+           (uint32_t)s_last_transaction_diagnostic.elapsed_ms,
+           (uint32_t)s_last_transaction_diagnostic.uart_state,
+           (uint32_t)s_last_transaction_diagnostic.uart_error);
     s_last_transaction_diagnostic.failure_packets_printed = 1U;
 }
 
@@ -431,14 +431,14 @@ void MULTIPARAM_V4_PrintTransactionFailureAttempt(uint32_t result,
 {
     char operation[8];
 
-    if ((result == NO_ERROR) || (result == STATE_SWITCH)) {
+    if ((result == (uint32_t)NO_ERROR) || (result == (uint32_t)STATE_SWITCH)) {
         return;
     }
     (void)snprintf(operation,
                    sizeof(operation),
                    "%c%02u",
                    (char)s_last_transaction_diagnostic.request[1],
-                   (unsigned int)s_last_transaction_diagnostic.request[6]);
+                   (uint_fast32_t)s_last_transaction_diagnostic.request[6]);
     MULTIPARAM_V4_PrintLastTransactionPacketsForScene(
         "协议事务重试", operation, result, attempt, max_attempts);
 }
@@ -475,7 +475,7 @@ void MULTIPARAM_V4_PrintFailurePackets(const char *operation,
     uint32_t received_tick = 0U;
     uint32_t primask;
 
-    if ((result == NO_ERROR) || (result == STATE_SWITCH)) {
+    if ((result == (uint32_t)NO_ERROR) || (result == (uint32_t)STATE_SWITCH)) {
         return;
     }
     if (s_communication_mode == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
@@ -497,40 +497,40 @@ void MULTIPARAM_V4_PrintFailurePackets(const char *operation,
             length = MULTIPARAM_V4_ABNORMAL_FRAME_MAX_SIZE;
         }
         if (length != 0U) {
-            memcpy(frame, s_last_abnormal_frame.data, length);
+            (void)memcpy(frame, s_last_abnormal_frame.data, length);
         }
         received_tick = s_last_abnormal_frame.received_tick;
         source = "最近异常包";
     } else if (s_latest_active_frame_valid != 0U) {
         length = MULTIPARAM_V4_ACTIVE_FRAME_SIZE;
-        memcpy(frame, s_latest_active_frame, length);
+        (void)memcpy(frame, s_latest_active_frame, length);
         received_tick = s_latest_snapshot.received_tick;
         source = "最近有效主动包";
-    }
+    } else { /* No action. */ }
     if (primask == 0U) {
         __enable_irq();
     }
 
-    printf("通信包\t协议=V4\t场景=异常后诊断\t操作=%s"
+    (void)printf("通信包\t协议=V4\t场景=异常后诊断\t操作=%s"
            "\t通信方式=%s\t来源=%s\t方向=RX\t长度=%u\tHEX=",
            (operation != NULL) ? operation : "未指定",
            communication_mode,
            source,
-           (unsigned int)length);
+           (uint_fast32_t)length);
     if (length == 0U) {
-        printf("<无原包>");
+        (void)printf("<无原包>");
     } else {
-        for (uint16_t index = 0U; index < length; index++) {
-            printf((index == 0U) ? "%02X" : " %02X", frame[index]);
+        for (uint16_t loop_index = 0U; loop_index < length; loop_index++) {
+            (void)printf((loop_index == 0U) ? "%02X" : " %02X", frame[loop_index]);
         }
     }
-    printf("\t结果=0x%08lX\t阶段=业务读取失败",
-           (unsigned long)result);
+    (void)printf("\t结果=0x%08lX\t阶段=业务读取失败",
+           (uint32_t)result);
     if (received_tick != 0U) {
-        printf("\t帧年龄=%lu ms",
-               (unsigned long)(HAL_GetTick() - received_tick));
+        (void)printf("\t帧年龄=%lu ms",
+               (uint32_t)(HAL_GetTick() - received_tick));
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 /*
@@ -561,14 +561,14 @@ void MULTIPARAM_V4_LogProtocolProbeFailure(uint32_t error_code)
         s_last_transaction_diagnostic.request[5],
         s_last_transaction_diagnostic.request[6],
         s_last_transaction_diagnostic.request[7],
-        (unsigned int)s_last_transaction_diagnostic.received_length,
+        (uint_fast32_t)s_last_transaction_diagnostic.received_length,
         reply_text,
-        (unsigned long)s_last_transaction_diagnostic.elapsed_ms,
+        (uint32_t)s_last_transaction_diagnostic.elapsed_ms,
         (s_last_transaction_diagnostic.stage != NULL)
             ? s_last_transaction_diagnostic.stage
             : "未确定",
-        (unsigned long)s_last_transaction_diagnostic.uart_state,
-        (unsigned long)s_last_transaction_diagnostic.uart_error);
+        (uint32_t)s_last_transaction_diagnostic.uart_state,
+        (uint32_t)s_last_transaction_diagnostic.uart_error);
     /* 错误 阶段：错误报警 模块：传感器 操作：读取R01协议版本 原因：本次错误码对应原因 处理：继续候选协议识别 详情：原始收发、耗时和校验阶段。 */
     ErrorLog_WarnDetail(ERROR_LOG_MODULE_SENSOR,
                         "读取R01协议版本",

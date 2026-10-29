@@ -212,7 +212,7 @@ static bool CPU2_HartFrameShapeIsValid(const uint8_t *frame, uint16_t length)
 		return false;
 	}
 
-	if (frame[0] == IS_SHORT_FRAME) {
+	if (frame[0] == (uint8_t)IS_SHORT_FRAME) {
 		if (length < 5U) {
 			return false;
 		}
@@ -220,7 +220,7 @@ static bool CPU2_HartFrameShapeIsValid(const uint8_t *frame, uint16_t length)
 		return length == expected_length;
 	}
 
-	if (frame[0] == IS_LONG_FRAME) {
+	if (frame[0] == (uint8_t)IS_LONG_FRAME) {
 		if (length < 9U) {
 			return false;
 		}
@@ -458,7 +458,7 @@ void PendSV_Handler(void)
    * 当前公开错误可能属于同步业务或其它异步来源，来源优先级只能由故障管理器统一仲裁。
    */
   v4_quality_error = MULTIPARAM_V4_TakeQualityError();
-  if (v4_quality_error != NO_ERROR) {
+  if (v4_quality_error != (uint32_t)NO_ERROR) {
     FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_V4_QUALITY, v4_quality_error);
   }
   (void)AoOutput_ProcessPendingTimerRefresh();
@@ -624,16 +624,16 @@ void USART1_IRQHandler(void)
   /* USER CODE BEGIN USART1_IRQn 1 */
 	if (USART1 == huart1.Instance)  // 确保是USART1中断
 			{
-		tmp_flag = __HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE);  // 获取IDLE标志位
+		tmp_flag = __HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE) ? 1U : 0U;  // 获取IDLE标志位
 
-		if (tmp_flag != RESET)  // 如果IDLE标志被置位
+		if (tmp_flag != 0U)  // 如果IDLE标志被置位
 				{
 			__HAL_UART_CLEAR_IDLEFLAG(&huart1);  // 清除IDLE标志
 			__HAL_UART_DISABLE_IT(&huart1, UART_IT_IDLE);
 			HAL_UART_DMAStop(&huart1);  // 停止DMA接收
 
 			temp = __HAL_DMA_GET_COUNTER(&hdma_usart1_rx);  // 获取DMA中未传输的数据个数
-			USART1_RX_LEN = USART1_RX_BUF_SIZE - temp;  // 计算已经接收到的数据个数
+			USART1_RX_LEN = (uint16_t)((uint32_t)USART1_RX_BUF_SIZE - temp);  // 计算已经接收到的数据个数
 
 			/* 中断只转交字节；完整帧、超长丢弃和延后报错由串口命令模块统一处理。 */
 			for (int i = 0; i < USART1_RX_LEN; i++) {
@@ -659,14 +659,14 @@ void USART2_IRQHandler(void)
   /* USER CODE BEGIN USART2_IRQn 1 */
 	if (USART2 == huart2.Instance)  // 确保是USART2中断
 			{
-		tmp_flag = __HAL_UART_GET_FLAG(&huart2, UART_FLAG_IDLE);  // 获取IDLE标志位
+		tmp_flag = __HAL_UART_GET_FLAG(&huart2, UART_FLAG_IDLE) ? 1U : 0U;  // 获取IDLE标志位
 
-		if (tmp_flag != RESET) {  // 如果IDLE标志被置位
+		if (tmp_flag != 0U) {  // 如果IDLE标志被置位
 			__HAL_UART_CLEAR_IDLEFLAG(&huart2);  // 清除IDLE标志
 			__HAL_UART_DISABLE_IT(&huart2, UART_IT_IDLE);
 			HAL_UART_DMAStop(&huart2);  // 停止DMA接收
 			temp = __HAL_DMA_GET_COUNTER(&hdma_usart2_rx);  // 获取DMA中未传输的数据个数
-			USART2_RX_LEN = USART2_RX_BUF_SIZE - temp;  // 计算已经接收到的数据个数
+			USART2_RX_LEN = (uint16_t)((uint32_t)USART2_RX_BUF_SIZE - temp);  // 计算已经接收到的数据个数
 
 			/* 中断只投递完整候选帧，HART解析和应答由最低优先级PendSV执行。 */
 			s_hart_frame_pending = 1U;
@@ -702,15 +702,15 @@ void UART4_IRQHandler(void)
   HAL_UART_IRQHandler(&huart4);
   /* USER CODE BEGIN UART4_IRQn 1 */
 	if (UART4 == huart4.Instance) {
-		tmp_flag = __HAL_UART_GET_FLAG(&huart4, UART_FLAG_IDLE); //获取IDLE标志位
+		tmp_flag = __HAL_UART_GET_FLAG(&huart4, UART_FLAG_IDLE) ? 1U : 0U; //获取IDLE标志位
 
-		if ((tmp_flag != RESET)) //idle标志被置位
+		if ((tmp_flag != 0U)) //idle标志被置位
 		{
 			__HAL_UART_CLEAR_IDLEFLAG(&huart4); //清除标志位
 			__HAL_UART_DISABLE_IT(&huart4, UART_IT_IDLE);
 			HAL_UART_DMAStop(&huart4);
 			temp = __HAL_DMA_GET_COUNTER(&hdma_uart4_rx); // 获取DMA中未传输的数据个数
-			USART4_RX_LEN = USART4_RX_BUF_SIZE - temp; //总计数减去未传输的数据个数，得到已经接收的数据个数
+			USART4_RX_LEN = (uint16_t)((uint32_t)USART4_RX_BUF_SIZE - temp); //总计数减去未传输的数据个数，得到已经接收的数据个数
 //  		printf("receive %x!\n",USART4_RX_BUF[0]);
 			UART4_UpdateWeightFromFrame(USART4_RX_LEN);
 			(void)CPU2_UartRestartRxDMA(&huart4);
@@ -731,14 +731,14 @@ void UART5_IRQHandler(void)
   HAL_UART_IRQHandler(&huart5);
   /* USER CODE BEGIN UART5_IRQn 1 */
 	if (UART5 == huart5.Instance) {
-		tmp_flag = __HAL_UART_GET_FLAG(&huart5, UART_FLAG_IDLE);  // 获取IDLE标志位
+		tmp_flag = __HAL_UART_GET_FLAG(&huart5, UART_FLAG_IDLE) ? 1U : 0U;  // 获取IDLE标志位
 
-		if (tmp_flag != RESET) {  // 如果IDLE标志被置位
+		if (tmp_flag != 0U) {  // 如果IDLE标志被置位
 			__HAL_UART_CLEAR_IDLEFLAG(&huart5);  // 清除IDLE标志
 			__HAL_UART_DISABLE_IT(&huart5, UART_IT_IDLE);
 			HAL_UART_DMAStop(&huart5);  // 停止DMA接收
 			temp = __HAL_DMA_GET_COUNTER(&hdma_uart5_rx);  // 获取DMA中未传输的数据个数
-			UART5_RX_LEN = UART5_RX_BUF_SIZE - temp;  // 计算已经接收到的数据个数
+			UART5_RX_LEN = (uint16_t)((uint32_t)UART5_RX_BUF_SIZE - temp);  // 计算已经接收到的数据个数
 			/* 中断只投递完整候选帧，帧形校验、Modbus解析和应答由PendSV执行。 */
 			s_hostcommu_frame_pending = 1U;
 			SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;

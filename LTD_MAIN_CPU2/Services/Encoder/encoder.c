@@ -148,7 +148,7 @@ static volatile uint16_t s_encoder_last_candidate_limit = 0U;
 static volatile uint32_t s_encoder_last_candidate_dt_ms = 0U;
 static volatile uint32_t s_encoder_rejected_sample_count = 0U;
 static volatile uint32_t s_encoder_direction_mismatch_count = 0U;
-static volatile uint8_t s_encoder_last_reject_reason = ENCODER_REJECT_NONE;
+static volatile uint8_t s_encoder_last_reject_reason = (uint8_t)ENCODER_REJECT_NONE;
 static volatile EncoderPersistResult s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_NONE; /* 最近提交结果。 */
 static volatile EncoderPowerLossPersistResult s_encoder_boot_power_loss_result =
     ENCODER_POWER_LOSS_RESULT_NO_RECORD; /* 本次启动对上次掉电的判定。 */
@@ -349,7 +349,7 @@ static bool EncoderWritePowerSaveReceipt(EncoderEmergencyPersistSource source,
         FRAM_POWER_SAVE_RECEIPT_ADDRESS +
         (uint32_t)offsetof(EncoderPowerSaveReceipt, commit_marker);
 
-    memset(&receipt, 0, sizeof(receipt));
+    (void)memset(&receipt, 0, sizeof(receipt));
     receipt.magic = POWER_SAVE_RECEIPT_MAGIC;
     receipt.source = (uint32_t)source;
     receipt.encoder_generation = generation;
@@ -414,7 +414,7 @@ static bool EncoderPersistSnapshot(int32_t encoder_count,
                   FRAM_ENCODER_B_ADDRESS :
                   FRAM_ENCODER_A_ADDRESS;
 
-    memset(&record, 0, sizeof(record));
+    (void)memset(&record, 0, sizeof(record));
     record.magic = ENCODER_STORE_MAGIC;
     record.version = ENCODER_STORE_VERSION_V2;
     record.struct_size = sizeof(EncoderPersistRecordV2);
@@ -714,8 +714,8 @@ void Encoder_ProcessDeferredPersistence(void)
             }
         }
     } else if (emergency_request_active != 0U) {
-        if (s_encoder_emergency_attempt_count < UINT8_MAX) {
-            s_encoder_emergency_attempt_count++;
+        if (s_encoder_emergency_attempt_count < (uint8_t)UINT8_MAX) {
+            s_encoder_emergency_attempt_count += 1U;
         }
         s_encoder_last_commit_result = ENCODER_PERSIST_RESULT_FAILED;
         if (s_encoder_emergency_attempt_count >=
@@ -744,7 +744,7 @@ void Encoder_RequestEmergencyPersistenceFromISR(EncoderEmergencyPersistSource so
         (source != ENCODER_EMERGENCY_SOURCE_TEST)) {
         return;
     }
-    s_encoder_emergency_request_sequence++;
+    s_encoder_emergency_request_sequence += 1U;
     if ((s_encoder_emergency_persist_pending == 0U) ||
         (source == ENCODER_EMERGENCY_SOURCE_ADC)) {
         s_encoder_emergency_attempt_count = 0U;
@@ -992,11 +992,11 @@ uint32_t Encoder_SaveCurrentPosition(void)
     if (s_encoder_position_valid == 0U) {
         /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
         if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-            printf("编码器保存拒绝：阶段=位置可信性检查，返回=0x%08lX，当前计数=%ld，已保存计数=%ld\r\n",
-                (unsigned long)ENCODER_POWERON_FAIL, (long)g_encoder_count, (long)g_encoder_saved);
+            /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("编码器保存拒绝：阶段=位置可信性检查，返回=0x%08lX，当前计数=%ld，已保存计数=%ld\r\n",
+                (uint32_t)ENCODER_POWERON_FAIL, (int32_t)g_encoder_count, (int32_t)g_encoder_saved);
         }
         /* 异常分析打印结束。 */
-        return ENCODER_POWERON_FAIL;
+        return (uint32_t)ENCODER_POWERON_FAIL;
     }
 
     EncoderCaptureSnapshot(&encoder_count,
@@ -1055,20 +1055,20 @@ uint32_t Encoder_SaveCurrentPosition(void)
                 FRAM_ReleaseEmergencyReservation();
             }
         }
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     s_encoder_persist_pending = 1U;
     /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
     if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-        printf("编码器保存退出分析：返回=0x%08lX，已执行尝试=%lu，记录验证=%u，紧急请求=%u，旧回执失效=%u，新回执验证=%u，候选计数=%ld，单圈角=%u，序号=%lu，仍待保存=%u\r\n",
-            (unsigned long)ENCODER_POWERON_FAIL, (unsigned long)attempt, (unsigned int)commit_success,
-            (unsigned int)emergency_request_active, (unsigned int)emergency_receipt_invalidated,
-            (unsigned int)receipt_committed, (long)encoder_count, (unsigned int)angle,
-            (unsigned long)sample_sequence, (unsigned int)s_encoder_persist_pending);
+        (void)printf("编码器保存退出分析：返回=0x%08lX，已执行尝试=%lu，记录验证=%u，紧急请求=%u，旧回执失效=%u，新回执验证=%u，候选计数=%ld，单圈角=%u，序号=%lu，仍待保存=%u\r\n",
+            (uint32_t)ENCODER_POWERON_FAIL, (uint32_t)attempt, (commit_success ? 1U : 0U),
+            (uint_fast32_t)emergency_request_active, (emergency_receipt_invalidated ? 1U : 0U),
+            (uint_fast32_t)receipt_committed, (int32_t)encoder_count, (uint_fast32_t)angle,
+            (uint32_t)sample_sequence, (uint_fast32_t)s_encoder_persist_pending);
     }
     /* 异常分析打印结束。 */
-    return ENCODER_POWERON_FAIL;
+    return (uint32_t)ENCODER_POWERON_FAIL;
 }
 
 /**
@@ -1094,7 +1094,7 @@ bool Encoder_IsReady(void)
 uint32_t Encoder_WaitReady(uint32_t timeout_ms)
 {
     if (s_encoder_position_valid == 0U) {
-        return ENCODER_POWERON_FAIL;
+        return (uint32_t)ENCODER_POWERON_FAIL;
     }
     return Encoder_WaitAngleSynchronized(timeout_ms);
 }
@@ -1111,32 +1111,32 @@ uint32_t Encoder_WaitAngleSynchronized(uint32_t timeout_ms)
         /* 同一时刻既有同步标志又有锁存故障时，必须优先保留具体故障码。 */
         if (AS5145_IsFaultLatched()) {
             error_code = AS5145_GetLatchedError();
-            return (error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT;
+            return (error_code != (uint32_t)NO_ERROR) ? error_code : (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
         }
         if (s_encoder_angle_synchronized != 0U) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         HAL_Delay(5U);
     }
     if (AS5145_IsFaultLatched()) {
         error_code = AS5145_GetLatchedError();
-        return (error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT;
+        return (error_code != (uint32_t)NO_ERROR) ? error_code : (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
     }
     if (s_encoder_angle_synchronized != 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
     error_code = AS5145_GetLatchedError();
     /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
     if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
-        printf("编码器同步等待退出：阶段=等待窗口结束，返回=0x%08lX，预算=%lums，已同步=%u，启动稳定帧=%u，运行重同步=%u，最近候选增量=%d，允许增量=%u，采样间隔=%lums\r\n",
-            (unsigned long)((error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT),
-            (unsigned long)timeout_ms, (unsigned int)s_encoder_angle_synchronized,
-            (unsigned int)s_encoder_boot_stable_count, (unsigned int)s_encoder_runtime_resynchronizing,
-            (int)s_encoder_last_candidate_delta, (unsigned int)s_encoder_last_candidate_limit,
-            (unsigned long)s_encoder_last_candidate_dt_ms);
+        (void)printf("编码器同步等待退出：阶段=等待窗口结束，返回=0x%08lX，预算=%lums，已同步=%u，启动稳定帧=%u，运行重同步=%u，最近候选增量=%d，允许增量=%u，采样间隔=%lums\r\n",
+            (uint32_t)((error_code != (uint32_t)NO_ERROR) ? error_code : (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT),
+            (uint32_t)timeout_ms, (uint_fast32_t)s_encoder_angle_synchronized,
+            (uint_fast32_t)s_encoder_boot_stable_count, (uint_fast32_t)s_encoder_runtime_resynchronizing,
+            (int_fast32_t)s_encoder_last_candidate_delta, (uint_fast32_t)s_encoder_last_candidate_limit,
+            (uint32_t)s_encoder_last_candidate_dt_ms);
     }
     /* 异常分析打印结束。 */
-    return (error_code != NO_ERROR) ? error_code : ENCODER_FIRST_SAMPLE_TIMEOUT;
+    return (error_code != (uint32_t)NO_ERROR) ? error_code : (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
 }
 
 /**
@@ -1202,16 +1202,16 @@ void Encoder_BeginNewProcess(void)
 bool Encoder_IsRuntimeFaultCode(uint32_t error_code)
 {
     switch (error_code) {
-    case ENCODER_TIMEOUT:
-    case ENCODER_PARITY_ERROR:
-    case ENCODER_LOST_STEP:
-    case ENCODER_POWERON_FAIL:
-    case ENCODER_POWERON_CHANGE:
-    case ENCODER_CORDIC_OVERFLOW:
-    case ENCODER_LINEARITY_WARNING:
-    case ENCODER_OCF_INCOMPLETE:
-    case ENCODER_FIRST_SAMPLE_TIMEOUT:
-    case ENCODER_POSITION_JUMP:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)ENCODER_TIMEOUT:
+    case (uint32_t)ENCODER_PARITY_ERROR:
+    case (uint32_t)ENCODER_LOST_STEP:
+    case (uint32_t)ENCODER_POWERON_FAIL:
+    case (uint32_t)ENCODER_POWERON_CHANGE:
+    case (uint32_t)ENCODER_CORDIC_OVERFLOW:
+    case (uint32_t)ENCODER_LINEARITY_WARNING:
+    case (uint32_t)ENCODER_OCF_INCOMPLETE:
+    case (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT:
+    case (uint32_t)ENCODER_POSITION_JUMP:
         return true;
     default:
         return false;
@@ -1279,50 +1279,50 @@ static void EncoderConsumePowerSaveReceipt(void)
      */
     if (power_reset && adc_receipt && position_matches) {
         s_encoder_boot_power_loss_result = ENCODER_POWER_LOSS_RESULT_SUCCESS;
-        printf("[编码器][上电][掉电存储] 结果=成功，依据=真实低压回执和掉电复位一致，累计编码=%ld，存储代次=%lu，活动槽=%c，复位标志=0x%08lX\r\n",
-               (long)g_encoder_saved,
-               (unsigned long)s_encoder_generation,
+        (void)printf("[编码器][上电][掉电存储] 结果=成功，依据=真实低压回执和掉电复位一致，累计编码=%ld，存储代次=%lu，活动槽=%c，复位标志=0x%08lX\r\n",
+               (int32_t)g_encoder_saved,
+               (uint32_t)s_encoder_generation,
                active_slot,
-               (unsigned long)reset_flags);
+               (uint32_t)reset_flags);
     } else if (power_reset && adc_receipt) {
         s_encoder_boot_power_loss_result = ENCODER_POWER_LOSS_RESULT_INCOMPLETE;
         s_encoder_boot_power_loss_save_failed = 1U;
-        printf("[编码器][上电][掉电存储] 结果=失败，原因=真实低压回执与当前A/B记录不一致，回执代次=%lu，当前代次=%lu，复位标志=0x%08lX\r\n",
-               (unsigned long)receipt.encoder_generation,
-               (unsigned long)s_encoder_generation,
-               (unsigned long)reset_flags);
+        (void)printf("[编码器][上电][掉电存储] 结果=失败，原因=真实低压回执与当前A/B记录不一致，回执代次=%lu，当前代次=%lu，复位标志=0x%08lX\r\n",
+               (uint32_t)receipt.encoder_generation,
+               (uint32_t)s_encoder_generation,
+               (uint32_t)reset_flags);
     } else if (test_receipt) {
         /* PWRTEST只验证存储链，不能伪造成现场24V低压，也不能触发23-6。 */
-        printf("[编码器][上电][掉电存储] 结果=未确认，原因=检测到软件测试回执，不作为真实掉电结果，累计编码=%ld，存储代次=%lu，活动槽=%c\r\n",
-               (long)g_encoder_saved,
-               (unsigned long)s_encoder_generation,
+        (void)printf("[编码器][上电][掉电存储] 结果=未确认，原因=检测到软件测试回执，不作为真实掉电结果，累计编码=%ld，存储代次=%lu，活动槽=%c\r\n",
+               (int32_t)g_encoder_saved,
+               (uint32_t)s_encoder_generation,
                active_slot);
     } else if (power_reset && incomplete_receipt) {
         s_encoder_boot_power_loss_result = ENCODER_POWER_LOSS_RESULT_INCOMPLETE;
         s_encoder_boot_power_loss_save_failed = 1U;
-        printf("[编码器][上电][掉电存储] 结果=失败，原因=掉电复位且回执未完整提交或校验失败，当前代次=%lu，复位标志=0x%08lX\r\n",
-               (unsigned long)s_encoder_generation,
-               (unsigned long)reset_flags);
+        (void)printf("[编码器][上电][掉电存储] 结果=失败，原因=掉电复位且回执未完整提交或校验失败，当前代次=%lu，复位标志=0x%08lX\r\n",
+               (uint32_t)s_encoder_generation,
+               (uint32_t)reset_flags);
     } else if (adc_receipt && !power_reset) {
         /*
          * 看门狗、软件或调试复位不证明供电曾中断；保留诊断但不报告掉电保存失败。
          */
-        printf("[编码器][上电][掉电存储] 结果=未确认，原因=真实低压回执存在但复位原因不是掉电或上电，存储代次=%lu，复位标志=0x%08lX\r\n",
-               (unsigned long)s_encoder_generation,
-               (unsigned long)reset_flags);
+        (void)printf("[编码器][上电][掉电存储] 结果=未确认，原因=真实低压回执存在但复位原因不是掉电或上电，存储代次=%lu，复位标志=0x%08lX\r\n",
+               (uint32_t)s_encoder_generation,
+               (uint32_t)reset_flags);
     } else if (receipt_read && (receipt.magic == POWER_SAVE_RECEIPT_MAGIC)) {
-        printf("[编码器][上电][掉电存储] 结果=未确认，原因=存在不完整回执但本次不是掉电复位，当前代次=%lu，复位标志=0x%08lX\r\n",
-               (unsigned long)s_encoder_generation,
-               (unsigned long)reset_flags);
+        (void)printf("[编码器][上电][掉电存储] 结果=未确认，原因=存在不完整回执但本次不是掉电复位，当前代次=%lu，复位标志=0x%08lX\r\n",
+               (uint32_t)s_encoder_generation,
+               (uint32_t)reset_flags);
     } else {
-        printf("[编码器][上电][掉电存储] 结果=无可判定回执，当前代次=%lu，复位标志=0x%08lX\r\n",
-               (unsigned long)s_encoder_generation,
-               (unsigned long)reset_flags);
+        (void)printf("[编码器][上电][掉电存储] 结果=无可判定回执，当前代次=%lu，复位标志=0x%08lX\r\n",
+               (uint32_t)s_encoder_generation,
+               (uint32_t)reset_flags);
     }
 
     if (receipt_read && (receipt.magic == POWER_SAVE_RECEIPT_MAGIC) &&
         (!EncoderInvalidatePowerSaveReceipt())) {
-        printf("[编码器][上电][掉电存储] 回执消费标记清除失败，下次上电仍会重新校验\r\n");
+        (void)printf("[编码器][上电][掉电存储] 回执消费标记清除失败，下次上电仍会重新校验\r\n");
     }
     __HAL_RCC_CLEAR_RESET_FLAGS();
 }
@@ -1349,7 +1349,7 @@ uint32_t Initialize_Encoder(void)
     bool valid_b_v1;
     bool repair_required = false;
     bool migration_required = false;
-    uint32_t init_error = NO_ERROR;
+    uint32_t init_error = (uint32_t)NO_ERROR;
     HAL_StatusTypeDef start_status;
     uint32_t ready_result;
 
@@ -1374,7 +1374,7 @@ uint32_t Initialize_Encoder(void)
     s_encoder_last_candidate_dt_ms = 0U;
     s_encoder_rejected_sample_count = 0U;
     s_encoder_direction_mismatch_count = 0U;
-    s_encoder_last_reject_reason = ENCODER_REJECT_NONE;
+    s_encoder_last_reject_reason = (uint8_t)ENCODER_REJECT_NONE;
 
     raw_a_v2 = EncoderReadV2Raw(FRAM_ENCODER_A_ADDRESS, &record_a_v2);
     raw_b_v2 = EncoderReadV2Raw(FRAM_ENCODER_B_ADDRESS, &record_b_v2);
@@ -1450,16 +1450,16 @@ uint32_t Initialize_Encoder(void)
             s_encoder_active_slot = FRAM_ENCODER_A_ADDRESS;
             s_encoder_position_valid = 0U;
             s_encoder_persist_pending = 0U;
-            init_error = ENCODER_POWERON_FAIL;
+            init_error = (uint32_t)ENCODER_POWERON_FAIL;
             g_measurement.device_status.error_code = init_error;
-            printf("编码器持久化 A/B 分区均无有效记录，必须重新回零\r\n");
+            (void)printf("编码器持久化 A/B 分区均无有效记录，必须重新回零\r\n");
         }
     }
 
-    printf("编码器启动记录：位置可信=%u，A/B活动槽=%c，代次=%lu，累计计数=%ld，旧格式迁移=%u，冗余待修复=%u\r\n",
-        (unsigned int)s_encoder_position_valid, (s_encoder_active_slot == FRAM_ENCODER_A_ADDRESS) ? 'A' : 'B',
-        (unsigned long)s_encoder_generation, (long)g_encoder_count,
-        (unsigned int)migration_required, (unsigned int)repair_required);
+    (void)printf("编码器启动记录：位置可信=%u，A/B活动槽=%c，代次=%lu，累计计数=%ld，旧格式迁移=%u，冗余待修复=%u\r\n",
+        (uint_fast32_t)s_encoder_position_valid, (s_encoder_active_slot == FRAM_ENCODER_A_ADDRESS) ? 'A' : 'B',
+        (uint32_t)s_encoder_generation, (int32_t)g_encoder_count,
+        (migration_required ? 1U : 0U), (repair_required ? 1U : 0U));
     if (s_encoder_position_valid != 0U) {
         update_sensor_height_from_encoder();
     }
@@ -1467,35 +1467,35 @@ uint32_t Initialize_Encoder(void)
     EncoderConsumePowerSaveReceipt();
 
     if ((repair_required || migration_required) &&
-        (Encoder_SaveCurrentPosition() != NO_ERROR)) {
+        (Encoder_SaveCurrentPosition() != (uint32_t)NO_ERROR)) {
         s_encoder_persist_pending = 1U;
-        printf("编码器持久化冗余修复暂未完成，将在后续采样继续尝试\r\n");
+        (void)printf("编码器持久化冗余修复暂未完成，将在后续采样继续尝试\r\n");
     }
 
     start_status = Start_Encoder_Collection_TIM();
     if (start_status != HAL_OK) {
-        printf("编码器采集定时器启动失败：HAL返回=%lu，电机记步模式=%u，保留原定位来源与错误处置\r\n",
-            (unsigned long)start_status, (unsigned int)MotorCtrl_IsPositionSourceMotor());
+        (void)printf("编码器采集定时器启动失败：HAL返回=%lu，电机记步模式=%u，保留原定位来源与错误处置\r\n",
+            (uint32_t)start_status, (MotorCtrl_IsPositionSourceMotor() ? 1U : 0U));
         if (!MotorCtrl_IsPositionSourceMotor()) {
-            g_measurement.device_status.error_code = ENCODER_TIMEOUT;
-            init_error = ENCODER_TIMEOUT;
+            g_measurement.device_status.error_code = (uint32_t)ENCODER_TIMEOUT;
+            init_error = (uint32_t)ENCODER_TIMEOUT;
         }
         return init_error;
     }
 
     ready_result = Encoder_WaitReady(ENCODER_BOOT_READY_TIMEOUT_MS);
-    if ((ready_result != NO_ERROR) && (!MotorCtrl_IsPositionSourceMotor())) {
+    if ((ready_result != (uint32_t)NO_ERROR) && (!MotorCtrl_IsPositionSourceMotor())) {
         g_measurement.device_status.error_code = ready_result;
-        if (init_error == NO_ERROR) {
+        if (init_error == (uint32_t)NO_ERROR) {
             init_error = ready_result;
         }
-        printf("编码器就绪等待失败：0x%08lX\r\n", (unsigned long)ready_result);
+        (void)printf("编码器就绪等待失败：0x%08lX\r\n", (uint32_t)ready_result);
     }
 
     if ((s_encoder_boot_change_latched != 0U) &&
         (!MotorCtrl_IsPositionSourceMotor())) {
-        g_measurement.device_status.error_code = ENCODER_POWERON_CHANGE;
-        init_error = ENCODER_POWERON_CHANGE;
+        g_measurement.device_status.error_code = (uint32_t)ENCODER_POWERON_CHANGE;
+        init_error = (uint32_t)ENCODER_POWERON_CHANGE;
     }
 
     return init_error;
@@ -1560,7 +1560,7 @@ static void EncoderRecordRejectedSample(int16_t delta,
     s_encoder_last_candidate_dt_ms = dt_ms;
     s_encoder_last_reject_reason = (uint8_t)reason;
     if (s_encoder_rejected_sample_count < UINT32_MAX) {
-        s_encoder_rejected_sample_count++;
+        s_encoder_rejected_sample_count += 1U;
     }
 }
 
@@ -1579,7 +1579,7 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
     if (s_encoder_boot_stable_count == 0U) {
         s_encoder_boot_candidate_angle = current_angle;
         s_encoder_boot_stable_count = 1U;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     delta = EncoderWrapDelta(current_angle, s_encoder_boot_candidate_angle);
@@ -1589,15 +1589,15 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
         s_encoder_boot_stable_count = 1U;
         EncoderRecordRejectedSample(delta, ENCODER_BOOT_STABLE_DELTA_COUNTS,
                                     0U, ENCODER_REJECT_BOOT_UNSTABLE);
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     s_encoder_boot_candidate_angle = current_angle;
-    if (s_encoder_boot_stable_count < UINT8_MAX) {
-        s_encoder_boot_stable_count++;
+    if (s_encoder_boot_stable_count < (uint8_t)UINT8_MAX) {
+        s_encoder_boot_stable_count += 1U;
     }
     if (s_encoder_boot_stable_count < ENCODER_BOOT_STABLE_FRAMES) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (s_encoder_runtime_resynchronizing != 0U) {
@@ -1605,16 +1605,16 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
         s_encoder_angle_synchronized = 1U;
         s_encoder_runtime_resynchronizing = 0U;
         s_encoder_last_accepted_tick = sample_tick;
-        s_encoder_sample_sequence++;
+        s_encoder_sample_sequence += 1U;
         EncoderPublishPositionSample();
         s_encoder_last_candidate_delta = 0;
         s_encoder_last_candidate_limit = 0U;
         s_encoder_last_candidate_dt_ms = 0U;
-        s_encoder_last_reject_reason = ENCODER_REJECT_NONE;
+        s_encoder_last_reject_reason = (uint8_t)ENCODER_REJECT_NONE;
         if (sample_accepted != NULL) {
             *sample_accepted = true;
         }
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if (s_encoder_position_valid != 0U) {
@@ -1629,7 +1629,7 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
             s_encoder_last_accepted_tick = sample_tick;
             EncoderRecordRejectedSample(delta, ENCODER_POWERON_CHANGE_LIMIT_COUNTS,
                                         0U, ENCODER_REJECT_BOOT_CHANGE);
-            return ENCODER_POWERON_CHANGE;
+            return (uint32_t)ENCODER_POWERON_CHANGE;
         }
         g_encoder_count += delta;
     } else {
@@ -1640,12 +1640,12 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
     s_encoder_angle_synchronized = 1U;
     s_encoder_cold_sync_completed = 1U;
     s_encoder_last_accepted_tick = sample_tick;
-    s_encoder_sample_sequence++;
+    s_encoder_sample_sequence += 1U;
     EncoderPublishPositionSample();
     s_encoder_last_candidate_delta = delta;
     s_encoder_last_candidate_limit = ENCODER_POWERON_CHANGE_LIMIT_COUNTS;
     s_encoder_last_candidate_dt_ms = 0U;
-    s_encoder_last_reject_reason = ENCODER_REJECT_NONE;
+    s_encoder_last_reject_reason = (uint8_t)ENCODER_REJECT_NONE;
     update_sensor_height_from_encoder();
     if ((s_encoder_position_valid != 0U) &&
         (EncoderUnsavedDistance() >= ENCODER_PERSIST_THRESHOLD_COUNTS)) {
@@ -1654,7 +1654,7 @@ static uint32_t EncoderSynchronizeAngleSample(uint16_t current_angle,
     if (sample_accepted != NULL) {
         *sample_accepted = true;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1673,7 +1673,7 @@ static uint32_t EncoderProcessRuntimeSample(uint16_t current_angle,
     if (dt_ms == 0U) {
         EncoderRecordRejectedSample(delta, limit, dt_ms,
                                     ENCODER_REJECT_SAMPLE_GAP);
-        return ENCODER_TIMEOUT;
+        return (uint32_t)ENCODER_TIMEOUT;
     }
     if (dt_ms > ENCODER_RUNTIME_GAP_MAX_MS) {
         EncoderRecordRejectedSample(delta, limit, dt_ms,
@@ -1683,7 +1683,7 @@ static uint32_t EncoderProcessRuntimeSample(uint16_t current_angle,
         s_encoder_last_accepted_tick = sample_tick;
         /* 未知位移无法由后续单圈角补回，任何记步模式都必须撤销编码器累计位置可信性。 */
         s_encoder_position_valid = 0U;
-        return ENCODER_TIMEOUT;
+        return (uint32_t)ENCODER_TIMEOUT;
     }
     if ((limit == 0U) || (absolute_delta > (int32_t)limit)) {
         EncoderRecordRejectedSample(delta, limit, dt_ms,
@@ -1692,25 +1692,25 @@ static uint32_t EncoderProcessRuntimeSample(uint16_t current_angle,
             /* 物理不可能增量无法重建，只有正式回零或人工位置修正才能重新建立可信位置。 */
             s_encoder_position_valid = 0U;
         }
-        return ENCODER_POSITION_JUMP;
+        return (uint32_t)ENCODER_POSITION_JUMP;
     }
 
     if (((motor_state == 1U) && (delta < -ENCODER_BOOT_STABLE_DELTA_COUNTS)) ||
         ((motor_state == 2U) && (delta > ENCODER_BOOT_STABLE_DELTA_COUNTS))) {
         if (s_encoder_direction_mismatch_count < UINT32_MAX) {
-            s_encoder_direction_mismatch_count++;
+            s_encoder_direction_mismatch_count += 1U;
         }
     }
 
     g_encoder_count += delta;
     prev_angle = current_angle;
     s_encoder_last_accepted_tick = sample_tick;
-    s_encoder_sample_sequence++;
+    s_encoder_sample_sequence += 1U;
     EncoderPublishPositionSample();
     s_encoder_last_candidate_delta = delta;
     s_encoder_last_candidate_limit = limit;
     s_encoder_last_candidate_dt_ms = dt_ms;
-    s_encoder_last_reject_reason = ENCODER_REJECT_NONE;
+    s_encoder_last_reject_reason = (uint8_t)ENCODER_REJECT_NONE;
     update_sensor_height_from_encoder();
 
     if ((s_encoder_position_valid != 0U) &&
@@ -1720,7 +1720,7 @@ static uint32_t EncoderProcessRuntimeSample(uint16_t current_angle,
     if (sample_accepted != NULL) {
         *sample_accepted = true;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1743,7 +1743,7 @@ uint32_t Encoder_ProcessAngleSample(uint16_t current_angle,
         EncoderRecordRejectedSample(EncoderWrapDelta(current_angle, prev_angle),
                                     ENCODER_POWERON_CHANGE_LIMIT_COUNTS,
                                     0U, ENCODER_REJECT_BOOT_CHANGE);
-        return ENCODER_POWERON_CHANGE;
+        return (uint32_t)ENCODER_POWERON_CHANGE;
     }
     if (s_encoder_angle_synchronized == 0U) {
         return EncoderSynchronizeAngleSample(current_angle,
@@ -1772,10 +1772,10 @@ static void update_sensor_height_from_encoder_impl(bool force_position_update)
     }
 
     revolutions = (float)g_measurement.debug_data.current_encoder_value / (float)MAX_ANGLE;
-    cable_length = g_deviceParams.encoder_wheel_circumference_mm * revolutions / 100;
+    cable_length = (float)g_deviceParams.encoder_wheel_circumference_mm * revolutions / 100.0f;
     current_height = g_deviceParams.tankHeight - cable_length;
-    g_measurement.debug_data.cable_length = (int)cable_length;
-    g_measurement.debug_data.sensor_position = (int)current_height;
+    g_measurement.debug_data.cable_length = (int_fast32_t)cable_length;
+    g_measurement.debug_data.sensor_position = (int_fast32_t)current_height;
 }
 
 /**
@@ -1831,24 +1831,24 @@ uint32_t set_encoder_zero(void)
 {
     uint32_t save_result;
 
-    printf("设置编码器零点，置零前编码值 %ld\r\n", (long)g_encoder_count);
+    (void)printf("设置编码器零点，置零前编码值 %ld\r\n", (int32_t)g_encoder_count);
     g_encoder_count = 0;
-    s_encoder_sample_sequence++;
+    s_encoder_sample_sequence += 1U;
     s_encoder_position_valid = 1U;
     s_encoder_persist_pending = 1U;
     update_sensor_height_from_encoder();
 
     save_result = Encoder_SaveCurrentPosition();
-    if (save_result != NO_ERROR) {
+    if (save_result != (uint32_t)NO_ERROR) {
         g_measurement.device_status.error_code = save_result;
-        printf("编码器零点持久化失败：0x%08lX\r\n", (unsigned long)save_result);
+        (void)printf("编码器零点持久化失败：0x%08lX\r\n", (uint32_t)save_result);
         return save_result;
     }
-    if (g_measurement.device_status.error_code == ENCODER_POWERON_FAIL) {
-        g_measurement.device_status.error_code = NO_ERROR;
+    if (g_measurement.device_status.error_code == (uint32_t)ENCODER_POWERON_FAIL) {
+        g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
     }
-    printf("编码器零点设置为 %ld\r\n", (long)g_encoder_count);
-    return NO_ERROR;
+    (void)printf("编码器零点设置为 %ld\r\n", (int32_t)g_encoder_count);
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -1861,33 +1861,33 @@ void encoder_set_cable_length_01mm(int32_t cable_length_01mm)
     double encoder_value;
     int32_t new_count;
     uint32_t save_result;
-
-    if (cable_length_01mm < 0) {
-        cable_length_01mm = 0;
+    int32_t effective_cable_length_01mm = cable_length_01mm;
+    if (effective_cable_length_01mm < 0) {
+        effective_cable_length_01mm = 0;
     }
     if (g_deviceParams.encoder_wheel_circumference_mm == 0U) {
-        printf("编码器修正失败：编码轮周长为0\r\n");
+        (void)printf("编码器修正失败：编码轮周长为0\r\n");
         return;
     }
 
-    encoder_value = ((double)cable_length_01mm * 100.0 * (double)MAX_ANGLE) /
+    encoder_value = ((double)effective_cable_length_01mm * 100.0 * (double)MAX_ANGLE) /
                     (double)g_deviceParams.encoder_wheel_circumference_mm;
     new_count = -(int32_t)(encoder_value + 0.5);
 
-    printf("编码器修正 | 目标尺带长度：%ld(0.1mm) | 原计数=%ld | 新计数=%ld\r\n",
-           (long)cable_length_01mm,
-           (long)g_encoder_count,
-           (long)new_count);
+    (void)printf("编码器修正 | 目标尺带长度：%ld(0.1mm) | 原计数=%ld | 新计数=%ld\r\n",
+           (int32_t)effective_cable_length_01mm,
+           (int32_t)g_encoder_count,
+           (int32_t)new_count);
 
     g_encoder_count = new_count;
-    s_encoder_sample_sequence++;
+    s_encoder_sample_sequence += 1U;
     s_encoder_position_valid = 1U;
     s_encoder_persist_pending = 1U;
     update_sensor_height_from_encoder();
 
     save_result = Encoder_SaveCurrentPosition();
-    if (save_result != NO_ERROR) {
+    if (save_result != (uint32_t)NO_ERROR) {
         g_measurement.device_status.error_code = save_result;
-        printf("编码器修正持久化失败：0x%08lX\r\n", (unsigned long)save_result);
+        (void)printf("编码器修正持久化失败：0x%08lX\r\n", (uint32_t)save_result);
     }
 }

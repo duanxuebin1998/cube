@@ -82,10 +82,10 @@ double_t roundd(double_t value, int32_t digits)
 
     multiple = pow1(10.0, digits);
 
-    if (value >= 0.0)
-        intvalue = (int64_t)(value * multiple + 0.5);
-    else
-        intvalue = (int64_t)(value * multiple - 0.5);
+    if (value >= 0.0) {
+        intvalue = (int64_t)((value * multiple) + 0.5); }
+    else {
+        intvalue = (int64_t)((value * multiple) - 0.5); }
 
     retvalue = (double_t)intvalue * pow1(0.1, digits);
     return retvalue;
@@ -112,17 +112,17 @@ static double_t roundd5(double_t value, int32_t digits)
 
     unit = valueint % 10;
 
-    if (unit <= 2)
-        valueint += (0 - unit);
-    else if (unit <= 7)
-        valueint += (5 - unit);
-    else
-        valueint += (10 - unit);
+    if (unit <= 2) {
+        valueint += (0 - unit); }
+    else if (unit <= 7) {
+        valueint += (5 - unit); }
+    else {
+        valueint += (10 - unit); }
 
-    if (value < 0.0)
-        retvalue = -valueint * pow1(0.1, digits);
-    else
-        retvalue = valueint * pow1(0.1, digits);
+    if (value < 0.0) {
+        retvalue = -valueint * pow1(0.1, digits); }
+    else {
+        retvalue = valueint * pow1(0.1, digits); }
 
     return retvalue;
 }
@@ -136,7 +136,7 @@ static double_t roundd5(double_t value, int32_t digits)
  * @return 输入有效时返回保留两位小数的密度计热胀修正视密度 RHOT，单位 kg/m3；密度越界返回 ERROR_DENSITY，温度越界返回 ERROR_TEMPERATURE。
  */
 static double_t GetRHOT(int32_t oilcategory, double_t density, double_t temperature)
-{
+{ (void)oilcategory;
     int32_t densitymul;
     int32_t temperaturemul;
 
@@ -147,18 +147,18 @@ static double_t GetRHOT(int32_t oilcategory, double_t density, double_t temperat
     densitymul = (int32_t)(density * 10.0);
     temperaturemul = (int32_t)(temperature * 100.0);
 
-    if (densitymul < 6530 || densitymul > 10750)
-        return ERROR_DENSITY;
+    if ((densitymul < 6530) || (densitymul > 10750)) {
+        return ERROR_DENSITY; }
 
     if (densitymul < 7780) {
-        if (temperaturemul < -10000 || temperaturemul > 9500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 9500)) {
+            return ERROR_TEMPERATURE; }
     } else if (densitymul < 8240) {
-        if (temperaturemul < -10000 || temperaturemul > 12500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 12500)) {
+            return ERROR_TEMPERATURE; }
     } else {
-        if (temperaturemul < -10000 || temperaturemul > 15000)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 15000)) {
+            return ERROR_TEMPERATURE; }
     }
 
     RHO = roundd5(density, 1);
@@ -211,30 +211,30 @@ static double_t GetRHO15(int32_t oilcategory, double_t RHOT, double_t temperatur
     while (1) {
         do {
             Iteratecount++;
-            if (Iteratecount >= 1000)
-                return ERROR_NORESULT;
+            if (Iteratecount >= 1000) {
+                return ERROR_NORESULT; }
 
             RH15 = RHO15;
             RHO15 = roundd(RHO15, 2);
 
-            if (oilcategory == CRUDE) {
+            if (oilcategory == (int32_t)CRUDE) {
                 AreaofDensity = DENSITY_AREA1;
                 K0 = 613.9723;
                 K1 = 0.0;
-            } else if (oilcategory == LUBRICATINGOIL) {
+            } else if (oilcategory == (int32_t)LUBRICATINGOIL) {
                 AreaofDensity = DENSITY_AREA1;
                 K0 = 0.0;
                 K1 = 0.6278;
             } else {
-                if (RHO15 >= 770.5 && RHO15 <= 787.5) {
+                if ((RHO15 >= 770.5) && (RHO15 <= 787.5)) {
                     AreaofDensity = DENSITY_AB;
                     A = -0.00336312;
                     B = 2680.3206;
-                } else if (RHO15 >= 653.0 && RHO15 < 770.5) {
+                } else if ((RHO15 >= 653.0) && (RHO15 < 770.5)) {
                     AreaofDensity = DENSITY_AREA1;
                     K0 = 346.4228;
                     K1 = 0.4388;
-                } else if (RHO15 > 787.5 && RHO15 <= 839.5) {
+                } else if ((RHO15 > 787.5) && (RHO15 <= 839.5)) {
                     AreaofDensity = DENSITY_AREA2;
                     K0 = 594.5418;
                     K1 = 0.0;
@@ -283,7 +283,7 @@ static double_t GetRHO15(int32_t oilcategory, double_t RHOT, double_t temperatur
  * @return 返回由 RHO15 和测量温度计算并保留六位小数的无量纲 VCF20 体积修正系数。
  */
 static double_t GetVcf20(int32_t oilcategory, double_t RHO15, double_t T)
-{
+{ (void)oilcategory;
     double_t RHO15_temp;
     double_t T_temp;
     double_t TERM1;
@@ -304,17 +304,17 @@ static double_t GetVcf20(int32_t oilcategory, double_t RHO15, double_t T)
     RHO15_temp = roundd(RHO15, 2);
     T_temp = roundd5(T, 2);
 
-    if (RHO15_temp >= 770.5 && RHO15_temp <= 787.5) {
+    if ((RHO15_temp >= 770.5) && (RHO15_temp <= 787.5)) {
         A = -0.00336312;
         B = 2680.3206;
         TERM1 = truncd(B / RHO15_temp, 6);
         TERM2 = truncd(TERM1 / RHO15_temp, 8);
         ALPHA15 = roundd(A + TERM2, 7);
     } else {
-        if (RHO15_temp >= 653.0 && RHO15_temp < 770.5) {
+        if ((RHO15_temp >= 653.0) && (RHO15_temp < 770.5)) {
             K0 = 346.4228;
             K1 = 0.4388;
-        } else if (RHO15_temp > 787.5 && RHO15_temp <= 839.5) {
+        } else if ((RHO15_temp > 787.5) && (RHO15_temp <= 839.5)) {
             K0 = 594.5418;
             K1 = 0.0;
         } else {
@@ -358,13 +358,13 @@ static double_t GetDensity20ofPMP3(int32_t oilcategory, double_t density, double
     double_t RHO20;
 
     RHOT = GetRHOT(oilcategory, density, temperature);
-    if (RHOT < 0.0)
-        return RHOT;
+    if (RHOT < 0.0) {
+        return RHOT; }
 
     RHO15 = GetRHO15(oilcategory, RHOT, temperature);
     /* 15 ℃ 密度换算失败时原样传播无结果哨兵，不得继续计算体积修正系数并生成伪造的 20 ℃ 密度。 */
-    if (RHO15 == ERROR_NORESULT)
-        return RHO15;
+    if (RHO15 == ERROR_NORESULT) {
+        return RHO15; }
 
     VCF20 = GetVcf20(oilcategory, RHO15, temperature);
 
@@ -389,8 +389,8 @@ double_t get_standdensity(double_t rhot, double_t temperature)
     double_t rhot_delt;
 
     ref = 601.0;
-    while (rhot > ref)
-        ref += 2.0;
+    while (rhot > ref) {
+        ref += 2.0; }
 
     ref_left = GetDensity20ofPMP3(1, ref - 2.0, temperature);
     ref_right = GetDensity20ofPMP3(1, ref, temperature);
@@ -398,7 +398,7 @@ double_t get_standdensity(double_t rhot, double_t temperature)
     ref_delt = ref_right - ref_left;
     rhot_delt = rhot + 2.0 - ref;
 
-    rhot20 = ref_left + ref_delt * rhot_delt * 0.5;
+    rhot20 = ref_left + (ref_delt * rhot_delt * 0.5);
     return rhot20;
 }
 
@@ -411,7 +411,7 @@ double_t get_standdensity(double_t rhot, double_t temperature)
  * @return 输入有效时返回保留一位小数、未施加密度计热胀修正的 RHOT，单位 kg/m3；密度或温度越界时分别返回 ERROR_DENSITY 或 ERROR_TEMPERATURE。
  */
 static double_t GetRHOTOmitHydrometer(int32_t oilcategory, double_t density, double_t temperature)
-{
+{ (void)oilcategory;
     int32_t densitymul;
     int32_t temperaturemul;
     double_t RHOT;
@@ -419,18 +419,18 @@ static double_t GetRHOTOmitHydrometer(int32_t oilcategory, double_t density, dou
     densitymul = (int32_t)(density * 10.0);
     temperaturemul = (int32_t)(temperature * 100.0);
 
-    if (densitymul < 6530 || densitymul > 10750)
-        return ERROR_DENSITY;
+    if ((densitymul < 6530) || (densitymul > 10750)) {
+        return ERROR_DENSITY; }
 
     if (densitymul < 7780) {
-        if (temperaturemul < -10000 || temperaturemul > 9500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 9500)) {
+            return ERROR_TEMPERATURE; }
     } else if (densitymul < 8240) {
-        if (temperaturemul < -10000 || temperaturemul > 12500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 12500)) {
+            return ERROR_TEMPERATURE; }
     } else {
-        if (temperaturemul < -10000 || temperaturemul > 15000)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 15000)) {
+            return ERROR_TEMPERATURE; }
     }
 
     RHOT = roundd5(density, 1);
@@ -448,7 +448,7 @@ static double_t GetRHOTOmitHydrometer(int32_t oilcategory, double_t density, dou
  * @return 返回按密度区间系数计算并最终保留四位小数的无量纲 VCF20 体积修正系数。
  */
 static double_t GetVCF(int32_t oilcategory, double_t RHO15, double_t T)
-{
+{ (void)oilcategory;
     int32_t AreaofDensity;
     double_t RHO15_temp;
     double_t T_temp;
@@ -470,16 +470,16 @@ static double_t GetVCF(int32_t oilcategory, double_t RHO15, double_t T)
     RHO15_temp = roundd(RHO15, 2);
     T_temp = roundd5(T, 2);
 
-    if (RHO15_temp >= 770.0 && RHO15_temp <= 788.0) {
+    if ((RHO15_temp >= 770.0) && (RHO15_temp <= 788.0)) {
         AreaofDensity = DENSITY_AB;
         A = -0.00336312;
         B = 2680.3206;
     } else {
-        if (RHO15_temp >= 653.0 && RHO15_temp < 770.0) {
+        if ((RHO15_temp >= 653.0) && (RHO15_temp < 770.0)) {
             AreaofDensity = DENSITY_AREA1;
             K0 = 346.4228;
             K1 = 0.4388;
-        } else if (RHO15_temp > 788.0 && RHO15_temp <= 839.0) {
+        } else if ((RHO15_temp > 788.0) && (RHO15_temp <= 839.0)) {
             AreaofDensity = DENSITY_AREA2;
             K0 = 594.5418;
             K1 = 0.0;
@@ -512,10 +512,10 @@ static double_t GetVCF(int32_t oilcategory, double_t RHO15, double_t T)
 
     VCF20 = exp(TERM6);
 
-    if (VCF20 < 1.0)
-        VCF20 = roundd(VCF20, 5);
-    else
-        VCF20 = roundd(VCF20, 4);
+    if (VCF20 < 1.0) {
+        VCF20 = roundd(VCF20, 5); }
+    else {
+        VCF20 = roundd(VCF20, 4); }
 
     return roundd(VCF20, 4);
 }
@@ -538,13 +538,13 @@ double_t GetVCF20ofPMP3(int32_t oilcategory, double_t RHO20, double_t temperatur
     double_t VCF20;
 
     RHOT = GetRHOTOmitHydrometer(oilcategory, RHO20, temperature);
-    if (RHOT < 0.0)
-        return RHOT;
+    if (RHOT < 0.0) {
+        return RHOT; }
 
     RHO15 = GetRHO15(oilcategory, RHOT, 20.0);
     /* 无法得到 15 ℃ 标准密度时直接返回无结果哨兵，后续 VCF20 查算不再执行。 */
-    if (RHO15 == ERROR_NORESULT)
-        return RHO15;
+    if (RHO15 == ERROR_NORESULT) {
+        return RHO15; }
 
     RHO15 = roundd(RHO15, 1);
     VCF20 = GetVCF(oilcategory, RHO15, temperature);
@@ -570,8 +570,8 @@ double_t DensityT_Get(uint32_t VCF20, uint32_t density20)
     vcf20 = (double_t)VCF20 / 10000.0;
     D20 = (double_t)density20 / 10.0;
 
-    if (D20 < 1.1)
-        return 0.0;
+    if (D20 < 1.1) {
+        return 0.0; }
 
     Dt = (D20 - 1.1) * vcf20;
     return Dt;
@@ -594,20 +594,20 @@ double_t RHOTtoRHO(double_t density, double_t temperature)
     double_t RHO, T, DELTA20, HYC, RHOT;
 
     densitymul = (int32_t)(density * 10.0);
-    temperaturemul = (int32_t)(temperature * 100);
+    temperaturemul = (int32_t)(temperature * 100.0);
 
-    if (densitymul < 6530 || densitymul > 10750)
-        return ERROR_DENSITY;
+    if ((densitymul < 6530) || (densitymul > 10750)) {
+        return ERROR_DENSITY; }
 
     if (densitymul < 7780) {
-        if (temperaturemul < -10000 || temperaturemul > 9500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 9500)) {
+            return ERROR_TEMPERATURE; }
     } else if (densitymul < 8240) {
-        if (temperaturemul < -10000 || temperaturemul > 12500)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 12500)) {
+            return ERROR_TEMPERATURE; }
     } else {
-        if (temperaturemul < -10000 || temperaturemul > 15000)
-            return ERROR_TEMPERATURE;
+        if ((temperaturemul < -10000) || (temperaturemul > 15000)) {
+            return ERROR_TEMPERATURE; }
     }
 
     RHOT = roundd(density, 2);

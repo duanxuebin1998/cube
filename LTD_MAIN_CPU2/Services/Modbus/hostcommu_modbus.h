@@ -1,6 +1,7 @@
-#ifndef __HOSTCOMMU_MODBUS_H
-/* __HOSTCOMMU_MODBUS_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
-#define __HOSTCOMMU_MODBUS_H
+#ifndef CUBE_CPU2_HOSTCOMMU_MODBUS_H
+/* CUBE_CPU2_HOSTCOMMU_MODBUS_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
+#define CUBE_CPU2_HOSTCOMMU_MODBUS_H
+
 
 #include <stdbool.h>  /* 提供布尔类型支持 */
 #include <stdint.h>   /* 提供固定宽度整数类型支持 */

@@ -61,12 +61,12 @@ static uint32_t ssi_processed_overrun_count = 0U; /* 已转换为故障证据的溢出数。 
 static volatile uint8_t ssi_consecutive_bad_count = 0U; /* 尚未锁存时的连续异常数。 */
 static volatile uint8_t ssi_recovery_good_count = 0U; /* 锁存后观察到的正常帧数，仅供诊断。 */
 static volatile bool ssi_fault_latched = false; /* 锁存后正常帧不自动清除。 */
-static volatile uint32_t ssi_latched_error_code = NO_ERROR; /* 第3个连续异常对应的锁存码。 */
-static volatile uint32_t ssi_last_error_code = NO_ERROR; /* 最近一次未锁存异常或锁存码。 */
+static volatile uint32_t ssi_latched_error_code = (uint32_t)NO_ERROR; /* 第3个连续异常对应的锁存码。 */
+static volatile uint32_t ssi_last_error_code = (uint32_t)NO_ERROR; /* 最近一次未锁存异常或锁存码。 */
 static volatile bool ssi_first_valid_sample = false; /* 本次采集是否至少收到一帧有效数据。 */
 static volatile uint32_t ssi_last_ok_tick = 0U; /* 最近有效帧处理时刻，单位ms。 */
 static volatile uint32_t ssi_last_bad_tick = 0U; /* 最近异常证据处理时刻，单位ms。 */
-static volatile uint32_t ssi_consecutive_error_code = NO_ERROR; /* 当前连续异常对应的同一错误码。 */
+static volatile uint32_t ssi_consecutive_error_code = (uint32_t)NO_ERROR; /* 当前连续异常对应的同一错误码。 */
 static volatile uint32_t ssi_timeout_count = 0U;
 static volatile uint32_t ssi_parity_count = 0U;
 static volatile uint32_t ssi_ocf_count = 0U;
@@ -122,10 +122,10 @@ static void SSI_EnqueueEvent(SSI_EventType type,
 
     __disable_irq();
     if (type == SSI_EVENT_FRAME) {
-        ssi_frame_count++;
+        ssi_frame_count += 1U;
     } else {
-        ssi_transfer_error_count++;
-        ssi_error_count++;
+        ssi_transfer_error_count += 1U;
+        ssi_error_count += 1U;
         /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
         printf("编码器采集传输异常：事件=%u，HAL=%lu，SPI错误=0x%08lX，传输异常累计=%lu\r\n",
                (unsigned int)type, (unsigned long)hal_status, (unsigned long)hal_error,
@@ -135,8 +135,8 @@ static void SSI_EnqueueEvent(SSI_EventType type,
     head = ssi_queue_head;
     next = (uint8_t)((head + 1U) % SSI_EVENT_QUEUE_CAPACITY);
     if (ssi_queue_count >= SSI_EVENT_QUEUE_CAPACITY) {
-        ssi_queue_overrun_count++;
-        ssi_error_count++;
+        ssi_queue_overrun_count += 1U;
+        ssi_error_count += 1U;
         /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
         printf("编码器采集队列满：事件=%u，HAL=%lu，队列数量=%u，累计溢出=%lu，说明=本事件未入队\r\n",
                (unsigned int)type, (unsigned long)hal_status, (unsigned int)ssi_queue_count,
@@ -151,9 +151,9 @@ static void SSI_EnqueueEvent(SSI_EventType type,
 
     event = &ssi_event_queue[head];
     if (raw != NULL) {
-        memcpy(event->raw, raw, SSI_FRAME_LENGTH);
+        (void)memcpy(event->raw, raw, SSI_FRAME_LENGTH);
     } else {
-        memset(event->raw, 0, SSI_FRAME_LENGTH);
+        (void)memset(event->raw, 0, SSI_FRAME_LENGTH);
     }
     event->type = (uint8_t)type;
     event->hal_status = (uint8_t)hal_status;
@@ -163,7 +163,7 @@ static void SSI_EnqueueEvent(SSI_EventType type,
     event->sequence = ++ssi_event_sequence;
     __DMB();
     ssi_queue_head = next;
-    ssi_queue_count++;
+    ssi_queue_count += 1U;
     if (primask == 0U) {
         __enable_irq();
     }
@@ -193,7 +193,7 @@ static bool SSI_DequeueEvent(SSI_Event *event)
     *event = ssi_event_queue[tail];
     __DMB();
     ssi_queue_tail = (uint8_t)((tail + 1U) % SSI_EVENT_QUEUE_CAPACITY);
-    ssi_queue_count--;
+    ssi_queue_count -= 1U;
     if (primask == 0U) {
         __enable_irq();
     }
@@ -209,10 +209,10 @@ static bool SSI_DequeueEvent(SSI_Event *event)
 static uint8_t Calculate_Even_Parity(uint32_t data)
 {
     uint8_t count = 0U;
-    uint8_t index;
+    uint8_t local_index;
 
-    for (index = 0U; index < 17U; index++) {
-        if ((data & (1UL << index)) != 0U) {
+    for (local_index = 0U; local_index < 17U; local_index++) {
+        if ((data & (1UL << local_index)) != 0U) {
             count++;
         }
     }
@@ -280,21 +280,21 @@ static bool Is_SSI_DisconnectedPattern(const uint8_t *raw)
 static uint32_t Get_SSI_Error_Code(const SSI_Data_t *data)
 {
     if (data == NULL) {
-        return ENCODER_TIMEOUT;
+        return (uint32_t)ENCODER_TIMEOUT;
     }
     if (data->parity_ok == 0U) {
-        return ENCODER_PARITY_ERROR;
+        return (uint32_t)ENCODER_PARITY_ERROR;
     }
     if (data->OCF == 0U) {
-        return ENCODER_OCF_INCOMPLETE;
+        return (uint32_t)ENCODER_OCF_INCOMPLETE;
     }
     if (data->COF != 0U) {
-        return ENCODER_CORDIC_OVERFLOW;
+        return (uint32_t)ENCODER_CORDIC_OVERFLOW;
     }
     if (data->LIN != 0U) {
-        return ENCODER_LINEARITY_WARNING;
+        return (uint32_t)ENCODER_LINEARITY_WARNING;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -312,26 +312,26 @@ static void SSI_ProcessError(uint32_t error_code)
     ssi_recovery_good_count = 0U;
 
     switch (error_code) {
-    case ENCODER_TIMEOUT:
-        ssi_timeout_count++;
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)ENCODER_TIMEOUT:
+        ssi_timeout_count += 1U;
         break;
-    case ENCODER_PARITY_ERROR:
-        ssi_parity_count++;
+    case (uint32_t)ENCODER_PARITY_ERROR:
+        ssi_parity_count += 1U;
         break;
-    case ENCODER_OCF_INCOMPLETE:
-        ssi_ocf_count++;
+    case (uint32_t)ENCODER_OCF_INCOMPLETE:
+        ssi_ocf_count += 1U;
         break;
-    case ENCODER_CORDIC_OVERFLOW:
-        ssi_cof_count++;
+    case (uint32_t)ENCODER_CORDIC_OVERFLOW:
+        ssi_cof_count += 1U;
         break;
-    case ENCODER_LINEARITY_WARNING:
+    case (uint32_t)ENCODER_LINEARITY_WARNING:
         /* LIN按解析帧统一计数，避免恢复报警后同一帧重复累计。 */
         break;
-    case ENCODER_POSITION_JUMP:
-        ssi_position_jump_count++;
+    case (uint32_t)ENCODER_POSITION_JUMP:
+        ssi_position_jump_count += 1U;
         break;
     default:
-        ssi_other_error_count++;
+        ssi_other_error_count += 1U;
         break;
     }
 
@@ -341,7 +341,7 @@ static void SSI_ProcessError(uint32_t error_code)
     */
     if (MotorCtrl_IsPositionSourceMotor()) {
         ssi_consecutive_bad_count = 0U;
-        ssi_consecutive_error_code = NO_ERROR;
+        ssi_consecutive_error_code = (uint32_t)NO_ERROR;
         return;
     }
 
@@ -350,7 +350,7 @@ static void SSI_ProcessError(uint32_t error_code)
         return;
     }
 
-    if ((error_code == ENCODER_POWERON_CHANGE) ||
+    if ((error_code == (uint32_t)ENCODER_POWERON_CHANGE) ||
         (!Encoder_HasTrustedPosition())) {
         /* 上电跳变和已确认的连续性丢失不能由后续好帧补回，编码轮记步时立即停机。 */
         ssi_fault_latched = true;
@@ -362,9 +362,9 @@ static void SSI_ProcessError(uint32_t error_code)
     if (ssi_consecutive_error_code != error_code) {
         ssi_consecutive_error_code = error_code;
         ssi_consecutive_bad_count = 1U;
-    } else if (ssi_consecutive_bad_count < UINT8_MAX) {
-        ssi_consecutive_bad_count++;
-    }
+    } else if (ssi_consecutive_bad_count < (uint8_t)UINT8_MAX) {
+        ssi_consecutive_bad_count += 1U;
+    } else { /* No action. */ }
     if (ssi_consecutive_bad_count >= SSI_FAULT_CONFIRM_FRAMES) {
         ssi_fault_latched = true;
         ssi_latched_error_code = error_code;
@@ -384,15 +384,15 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     bool sample_accepted = false;
 
     if (event == NULL) {
-        SSI_ProcessError(ENCODER_TIMEOUT);
+        SSI_ProcessError((uint32_t)ENCODER_TIMEOUT);
         return;
     }
 
-    memcpy(ssi_last_raw, event->raw, SSI_FRAME_LENGTH);
+    (void)memcpy(ssi_last_raw, event->raw, SSI_FRAME_LENGTH);
     if (Is_SSI_DisconnectedPattern(event->raw)) {
         ssi_last_parsed_valid = 0U;
-        ssi_disconnected_pattern_count++;
-        SSI_ProcessError(ENCODER_TIMEOUT);
+        ssi_disconnected_pattern_count += 1U;
+        SSI_ProcessError((uint32_t)ENCODER_TIMEOUT);
         return;
     }
 
@@ -401,7 +401,7 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     ssi_last_parsed_valid = 1U;
     if ((parsed.LIN != 0U) && (ssi_lin_count < UINT32_MAX)) {
         /* 即使LIN未作为停机条件，也持续保留每帧LIN诊断证据。 */
-        ssi_lin_count++;
+        ssi_lin_count += 1U;
     }
     if (Check_SSI_Error_Condition(&parsed)) {
         SSI_ProcessError(Get_SSI_Error_Code(&parsed));
@@ -411,10 +411,10 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     if (ssi_fault_latched && (!MotorCtrl_IsPositionSourceMotor())) {
         /* 锁存期间只记录恢复证据，禁止把故障前后角差补入累计位置。 */
         ssi_consecutive_bad_count = 0U;
-        ssi_consecutive_error_code = NO_ERROR;
+        ssi_consecutive_error_code = (uint32_t)NO_ERROR;
         ssi_last_ok_tick = HAL_GetTick();
-        if (ssi_recovery_good_count < UINT8_MAX) {
-            ssi_recovery_good_count++;
+        if (ssi_recovery_good_count < (uint8_t)UINT8_MAX) {
+            ssi_recovery_good_count += 1U;
         }
         FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_ENCODER, ssi_latched_error_code);
         return;
@@ -423,8 +423,8 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     angle_result = Encoder_ProcessAngleSample(parsed.angle,
                                               event->sample_tick,
                                               &sample_accepted);
-    if (angle_result != NO_ERROR) {
-        if (angle_result == ENCODER_POWERON_CHANGE) {
+    if (angle_result != (uint32_t)NO_ERROR) {
+        if (angle_result == (uint32_t)ENCODER_POWERON_CHANGE) {
             /* 保留有效单圈角供正式回零；统一异常入口按当前记步模式决定停机或仅记录诊断。 */
             ssi_first_valid_sample = true;
         }
@@ -434,19 +434,19 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     if (!sample_accepted) {
         /* 状态位正常但仍在角度同步确认的帧会打断此前异常，不能与后续异常拼成连续3帧。 */
         ssi_consecutive_bad_count = 0U;
-        ssi_consecutive_error_code = NO_ERROR;
+        ssi_consecutive_error_code = (uint32_t)NO_ERROR;
         if (!ssi_fault_latched) {
-            ssi_last_error_code = NO_ERROR;
+            ssi_last_error_code = (uint32_t)NO_ERROR;
         }
         return;
     }
 
     ssi_consecutive_bad_count = 0U;
-    ssi_consecutive_error_code = NO_ERROR;
+    ssi_consecutive_error_code = (uint32_t)NO_ERROR;
     ssi_first_valid_sample = true;
     ssi_last_ok_tick = HAL_GetTick();
     ssi_recovery_good_count = 0U;
-    ssi_last_error_code = NO_ERROR;
+    ssi_last_error_code = (uint32_t)NO_ERROR;
 }
 
 /**
@@ -463,7 +463,7 @@ void AS5145_ProcessDeferred(void)
     while ((processed < SSI_DEFERRED_EVENT_BUDGET) &&
            (ssi_processed_overrun_count != ssi_queue_overrun_count)) {
         ssi_processed_overrun_count++;
-        SSI_ProcessError(ENCODER_TIMEOUT);
+        SSI_ProcessError((uint32_t)ENCODER_TIMEOUT);
         processed++;
     }
 
@@ -475,7 +475,7 @@ void AS5145_ProcessDeferred(void)
         if (event.type == (uint8_t)SSI_EVENT_FRAME) {
             SSI_ProcessFrame(&event);
         } else {
-            SSI_ProcessError(ENCODER_TIMEOUT);
+            SSI_ProcessError((uint32_t)ENCODER_TIMEOUT);
         }
         processed++;
     }
@@ -531,7 +531,7 @@ static HAL_StatusTypeDef Start_Read_SSI_Data(void)
     } else if (SSI.hdmarx != NULL) {
         __HAL_DMA_DISABLE(SSI.hdmarx);
         __HAL_DMA_CLEAR_FLAG(SSI.hdmarx, DMA_FLAG_TCIF3_7);
-    }
+    } else { /* No action. */ }
 
     HAL_GPIO_WritePin(SSI_CSN_PORT, SSI_CSN_PIN, GPIO_PIN_RESET);
     status = HAL_SPI_Receive_DMA(&SSI, rxData, SSI_FRAME_LENGTH);
@@ -603,7 +603,7 @@ uint32_t AS5145_GetLastError(void)
  */
 uint32_t AS5145_GetLatchedError(void)
 {
-    return ssi_fault_latched ? ssi_latched_error_code : NO_ERROR;
+    return ssi_fault_latched ? ssi_latched_error_code : (uint32_t)NO_ERROR;
 }
 
 /**
@@ -639,7 +639,7 @@ bool AS5145_GetDiagnosticSnapshot(AS5145DiagnosticSnapshot *snapshot)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    memcpy(snapshot->raw, ssi_last_raw, SSI_FRAME_LENGTH);
+    (void)memcpy(snapshot->raw, ssi_last_raw, SSI_FRAME_LENGTH);
     snapshot->parsed = ssi_last_parsed;
     snapshot->latched_error_code = ssi_latched_error_code;
     snapshot->last_error_code = ssi_last_error_code;
@@ -675,10 +675,10 @@ void AS5145_ClearLatchedFaultForNewProcess(void)
 
     __disable_irq();
     ssi_fault_latched = false;
-    ssi_latched_error_code = NO_ERROR;
-    ssi_last_error_code = NO_ERROR;
+    ssi_latched_error_code = (uint32_t)NO_ERROR;
+    ssi_last_error_code = (uint32_t)NO_ERROR;
     ssi_consecutive_bad_count = 0U;
-    ssi_consecutive_error_code = NO_ERROR;
+    ssi_consecutive_error_code = (uint32_t)NO_ERROR;
     ssi_recovery_good_count = 0U;
     ssi_process_start_sequence = ssi_event_sequence;
     ssi_processed_overrun_count = ssi_queue_overrun_count;
@@ -700,17 +700,17 @@ uint32_t AS5145_WaitFirstValidSample(uint32_t timeout_ms)
 
     while ((HAL_GetTick() - start_tick) < timeout_ms) {
         if (ssi_first_valid_sample) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         HAL_Delay(5U);
     }
     if (ssi_first_valid_sample) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    if (AS5145_GetLatchedError() != NO_ERROR) {
+    if (AS5145_GetLatchedError() != (uint32_t)NO_ERROR) {
         return AS5145_GetLatchedError();
     }
-    return ENCODER_FIRST_SAMPLE_TIMEOUT;
+    return (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT;
 }
 
 /**
@@ -739,12 +739,12 @@ HAL_StatusTypeDef Start_Encoder_Collection_TIM(void)
     ssi_consecutive_bad_count = 0U;
     ssi_recovery_good_count = 0U;
     ssi_fault_latched = false;
-    ssi_latched_error_code = NO_ERROR;
-    ssi_last_error_code = NO_ERROR;
+    ssi_latched_error_code = (uint32_t)NO_ERROR;
+    ssi_last_error_code = (uint32_t)NO_ERROR;
     ssi_first_valid_sample = false;
     ssi_last_ok_tick = 0U;
     ssi_last_bad_tick = 0U;
-    ssi_consecutive_error_code = NO_ERROR;
+    ssi_consecutive_error_code = (uint32_t)NO_ERROR;
     ssi_timeout_count = 0U;
     ssi_parity_count = 0U;
     ssi_ocf_count = 0U;
@@ -752,8 +752,8 @@ HAL_StatusTypeDef Start_Encoder_Collection_TIM(void)
     ssi_lin_count = 0U;
     ssi_position_jump_count = 0U;
     ssi_other_error_count = 0U;
-    memset(ssi_last_raw, 0, sizeof(ssi_last_raw));
-    memset(&ssi_last_parsed, 0, sizeof(ssi_last_parsed));
+    (void)memset(ssi_last_raw, 0, sizeof(ssi_last_raw));
+    (void)memset(&ssi_last_parsed, 0, sizeof(ssi_last_parsed));
     ssi_last_parsed_valid = 0U;
     if (primask == 0U) {
         __enable_irq();
@@ -762,11 +762,11 @@ HAL_StatusTypeDef Start_Encoder_Collection_TIM(void)
     HAL_GPIO_WritePin(SSI_CSN_PORT, SSI_CSN_PIN, GPIO_PIN_SET);
     status = HAL_TIM_Base_Start_IT(&ENCODER_TIM_HANDLE);
     if (status != HAL_OK) {
-        printf("[编码器][初始化][失败] 定时器启动失败：%d\r\n", status);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("[编码器][初始化][失败] 定时器启动失败：%d\r\n", status);
         return status;
     }
 
-    printf("[编码器][初始化][成功] 定时器已启动，已触发首帧读取\r\n");
+    (void)printf("[编码器][初始化][成功] 定时器已启动，已触发首帧读取\r\n");
     (void)Start_Read_SSI_Data();
     return status;
 }

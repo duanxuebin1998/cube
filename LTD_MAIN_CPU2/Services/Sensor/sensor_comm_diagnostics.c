@@ -20,9 +20,9 @@
  */
 void SensorComm_PrintFailurePackets(uint32_t result, const char *context)
 {
-    if ((result == NO_ERROR) || (result == STATE_SWITCH) ||
+    if ((result == (uint32_t)NO_ERROR) || (result == (uint32_t)STATE_SWITCH) ||
         (SensorRuntime_IsDetectionValid() == 0U) ||
-        (g_deviceParams.sensorType != DM4_SENSOR) ||
+        (g_deviceParams.sensorType != (uint32_t)DM4_SENSOR) ||
         (SensorRuntime_GetDm4ProtocolMode() != SENSOR_DM4_PROTOCOL_V4)) {
         return;
     }
@@ -44,11 +44,11 @@ uint32_t SensorComm_DiagnoseTimeout(uint32_t ret, const char *context)
     const char *op_context = (context != NULL) ? context : "未知操作";
     char detail[96];
 
-    if (ret != SENSOR_DEVICE_COMM_TIMEOUT) {
+    if (ret != (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) {
         return ret;
     }
 
-    snprintf(detail, sizeof(detail), "原操作：%s", op_context);
+    (void)snprintf(detail, sizeof(detail), "原操作：%s", op_context);
     ErrorLog_WarnDetail(ERROR_LOG_MODULE_SENSOR,
                         ERROR_LOG_OP_COMM_DIAG,
                         ErrorLog_GetReasonByCode(ret),
@@ -56,13 +56,13 @@ uint32_t SensorComm_DiagnoseTimeout(uint32_t ret, const char *context)
                         detail);
 
     link_ret = WirelessPairing_CheckBluetoothLink();
-    if (link_ret == STATE_SWITCH) {
-        return STATE_SWITCH;
+    if (link_ret == (uint32_t)STATE_SWITCH) {
+        return (uint32_t)STATE_SWITCH;
     }
 
     diag_ret = link_ret;
-    if (diag_ret != NO_ERROR) {
-        snprintf(detail, sizeof(detail), "原操作：%s,链路：蓝牙", op_context);
+    if (diag_ret != (uint32_t)NO_ERROR) {
+        (void)snprintf(detail, sizeof(detail), "原操作：%s,链路：蓝牙", op_context);
         ErrorLog_WarnDetail(ERROR_LOG_MODULE_SLIPRING_COMM,
                             "蓝牙链路诊断",
                             ErrorLog_GetReasonByCode(diag_ret),
@@ -71,5 +71,5 @@ uint32_t SensorComm_DiagnoseTimeout(uint32_t ret, const char *context)
         return diag_ret;
     }
 
-    return SENSOR_DEVICE_COMM_TIMEOUT;
+    return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 }

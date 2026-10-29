@@ -287,8 +287,8 @@ void CPU2_UartServicePendingRecovery(void)
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
 	if (huart->Instance == USART2) {
 		//等待DMA完全发送完成
-		while (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) == RESET)
-			;
+		while (!__HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC)) {
+			; }
 		//继续延时0.1ms，保证发送数据电平完全恢复空闲
 		for (volatile uint32_t i = 0; i < 180000; i++) {
 			__NOP();
@@ -297,8 +297,8 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
 	}
 	if (huart->Instance == UART5) {
 		//等待DMA完全发送完成
-		while (__HAL_UART_GET_FLAG(&huart5, UART_FLAG_TC) == RESET)
-			;
+		while (!__HAL_UART_GET_FLAG(&huart5, UART_FLAG_TC)) {
+			; }
 //		//继续延时0.1ms，保证发送数据电平完全恢复空闲
 //		for (volatile uint32_t i = 0; i < 180000; i++) {
 //			__NOP();
@@ -310,7 +310,11 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
 /* DMA收满的数据视为溢出垃圾，立即关闭悬空状态并重新开始接收。 */
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-	if ((huart != NULL) && (huart->Instance == USART6) &&
+	/* 空句柄无法识别外设，中断回调直接退出。 */
+	if (huart == NULL) {
+		return;
+	}
+	if ((huart->Instance == USART6) &&
 		(SensorSafeUart6_OnRxCompleteFromIsr() != 0U)) {
 		return;
 	}
@@ -338,12 +342,16 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
 /* UART硬件错误执行一次有界恢复，失败时保持IDLEIE关闭。 */
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
+	/* 空句柄无法识别外设，中断回调直接退出。 */
+	if (huart == NULL) {
+		return;
+	}
     /*
     printf("串口硬件异常：外设=%p，错误=0x%08lX，进入原接收恢复流程\r\n",
         huart != NULL ? (void *)huart->Instance : NULL,
         huart != NULL ? (unsigned long)huart->ErrorCode : 0UL);
     */
-	if ((huart != NULL) && (huart->Instance == USART6) &&
+	if ((huart->Instance == USART6) &&
 		(SensorSafeUart6_OnErrorFromIsr() != 0U)) {
 		return;
 	}

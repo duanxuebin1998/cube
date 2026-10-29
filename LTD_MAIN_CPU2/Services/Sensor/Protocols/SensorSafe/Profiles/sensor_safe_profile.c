@@ -46,10 +46,10 @@ static void SensorSafeProfile_WriteU32(uint8_t *data, uint32_t value)
 static uint8_t SensorSafeProfile_KeyEquals(const SensorSafeProfileKey *left,
                                              const SensorSafeProfileKey *right)
 {
-    return (uint8_t)((left->sensor_type == right->sensor_type) &&
+    return (((left->sensor_type == right->sensor_type) &&
                      (left->profile_id == right->profile_id) &&
                      (left->profile_version == right->profile_version) &&
-                     (left->safety_function_id == right->safety_function_id));
+                     (left->safety_function_id == right->safety_function_id)) ? 1U : 0U);
 }
 
 /*
@@ -139,7 +139,7 @@ SensorSafeResult SensorSafeProfile_Lookup(const SensorSafeProfileKey *key,
     const SensorSafeProfileContract *registry;
     const SensorSafeProfileContract *match = NULL;
     size_t count = 0U;
-    size_t index;
+    size_t local_index;
 
     if ((key == NULL) || (contract == NULL) || (require_production_admission > 1U)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
@@ -147,12 +147,12 @@ SensorSafeResult SensorSafeProfile_Lookup(const SensorSafeProfileKey *key,
     *contract = NULL;
     registry = SensorSafeProfile_GetRegistry(&count);
     /* 重复键会让同一线标识映射到多个语义，必须按注册表错误处理。 */
-    for (index = 0U; index < count; index++) {
-        if (SensorSafeProfile_KeyEquals(key, &registry[index].key) != 0U) {
+    for (local_index = 0U; local_index < count; local_index++) {
+        if (SensorSafeProfile_KeyEquals(key, &registry[local_index].key) != 0U) {
             if (match != NULL) {
                 return SENSOR_SAFE_BAD_PROFILE;
             }
-            match = &registry[index];
+            match = &registry[local_index];
         }
     }
     if (match == NULL) {
@@ -269,7 +269,7 @@ SensorSafeResult SensorSafeProfile_CalculateCatalogCrc(uint8_t sensor_type,
     const SensorSafeProfileContract *previous = NULL;
     size_t registry_count = 0U;
     size_t input_len = 4U;
-    size_t index;
+    size_t local_index;
     uint16_t matched_count = 0U;
 
     if ((profile_catalog_crc32 == NULL) || (entry_count == NULL) ||
@@ -283,8 +283,8 @@ SensorSafeResult SensorSafeProfile_CalculateCatalogCrc(uint8_t sensor_type,
     }
     (void)memset(input, 0, sizeof(input));
     SensorSafeProfile_WriteU16(&input[0], SENSOR_SAFE_PROFILE_CATALOG_VERSION);
-    for (index = 0U; index < registry_count; index++) {
-        const SensorSafeProfileContract *current = &registry[index];
+    for (local_index = 0U; local_index < registry_count; local_index++) {
+        const SensorSafeProfileContract *current = &registry[local_index];
         uint8_t *entry;
 
         /* 严格递增同时排除重复键，确保双方规范化目录字节序列唯一。 */

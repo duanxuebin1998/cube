@@ -56,8 +56,8 @@ static FaultRecoveryContext s_fault_recovery = {
     .active = 0U,
     .recovery_id = 0U,
     .command = CMD_NONE,
-    .trigger_error_code = NO_ERROR,
-    .error_code = NO_ERROR,
+    .trigger_error_code = (uint32_t)NO_ERROR,
+    .error_code = (uint32_t)NO_ERROR,
     .device_state = STATE_ERROR,
     .zero_point_status = 0U,
     .last_check_tick = 0U,
@@ -79,14 +79,14 @@ static uint8_t FaultRecovery_IsMotorDriverError(uint32_t error_code)
 {
     switch (error_code) {
     /* 这些错误都可能通过重新下发 TMC5130 配置恢复，所以恢复检查前先 MotorCtrl_Init()。 */
-    case MOTOR_TMC_COMM_ERROR:
-    case MOTOR_TMC_CONFIG_LOST:
-    case MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
-    case MOTOR_DISABLED:
-    case MOTOR_DRIVER_NOT_INITIALIZED:
-    case MOTOR_RUN_TIMEOUT:
-    case MOTOR_STOP_WAIT_TIMEOUT:
-    case MOTOR_ARRIVAL_WAIT_TIMEOUT:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)MOTOR_TMC_COMM_ERROR:
+    case (uint32_t)MOTOR_TMC_CONFIG_LOST:
+    case (uint32_t)MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
+    case (uint32_t)MOTOR_DISABLED:
+    case (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED:
+    case (uint32_t)MOTOR_RUN_TIMEOUT:
+    case (uint32_t)MOTOR_STOP_WAIT_TIMEOUT:
+    case (uint32_t)MOTOR_ARRIVAL_WAIT_TIMEOUT:
         return 1U;
     default:
         return 0U;
@@ -104,48 +104,48 @@ static uint8_t FaultRecovery_IsNonRecoverableError(uint32_t error_code)
 {
     switch (error_code) {
     /* 驱动保护、相线和堵转故障需要先排查硬件或机构，禁止自动重跑测量。 */
-    case MOTOR_UNKNOWN_FEEDBACK:
-    case MOTOR_OVERTEMPERATURE:
-    case MOTOR_STALL_ERROR:
-    case MOTOR_PHASE_SHORT_ERROR:
-    case MOTOR_PHASE_OPEN_ERROR:
-    case MOTOR_DRIVER_OVERTEMP_WARNING:
-    case ENCODER_POWERON_CHANGE:
-    case ENCODER_LINEARITY_WARNING:
-    case ENCODER_POSITION_JUMP:
-    case ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR:
-    case SENSOR_IDENTITY_MISMATCH:
-    case SENSOR_PROTOCOL_VERSION_INCOMPATIBLE:
-    case SENSOR_CAPABILITY_UNSUPPORTED:
-    case SENSOR_COMMAND_UNSUPPORTED:
-    case SENSOR_ARGUMENT_REJECTED:
-    case SENSOR_MODE_MISMATCH:
-    case SENSOR_MODE_NOT_ALLOWED:
-    case PARAM_RANGE_ERROR:
-    case PARAM_CONFIG_MISSING:
-    case PARAM_COMBINATION_CONFLICT:
-    case PARAM_FEATURE_UNSUPPORTED:
-    case PARAM_STORAGE_SIZE_MISMATCH:
-    case PARAM_STORAGE_VERSION_MISMATCH:
-    case PARAM_STORAGE_WRITE_VERIFY_FAILED:
+    case (uint32_t)MOTOR_UNKNOWN_FEEDBACK:
+    case (uint32_t)MOTOR_OVERTEMPERATURE:
+    case (uint32_t)MOTOR_STALL_ERROR:
+    case (uint32_t)MOTOR_PHASE_SHORT_ERROR:
+    case (uint32_t)MOTOR_PHASE_OPEN_ERROR:
+    case (uint32_t)MOTOR_DRIVER_OVERTEMP_WARNING:
+    case (uint32_t)ENCODER_POWERON_CHANGE:
+    case (uint32_t)ENCODER_LINEARITY_WARNING:
+    case (uint32_t)ENCODER_POSITION_JUMP:
+    case (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR:
+    case (uint32_t)SENSOR_IDENTITY_MISMATCH:
+    case (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE:
+    case (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED:
+    case (uint32_t)SENSOR_COMMAND_UNSUPPORTED:
+    case (uint32_t)SENSOR_ARGUMENT_REJECTED:
+    case (uint32_t)SENSOR_MODE_MISMATCH:
+    case (uint32_t)SENSOR_MODE_NOT_ALLOWED:
+    case (uint32_t)PARAM_RANGE_ERROR:
+    case (uint32_t)PARAM_CONFIG_MISSING:
+    case (uint32_t)PARAM_COMBINATION_CONFLICT:
+    case (uint32_t)PARAM_FEATURE_UNSUPPORTED:
+    case (uint32_t)PARAM_STORAGE_SIZE_MISMATCH:
+    case (uint32_t)PARAM_STORAGE_VERSION_MISMATCH:
+    case (uint32_t)PARAM_STORAGE_WRITE_VERIFY_FAILED:
     /*
      * 23类电源故障拥有独立恢复状态机和新正式流程解锁边界，
      * 通用故障恢复器不得并行清码或重复启动硬件。
      */
-    case POWER_SUPPLY_24V_UNDERVOLTAGE:
-    case POWER_MONITOR_ADC_OVERRUN:
-    case POWER_MONITOR_DMA_STOPPED:
-    case POWER_MONITOR_INIT_FAILED:
-    case POWER_MONITOR_RECOVERY_FAILED:
-    case POWER_LOSS_POSITION_SAVE_FAILED:
-    case MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED:
-    case MEASUREMENT_WATER_CALIBRATION_NOT_CONFIGURED:
-    case MEASUREMENT_TANK_HEIGHT_RESULT_INVALID:
-    case MEASUREMENT_WATER_CALC_OUT_OF_RANGE:
-    case MEASUREMENT_DENSITY_PLAN_INVALID:
-    case SYSTEM_BUFFER_CAPACITY_ERROR:
-    case SYSTEM_CALL_CONDITION_ERROR:
-    case SYSTEM_CALCULATION_ERROR:
+    case (uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE:
+    case (uint32_t)POWER_MONITOR_ADC_OVERRUN:
+    case (uint32_t)POWER_MONITOR_DMA_STOPPED:
+    case (uint32_t)POWER_MONITOR_INIT_FAILED:
+    case (uint32_t)POWER_MONITOR_RECOVERY_FAILED:
+    case (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED:
+    case (uint32_t)MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED:
+    case (uint32_t)MEASUREMENT_WATER_CALIBRATION_NOT_CONFIGURED:
+    case (uint32_t)MEASUREMENT_TANK_HEIGHT_RESULT_INVALID:
+    case (uint32_t)MEASUREMENT_WATER_CALC_OUT_OF_RANGE:
+    case (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID:
+    case (uint32_t)SYSTEM_BUFFER_CAPACITY_ERROR:
+    case (uint32_t)SYSTEM_CALL_CONDITION_ERROR:
+    case (uint32_t)SYSTEM_CALCULATION_ERROR:
         return 1U;
     default:
         return 0U;
@@ -239,8 +239,8 @@ static void FaultRecovery_ClearContext(void)
     s_fault_recovery.active = 0U;                  /* 清除活动事务标志，主循环不再进入本轮恢复。 */
     s_fault_recovery.recovery_id = 0U;             /* 清除上下文编号；独立分配器继续保持单调递增。 */
     s_fault_recovery.command = CMD_NONE;           /* 清除待重跑命令，避免下次误恢复旧命令。 */
-    s_fault_recovery.trigger_error_code = NO_ERROR; /* 清除首次触发错误码。 */
-    s_fault_recovery.error_code = NO_ERROR;        /* 清除恢复上下文错误码；全局错误状态由调用方决定。 */
+    s_fault_recovery.trigger_error_code = (uint32_t)NO_ERROR; /* 清除首次触发错误码。 */
+    s_fault_recovery.error_code = (uint32_t)NO_ERROR;        /* 清除恢复上下文错误码；全局错误状态由调用方决定。 */
     s_fault_recovery.device_state = STATE_ERROR;   /* 保持默认错误态，下一次启动恢复会重新覆盖。 */
     s_fault_recovery.zero_point_status = 0U;       /* 清除恢复期保持给显示侧的零点状态。 */
     s_fault_recovery.last_check_tick = 0U;         /* 清除节流时间，下一次启动时重新计时。 */
@@ -287,8 +287,8 @@ static uint8_t FaultRecovery_StopForAsyncError(void)
     __disable_irq();
     async_error_code = FaultManager_GetLatchedAsyncError();
     if ((s_fault_recovery.active != 0U) &&
-        (async_error_code != NO_ERROR) &&
-        (async_error_code != STATE_SWITCH)) {
+        (async_error_code != (uint32_t)NO_ERROR) &&
+        (async_error_code != (uint32_t)STATE_SWITCH)) {
         snapshot.recovery_id = s_fault_recovery.recovery_id;
         snapshot.trigger_error_code = s_fault_recovery.trigger_error_code;
         snapshot.async_error_code = async_error_code;
@@ -312,12 +312,12 @@ static uint8_t FaultRecovery_StopForAsyncError(void)
     (void)snprintf(detail,
                    sizeof(detail),
                    "recovery_id=%lu trigger=0x%08lX async=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                   (unsigned long)snapshot.recovery_id,
-                   (unsigned long)snapshot.trigger_error_code,
-                   (unsigned long)snapshot.async_error_code,
-                   (unsigned long)snapshot.command,
-                   (unsigned long)snapshot.command_retry_count,
-                   (unsigned long)snapshot.check_failure_count);
+                   (uint32_t)snapshot.recovery_id,
+                   (uint32_t)snapshot.trigger_error_code,
+                   (uint32_t)snapshot.async_error_code,
+                   (uint32_t)snapshot.command,
+                   (uint32_t)snapshot.command_retry_count,
+                   (uint32_t)snapshot.check_failure_count);
     /* 错误日志：记录异步故障抢占恢复、首次故障码、异步故障码、命令及累计次数。 */
     ErrorLog_WarnDetail(ERROR_LOG_MODULE_SYSTEM,
                         ERROR_LOG_OP_AUTO_RECOVER,
@@ -343,7 +343,7 @@ static uint8_t FaultRecovery_TryFinishWithError(uint32_t error_code)
     __disable_irq();
     async_error_code = FaultManager_GetLatchedAsyncError();
     if ((s_fault_recovery.active != 0U) &&
-        (async_error_code == NO_ERROR)) {
+        (async_error_code == (uint32_t)NO_ERROR)) {
         g_measurement.device_status.device_state = STATE_ERROR;
         g_measurement.device_status.error_code = error_code;
         g_measurement.device_status.zero_point_status = 1U;
@@ -387,8 +387,8 @@ static uint8_t FaultRecovery_TryCommitSuccess(
         (s_fault_recovery.command == command) &&
         ((s_fault_recovery.requires_running_confirmation == 0U) ||
          (running_confirmation != 0U)) &&
-        (async_error_code == NO_ERROR) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
+        (async_error_code == (uint32_t)NO_ERROR) &&
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
         snapshot->recovery_id = s_fault_recovery.recovery_id;
         snapshot->trigger_error_code = s_fault_recovery.trigger_error_code;
         snapshot->check_error_code = s_fault_recovery.error_code;
@@ -422,8 +422,8 @@ static uint8_t FaultRecovery_DeferIncompleteRunningCommand(CommandType command)
         (s_fault_recovery.awaiting_retry_result != 0U) &&
         (s_fault_recovery.command == command) &&
         (s_fault_recovery.requires_running_confirmation != 0U) &&
-        (async_error_code == NO_ERROR) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
+        (async_error_code == (uint32_t)NO_ERROR) &&
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
         g_measurement.device_status.current_command = CMD_NONE;
         s_fault_recovery.awaiting_retry_result = 0U;
         s_fault_recovery.requires_running_confirmation = 0U;
@@ -478,12 +478,12 @@ void FaultRecovery_ConfirmCommandRunning(CommandType command)
     (void)snprintf(detail,
                    sizeof(detail),
                    "recovery_id=%lu trigger=0x%08lX check=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                   (unsigned long)success.recovery_id,
-                   (unsigned long)success.trigger_error_code,
-                   (unsigned long)success.check_error_code,
-                   (unsigned long)success.command,
-                   (unsigned long)success.command_retry_count,
-                   (unsigned long)success.check_failure_count);
+                   (uint32_t)success.recovery_id,
+                   (uint32_t)success.trigger_error_code,
+                   (uint32_t)success.check_error_code,
+                   (uint32_t)success.command,
+                   (uint32_t)success.command_retry_count,
+                   (uint32_t)success.check_failure_count);
     /* 恢复日志：记录长运行命令完成首个有效周期及本次恢复的检查、命令和计数。 */
     ErrorLog_RecoverDetail(ERROR_LOG_MODULE_SYSTEM,
                            ERROR_LOG_OP_AUTO_RECOVER,
@@ -507,7 +507,7 @@ bool FaultRecovery_CommitRetryDispatchLocked(CommandType command)
         (s_fault_recovery.command != command) ||
         (new_command_ready != 0U) ||
         (g_deviceParams.command != CMD_NONE) ||
-        (FaultManager_GetLatchedAsyncError() != NO_ERROR)) {
+        (FaultManager_GetLatchedAsyncError() != (uint32_t)NO_ERROR)) {
         /* 恢复候选尚未提交，失败时不得对外留下“旧命令正在执行”的状态。 */
         g_measurement.device_status.current_command = CMD_NONE;
         return false;
@@ -559,7 +559,7 @@ static uint8_t FaultRecovery_RestoreErrorStatus(void)
     __disable_irq();
     async_error_code = FaultManager_GetLatchedAsyncError();
     if ((s_fault_recovery.active != 0U) &&
-        (async_error_code == NO_ERROR)) {
+        (async_error_code == (uint32_t)NO_ERROR)) {
         g_measurement.device_status.device_state = s_fault_recovery.device_state;         /* 等待恢复时继续对外呈现原错误态。 */
         g_measurement.device_status.error_code = s_fault_recovery.trigger_error_code;     /* 对外始终保持首次触发故障码，恢复检查错误仅作内部诊断。 */
         g_measurement.device_status.zero_point_status = s_fault_recovery.zero_point_status; /* 保持零点错误标志，不让空闲逻辑提前清理。 */
@@ -587,7 +587,7 @@ static uint8_t FaultRecovery_RecordFailure(uint32_t error_code)
     uint8_t recorded = 0U;
 
     /* 恢复检查返回正常或命令切换时不记录失败，命令切换由取消路径单独处理。 */
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
+    if ((error_code == (uint32_t)NO_ERROR) || (error_code == (uint32_t)STATE_SWITCH)) {
         return 0U;
     }
 
@@ -595,7 +595,7 @@ static uint8_t FaultRecovery_RecordFailure(uint32_t error_code)
     __disable_irq();
     async_error_code = FaultManager_GetLatchedAsyncError();
     if ((s_fault_recovery.active != 0U) &&
-        (async_error_code == NO_ERROR)) {
+        (async_error_code == (uint32_t)NO_ERROR)) {
         g_measurement.device_status.device_state = STATE_ERROR; /* 恢复失败后仍处于错误态。 */
         g_measurement.device_status.error_code = s_fault_recovery.trigger_error_code; /* 恢复检查不得覆盖对外主故障码。 */
         g_measurement.device_status.zero_point_status = 1U;    /* 维持错误零点状态，阻止业务继续认为设备正常。 */
@@ -624,26 +624,26 @@ static uint8_t FaultRecovery_RecordFailure(uint32_t error_code)
  */
 static void FaultRecovery_StopAfterMaxRetry(uint32_t error_code)
 {
+    uint32_t local_error_code = error_code;
     uint32_t retry_limit = FaultRecovery_GetRetryLimit();
     char detail[192];
-
     if (retry_limit == 0U) {
         retry_limit = FAULT_AUTO_RECOVERY_RETRY_DEFAULT;
     }
     /* 防御异常调用：没有真实业务错误时，日志详情回退到最近一次内部错误。 */
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
-        error_code = s_fault_recovery.error_code;
+    if ((local_error_code == (uint32_t)NO_ERROR) || (local_error_code == (uint32_t)STATE_SWITCH)) {
+        local_error_code = s_fault_recovery.error_code;
     }
 
     (void)snprintf(detail,
                    sizeof(detail),
                    "recovery_id=%lu trigger=0x%08lX business=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                   (unsigned long)s_fault_recovery.recovery_id,
-                   (unsigned long)s_fault_recovery.trigger_error_code,
-                   (unsigned long)error_code,
-                   (unsigned long)s_fault_recovery.command,
-                   (unsigned long)s_fault_recovery.command_retry_count,
-                   (unsigned long)s_fault_recovery.check_failure_count);
+                   (uint32_t)s_fault_recovery.recovery_id,
+                   (uint32_t)s_fault_recovery.trigger_error_code,
+                   (uint32_t)local_error_code,
+                   (uint32_t)s_fault_recovery.command,
+                   (uint32_t)s_fault_recovery.command_retry_count,
+                   (uint32_t)s_fault_recovery.check_failure_count);
     /* 达到上限与异步来源竞争时，只有同一临界区仲裁胜出的故障可以结束事务。 */
     if (FaultRecovery_TryFinishWithError(
             s_fault_recovery.trigger_error_code) == 0U) {
@@ -675,12 +675,12 @@ static void FaultRecovery_HandleCheckFailure(uint32_t error_code)
     (void)snprintf(detail,
                    sizeof(detail),
                    "recovery_id=%lu trigger=0x%08lX check=0x%08lX command=%lu business_retry=%lu check_failure=%lu action=component_check_continue",
-                   (unsigned long)s_fault_recovery.recovery_id,
-                   (unsigned long)s_fault_recovery.trigger_error_code,
-                   (unsigned long)error_code,
-                   (unsigned long)s_fault_recovery.command,
-                   (unsigned long)s_fault_recovery.command_retry_count,
-                   (unsigned long)s_fault_recovery.check_failure_count);
+                   (uint32_t)s_fault_recovery.recovery_id,
+                   (uint32_t)s_fault_recovery.trigger_error_code,
+                   (uint32_t)error_code,
+                   (uint32_t)s_fault_recovery.command,
+                   (uint32_t)s_fault_recovery.command_retry_count,
+                   (uint32_t)s_fault_recovery.check_failure_count);
     /* 先原子保留首次故障并更新内部错误；异步来源已接管时不再打印旧恢复重试。 */
     if (FaultRecovery_RecordFailure(error_code) == 0U) {
         return;
@@ -710,25 +710,25 @@ static void FaultRecovery_Start(CommandType command, uint32_t error_code)
     char detail[192];
 
     /* 正常结束和命令切换都不是可恢复故障，不创建恢复事务。 */
-    if ((error_code == NO_ERROR) || (error_code == STATE_SWITCH)) {
+    if ((error_code == (uint32_t)NO_ERROR) || (error_code == (uint32_t)STATE_SWITCH)) {
         return;
     }
     /* 确定性硬件、配置和边界错误必须人工处理，自动重跑没有意义。 */
     if (FaultRecovery_IsNonRecoverableError(error_code) != 0U) {
-        printf("自动恢复\t本次不重跑\t原因：当前故障需要人工处理\t命令=%lu\t原故障=0x%08lX\r\n",
-            (unsigned long)command, (unsigned long)error_code);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("自动恢复\t本次不重跑\t原因：当前故障需要人工处理\t命令=%lu\t原故障=0x%08lX\r\n",
+            (uint32_t)command, (uint32_t)error_code);
         return;
     }
     /* 参数为 0 明确表示关闭自动恢复，不能偷偷套用默认次数。 */
     if (FaultRecovery_GetRetryLimit() == 0U) {
-        printf("自动恢复\t本次不重跑\t原因：配置已关闭自动恢复\t命令=%lu\t原故障=0x%08lX\r\n",
-            (unsigned long)command, (unsigned long)error_code);
+        (void)printf("自动恢复\t本次不重跑\t原因：配置已关闭自动恢复\t命令=%lu\t原故障=0x%08lX\r\n",
+            (uint32_t)command, (uint32_t)error_code);
         return;
     }
     /* 只有经过评审的测量命令白名单允许自动重跑。 */
     if (FaultRecovery_IsRecoverableCommand(command) == 0U) {
-        printf("自动恢复\t本次不重跑\t原因：命令不在允许重跑范围\t命令=%lu\t原故障=0x%08lX\r\n",
-            (unsigned long)command, (unsigned long)error_code);
+        (void)printf("自动恢复\t本次不重跑\t原因：命令不在允许重跑范围\t命令=%lu\t原故障=0x%08lX\r\n",
+            (uint32_t)command, (uint32_t)error_code);
         return;
     }
 
@@ -771,12 +771,12 @@ static void FaultRecovery_Start(CommandType command, uint32_t error_code)
     (void)snprintf(detail,
                    sizeof(detail),
                    "recovery_id=%lu trigger=0x%08lX check=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                   (unsigned long)s_fault_recovery.recovery_id,
-                   (unsigned long)s_fault_recovery.trigger_error_code,
-                   (unsigned long)s_fault_recovery.error_code,
-                   (unsigned long)s_fault_recovery.command,
-                   (unsigned long)s_fault_recovery.command_retry_count,
-                   (unsigned long)s_fault_recovery.check_failure_count);
+                   (uint32_t)s_fault_recovery.recovery_id,
+                   (uint32_t)s_fault_recovery.trigger_error_code,
+                   (uint32_t)s_fault_recovery.error_code,
+                   (uint32_t)s_fault_recovery.command,
+                   (uint32_t)s_fault_recovery.command_retry_count,
+                   (uint32_t)s_fault_recovery.check_failure_count);
     /* 错误日志：记录自动恢复启动、首次故障码、当前检查错误、命令和计数。 */
     ErrorLog_WarnDetail(ERROR_LOG_MODULE_SYSTEM,
                         ERROR_LOG_OP_AUTO_RECOVER,
@@ -804,14 +804,14 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
      * 长驻命令确认点可能已经清理旧恢复事务并发布异步故障。
      * 此处再次检查仍锁存的异步槽位，避免把同一异步故障当成普通业务失败新建恢复事务。
      */
-    if (FaultManager_GetLatchedAsyncError() != NO_ERROR) {
+    if (FaultManager_GetLatchedAsyncError() != (uint32_t)NO_ERROR) {
         return;
     }
     if (retry_limit == 0U) {
         if ((s_fault_recovery.active != 0U) ||
-            ((error_code != NO_ERROR) && (error_code != STATE_SWITCH))) {
-            printf("自动恢复\t不建立或继续重跑\t原因：配置已关闭自动恢复\t命令=%lu\t本次故障=0x%08lX\r\n",
-                (unsigned long)command, (unsigned long)error_code);
+            ((error_code != (uint32_t)NO_ERROR) && (error_code != (uint32_t)STATE_SWITCH))) {
+            (void)printf("自动恢复\t不建立或继续重跑\t原因：配置已关闭自动恢复\t命令=%lu\t本次故障=0x%08lX\r\n",
+                (uint32_t)command, (uint32_t)error_code);
         }
         if (s_fault_recovery.active != 0U) {
             FaultRecovery_ClearContext();
@@ -823,7 +823,7 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
     if ((s_fault_recovery.active != 0U) &&
         (s_fault_recovery.awaiting_retry_result != 0U) &&
         (s_fault_recovery.command == command)) {
-        if (error_code == NO_ERROR) {
+        if (error_code == (uint32_t)NO_ERROR) {
             /*
              * 成功判定与异步槽位、公开错误复核必须在同一临界区完成。
              * 否则刚到达的保护故障可能被随后打印的“恢复成功”覆盖。
@@ -833,12 +833,12 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
                 (void)snprintf(detail,
                                sizeof(detail),
                                "recovery_id=%lu trigger=0x%08lX check=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                               (unsigned long)success.recovery_id,
-                               (unsigned long)success.trigger_error_code,
-                               (unsigned long)success.check_error_code,
-                               (unsigned long)success.command,
-                               (unsigned long)success.command_retry_count,
-                               (unsigned long)success.check_failure_count);
+                               (uint32_t)success.recovery_id,
+                               (uint32_t)success.trigger_error_code,
+                               (uint32_t)success.check_error_code,
+                               (uint32_t)success.command,
+                               (uint32_t)success.command_retry_count,
+                               (uint32_t)success.check_failure_count);
                 /* 恢复日志：记录短命令重跑成功、首次故障码、检查错误、命令和次数。 */
                 ErrorLog_RecoverDetail(ERROR_LOG_MODULE_SYSTEM,
                                        ERROR_LOG_OP_AUTO_RECOVER,
@@ -861,7 +861,7 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
                 return;
             }
             error_code = g_measurement.device_status.error_code;
-            if (error_code == NO_ERROR) {
+            if (error_code == (uint32_t)NO_ERROR) {
                 /* 防御上下文被其它线程态路径改变；不消费不属于本事务的结果。 */
                 return;
             }
@@ -869,7 +869,7 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
 
         /* 从这里开始本次结果已经确定为非成功，允许恢复状态机进入下一轮。 */
         s_fault_recovery.awaiting_retry_result = 0U;
-        if (error_code == STATE_SWITCH) {
+        if (error_code == (uint32_t)STATE_SWITCH) {
             /* 执行中的命令主动让位，不把切换当成恢复成功或新的故障。 */
             FaultRecovery_ClearContext();
             return;
@@ -878,12 +878,12 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
             (void)snprintf(detail,
                            sizeof(detail),
                            "recovery_id=%lu trigger=0x%08lX business=0x%08lX command=%lu business_retry=%lu check_failure=%lu",
-                           (unsigned long)s_fault_recovery.recovery_id,
-                           (unsigned long)s_fault_recovery.trigger_error_code,
-                           (unsigned long)error_code,
-                           (unsigned long)s_fault_recovery.command,
-                           (unsigned long)s_fault_recovery.command_retry_count,
-                           (unsigned long)s_fault_recovery.check_failure_count);
+                           (uint32_t)s_fault_recovery.recovery_id,
+                           (uint32_t)s_fault_recovery.trigger_error_code,
+                           (uint32_t)error_code,
+                           (uint32_t)s_fault_recovery.command,
+                           (uint32_t)s_fault_recovery.command_retry_count,
+                           (uint32_t)s_fault_recovery.check_failure_count);
             /* 重跑暴露不可恢复故障时原子结束旧事务；并发异步故障仍拥有更高提交优先级。 */
             if (FaultRecovery_TryFinishWithError(error_code) == 0U) {
                 return;
@@ -906,7 +906,7 @@ void FaultRecovery_UpdateAfterCommand(CommandType command)
     }
 
     /* 普通命令首次失败时才创建恢复事务；重试结果由上面的等待分支处理。 */
-    if ((error_code != NO_ERROR) && (error_code != STATE_SWITCH)) {
+    if ((error_code != (uint32_t)NO_ERROR) && (error_code != (uint32_t)STATE_SWITCH)) {
         FaultRecovery_Start(command, error_code);
         return;
     }
@@ -930,13 +930,13 @@ static void FaultRecovery_CancelInternal(const char *reason, uint8_t print_log)
     }
     /* 显式取消测量由调用者在慢停后汇总；其他调用保留原取消提示。 */
     if (print_log != 0U) {
-        printf("自动恢复取消\t事务=%lu\t原因=%s\t首次故障=0x%08lX\t命令=%lu\t已重跑=%lu\t检查失败=%lu\r\n",
-               (unsigned long)s_fault_recovery.recovery_id,
+        (void)printf("自动恢复取消\t事务=%lu\t原因=%s\t首次故障=0x%08lX\t命令=%lu\t已重跑=%lu\t检查失败=%lu\r\n",
+               (uint32_t)s_fault_recovery.recovery_id,
                (reason != NULL) ? reason : "unknown",
-               (unsigned long)s_fault_recovery.trigger_error_code,
-               (unsigned long)s_fault_recovery.command,
-               (unsigned long)s_fault_recovery.command_retry_count,
-               (unsigned long)s_fault_recovery.check_failure_count);
+               (uint32_t)s_fault_recovery.trigger_error_code,
+               (uint32_t)s_fault_recovery.command,
+               (uint32_t)s_fault_recovery.command_retry_count,
+               (uint32_t)s_fault_recovery.check_failure_count);
     }
     FaultRecovery_ClearContext();
 }
@@ -994,10 +994,10 @@ FaultRecoveryResult FaultRecovery_Poll(void)
     retry_limit = FaultRecovery_GetRetryLimit();
     /* 运行期把配置改为 0 时立即停止旧恢复事务。 */
     if (retry_limit == 0U) {
-        printf("自动恢复停止\t原因：运行期配置关闭\t事务=%lu\t首次故障=0x%08lX\t命令=%lu\r\n",
-               (unsigned long)s_fault_recovery.recovery_id,
-               (unsigned long)s_fault_recovery.trigger_error_code,
-               (unsigned long)s_fault_recovery.command);
+        (void)printf("自动恢复停止\t原因：运行期配置关闭\t事务=%lu\t首次故障=0x%08lX\t命令=%lu\r\n",
+               (uint32_t)s_fault_recovery.recovery_id,
+               (uint32_t)s_fault_recovery.trigger_error_code,
+               (uint32_t)s_fault_recovery.command);
         FaultRecovery_ClearContext();
         return result;
     }
@@ -1011,9 +1011,9 @@ FaultRecoveryResult FaultRecovery_Poll(void)
 
     /* 驱动类首因、最近错误或驱动配置失效任一成立，都先重建电机配置。 */
     need_motor_init =
-        (FaultRecovery_IsMotorDriverError(s_fault_recovery.trigger_error_code) ||
-         FaultRecovery_IsMotorDriverError(s_fault_recovery.error_code)) ? 1U : 0U;
-    if (MotorCtrl_IsDriverInitValid() == 0U) {
+        ((FaultRecovery_IsMotorDriverError(s_fault_recovery.trigger_error_code) != 0U) ||
+         (FaultRecovery_IsMotorDriverError(s_fault_recovery.error_code) != 0U)) ? 1U : 0U;
+    if (!MotorCtrl_IsDriverInitValid()) {
         need_motor_init = 1U;
     }
     if (need_motor_init != 0U) {
@@ -1026,13 +1026,13 @@ FaultRecoveryResult FaultRecovery_Poll(void)
             FaultRecovery_Cancel("command switch");
             return result;
         }
-        if (check_ret == STATE_SWITCH) {
+        if (check_ret == (uint32_t)STATE_SWITCH) {
             /* 命令切换不是部件检查失败，不增加检查失败计数。 */
-            printf("业务流程返回\t阶段：自动恢复电机初始化\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
-                (check_ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (unsigned int)__LINE__);
+            (void)printf("业务流程返回\t阶段：自动恢复电机初始化\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
+                (check_ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (uint_fast32_t)__LINE__);
             return result;
         }
-        if (check_ret != NO_ERROR) {
+        if (check_ret != (uint32_t)NO_ERROR) {
             FaultRecovery_HandleCheckFailure(check_ret);
             return result;
         }
@@ -1048,13 +1048,13 @@ FaultRecoveryResult FaultRecovery_Poll(void)
         FaultRecovery_Cancel("command switch");
         return result;
     }
-    if (check_ret == STATE_SWITCH) {
+    if (check_ret == (uint32_t)STATE_SWITCH) {
         /* 用户切换流程不计为恢复检查失败。 */
-        printf("业务流程返回\t阶段：自动恢复部件检查\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
-            (check_ret == STATE_SWITCH) ? "命令切换或取消" : "故障", (unsigned long)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (unsigned int)__LINE__);
+        (void)printf("业务流程返回\t阶段：自动恢复部件检查\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：本轮检查取消，不累计失败，恢复事务保持\t位置：%s:%u\r\n",
+            (check_ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)check_ret, ErrorLog_GetCodeName(check_ret), __func__, (uint_fast32_t)__LINE__);
         return result;
     }
-    if (check_ret != NO_ERROR) {
+    if (check_ret != (uint32_t)NO_ERROR) {
         /* 部件检查可无限按节拍继续，不消耗有限的业务命令重跑次数。 */
         FaultRecovery_HandleCheckFailure(check_ret);
         return result;

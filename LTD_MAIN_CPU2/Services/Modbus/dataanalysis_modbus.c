@@ -22,7 +22,7 @@
  */
 static inline void write_u32_to_regs(uint16_t *regs, uint16_t addr, uint32_t value) {
 	regs[addr] = (uint16_t) ((value >> 16) & 0xFFFFu);
-	regs[addr + 1] = (uint16_t) (value & 0xFFFFu);
+	regs[addr + 1U] = (uint16_t) (value & 0xFFFFu);
 }
 
 /**
@@ -33,7 +33,7 @@ static inline void write_u32_to_regs(uint16_t *regs, uint16_t addr, uint32_t val
  * @return 返回寄存器数组中高字在前的两个 16 位寄存器组合得到的 32 位无符号值。
  */
 static inline uint32_t read_u32_from_regs(const uint16_t *regs, uint16_t addr) {
-	return ((uint32_t) regs[addr] << 16) | (uint32_t) regs[addr + 1];
+	return ((uint32_t) regs[addr] << 16) | (uint32_t) regs[addr + 1U];
 }
 
 /**
@@ -81,7 +81,7 @@ static inline int32_t read_i32_from_regs(const uint16_t *regs, uint16_t addr) {
 static inline void write_float_to_regs(uint16_t *regs, uint16_t addr, float value) {
 	uint32_t temp;
 	/* 把 float 的 IEEE-754 Float32 位模式复制为 32 位整数，再由 write_u32_to_regs 按约定寄存器字序拆分。 */
-	memcpy(&temp, &value, sizeof(float));
+	(void)memcpy(&temp, &value, sizeof(float));
 	write_u32_to_regs(regs, addr, temp);
 }
 
@@ -96,19 +96,19 @@ static inline void write_float_to_regs(uint16_t *regs, uint16_t addr, float valu
  */
 static void write_relay_alarm_config_to_regs(uint16_t *regs, uint32_t channel, const volatile RelayAlarmConfig *cfg)
 {
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel), cfg->operating_mode);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel), cfg->digital_source);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel), cfg->contact_type);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel), cfg->alarm_mode);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel), cfg->error_value);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel), cfg->alarm_source);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel), cfg->HH_alarm_value);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel), cfg->H_alarm_value);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel), cfg->L_alarm_value);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel), cfg->LL_alarm_value);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel), cfg->alarm_hysteresis);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel), cfg->damping_factor);
-    write_u32_to_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel), cfg->clear_alarm);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel), cfg->operating_mode);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel), cfg->digital_source);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel), cfg->contact_type);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel), cfg->alarm_mode);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel), cfg->error_value);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel), cfg->alarm_source);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel), cfg->HH_alarm_value);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel), cfg->H_alarm_value);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel), cfg->L_alarm_value);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel), cfg->LL_alarm_value);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel), cfg->alarm_hysteresis);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel), cfg->damping_factor);
+    write_u32_to_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel), cfg->clear_alarm);
 }
 
 /**
@@ -120,19 +120,19 @@ static void write_relay_alarm_config_to_regs(uint16_t *regs, uint32_t channel, c
  */
 static void read_relay_alarm_config_from_regs(const uint16_t *regs, uint32_t channel, volatile RelayAlarmConfig *cfg)
 {
-    cfg->operating_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel));
-    cfg->digital_source = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel));
-    cfg->contact_type = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel));
-    cfg->alarm_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel));
-    cfg->error_value = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel));
-    cfg->alarm_source = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel));
-    cfg->HH_alarm_value = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel));
-    cfg->H_alarm_value = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel));
-    cfg->L_alarm_value = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel));
-    cfg->LL_alarm_value = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel));
-    cfg->alarm_hysteresis = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel));
-    cfg->damping_factor = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel));
-    cfg->clear_alarm = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel));
+    cfg->operating_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel));
+    cfg->digital_source = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel));
+    cfg->contact_type = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel));
+    cfg->alarm_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel));
+    cfg->error_value = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel));
+    cfg->alarm_source = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel));
+    cfg->HH_alarm_value = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel));
+    cfg->H_alarm_value = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel));
+    cfg->L_alarm_value = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel));
+    cfg->LL_alarm_value = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel));
+    cfg->alarm_hysteresis = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel));
+    cfg->damping_factor = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel));
+    cfg->clear_alarm = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel));
 }
 
 
@@ -145,7 +145,7 @@ static void read_relay_alarm_config_from_regs(const uint16_t *regs, uint32_t cha
  */
 static void write_relay_alarm_runtime_to_regs(uint16_t *regs, uint32_t channel, const volatile RelayAlarmRuntimeState *state)
 {
-    write_float_to_regs(regs, REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(channel), state->alarm_value);
+    write_float_to_regs(regs, (uint16_t)REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(channel), state->alarm_value);
     regs[REG_RELAY_ALARM_RUNTIME_HH_ALARM(channel)] = (uint16_t)(state->HH_alarm & 0xFFFFU);
     regs[REG_RELAY_ALARM_RUNTIME_H_ALARM(channel)] = (uint16_t)(state->H_alarm & 0xFFFFU);
     regs[REG_RELAY_ALARM_RUNTIME_HH_H_ALARM(channel)] = (uint16_t)(state->HH_H_alarm & 0xFFFFU);
@@ -173,162 +173,162 @@ void WriteDeviceParamsToHoldingRegisters(uint16_t *HoldingRegisterArray)
     }
 
     /* 指令 */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_COMMAND, (uint32_t)g_deviceParams.command);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_PROTOCOL_CAPABILITIES,
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND, (uint32_t)g_deviceParams.command);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_PROTOCOL_CAPABILITIES,
                       LTD_CAPABILITY_SUPPORTED_MASK);
 
     /* ===================== 基础参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SENSORTYPE,            g_deviceParams.sensorType);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SENSORID,              g_deviceParams.sensorID);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SENSOR_SOFTWARE_VERSION,g_deviceParams.sensorSoftwareVersion);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SOFTWAREVERSION,       g_deviceParams.softwareVersion);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND,(uint32_t)g_deviceParams.powerOnDefaultCommand);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_ERROR_AUTO_BACK_ZERO,  g_deviceParams.error_auto_back_zero);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_ERROR_STOP_MEASUREMENT,g_deviceParams.error_stop_measurement);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSORTYPE,            g_deviceParams.sensorType);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSORID,              g_deviceParams.sensorID);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSOR_SOFTWARE_VERSION,g_deviceParams.sensorSoftwareVersion);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SOFTWAREVERSION,       g_deviceParams.softwareVersion);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND,(uint32_t)g_deviceParams.powerOnDefaultCommand);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_AUTO_BACK_ZERO,  g_deviceParams.error_auto_back_zero);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_STOP_MEASUREMENT,g_deviceParams.error_stop_measurement);
 
     /* 协议版本是CPU2发布给CPU3的本机能力常量，不接受外部值覆盖。 */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_PROTOCOL_VERSION, DEVICE_PROTOCOL_VERSION);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FAULT_AUTO_RECOVERY_RETRY_LIMIT, g_deviceParams.fault_auto_recovery_retry_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_HYSTERESIS_TIME, g_deviceParams.water_level_hysteresis_time_s);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_POSITION_SOURCE_AUTO_SWITCH, g_deviceParams.position_source_auto_switch);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MOTOR_CURRENT, g_deviceParams.motor_current);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_PROTOCOL_VERSION, DEVICE_PROTOCOL_VERSION);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FAULT_AUTO_RECOVERY_RETRY_LIMIT, g_deviceParams.fault_auto_recovery_retry_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_HYSTERESIS_TIME, g_deviceParams.water_level_hysteresis_time_s);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_POSITION_SOURCE_AUTO_SWITCH, g_deviceParams.position_source_auto_switch);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_CURRENT, g_deviceParams.motor_current);
 
     /* ===================== 电机与编码器参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_ENCODER_WHEEL_CIRCUMFERENCE_MM, g_deviceParams.encoder_wheel_circumference_mm);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MAX_MOTOR_SPEED,                g_deviceParams.max_motor_speed);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FIRST_LOOP_CIRCUMFERENCE_MM,    g_deviceParams.first_loop_circumference_mm);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TAPE_THICKNESS_MM,              g_deviceParams.tape_thickness_mm);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_ENCODER_WHEEL_CIRCUMFERENCE_MM, g_deviceParams.encoder_wheel_circumference_mm);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_MOTOR_SPEED,                g_deviceParams.max_motor_speed);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FIRST_LOOP_CIRCUMFERENCE_MM,    g_deviceParams.first_loop_circumference_mm);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_THICKNESS_MM,              g_deviceParams.tape_thickness_mm);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_POSITION_COUNT_MODE, g_deviceParams.position_count_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MOTOR_COUNT_FIRST_LOOP_CIRC, g_deviceParams.motor_count_first_loop_circumference_mm);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_POSITION_COUNT_MODE, g_deviceParams.position_count_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_COUNT_FIRST_LOOP_CIRC, g_deviceParams.motor_count_first_loop_circumference_mm);
 
     /* ===================== 扭力参数 ===================== */
-    write_i32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT,             g_deviceParams.empty_weight);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_UPPER_LIMIT, g_deviceParams.empty_weight_upper_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_LOWER_LIMIT, g_deviceParams.empty_weight_lower_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT,              g_deviceParams.full_weight);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_UPPER_LIMIT,  g_deviceParams.full_weight_upper_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_LOWER_LIMIT,  g_deviceParams.full_weight_lower_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WEIGHT_UPPER_LIMIT_RATIO, g_deviceParams.weight_upper_limit_ratio);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WEIGHT_LOWER_LIMIT_RATIO, g_deviceParams.weight_lower_limit_ratio);
+    write_i32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT,             g_deviceParams.empty_weight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_UPPER_LIMIT, g_deviceParams.empty_weight_upper_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_LOWER_LIMIT, g_deviceParams.empty_weight_lower_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT,              g_deviceParams.full_weight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_UPPER_LIMIT,  g_deviceParams.full_weight_upper_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_LOWER_LIMIT,  g_deviceParams.full_weight_lower_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_UPPER_LIMIT_RATIO, g_deviceParams.weight_upper_limit_ratio);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_LOWER_LIMIT_RATIO, g_deviceParams.weight_lower_limit_ratio);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED8, g_deviceParams.reserved8);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED9, g_deviceParams.reserved9);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED8, g_deviceParams.reserved8);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED9, g_deviceParams.reserved9);
 
     /* ===================== 零点测量 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_ZERO_WEIGHT_THRESHOLD_RATIO, g_deviceParams.zero_weight_threshold_ratio);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WEIGHT_IGNORE_ZONE,          g_deviceParams.weight_ignore_zone);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MAX_ZERO_DEVIATION_DISTANCE, g_deviceParams.max_zero_deviation_distance);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_FINDZERO_DOWN_DISTANCE,      g_deviceParams.findZeroDownDistance);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_ZERO_WEIGHT_THRESHOLD_RATIO, g_deviceParams.zero_weight_threshold_ratio);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_IGNORE_ZONE,          g_deviceParams.weight_ignore_zone);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_ZERO_DEVIATION_DISTANCE, g_deviceParams.max_zero_deviation_distance);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_FINDZERO_DOWN_DISTANCE,      g_deviceParams.findZeroDownDistance);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_ENABLE, g_deviceParams.liquidLevelReferenceRefreshEnable);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_INTERVAL_MIN, g_deviceParams.liquidLevelReferenceRefreshIntervalMin);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_ENABLE, g_deviceParams.liquidLevelReferenceRefreshEnable);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_INTERVAL_MIN, g_deviceParams.liquidLevelReferenceRefreshIntervalMin);
 
     /* ===================== 液位测量 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TANKHEIGHT,                  g_deviceParams.tankHeight);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_LIQUID_SENSOR_DISTANCE_DIFF, g_deviceParams.liquid_sensor_distance_diff);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BLINDZONE,                   g_deviceParams.blindZone);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_OILLEVELTHRESHOLD,           g_deviceParams.oilLevelThreshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_THRESHOLD,g_deviceParams.oilLevelHysteresisThreshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_LIQUIDLEVELMEASUREMENTMETHOD,g_deviceParams.liquidLevelMeasurementMethod);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_OILLEVEL_FREQUENCY, g_deviceParams.oilLevelFrequency);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_OILLEVEL_DENSITY, g_deviceParams.oilLevelDensity);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_TIME,    g_deviceParams.oilLevelHysteresisTime);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TANKHEIGHT,                  g_deviceParams.tankHeight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_LIQUID_SENSOR_DISTANCE_DIFF, g_deviceParams.liquid_sensor_distance_diff);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BLINDZONE,                   g_deviceParams.blindZone);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVELTHRESHOLD,           g_deviceParams.oilLevelThreshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_THRESHOLD,g_deviceParams.oilLevelHysteresisThreshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_LIQUIDLEVELMEASUREMENTMETHOD,g_deviceParams.liquidLevelMeasurementMethod);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_FREQUENCY, g_deviceParams.oilLevelFrequency);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_DENSITY, g_deviceParams.oilLevelDensity);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_TIME,    g_deviceParams.oilLevelHysteresisTime);
 
     /* ===================== 水位测量参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT,                g_deviceParams.water_tank_height);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_MODE,                 g_deviceParams.water_level_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_BLINDZONE,                  g_deviceParams.waterBlindZone);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_CAP_THRESHOLD,              g_deviceParams.water_cap_threshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_FIND_CAP_THRESHOLD,             g_deviceParams.water_find_cap_threshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MAXDOWNDISTANCE,                  g_deviceParams.maxDownDistance);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_ZERO_CAP,                         g_deviceParams.zero_cap);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT,                g_deviceParams.water_tank_height);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_MODE,                 g_deviceParams.water_level_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_BLINDZONE,                  g_deviceParams.waterBlindZone);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_CAP_THRESHOLD,              g_deviceParams.water_cap_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_FIND_CAP_THRESHOLD,             g_deviceParams.water_find_cap_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAXDOWNDISTANCE,                  g_deviceParams.maxDownDistance);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_ZERO_CAP,                         g_deviceParams.zero_cap);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_STABLE_THRESHOLD, g_deviceParams.water_stable_threshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_CORRECTION,      g_deviceParams.calibrateWaterLevel);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_STABLE_THRESHOLD, g_deviceParams.water_stable_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_CORRECTION,      g_deviceParams.calibrateWaterLevel);
 
     /* ===================== 罐高/罐底测量 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BOTTOM_DETECT_MODE,     g_deviceParams.bottom_detect_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BOTTOM_ANGLE_THRESHOLD, g_deviceParams.bottom_angle_threshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BOTTOM_WEIGHT_THRESHOLD,g_deviceParams.bottom_weight_threshold);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG,  g_deviceParams.refreshTankHeightFlag);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION, g_deviceParams.maxTankHeightDeviation);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT,       g_deviceParams.initialTankHeight);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT,       g_deviceParams.currentTankHeight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_DETECT_MODE,     g_deviceParams.bottom_detect_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ANGLE_THRESHOLD, g_deviceParams.bottom_angle_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_WEIGHT_THRESHOLD,g_deviceParams.bottom_weight_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG,  g_deviceParams.refreshTankHeightFlag);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION, g_deviceParams.maxTankHeightDeviation);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT,       g_deviceParams.initialTankHeight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT,       g_deviceParams.currentTankHeight);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE, g_deviceParams.bottom_encoder_correction_enable);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WATER_LAG_CAP_THRESHOLD, g_deviceParams.water_lag_cap_threshold);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE, g_deviceParams.bottom_encoder_correction_enable);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LAG_CAP_THRESHOLD, g_deviceParams.water_lag_cap_threshold);
 
     /* ===================== 密度和温度修正参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_DENSITYCORRECTION,     g_deviceParams.densityCorrection);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TEMPERATURECORRECTION, g_deviceParams.temperatureCorrection);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_DENSITYCORRECTION,     g_deviceParams.densityCorrection);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TEMPERATURECORRECTION, g_deviceParams.temperatureCorrection);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED18, g_deviceParams.reserved18);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED19, g_deviceParams.reserved19);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED18, g_deviceParams.reserved18);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED19, g_deviceParams.reserved19);
 
     /* ===================== 分布/区间测量参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_REQUIREBOTTOMMEASUREMENT,    g_deviceParams.requireBottomMeasurement);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_REQUIREWATERMEASUREMENT,     g_deviceParams.requireWaterMeasurement);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_REQUIRESINGLEPOINTDENSITY,   g_deviceParams.requireSinglePointDensity);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTORDER,      g_deviceParams.spreadMeasurementOrder);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTMODE,       g_deviceParams.spreadMeasurementMode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTCOUNT,      g_deviceParams.spreadMeasurementCount);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTDISTANCE,   g_deviceParams.spreadMeasurementDistance);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADTOPLIMIT,              g_deviceParams.spreadTopLimit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREADBOTTOMLIMIT,           g_deviceParams.spreadBottomLimit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SPREAD_POINT_HOVER_TIME,     g_deviceParams.spreadPointHoverTime);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_INTERVAL_TOPLIMIT,         g_deviceParams.intervalMeasurementTopLimit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_INTERVAL_BOTTOMLIMIT,      g_deviceParams.intervalMeasurementBottomLimit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIREBOTTOMMEASUREMENT,    g_deviceParams.requireBottomMeasurement);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIREWATERMEASUREMENT,     g_deviceParams.requireWaterMeasurement);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIRESINGLEPOINTDENSITY,   g_deviceParams.requireSinglePointDensity);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTORDER,      g_deviceParams.spreadMeasurementOrder);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTMODE,       g_deviceParams.spreadMeasurementMode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTCOUNT,      g_deviceParams.spreadMeasurementCount);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTDISTANCE,   g_deviceParams.spreadMeasurementDistance);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADTOPLIMIT,              g_deviceParams.spreadTopLimit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADBOTTOMLIMIT,           g_deviceParams.spreadBottomLimit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREAD_POINT_HOVER_TIME,     g_deviceParams.spreadPointHoverTime);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_INTERVAL_TOPLIMIT,         g_deviceParams.intervalMeasurementTopLimit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_INTERVAL_BOTTOMLIMIT,      g_deviceParams.intervalMeasurementBottomLimit);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED20, g_deviceParams.reserved20);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED21, g_deviceParams.reserved21);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED20, g_deviceParams.reserved20);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED21, g_deviceParams.reserved21);
 
     /* ===================== Wartsila 密度区间测量参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WARTSILA_UPPER_DENSITY_LIMIT,       g_deviceParams.wartsila_upper_density_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WARTSILA_LOWER_DENSITY_LIMIT,       g_deviceParams.wartsila_lower_density_limit);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WARTSILA_DENSITY_INTERVAL,          g_deviceParams.wartsila_density_interval);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WARTSILA_MAX_HEIGHT_ABOVE_SURFACE,  g_deviceParams.wartsila_max_height_above_surface);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_UPPER_DENSITY_LIMIT,       g_deviceParams.wartsila_upper_density_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_LOWER_DENSITY_LIMIT,       g_deviceParams.wartsila_lower_density_limit);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_DENSITY_INTERVAL,          g_deviceParams.wartsila_density_interval);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_MAX_HEIGHT_ABOVE_SURFACE,  g_deviceParams.wartsila_max_height_above_surface);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL, g_deviceParams.wartsila_bottom_detect_interval);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT, g_deviceParams.bottom_encoder_correction_tank_height);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL, g_deviceParams.wartsila_bottom_detect_interval);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT, g_deviceParams.bottom_encoder_correction_tank_height);
 
 
     /* ===================== 4-20mA 输出 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE, g_deviceParams.ao_output.work_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE, g_deviceParams.ao_output.current_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE, g_deviceParams.ao_output.output_source);
-    write_i32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000, g_deviceParams.ao_output.current_correction_mA_x1000);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100, g_deviceParams.ao_output.fixed_current_mA_x100);
-    write_i32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM, g_deviceParams.ao_output.range_0_01mm);
-    write_i32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_RANGE_100_01MM, g_deviceParams.ao_output.range_100_01mm);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_DAMPING_X10_S, g_deviceParams.ao_output.damping_x10_s);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_FAULT_MODE, g_deviceParams.ao_output.fault_mode);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100, g_deviceParams.ao_output.fault_current_mA_x100);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_ERROR_LEVEL, g_deviceParams.ao_output.error_level);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_POWER_ON_CURRENT_MA_X100, g_deviceParams.ao_output.power_on_current_mA_x100);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_AO_SIMULATION_CURRENT_MA_X100, g_deviceParams.ao_output.simulation_current_mA_x100);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE, g_deviceParams.ao_output.work_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE, g_deviceParams.ao_output.current_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE, g_deviceParams.ao_output.output_source);
+    write_i32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000, g_deviceParams.ao_output.current_correction_mA_x1000);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100, g_deviceParams.ao_output.fixed_current_mA_x100);
+    write_i32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM, g_deviceParams.ao_output.range_0_01mm);
+    write_i32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_RANGE_100_01MM, g_deviceParams.ao_output.range_100_01mm);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_DAMPING_X10_S, g_deviceParams.ao_output.damping_x10_s);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FAULT_MODE, g_deviceParams.ao_output.fault_mode);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100, g_deviceParams.ao_output.fault_current_mA_x100);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_ERROR_LEVEL, g_deviceParams.ao_output.error_level);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_POWER_ON_CURRENT_MA_X100, g_deviceParams.ao_output.power_on_current_mA_x100);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_SIMULATION_CURRENT_MA_X100, g_deviceParams.ao_output.simulation_current_mA_x100);
 
     /* ===================== 指令参数 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_CALIBRATE_OIL_LEVEL,    g_deviceParams.calibrateOilLevel);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_CALIBRATE_WATER_LEVEL,  g_deviceParams.calibrateWaterLevel);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_CALIBRATE_TANK_HEIGHT,  g_deviceParams.calibrateTankHeight);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SP_MEAS_POSITION,       g_deviceParams.singlePointMeasurementPosition);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SP_MONITOR_POSITION,    g_deviceParams.singlePointMonitoringPosition);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_DENSITY_DISTRIBUTION_OIL_LEVEL, g_deviceParams.densityDistributionOilLevel);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MOTOR_COMMAND_DISTANCE, g_deviceParams.motorCommandDistance);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_OIL_LEVEL,    g_deviceParams.calibrateOilLevel);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_WATER_LEVEL,  g_deviceParams.calibrateWaterLevel);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_TANK_HEIGHT,  g_deviceParams.calibrateTankHeight);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SP_MEAS_POSITION,       g_deviceParams.singlePointMeasurementPosition);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SP_MONITOR_POSITION,    g_deviceParams.singlePointMonitoringPosition);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_DENSITY_DISTRIBUTION_OIL_LEVEL, g_deviceParams.densityDistributionOilLevel);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_COMMAND_DISTANCE, g_deviceParams.motorCommandDistance);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED28, g_deviceParams.reserved28);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_RESERVED29, g_deviceParams.reserved29);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED28, g_deviceParams.reserved28);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED29, g_deviceParams.reserved29);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_LAST_OIL_CORRECTION_LEVEL,   g_deviceParams.lastOilCorrectionLevel);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TANK_GAS_PHASE_TEMPERATURE,  g_deviceParams.tankGasPhaseTemperature);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TAPE_EXPANSION_COEFFICIENT,  g_deviceParams.tapeExpansionCoefficient);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_TAPE_CALIBRATION_TEMPERATURE,g_deviceParams.tapeCalibrationTemperature);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_LAST_OIL_CORRECTION_LEVEL,   g_deviceParams.lastOilCorrectionLevel);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TANK_GAS_PHASE_TEMPERATURE,  g_deviceParams.tankGasPhaseTemperature);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_EXPANSION_COEFFICIENT,  g_deviceParams.tapeExpansionCoefficient);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_CALIBRATION_TEMPERATURE,g_deviceParams.tapeCalibrationTemperature);
 
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_FIRST_POINT, g_deviceParams.si_profile_first_point);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_INCREMENT, g_deviceParams.si_profile_increment);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_DWELL_TIME, g_deviceParams.si_profile_dwell_time);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL, g_deviceParams.si_profile_bottom_detect_interval);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_FIRST_POINT, g_deviceParams.si_profile_first_point);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_INCREMENT, g_deviceParams.si_profile_increment);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_DWELL_TIME, g_deviceParams.si_profile_dwell_time);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL, g_deviceParams.si_profile_bottom_detect_interval);
 
     /* ===================== 继电器报警输出配置（四路） ===================== */
     for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
@@ -336,11 +336,11 @@ void WriteDeviceParamsToHoldingRegisters(uint16_t *HoldingRegisterArray)
     }
 
     /* ===================== 元信息与校验 ===================== */
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_PARAM_VERSION, g_deviceParams.param_version);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_STRUCT_SIZE,   g_deviceParams.struct_size);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_MAGIC,         g_deviceParams.magic);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_DEVICEPARAM_CRC,           g_deviceParams.crc);
-    write_u32_to_regs(HoldingRegisterArray, HOLDREGISTER_AO_SIMULATION_ENABLE,
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_PARAM_VERSION, g_deviceParams.param_version);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_STRUCT_SIZE,   g_deviceParams.struct_size);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAGIC,         g_deviceParams.magic);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_DEVICEPARAM_CRC,           g_deviceParams.crc);
+    write_u32_to_regs(HoldingRegisterArray, (uint16_t)HOLDREGISTER_AO_SIMULATION_ENABLE,
                       AoOutput_IsSimulationEnabled());
 }
 
@@ -349,172 +349,172 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
                                                DeviceParameters *candidate)
 {
     if ((HoldingRegisterArray == NULL) || (candidate == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     const uint16_t *regs = HoldingRegisterArray;
     uint32_t tmp32;
 
     /* 指令 */
-    tmp32 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_COMMAND);
+    tmp32 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND);
     candidate->command = (CommandType)tmp32;
 
     /* ===================== 基础参数 ===================== */
-    candidate->sensorType            = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SENSORTYPE);
-    candidate->sensorID              = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SENSORID);
-    candidate->sensorSoftwareVersion = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SENSOR_SOFTWARE_VERSION);
-    candidate->softwareVersion       = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SOFTWAREVERSION);
+    candidate->sensorType            = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSORTYPE);
+    candidate->sensorID              = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSORID);
+    candidate->sensorSoftwareVersion = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSOR_SOFTWARE_VERSION);
+    candidate->softwareVersion       = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SOFTWAREVERSION);
 
-    tmp32 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND);
+    tmp32 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND);
     candidate->powerOnDefaultCommand = (CommandType)tmp32;
 
-    candidate->error_auto_back_zero   = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_ERROR_AUTO_BACK_ZERO);
-    candidate->error_stop_measurement = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_ERROR_STOP_MEASUREMENT);
+    candidate->error_auto_back_zero   = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_AUTO_BACK_ZERO);
+    candidate->error_stop_measurement = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_STOP_MEASUREMENT);
 
     /* 协议版本由CPU2固件决定；即使寄存器缓存被写错，也立即恢复为当前协议。 */
     candidate->protocolVersion = DEVICE_PROTOCOL_VERSION;
-    candidate->fault_auto_recovery_retry_limit = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FAULT_AUTO_RECOVERY_RETRY_LIMIT);
-    candidate->water_level_hysteresis_time_s = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_HYSTERESIS_TIME);
-    candidate->position_source_auto_switch = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_POSITION_SOURCE_AUTO_SWITCH);
-    candidate->motor_current = normalize_motor_current(read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MOTOR_CURRENT));
+    candidate->fault_auto_recovery_retry_limit = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FAULT_AUTO_RECOVERY_RETRY_LIMIT);
+    candidate->water_level_hysteresis_time_s = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_HYSTERESIS_TIME);
+    candidate->position_source_auto_switch = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_POSITION_SOURCE_AUTO_SWITCH);
+    candidate->motor_current = normalize_motor_current(read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_CURRENT));
 
     /* ===================== 电机与编码器参数 ===================== */
-    candidate->encoder_wheel_circumference_mm = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_ENCODER_WHEEL_CIRCUMFERENCE_MM);
-    candidate->max_motor_speed                = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MAX_MOTOR_SPEED);
-    candidate->first_loop_circumference_mm    = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FIRST_LOOP_CIRCUMFERENCE_MM);
-    candidate->tape_thickness_mm              = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TAPE_THICKNESS_MM);
+    candidate->encoder_wheel_circumference_mm = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ENCODER_WHEEL_CIRCUMFERENCE_MM);
+    candidate->max_motor_speed                = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_MOTOR_SPEED);
+    candidate->first_loop_circumference_mm    = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FIRST_LOOP_CIRCUMFERENCE_MM);
+    candidate->tape_thickness_mm              = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_THICKNESS_MM);
 
-    candidate->position_count_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_POSITION_COUNT_MODE);
-    candidate->motor_count_first_loop_circumference_mm = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MOTOR_COUNT_FIRST_LOOP_CIRC);
+    candidate->position_count_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_POSITION_COUNT_MODE);
+    candidate->motor_count_first_loop_circumference_mm = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_COUNT_FIRST_LOOP_CIRC);
 
     /* ===================== 扭力参数 ===================== */
-    candidate->empty_weight             = read_i32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT);
-    candidate->empty_weight_upper_limit = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_UPPER_LIMIT);
-    candidate->empty_weight_lower_limit = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_LOWER_LIMIT);
-    candidate->full_weight              = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT);
-    candidate->full_weight_upper_limit  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_UPPER_LIMIT);
-    candidate->full_weight_lower_limit  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_LOWER_LIMIT);
-    candidate->weight_upper_limit_ratio = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WEIGHT_UPPER_LIMIT_RATIO);
-    candidate->weight_lower_limit_ratio = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WEIGHT_LOWER_LIMIT_RATIO);
+    candidate->empty_weight             = read_i32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT);
+    candidate->empty_weight_upper_limit = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_UPPER_LIMIT);
+    candidate->empty_weight_lower_limit = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_EMPTY_WEIGHT_LOWER_LIMIT);
+    candidate->full_weight              = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT);
+    candidate->full_weight_upper_limit  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_UPPER_LIMIT);
+    candidate->full_weight_lower_limit  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FULL_WEIGHT_LOWER_LIMIT);
+    candidate->weight_upper_limit_ratio = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_UPPER_LIMIT_RATIO);
+    candidate->weight_lower_limit_ratio = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_LOWER_LIMIT_RATIO);
 
-    candidate->reserved8 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED8);
-    candidate->reserved9 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED9);
+    candidate->reserved8 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED8);
+    candidate->reserved9 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED9);
 
     /* ===================== 零点测量 ===================== */
-    candidate->zero_weight_threshold_ratio = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_ZERO_WEIGHT_THRESHOLD_RATIO);
-    candidate->weight_ignore_zone          = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WEIGHT_IGNORE_ZONE);
-    candidate->max_zero_deviation_distance = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MAX_ZERO_DEVIATION_DISTANCE);
-    candidate->findZeroDownDistance        = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_FINDZERO_DOWN_DISTANCE);
+    candidate->zero_weight_threshold_ratio = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ZERO_WEIGHT_THRESHOLD_RATIO);
+    candidate->weight_ignore_zone          = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WEIGHT_IGNORE_ZONE);
+    candidate->max_zero_deviation_distance = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_ZERO_DEVIATION_DISTANCE);
+    candidate->findZeroDownDistance        = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_FINDZERO_DOWN_DISTANCE);
 
-    candidate->liquidLevelReferenceRefreshEnable = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_ENABLE);
-    candidate->liquidLevelReferenceRefreshIntervalMin = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_INTERVAL_MIN);
+    candidate->liquidLevelReferenceRefreshEnable = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_ENABLE);
+    candidate->liquidLevelReferenceRefreshIntervalMin = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_LEVEL_REFERENCE_REFRESH_INTERVAL_MIN);
 
     /* ===================== 液位测量 ===================== */
-    candidate->tankHeight                  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TANKHEIGHT);
-    candidate->liquid_sensor_distance_diff = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_LIQUID_SENSOR_DISTANCE_DIFF);
-    candidate->blindZone                   = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BLINDZONE);
-    candidate->oilLevelThreshold           = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_OILLEVELTHRESHOLD);
-    candidate->oilLevelHysteresisThreshold = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_THRESHOLD);
-    candidate->liquidLevelMeasurementMethod= read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_LIQUIDLEVELMEASUREMENTMETHOD);
+    candidate->tankHeight                  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TANKHEIGHT);
+    candidate->liquid_sensor_distance_diff = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_LIQUID_SENSOR_DISTANCE_DIFF);
+    candidate->blindZone                   = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BLINDZONE);
+    candidate->oilLevelThreshold           = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVELTHRESHOLD);
+    candidate->oilLevelHysteresisThreshold = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_THRESHOLD);
+    candidate->liquidLevelMeasurementMethod= read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_LIQUIDLEVELMEASUREMENTMETHOD);
 
-    candidate->oilLevelFrequency = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_OILLEVEL_FREQUENCY);
-    candidate->oilLevelDensity = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_OILLEVEL_DENSITY);
+    candidate->oilLevelFrequency = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_FREQUENCY);
+    candidate->oilLevelDensity = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_DENSITY);
 
-    candidate->oilLevelHysteresisTime  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_TIME);
+    candidate->oilLevelHysteresisTime  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_OILLEVEL_HYSTERESIS_TIME);
     /* ===================== 水位测量参数 ===================== */
-    candidate->water_tank_height                = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT);
-    candidate->water_level_mode                 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_MODE);
-    candidate->waterBlindZone                   = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_BLINDZONE);
-    candidate->water_cap_threshold              = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_CAP_THRESHOLD);
-    candidate->water_find_cap_threshold             = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_FIND_CAP_THRESHOLD);
-    candidate->maxDownDistance                  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MAXDOWNDISTANCE);
-    candidate->zero_cap                         = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_ZERO_CAP);
+    candidate->water_tank_height                = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT);
+    candidate->water_level_mode                 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_MODE);
+    candidate->waterBlindZone                   = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_BLINDZONE);
+    candidate->water_cap_threshold              = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_CAP_THRESHOLD);
+    candidate->water_find_cap_threshold             = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_FIND_CAP_THRESHOLD);
+    candidate->maxDownDistance                  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAXDOWNDISTANCE);
+    candidate->zero_cap                         = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ZERO_CAP);
 
-    candidate->water_stable_threshold = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_STABLE_THRESHOLD);
+    candidate->water_stable_threshold = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_STABLE_THRESHOLD);
 
-    candidate->calibrateWaterLevel     = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_CORRECTION);
+    candidate->calibrateWaterLevel     = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_CORRECTION);
     /* ===================== 罐高/罐底测量 ===================== */
-    candidate->bottom_detect_mode      = (read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BOTTOM_DETECT_MODE) == 0U) ? 0U : 1U;
-    candidate->bottom_angle_threshold  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BOTTOM_ANGLE_THRESHOLD);
-    candidate->bottom_weight_threshold = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BOTTOM_WEIGHT_THRESHOLD);
-    candidate->refreshTankHeightFlag  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG);
-    candidate->maxTankHeightDeviation = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION);
-    candidate->initialTankHeight      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT);
-    candidate->currentTankHeight      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT);
+    candidate->bottom_detect_mode      = (read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_DETECT_MODE) == 0U) ? 0U : 1U;
+    candidate->bottom_angle_threshold  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ANGLE_THRESHOLD);
+    candidate->bottom_weight_threshold = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_WEIGHT_THRESHOLD);
+    candidate->refreshTankHeightFlag  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG);
+    candidate->maxTankHeightDeviation = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION);
+    candidate->initialTankHeight      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT);
+    candidate->currentTankHeight      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT);
 
-    candidate->bottom_encoder_correction_enable = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE);
-    candidate->water_lag_cap_threshold = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WATER_LAG_CAP_THRESHOLD);
+    candidate->bottom_encoder_correction_enable = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE);
+    candidate->water_lag_cap_threshold = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LAG_CAP_THRESHOLD);
 
     /* ===================== 密度和温度修正参数 ===================== */
-    candidate->densityCorrection     = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_DENSITYCORRECTION);
-    candidate->temperatureCorrection = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TEMPERATURECORRECTION);
+    candidate->densityCorrection     = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_DENSITYCORRECTION);
+    candidate->temperatureCorrection = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TEMPERATURECORRECTION);
 
-    candidate->reserved18 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED18);
-    candidate->reserved19 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED19);
+    candidate->reserved18 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED18);
+    candidate->reserved19 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED19);
 
     /* ===================== 分布/区间测量参数 ===================== */
-    candidate->requireBottomMeasurement       = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_REQUIREBOTTOMMEASUREMENT);
-    candidate->requireWaterMeasurement        = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_REQUIREWATERMEASUREMENT);
-    candidate->requireSinglePointDensity      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_REQUIRESINGLEPOINTDENSITY);
-    candidate->spreadMeasurementOrder         = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTORDER);
-    candidate->spreadMeasurementMode          = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTMODE);
-    candidate->spreadMeasurementCount         = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTCOUNT);
-    candidate->spreadMeasurementDistance      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTDISTANCE);
-    candidate->spreadTopLimit                 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADTOPLIMIT);
-    candidate->spreadBottomLimit              = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREADBOTTOMLIMIT);
-    candidate->spreadPointHoverTime           = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SPREAD_POINT_HOVER_TIME);
-    candidate->intervalMeasurementTopLimit    = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_INTERVAL_TOPLIMIT);
-    candidate->intervalMeasurementBottomLimit = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_INTERVAL_BOTTOMLIMIT);
+    candidate->requireBottomMeasurement       = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIREBOTTOMMEASUREMENT);
+    candidate->requireWaterMeasurement        = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIREWATERMEASUREMENT);
+    candidate->requireSinglePointDensity      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_REQUIRESINGLEPOINTDENSITY);
+    candidate->spreadMeasurementOrder         = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTORDER);
+    candidate->spreadMeasurementMode          = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTMODE);
+    candidate->spreadMeasurementCount         = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTCOUNT);
+    candidate->spreadMeasurementDistance      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADMEASUREMENTDISTANCE);
+    candidate->spreadTopLimit                 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADTOPLIMIT);
+    candidate->spreadBottomLimit              = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREADBOTTOMLIMIT);
+    candidate->spreadPointHoverTime           = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SPREAD_POINT_HOVER_TIME);
+    candidate->intervalMeasurementTopLimit    = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_INTERVAL_TOPLIMIT);
+    candidate->intervalMeasurementBottomLimit = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_INTERVAL_BOTTOMLIMIT);
 
-    candidate->reserved20 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED20);
-    candidate->reserved21 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED21);
+    candidate->reserved20 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED20);
+    candidate->reserved21 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED21);
 
     /* ===================== Wartsila 密度区间测量参数 ===================== */
-    candidate->wartsila_upper_density_limit      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WARTSILA_UPPER_DENSITY_LIMIT);
-    candidate->wartsila_lower_density_limit      = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WARTSILA_LOWER_DENSITY_LIMIT);
-    candidate->wartsila_density_interval         = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WARTSILA_DENSITY_INTERVAL);
-    candidate->wartsila_max_height_above_surface = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WARTSILA_MAX_HEIGHT_ABOVE_SURFACE);
+    candidate->wartsila_upper_density_limit      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_UPPER_DENSITY_LIMIT);
+    candidate->wartsila_lower_density_limit      = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_LOWER_DENSITY_LIMIT);
+    candidate->wartsila_density_interval         = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_DENSITY_INTERVAL);
+    candidate->wartsila_max_height_above_surface = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_MAX_HEIGHT_ABOVE_SURFACE);
 
-    candidate->wartsila_bottom_detect_interval = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL);
-    candidate->bottom_encoder_correction_tank_height = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT);
+    candidate->wartsila_bottom_detect_interval = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL);
+    candidate->bottom_encoder_correction_tank_height = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT);
 
 
     /* ===================== 4-20mA 输出 ===================== */
-    candidate->ao_output.work_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE);
-    candidate->ao_output.current_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE);
-    candidate->ao_output.output_source = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE);
-    candidate->ao_output.current_correction_mA_x1000 = read_i32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000);
-    candidate->ao_output.fixed_current_mA_x100 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100);
-    candidate->ao_output.range_0_01mm = read_i32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM);
-    candidate->ao_output.range_100_01mm = read_i32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_RANGE_100_01MM);
-    candidate->ao_output.damping_x10_s = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_DAMPING_X10_S);
-    candidate->ao_output.fault_mode = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_FAULT_MODE);
-    candidate->ao_output.fault_current_mA_x100 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100);
-    candidate->ao_output.error_level = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_ERROR_LEVEL);
-    candidate->ao_output.power_on_current_mA_x100 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_POWER_ON_CURRENT_MA_X100);
-    candidate->ao_output.simulation_current_mA_x100 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_AO_SIMULATION_CURRENT_MA_X100);
+    candidate->ao_output.work_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE);
+    candidate->ao_output.current_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE);
+    candidate->ao_output.output_source = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE);
+    candidate->ao_output.current_correction_mA_x1000 = read_i32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000);
+    candidate->ao_output.fixed_current_mA_x100 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100);
+    candidate->ao_output.range_0_01mm = read_i32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM);
+    candidate->ao_output.range_100_01mm = read_i32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_RANGE_100_01MM);
+    candidate->ao_output.damping_x10_s = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_DAMPING_X10_S);
+    candidate->ao_output.fault_mode = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FAULT_MODE);
+    candidate->ao_output.fault_current_mA_x100 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100);
+    candidate->ao_output.error_level = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_ERROR_LEVEL);
+    candidate->ao_output.power_on_current_mA_x100 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_POWER_ON_CURRENT_MA_X100);
+    candidate->ao_output.simulation_current_mA_x100 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_SIMULATION_CURRENT_MA_X100);
 
     /* ===================== 指令参数 ===================== */
-    candidate->calibrateOilLevel            = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_CALIBRATE_OIL_LEVEL);
-    candidate->calibrateWaterLevel          = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_CALIBRATE_WATER_LEVEL);
-    candidate->calibrateTankHeight          = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_CALIBRATE_TANK_HEIGHT);
-    candidate->singlePointMeasurementPosition = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SP_MEAS_POSITION);
-    candidate->singlePointMonitoringPosition  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SP_MONITOR_POSITION);
-    candidate->densityDistributionOilLevel    = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_DENSITY_DISTRIBUTION_OIL_LEVEL);
-    candidate->motorCommandDistance           = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MOTOR_COMMAND_DISTANCE);
+    candidate->calibrateOilLevel            = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_OIL_LEVEL);
+    candidate->calibrateWaterLevel          = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_WATER_LEVEL);
+    candidate->calibrateTankHeight          = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_CALIBRATE_TANK_HEIGHT);
+    candidate->singlePointMeasurementPosition = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SP_MEAS_POSITION);
+    candidate->singlePointMonitoringPosition  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SP_MONITOR_POSITION);
+    candidate->densityDistributionOilLevel    = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_DENSITY_DISTRIBUTION_OIL_LEVEL);
+    candidate->motorCommandDistance           = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MOTOR_COMMAND_DISTANCE);
 
-    candidate->reserved28 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED28);
-    candidate->reserved29 = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_RESERVED29);
+    candidate->reserved28 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED28);
+    candidate->reserved29 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_RESERVED29);
 
-    candidate->lastOilCorrectionLevel  = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_LAST_OIL_CORRECTION_LEVEL);
-    candidate->tankGasPhaseTemperature = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TANK_GAS_PHASE_TEMPERATURE);
-    candidate->tapeExpansionCoefficient= read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TAPE_EXPANSION_COEFFICIENT);
-    candidate->tapeCalibrationTemperature = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_TAPE_CALIBRATION_TEMPERATURE);
+    candidate->lastOilCorrectionLevel  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_LAST_OIL_CORRECTION_LEVEL);
+    candidate->tankGasPhaseTemperature = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TANK_GAS_PHASE_TEMPERATURE);
+    candidate->tapeExpansionCoefficient= read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_EXPANSION_COEFFICIENT);
+    candidate->tapeCalibrationTemperature = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_TAPE_CALIBRATION_TEMPERATURE);
 
-    candidate->si_profile_first_point = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_FIRST_POINT);
-    candidate->si_profile_increment = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_INCREMENT);
-    candidate->si_profile_dwell_time = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_DWELL_TIME);
-    candidate->si_profile_bottom_detect_interval = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL);
+    candidate->si_profile_first_point = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_FIRST_POINT);
+    candidate->si_profile_increment = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_INCREMENT);
+    candidate->si_profile_dwell_time = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_DWELL_TIME);
+    candidate->si_profile_bottom_detect_interval = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL);
 
     /* ===================== 继电器报警输出配置（四路） ===================== */
     for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
@@ -522,12 +522,12 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
     }
 
     /* ===================== 元信息与校验 ===================== */
-    candidate->param_version = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_PARAM_VERSION);
-    candidate->struct_size   = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_STRUCT_SIZE);
-    candidate->magic         = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_MAGIC);
-    candidate->crc           = read_u32_from_regs(regs, HOLDREGISTER_DEVICEPARAM_CRC);
+    candidate->param_version = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_PARAM_VERSION);
+    candidate->struct_size   = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_STRUCT_SIZE);
+    candidate->magic         = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_MAGIC);
+    candidate->crc           = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_CRC);
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /* ===================== MeasurementResult <-> 输入寄存器映射 ===================== */
@@ -550,7 +550,7 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 	}
 
 	/* 先清零，避免未写字段残留旧值 */
-	memset(regs, 0, INPUTREGISTER_AMOUNT * sizeof(uint16_t));
+	(void)memset(regs, 0, INPUTREGISTER_AMOUNT * sizeof(uint16_t));
 
 	/* ==== DeviceStatus ==== */
 	write_u32_to_regs(regs, REG_DEVICE_STATUS_WORK_MODE, g_measurement.device_status.work_mode);
@@ -665,7 +665,7 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 	write_u32_to_regs(regs, REG_DENSITY_DIST_OIL_LEVEL, g_measurement.density_distribution.Density_oil_level);
 
 	/* ==== Density Distribution Points ==== */
-	for (int i = 0; i < MAX_MEASUREMENT_POINTS; i++) {
+	for (int_fast32_t i = 0; i < MAX_MEASUREMENT_POINTS; i++) {
 		const volatile DensityMeasurement *p = &g_measurement.density_distribution.single_density_data[i];
 
 		write_u32_to_regs(regs, REG_DENSITY_POINT_TEMP(i), p->temperature);

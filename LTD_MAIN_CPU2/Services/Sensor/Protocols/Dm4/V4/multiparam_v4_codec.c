@@ -51,7 +51,7 @@ static void MULTIPARAM_V4_EncodeU32Le(uint32_t value, uint8_t *data)
 float MULTIPARAM_V4_RawToFloat(uint32_t raw)
 {
     float value;
-    memcpy(&value, &raw, sizeof(value));
+    (void)memcpy(&value, &raw, sizeof(value));
     return value;
 }
 
@@ -83,8 +83,8 @@ void MULTIPARAM_V4_DecodeOperatingState(uint32_t status_word,
         /* 预留模式不能按最低位猜成密度或液位。 */
         operating_state->measurement_mode = MULTIPARAM_V4_MEASUREMENT_INVALID;
     }
-    operating_state->water_enabled = (uint8_t)((status_word & DM4_STATUS_WATER_ENABLED) != 0U);
-    operating_state->magnetic_zero_enabled = (uint8_t)((status_word & DM4_STATUS_MAGNETIC_ZERO_ENABLED) != 0U);
+    operating_state->water_enabled = (((status_word & DM4_STATUS_WATER_ENABLED) != 0U) ? 1U : 0U);
+    operating_state->magnetic_zero_enabled = (((status_word & DM4_STATUS_MAGNETIC_ZERO_ENABLED) != 0U) ? 1U : 0U);
     operating_state->sweep_stage = (uint8_t)((status_word >> DM4_STATUS_DENSITY_STAGE_SHIFT) & 0x03U);
     operating_state->drive_stage = (uint8_t)((status_word >> DM4_STATUS_LEVEL_STAGE_SHIFT) & 0x03U);
 }
@@ -135,13 +135,13 @@ uint8_t MULTIPARAM_V4_DecodeFrequency(int32_t raw_frequency,
  */
 uint8_t MULTIPARAM_V4_IsZeroRange(const uint8_t *data, uint16_t length)
 {
-    uint16_t index;
+    uint16_t local_index;
 
     if (data == NULL) {
         return 0U;
     }
-    for (index = 0U; index < length; index++) {
-        if (data[index] != 0U) {
+    for (local_index = 0U; local_index < length; local_index++) {
+        if (data[local_index] != 0U) {
             return 0U;
         }
     }
@@ -173,7 +173,7 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
         (consumed_length == NULL) || (wireless_padding_used == NULL) ||
         (parse_result == NULL)) {
         if (parse_result != NULL) {
-            *parse_result = SYSTEM_CALL_CONDITION_ERROR;
+            *parse_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
         }
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_INVALID;
     }
@@ -184,14 +184,14 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
     }
 
     result = MULTIPARAM_V4_ParseActiveFrame(data, snapshot);
-    if (result == NO_ERROR) {
-        memcpy(canonical_frame, data, MULTIPARAM_V4_ACTIVE_FRAME_SIZE);
+    if (result == (uint32_t)NO_ERROR) {
+        (void)memcpy(canonical_frame, data, MULTIPARAM_V4_ACTIVE_FRAME_SIZE);
         *consumed_length = MULTIPARAM_V4_ACTIVE_FRAME_SIZE;
-        *parse_result = NO_ERROR;
+        *parse_result = (uint32_t)NO_ERROR;
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_VALID;
     }
     *parse_result = result;
-    if ((result != SENSOR_BCC_ERROR) ||
+    if ((result != (uint32_t)SENSOR_BCC_ERROR) ||
         (MULTIPARAM_V4_IsZeroRange(
              data + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
              (uint16_t)(MULTIPARAM_V4_ACTIVE_FRAME_SIZE -
@@ -207,15 +207,15 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_INVALID;
     }
 
-    memcpy(canonical_frame, data, MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET);
-    memcpy(canonical_frame + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
+    (void)memcpy(canonical_frame, data, MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET);
+    (void)memcpy(canonical_frame + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
            data + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET +
                MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE,
            MULTIPARAM_V4_ACTIVE_FRAME_SIZE -
                MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET);
     result = MULTIPARAM_V4_ParseActiveFrame(canonical_frame, snapshot);
     *parse_result = result;
-    if (result != NO_ERROR) {
+    if (result != (uint32_t)NO_ERROR) {
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_INVALID;
     }
 
@@ -232,10 +232,10 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
 uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE_FRAME_SIZE],
                                         multiparam_v4_snapshot_t *snapshot)
 {
-    uint32_t index;
+    uint32_t local_index;
 
     if ((frame == NULL) || (snapshot == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if ((frame[0] != MULTIPARAM_V4_ACTIVE_HEADER0) ||
         (frame[1] != MULTIPARAM_V4_ACTIVE_HEADER1) ||
@@ -244,21 +244,21 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
         (frame[7] != MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT) ||
         (frame[8] != (uint8_t)(MULTIPARAM_V4_ACTIVE_DATA_SIZE & 0xFFU)) ||
         (frame[9] != (uint8_t)(MULTIPARAM_V4_ACTIVE_DATA_SIZE >> 8U))) {
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if ((s_expected_address != MULTIPARAM_V4_ANY_ADDRESS) &&
         (frame[4] != s_expected_address)) {
-        return SENSOR_ADDRESS_MISMATCH;
+        return (uint32_t)SENSOR_ADDRESS_MISMATCH;
     }
-    if (!SlaveCheckCRC(frame, (int)MULTIPARAM_V4_ACTIVE_FRAME_SIZE)) {
-        return SENSOR_BCC_ERROR;
+    if (!SlaveCheckCRC(frame, (int_fast32_t)MULTIPARAM_V4_ACTIVE_FRAME_SIZE)) {
+        return (uint32_t)SENSOR_BCC_ERROR;
     }
 
-    memset(snapshot, 0, sizeof(*snapshot));
+    (void)memset(snapshot, 0, sizeof(*snapshot));
     snapshot->address = frame[4];
     snapshot->sequence = (uint16_t)(((uint16_t)frame[6] << 8U) | frame[5]);
-    for (index = 0U; index < MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT; index++) {
-        snapshot->raw_parameter[index] = MULTIPARAM_V4_DecodeU32Le(frame + 10U + index * 4U);
+    for (local_index = 0U; local_index < MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT; local_index++) {
+        snapshot->raw_parameter[local_index] = MULTIPARAM_V4_DecodeU32Le(frame + 10U + (local_index * 4U));
     }
     snapshot->software_version = MULTIPARAM_V4_RawToFloat(snapshot->raw_parameter[0]);
     snapshot->protocol_version = MULTIPARAM_V4_RawToFloat(snapshot->raw_parameter[1]);
@@ -300,21 +300,21 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
     snapshot->magnetic_zero_valid =
         (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
                    (snapshot->magnetic_zero_enabled != 0U) &&
-                   isfinite(snapshot->magnetic_zero_voltage)) ? 1U : 0U);
+                   (isfinite(snapshot->magnetic_zero_voltage) != 0)) ? 1U : 0U);
     snapshot->water_capacitance_valid =
         (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
                    (snapshot->water_enabled != 0U) &&
-                   isfinite(snapshot->water_capacitance_pf)) ? 1U : 0U);
+                   (isfinite(snapshot->water_capacitance_pf) != 0)) ? 1U : 0U);
 
     /* 功能关闭或结果尚未生成时，测量字段允许为NaN；帧级只校验身份和协议版本。 */
-    if ((!isfinite(snapshot->software_version)) ||
-        (!isfinite(snapshot->protocol_version))) {
-        return SENSOR_RESP_FORMAT_ERROR;
+    if (((isfinite(snapshot->software_version) == 0)) ||
+        ((isfinite(snapshot->protocol_version) == 0))) {
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if (fabsf(snapshot->protocol_version - MULTIPARAM_V4_PROTOCOL_VERSION_VALUE) > 0.01f) {
-        return SENSOR_PROTOCOL_VERSION_INCOMPATIBLE;
+        return (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -329,8 +329,8 @@ uint8_t MULTIPARAM_V4_CalculateChecksum(const uint8_t frame[MULTIPARAM_V4_INTERA
     if (frame == NULL) {
         return 0U;
     }
-    for (uint32_t index = 0U; index < 7U; index++) {
-        sum += frame[index];
+    for (uint32_t loop_index = 0U; loop_index < 7U; loop_index++) {
+        sum += frame[loop_index];
     }
     return (uint8_t)(sum & 0xFFU);
 }
@@ -371,31 +371,31 @@ uint32_t MULTIPARAM_V4_ValidateReplyInternal(
         *stage = "未确定";
     }
     if ((request == NULL) || (reply == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (MULTIPARAM_V4_CalculateChecksum(reply) != reply[7]) {
         if (stage != NULL) {
             *stage = "BCC校验";
         }
-        return SENSOR_BCC_ERROR;
+        return (uint32_t)SENSOR_BCC_ERROR;
     }
     if (reply[1] != (uint8_t)(request[1] | 0x80U)) {
         if (stage != NULL) {
             *stage = "功能码校验";
         }
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if (reply[6] == 0xFFU) {
         if (stage != NULL) {
             *stage = "远端错误";
         }
-        return SENSOR_REMOTE_INTERNAL_ERROR;
+        return (uint32_t)SENSOR_REMOTE_INTERNAL_ERROR;
     }
     if (reply[6] != request[6]) {
         if (stage != NULL) {
             *stage = "参数码校验";
         }
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
 
     /* 临时广播事务允许设备返回自身地址；关闭临时开关后仅公共R01保留该规则。 */
@@ -406,19 +406,19 @@ uint32_t MULTIPARAM_V4_ValidateReplyInternal(
         if (stage != NULL) {
             *stage = "V4地址校验";
         }
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if ((request[1] == MULTIPARAM_V4_FUNCTION_WRITE) &&
         (memcmp(request + 2U, reply + 2U, 4U) != 0)) {
         if (stage != NULL) {
             *stage = "写入回显校验";
         }
-        return SENSOR_RESP_FORMAT_ERROR;
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if (stage != NULL) {
         *stage = "校验通过";
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /*

@@ -165,11 +165,11 @@ void MULTIPARAM_V4_DecodeOperatingState(uint32_t status_word,
 multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
     const uint8_t *data,
     uint16_t available_length,
-    multiparam_v4_snapshot_t *candidate,
+    multiparam_v4_snapshot_t *snapshot,
     uint8_t canonical_frame[MULTIPARAM_V4_ACTIVE_FRAME_SIZE],
     uint16_t *consumed_length,
     uint8_t *wireless_padding_used,
-    uint32_t *decode_result);
+    uint32_t *parse_result);
 uint32_t MULTIPARAM_V4_ValidateReplyInternal(
     const uint8_t request[MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE],
     const uint8_t reply[MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE],
@@ -184,9 +184,9 @@ void MULTIPARAM_V4_PrintProbePacket(const uint8_t request[8],
                                     uint32_t result,
                                     const char *stage);
 void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
-                                        uint32_t counts_for_alarm,
-                                        const uint8_t *frame,
-                                        uint16_t frame_length);
+                                        uint32_t count,
+                                        const uint8_t *data,
+                                        uint16_t length);
 void MULTIPARAM_V4_RecordQualitySuccess(void);
 uint32_t MULTIPARAM_V4_SaturatingAdd(uint32_t value, uint32_t increment);
 void MULTIPARAM_V4_BeginTransactionDiagnostic(const uint8_t request[8]);

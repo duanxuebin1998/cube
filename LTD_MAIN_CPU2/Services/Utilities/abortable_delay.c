@@ -17,13 +17,13 @@
 uint32_t AbortableDelay_CommandSwitch(uint32_t total_ms, uint32_t step_ms)
 {
     uint32_t elapsed = 0U;
-
-    if (step_ms == 0U) {
-        step_ms = 50U;
+    uint32_t effective_step_ms = step_ms;
+    if (effective_step_ms == 0U) {
+        effective_step_ms = 50U;
     }
 
     while (elapsed < total_ms) {
-        uint32_t wait_ms = step_ms;
+        uint32_t wait_ms = effective_step_ms;
         if ((total_ms - elapsed) < wait_ms) {
             wait_ms = total_ms - elapsed;
         }
@@ -34,9 +34,9 @@ uint32_t AbortableDelay_CommandSwitch(uint32_t total_ms, uint32_t step_ms)
 
         /* 只把有效命令切换作为正常打断返回，不在延时函数里打印错误。 */
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }

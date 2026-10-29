@@ -11,6 +11,7 @@
 #include "system_parameter.h"
 
 #include <stdio.h>
+/* 维护提示尽力输出；输出返回值不参与动作或故障判断。 */
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,7 +54,7 @@ static float TestCommand_V4RawToFloat(uint32_t raw)
 {
     float value;
 
-    memcpy(&value, &raw, sizeof(value));
+    (void)memcpy(&value, &raw, sizeof(value));
     return value;
 }
 
@@ -70,31 +71,31 @@ static void TestCommand_PrintV4ActiveSnapshot(void)
     uint32_t result = MULTIPARAM_V4_CopyLatestSnapshot(&snapshot);
 
     MULTIPARAM_V4_PrintActiveProbePacket("主动帧调试", result);
-    if (result != NO_ERROR) {
-        printf("V4主动帧\t解包失败\t错误码=0x%08lX\r\n",
-               (unsigned long)result);
+    if (result != (uint32_t)NO_ERROR) {
+        (void)printf("V4主动帧\t解包失败\t错误码=0x%08lX\r\n",
+               (uint32_t)result);
         return;
     }
 
-    printf("V4主动帧\t解包成功\t地址=%u\t序号=%u\t代次=%lu\t年龄=%lu ms"
+    (void)printf("V4主动帧\t解包成功\t地址=%u\t序号=%u\t代次=%lu\t年龄=%lu ms"
            "\t模式=%s\t测水=%u\t磁零点=%u\t快扫完成=%u\t状态=0x%08lX\r\n",
-           (unsigned int)snapshot.address,
-           (unsigned int)snapshot.sequence,
-           (unsigned long)snapshot.generation,
-           (unsigned long)MULTIPARAM_V4_GetSnapshotAgeMs(),
+           (uint_fast32_t)snapshot.address,
+           (uint_fast32_t)snapshot.sequence,
+           (uint32_t)snapshot.generation,
+           (uint32_t)MULTIPARAM_V4_GetSnapshotAgeMs(),
            TestCommand_V4MeasurementModeName(snapshot.measurement_mode),
-           (unsigned int)snapshot.water_enabled,
-           (unsigned int)snapshot.magnetic_zero_enabled,
-           (unsigned int)snapshot.fast_sweep_completed,
-           (unsigned long)snapshot.status_word);
-    for (uint32_t index = 0U; index < MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT; index++) {
-        uint32_t raw = snapshot.raw_parameter[index];
-        printf("V4主动帧\tP%02lu=%s\tRAW=0x%08lX\tU32=%lu\tI32=%ld\tFLOAT=%.9g\r\n",
-               (unsigned long)index,
-               parameter_names[index],
-               (unsigned long)raw,
-               (unsigned long)raw,
-               (long)((int32_t)raw),
+           (uint_fast32_t)snapshot.water_enabled,
+           (uint_fast32_t)snapshot.magnetic_zero_enabled,
+           (uint_fast32_t)snapshot.fast_sweep_completed,
+           (uint32_t)snapshot.status_word);
+    for (uint32_t loop_index = 0U; loop_index < MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT; loop_index++) {
+        uint32_t raw = snapshot.raw_parameter[loop_index];
+        (void)printf("V4主动帧\tP%02lu=%s\tRAW=0x%08lX\tU32=%lu\tI32=%ld\tFLOAT=%.9g\r\n",
+               (uint32_t)loop_index,
+               parameter_names[loop_index],
+               (uint32_t)raw,
+               (uint32_t)raw,
+               (int32_t)((int32_t)raw),
                (double)TestCommand_V4RawToFloat(raw));
     }
 }
@@ -117,80 +118,80 @@ static void TestCommand_PrintV4Diagnostics(void)
                             ? 0U
                             : (uint32_t)(((uint64_t)diagnostics.lost_frames * 10000U) /
                                          expected_frames);
-    printf("V4诊断\t通信=%s\t主动接收=%u\t快照年龄=%s",
+    (void)printf("V4诊断\t通信=%s\t主动接收=%u\t快照年龄=%s",
            TestCommand_V4CommunicationModeName(MULTIPARAM_V4_GetCommunicationMode()),
-           (unsigned int)MULTIPARAM_V4_IsActiveReceiverRunning(),
+           (uint_fast32_t)MULTIPARAM_V4_IsActiveReceiverRunning(),
            (age == UINT32_MAX) ? "无" : "有效");
     if (age != UINT32_MAX) {
-        printf("(%lu ms)", (unsigned long)age);
+        (void)printf("(%lu ms)", (uint32_t)age);
     }
-    printf("\r\n");
-    printf("V4诊断\t接收字节=%lu\t接收事件=%lu\t候选帧=%lu\t有效帧=%lu"
+    (void)printf("\r\n");
+    (void)printf("V4诊断\t接收字节=%lu\t接收事件=%lu\t候选帧=%lu\t有效帧=%lu"
            "\t无线补零帧=%lu\tCRC错=%lu\t固定字段错=%lu\t地址错=%lu"
            "\t数值错=%lu\r\n",
-           (unsigned long)diagnostics.received_bytes,
-           (unsigned long)diagnostics.receive_events,
-           (unsigned long)diagnostics.frames_seen,
-           (unsigned long)diagnostics.valid_frames,
-           (unsigned long)diagnostics.wireless_zero_padding_frames,
-           (unsigned long)diagnostics.crc_errors,
-           (unsigned long)diagnostics.fixed_field_errors,
-           (unsigned long)diagnostics.address_errors,
-           (unsigned long)diagnostics.value_errors);
-    printf("V4诊断\t短接收=%lu\t重同步=%lu\t重复帧=%lu\t乱序帧=%lu"
+           (uint32_t)diagnostics.received_bytes,
+           (uint32_t)diagnostics.receive_events,
+           (uint32_t)diagnostics.frames_seen,
+           (uint32_t)diagnostics.valid_frames,
+           (uint32_t)diagnostics.wireless_zero_padding_frames,
+           (uint32_t)diagnostics.crc_errors,
+           (uint32_t)diagnostics.fixed_field_errors,
+           (uint32_t)diagnostics.address_errors,
+           (uint32_t)diagnostics.value_errors);
+    (void)printf("V4诊断\t短接收=%lu\t重同步=%lu\t重复帧=%lu\t乱序帧=%lu"
            "\t丢帧=%lu\t序号复位=%lu\t流溢出=%lu\r\n",
-           (unsigned long)diagnostics.short_receive_events,
-           (unsigned long)diagnostics.resync_events,
-           (unsigned long)diagnostics.duplicate_frames,
-           (unsigned long)diagnostics.out_of_order_frames,
-           (unsigned long)diagnostics.lost_frames,
-           (unsigned long)diagnostics.sequence_resets,
-           (unsigned long)diagnostics.stream_overflows);
-    printf("V4诊断\tUART错=%lu\t接收重启错=%lu\t主动超时=%lu"
+           (uint32_t)diagnostics.short_receive_events,
+           (uint32_t)diagnostics.resync_events,
+           (uint32_t)diagnostics.duplicate_frames,
+           (uint32_t)diagnostics.out_of_order_frames,
+           (uint32_t)diagnostics.lost_frames,
+           (uint32_t)diagnostics.sequence_resets,
+           (uint32_t)diagnostics.stream_overflows);
+    (void)printf("V4诊断\tUART错=%lu\t接收重启错=%lu\t主动超时=%lu"
            "\t交互事务=%lu\t交互错误=%lu\r\n",
-           (unsigned long)diagnostics.uart_errors,
-           (unsigned long)diagnostics.receive_restart_errors,
-           (unsigned long)diagnostics.timeout_events,
-           (unsigned long)diagnostics.interactive_transactions,
-           (unsigned long)diagnostics.interactive_errors);
-    printf("V4质量\t有效包=%lu\t预计包=%lu\t丢包=%lu\t丢包率=%lu.%02lu%%"
+           (uint32_t)diagnostics.uart_errors,
+           (uint32_t)diagnostics.receive_restart_errors,
+           (uint32_t)diagnostics.timeout_events,
+           (uint32_t)diagnostics.interactive_transactions,
+           (uint32_t)diagnostics.interactive_errors);
+    (void)printf("V4质量\t有效包=%lu\t预计包=%lu\t丢包=%lu\t丢包率=%lu.%02lu%%"
            "\t异常包/缺口=%lu\t连续异常=%lu\t最大连续=%lu\t告警次数=%lu\r\n",
-           (unsigned long)diagnostics.valid_frames,
-           (unsigned long)expected_frames,
-           (unsigned long)diagnostics.lost_frames,
-           (unsigned long)(loss_basis_points / 100U),
-           (unsigned long)(loss_basis_points % 100U),
-           (unsigned long)diagnostics.abnormal_frames,
-           (unsigned long)diagnostics.consecutive_abnormal_frames,
-           (unsigned long)diagnostics.max_consecutive_abnormal_frames,
-           (unsigned long)diagnostics.quality_alarm_events);
+           (uint32_t)diagnostics.valid_frames,
+           (uint32_t)expected_frames,
+           (uint32_t)diagnostics.lost_frames,
+           (uint32_t)(loss_basis_points / 100U),
+           (uint32_t)(loss_basis_points % 100U),
+           (uint32_t)diagnostics.abnormal_frames,
+           (uint32_t)diagnostics.consecutive_abnormal_frames,
+           (uint32_t)diagnostics.max_consecutive_abnormal_frames,
+           (uint32_t)diagnostics.quality_alarm_events);
     if (abnormal_frame.valid == 0U) {
-        printf("V4异常包\t无\r\n");
+        (void)printf("V4异常包\t无\r\n");
         return;
     }
-    printf("V4异常包\t错误码=0x%08lX\t错误名=%s\t长度=%u\t年龄=%lu ms\tHEX=",
-           (unsigned long)abnormal_frame.error_code,
+    (void)printf("V4异常包\t错误码=0x%08lX\t错误名=%s\t长度=%u\t年龄=%lu ms\tHEX=",
+           (uint32_t)abnormal_frame.error_code,
            ErrorLog_GetCodeName(abnormal_frame.error_code),
-           (unsigned int)abnormal_frame.length,
-           (unsigned long)(HAL_GetTick() - abnormal_frame.received_tick));
+           (uint_fast32_t)abnormal_frame.length,
+           (uint32_t)(HAL_GetTick() - abnormal_frame.received_tick));
     if (abnormal_frame.length == 0U) {
-        printf("<无原包>");
+        (void)printf("<无原包>");
     } else {
-        for (uint16_t index = 0U; index < abnormal_frame.length; index++) {
-            printf("%02X%s", abnormal_frame.data[index],
-                   (index + 1U < abnormal_frame.length) ? " " : "");
+        for (uint16_t loop_index = 0U; loop_index < abnormal_frame.length; loop_index++) {
+            (void)printf("%02X%s", abnormal_frame.data[loop_index],
+                   ((loop_index + 1U) < abnormal_frame.length) ? " " : "");
         }
     }
-    printf("\r\n");
+    (void)printf("\r\n");
 }
 
 /* 输出V4调试命令现场帮助。 */
 static void TestCommand_PrintV4Help(void)
 {
-    printf("V4调试\tV4P=广播探测R01，V4I/V4A=交互/主动通信，V4D/V4S=密度/液位模式\r\n");
-    printf("V4调试\tV4L=0|1=测水关闭/开启，V4M=0|1=磁零点关闭/开启（传感器C命令），V4O=解码R02\r\n");
-    printf("V4调试\tV4R=<0..25|65..160>=原始参数读取，V4W=<66..160>,<raw32> V4F=主动帧原包与P0-P14解包\r\n");
-    printf("V4调试\tV4G=通信质量与最近异常包，V4C=清零质量诊断；交互操作会打印每次TX/RX原包\r\n");
+    (void)printf("V4调试\tV4P=广播探测R01，V4I/V4A=交互/主动通信，V4D/V4S=密度/液位模式\r\n");
+    (void)printf("V4调试\tV4L=0|1=测水关闭/开启，V4M=0|1=磁零点关闭/开启（传感器C命令），V4O=解码R02\r\n");
+    (void)printf("V4调试\tV4R=<0..25|65..160>=原始参数读取，V4W=<66..160>,<raw32> V4F=主动帧原包与P0-P14解包\r\n");
+    (void)printf("V4调试\tV4G=通信质量与最近异常包，V4C=清零质量诊断；交互操作会打印每次TX/RX原包\r\n");
 }
 
 /* Check the runtime identity before executing protocol-specific diagnostics. */
@@ -198,29 +199,29 @@ static uint8_t TestCommand_RequireSensorProtocol(const uint8_t *command,
                                                   uint8_t require_v4)
 {
     if (SensorRuntime_IsDetectionValid() == 0U) {
-        printf("ERR cmd=%s reason=DETECTION_INVALID\r\n",
+        (void)printf("ERR cmd=%s reason=DETECTION_INVALID\r\n",
                (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：本次传感器身份未确认\r\n");
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：本次传感器身份未确认\r\n");
         return 0U;
     }
 
     if (require_v4 == 0U) {
-        if (g_deviceParams.sensorType != LTD_SENSOR) {
-            printf("ERR cmd=%s reason=NOT_V3_SENSOR type=%lu\r\n",
+        if (g_deviceParams.sensorType != (uint32_t)LTD_SENSOR) {
+            (void)printf("ERR cmd=%s reason=NOT_V3_SENSOR type=%lu\r\n",
                    (const char *)command,
-                   (unsigned long)g_deviceParams.sensorType);
-            printf("传感器协议维护\t请求被拒绝\t原因：当前传感器不支持V3维护\r\n");
+                   (uint32_t)g_deviceParams.sensorType);
+            (void)printf("传感器协议维护\t请求被拒绝\t原因：当前传感器不支持V3维护\r\n");
             return 0U;
         }
         return 1U;
     }
 
     /* DM4普通协议诊断只校验持久化设备类型；SensorSafe报文格式0x02由独立服务管理。 */
-    if (g_deviceParams.sensorType != DM4_SENSOR) {
-        printf("ERR cmd=%s reason=NOT_V4_SENSOR type=%lu\r\n",
+    if (g_deviceParams.sensorType != (uint32_t)DM4_SENSOR) {
+        (void)printf("ERR cmd=%s reason=NOT_V4_SENSOR type=%lu\r\n",
                (const char *)command,
-               (unsigned long)g_deviceParams.sensorType);
-        printf("传感器协议维护\t请求被拒绝\t原因：当前传感器不支持V4维护\r\n");
+               (uint32_t)g_deviceParams.sensorType);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：当前传感器不支持V4维护\r\n");
         return 0U;
     }
     return 1U;
@@ -232,7 +233,7 @@ static uint8_t TestCommand_RequireSensorProtocol(const uint8_t *command,
  */
 static int TestCommand_ReadV3Parameter(unsigned long parameter)
 {
-    int result = SYSTEM_CALL_CONDITION_ERROR;
+    int_fast32_t result = (int32_t)SYSTEM_CALL_CONDITION_ERROR;
     float float_value = 0.0f;
     int32_t int_value = 0;
     uint32_t frequency = 0U;
@@ -266,23 +267,23 @@ static int TestCommand_ReadV3Parameter(unsigned long parameter)
         /* Keep zero as a valid debug value; this is a raw compatibility read. */
         result = MULTIPARAM_V3_Read_IntParam(0x16U, &int_value);
         break;
-    default:
+    default: /* No action. */
         break;
     }
 
-    printf("V3 result R%02lu=0x%08lX",
+    (void)printf("V3 result R%02lu=0x%08lX",
            parameter,
-           (unsigned long)result);
-    if (result == NO_ERROR) {
+           (uint32_t)result);
+    if (result == (int32_t)NO_ERROR) {
         if (parameter == 4UL) {
-            printf(" VALUE=%lu", (unsigned long)frequency);
+            (void)printf(" VALUE=%lu", (uint32_t)frequency);
         } else if (parameter == 22UL) {
-            printf(" VALUE=%ld", (long)int_value);
+            (void)printf(" VALUE=%ld", (int32_t)int_value);
         } else {
-            printf(" VALUE=%.9g", (double)float_value);
+            (void)printf(" VALUE=%.9g", (double)float_value);
         }
     }
-    printf("\r\n");
+    (void)printf("\r\n");
     return result;
 }
 
@@ -293,9 +294,9 @@ static int TestCommand_ReadV3Parameter(unsigned long parameter)
  */
 static uint8_t TestCommand_V3ParamIsInteger(unsigned long parameter)
 {
-    return (uint8_t)(((parameter >= 20UL) && (parameter <= 24UL)) ||
+    return ((((parameter >= 20UL) && (parameter <= 24UL)) ||
                      (parameter == 107UL) ||
-                     (parameter == 108UL));
+                     (parameter == 108UL)) ? 1U : 0U);
 }
 
 /**
@@ -305,27 +306,27 @@ static uint8_t TestCommand_V3ParamIsInteger(unsigned long parameter)
  */
 static int TestCommand_VerifyV3Write(unsigned long parameter)
 {
-    int result;
+    int_fast32_t result;
     uint32_t raw_value = 0U;
 
     if (TestCommand_V3ParamIsInteger(parameter) != 0U) {
         int32_t value = 0;
         result = MULTIPARAM_V3_Read_IntParam((uint8_t)parameter, &value);
         raw_value = (uint32_t)value;
-        printf("V3 verify param=%lu type=int value=%ld raw=0x%08lX result=0x%08lX\r\n",
+        (void)printf("V3 verify param=%lu type=int value=%ld raw=0x%08lX result=0x%08lX\r\n",
                parameter,
-               (long)value,
-               (unsigned long)raw_value,
-               (unsigned long)result);
+               (int32_t)value,
+               (uint32_t)raw_value,
+               (uint32_t)result);
     } else {
         float value = 0.0f;
         result = MULTIPARAM_V3_Read_FloatParam((uint8_t)parameter, &value);
-        memcpy(&raw_value, &value, sizeof(raw_value));
-        printf("V3 verify param=%lu type=float value=%.9g raw=0x%08lX result=0x%08lX\r\n",
+        (void)memcpy(&raw_value, &value, sizeof(raw_value));
+        (void)printf("V3 verify param=%lu type=float value=%.9g raw=0x%08lX result=0x%08lX\r\n",
                parameter,
                (double)value,
-               (unsigned long)raw_value,
-               (unsigned long)result);
+               (uint32_t)raw_value,
+               (uint32_t)result);
     }
     return result;
 }
@@ -343,20 +344,20 @@ static uint8_t TestCommand_HandleV3Write(const uint8_t *command)
     unsigned long parameter;
     double parsed_value;
     uint32_t raw_value;
-    int result;
+    int_fast32_t result;
 
     cursor = (const char *)&command[4];
     parameter = strtoul(cursor, &end, 10);
     if ((end == cursor) || (*end != ',')) {
-        printf("ERR cmd=%s reason=WRITE_FORMAT\r\n", (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：写参数格式不正确\r\n");
+        (void)printf("ERR cmd=%s reason=WRITE_FORMAT\r\n", (const char *)command);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：写参数格式不正确\r\n");
         return 1U;
     }
     cursor = end + 1;
     parsed_value = strtod(cursor, &end);
-    if ((end == cursor) || (*end != '\0') || !isfinite(parsed_value)) {
-        printf("ERR cmd=%s reason=WRITE_VALUE_INVALID\r\n", (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：写入数值无效\r\n");
+    if ((end == cursor) || (*end != '\0') || (isfinite(parsed_value) == 0)) {
+        (void)printf("ERR cmd=%s reason=WRITE_VALUE_INVALID\r\n", (const char *)command);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：写入数值无效\r\n");
         return 1U;
     }
 
@@ -364,32 +365,32 @@ static uint8_t TestCommand_HandleV3Write(const uint8_t *command)
         if ((parsed_value < -2147483648.0) ||
             (parsed_value > 4294967295.0) ||
             (floor(parsed_value) != parsed_value)) {
-            printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
-            printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
+            (void)printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
+            (void)printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
             return 1U;
         }
         raw_value = (uint32_t)(int64_t)parsed_value;
     } else {
         float float_value = (float)parsed_value;
-        if (!isfinite(float_value)) {
-            printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
-            printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
+        if ((isfinite(float_value) == 0)) {
+            (void)printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
+            (void)printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
             return 1U;
         }
-        memcpy(&raw_value, &float_value, sizeof(raw_value));
+        (void)memcpy(&raw_value, &float_value, sizeof(raw_value));
     }
 
-    printf("V3 write direct param=%lu raw=0x%08lX\r\n",
+    (void)printf("V3 write direct param=%lu raw=0x%08lX\r\n",
            parameter,
-           (unsigned long)raw_value);
+           (uint32_t)raw_value);
     result = MULTIPARAM_V3_WriteRawParam((uint8_t)parameter, raw_value);
-    printf("V3 write result=0x%08lX\r\n", (unsigned long)result);
-    printf("V3参数维护\t写入调用返回=0x%08lX\t参数=%lu\t原始值=0x%08lX\r\n",
-        (unsigned long)result, parameter, (unsigned long)raw_value);
-    if (result == NO_ERROR) {
+    (void)printf("V3 write result=0x%08lX\r\n", (uint32_t)result);
+    (void)printf("V3参数维护\t写入调用返回=0x%08lX\t参数=%lu\t原始值=0x%08lX\r\n",
+        (uint32_t)result, parameter, (uint32_t)raw_value);
+    if (result == (int32_t)NO_ERROR) {
         result = TestCommand_VerifyV3Write(parameter);
-        if (result != NO_ERROR) {
-            printf("V3 write verify failed result=0x%08lX\r\n", (unsigned long)result);
+        if (result != (int32_t)NO_ERROR) {
+            (void)printf("V3 write verify failed result=0x%08lX\r\n", (uint32_t)result);
         }
     }
     return 1U;
@@ -399,8 +400,8 @@ static uint8_t TestCommand_HandleV3Write(const uint8_t *command)
  */
 static void TestCommand_PrintV3Help(void)
 {
-    printf("V3维护帮助\tV3P探测，V3D切密度，V3L切液位，V3A读取全部，V3R读指定参数，V3W写参数后回读\r\n");
-    printf("V3 debug: V3P=probe V3D=density V3L=level V3A=all reads V3R=... V3W=20..114,value\r\n");
+    (void)printf("V3维护帮助\tV3P探测，V3D切密度，V3L切液位，V3A读取全部，V3R读指定参数，V3W写参数后回读\r\n");
+    (void)printf("V3 debug: V3P=probe V3D=density V3L=level V3A=all reads V3R=... V3W=20..114,value\r\n");
 }
 
 /**
@@ -414,10 +415,10 @@ uint8_t TestCommand_HandleV3(const uint8_t *command)
     const char *cursor;
     static const unsigned long all_parameters[] = { 0UL, 4UL, 6UL, 7UL, 8UL, 9UL, 17UL, 18UL, 22UL };
 
-    if ((command == NULL) || (command[0] != 'V') || (command[1] != '3')) {
+    if ((command == NULL) || (command[0] != (uint8_t)'V') || (command[1] != (uint8_t)'3')) {
         return 0U;
     }
-    if (command[2] == '?') {
+    if (command[2] == (uint8_t)'?') {
         TestCommand_PrintV3Help();
         return 1U;
     }
@@ -425,41 +426,41 @@ uint8_t TestCommand_HandleV3(const uint8_t *command)
         return 1U;
     }
 
-    if (command[2] == 'W') {
+    if (command[2] == (uint8_t)'W') {
         (void)TestCommand_HandleV3Write(command);
         return 1U;
     }
-    if (command[2] == 'P') {
+    if (command[2] == (uint8_t)'P') {
         int32_t sensor_id = 0;
-        int result = MULTIPARAM_V3_Read_IntParam(0x16U, &sensor_id);
-        printf("V3 probe result=0x%08lX sensor_id=%ld\r\n",
-               (unsigned long)result,
-               (long)sensor_id);
-        printf("V3协议维护\t探测返回=0x%08lX\t识别编号=%ld\r\n",
-            (unsigned long)result, (long)sensor_id);
+        int_fast32_t result = MULTIPARAM_V3_Read_IntParam(0x16U, &sensor_id);
+        (void)printf("V3 probe result=0x%08lX sensor_id=%ld\r\n",
+               (uint32_t)result,
+               (int32_t)sensor_id);
+        (void)printf("V3协议维护\t探测返回=0x%08lX\t识别编号=%ld\r\n",
+            (uint32_t)result, (int32_t)sensor_id);
         return 1U;
     }
-    if (command[2] == 'D') {
-        int result = MULTIPARAM_V3_SwitchToDensityMode();
-        printf("V3 mode=density result=0x%08lX\r\n", (unsigned long)result);
-        printf("V3协议维护\t切换密度模式返回=0x%08lX\r\n", (unsigned long)result);
+    if (command[2] == (uint8_t)'D') {
+        int_fast32_t result = MULTIPARAM_V3_SwitchToDensityMode();
+        (void)printf("V3 mode=density result=0x%08lX\r\n", (uint32_t)result);
+        (void)printf("V3协议维护\t切换密度模式返回=0x%08lX\r\n", (uint32_t)result);
         return 1U;
     }
-    if (command[2] == 'L') {
-        int result = MULTIPARAM_V3_SwitchToLevelMode();
-        printf("V3 mode=level result=0x%08lX\r\n", (unsigned long)result);
-        printf("V3协议维护\t切换液位模式返回=0x%08lX\r\n", (unsigned long)result);
+    if (command[2] == (uint8_t)'L') {
+        int_fast32_t result = MULTIPARAM_V3_SwitchToLevelMode();
+        (void)printf("V3 mode=level result=0x%08lX\r\n", (uint32_t)result);
+        (void)printf("V3协议维护\t切换液位模式返回=0x%08lX\r\n", (uint32_t)result);
         return 1U;
     }
-    if (command[2] == 'A') {
-        for (uint32_t index = 0U;
-             index < (sizeof(all_parameters) / sizeof(all_parameters[0]));
-             index++) {
-            (void)TestCommand_ReadV3Parameter(all_parameters[index]);
+    if (command[2] == (uint8_t)'A') {
+        for (uint32_t loop_index = 0U;
+             loop_index < (sizeof(all_parameters) / sizeof(all_parameters[0]));
+             loop_index++) {
+            (void)TestCommand_ReadV3Parameter(all_parameters[loop_index]);
         }
         return 1U;
     }
-    if (command[2] == 'R') {
+    if (command[2] == (uint8_t)'R') {
         cursor = (const char *)&command[4];
         parameter = strtoul(cursor, NULL, 10);
         (void)TestCommand_ReadV3Parameter(parameter);
@@ -487,61 +488,61 @@ static uint8_t TestCommand_HandleV4Write(const uint8_t *command)
 
     if (MULTIPARAM_V4_GetCommunicationMode() !=
         MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
-        printf("ERR cmd=%s reason=NOT_INTERACTIVE\r\n",
+        (void)printf("ERR cmd=%s reason=NOT_INTERACTIVE\r\n",
                (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：当前通信方式不是交互模式\r\n");
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：当前通信方式不是交互模式\r\n");
         return 1U;
     }
 
     cursor = (const char *)&command[4];
     parameter = strtoul(cursor, &end, 10);
     if ((end == cursor) || (*end != ',')) {
-        printf("ERR cmd=%s reason=WRITE_FORMAT\r\n", (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：写参数格式不正确\r\n");
+        (void)printf("ERR cmd=%s reason=WRITE_FORMAT\r\n", (const char *)command);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：写参数格式不正确\r\n");
         return 1U;
     }
     /* 新版末项为参数160；R65仍由通信模式切换入口管理。 */
     if ((parameter < 66UL) || (parameter > 160UL)) {
-        printf("ERR cmd=%s reason=WRITE_PARAMETER_RANGE\r\n", (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：参数编号不在允许写入范围\r\n");
+        (void)printf("ERR cmd=%s reason=WRITE_PARAMETER_RANGE\r\n", (const char *)command);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：参数编号不在允许写入范围\r\n");
         return 1U;
     }
 
     cursor = end + 1;
     parsed_raw = strtoul(cursor, &end, 10);
-    if ((end == cursor) || (*end != 0) || (parsed_raw > 4294967295UL)) {
-        printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
-        printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
+    if ((end == cursor) || (*end != '\0') || (parsed_raw > 4294967295UL)) {
+        (void)printf("ERR cmd=%s reason=WRITE_VALUE_RANGE\r\n", (const char *)command);
+        (void)printf("传感器协议维护\t请求被拒绝\t原因：写入数值超出允许范围\r\n");
         return 1U;
     }
     raw_value = (uint32_t)parsed_raw;
 
-    printf("V4 write direct param=%lu raw=0x%08lX\r\n",
+    (void)printf("V4 write direct param=%lu raw=0x%08lX\r\n",
            parameter,
-           (unsigned long)raw_value);
+           (uint32_t)raw_value);
     MULTIPARAM_V4_SetProbeTraceEnabled(1U);
     result = MULTIPARAM_V4_WriteParamRaw((uint8_t)parameter, raw_value);
     verify_result = result;
-    if (result == NO_ERROR) {
+    if (result == (uint32_t)NO_ERROR) {
         verify_result = MULTIPARAM_V4_ReadParamRaw((uint8_t)parameter, &readback);
-        if (verify_result == NO_ERROR) {
-            printf("V4 write verify param=%lu raw=0x%08lX result=0x%08lX\r\n",
+        if (verify_result == (uint32_t)NO_ERROR) {
+            (void)printf("V4 write verify param=%lu raw=0x%08lX result=0x%08lX\r\n",
                    parameter,
-                   (unsigned long)readback,
-                   (unsigned long)((readback == raw_value) ? NO_ERROR : SENSOR_RESP_FORMAT_ERROR));
+                   (uint32_t)readback,
+                   (uint32_t)((readback == raw_value) ? NO_ERROR : SENSOR_RESP_FORMAT_ERROR));
             if (readback != raw_value) {
-                verify_result = SENSOR_RESP_FORMAT_ERROR;
+                verify_result = (uint32_t)SENSOR_RESP_FORMAT_ERROR;
             }
         } else {
-            printf("V4 write verify param=%lu result=0x%08lX\r\n",
+            (void)printf("V4 write verify param=%lu result=0x%08lX\r\n",
                    parameter,
-                   (unsigned long)verify_result);
+                   (uint32_t)verify_result);
         }
     }
     MULTIPARAM_V4_SetProbeTraceEnabled(0U);
-    printf("V4 write result=0x%08lX\r\n", (unsigned long)verify_result);
-    printf("V4参数维护\t写入及回读结束\t参数=%lu\t写入返回=0x%08lX\t复核返回=0x%08lX\r\n",
-        parameter, (unsigned long)result, (unsigned long)verify_result);
+    (void)printf("V4 write result=0x%08lX\r\n", (uint32_t)verify_result);
+    (void)printf("V4参数维护\t写入及回读结束\t参数=%lu\t写入返回=0x%08lX\t复核返回=0x%08lX\r\n",
+        parameter, (uint32_t)result, (uint32_t)verify_result);
     return 1U;
 }
 
@@ -552,7 +553,7 @@ static uint8_t TestCommand_HandleV4Write(const uint8_t *command)
  */
 uint8_t TestCommand_HandleV4(const uint8_t *command)
 {
-    uint32_t result = NO_ERROR;
+    uint32_t result = (uint32_t)NO_ERROR;
     uint32_t raw = 0U;
     uint32_t status_word = 0U;
     unsigned long parameter = 0UL;
@@ -561,122 +562,122 @@ uint8_t TestCommand_HandleV4(const uint8_t *command)
     const char *operation = "未指定";
     uint8_t print_active_after = 0U;
 
-    if ((command == NULL) || (command[0] != 'V') || (command[1] != '4')) {
+    if ((command == NULL) || (command[0] != (uint8_t)'V') || (command[1] != (uint8_t)'4')) {
         return 0U;
     }
-    if (command[2] == '?') {
+    if (command[2] == (uint8_t)'?') {
         TestCommand_PrintV4Help();
         return 1U;
     }
     if (TestCommand_RequireSensorProtocol(command, 1U) == 0U) {
         return 1U;
     }
-    if (command[2] == 'W') {
+    if (command[2] == (uint8_t)'W') {
         (void)TestCommand_HandleV4Write(command);
         return 1U;
     }
-    if (command[2] == 'F') {
+    if (command[2] == (uint8_t)'F') {
         TestCommand_PrintV4ActiveSnapshot();
         return 1U;
     }
-    if (command[2] == 'G') {
+    if (command[2] == (uint8_t)'G') {
         TestCommand_PrintV4Diagnostics();
         return 1U;
     }
-    if (command[2] == 'C') {
+    if (command[2] == (uint8_t)'C') {
         MULTIPARAM_V4_ClearDiagnostics();
-        printf("V4诊断\t累计计数、连续异常和异常包已清零，通信方式、主动接收和最近快照保持不变\r\n");
+        (void)printf("V4诊断\t累计计数、连续异常和异常包已清零，通信方式、主动接收和最近快照保持不变\r\n");
         TestCommand_PrintV4Diagnostics();
         return 1U;
     }
 
-    if (command[2] == 'P') {
+    if (command[2] == (uint8_t)'P') {
         operation = "广播探测R01";
         MULTIPARAM_V4_Deinit();
         MULTIPARAM_V4_Init(MULTIPARAM_V4_ANY_ADDRESS);
     }
     MULTIPARAM_V4_SetProbeTraceEnabled(1U);
     switch (command[2]) {
-    case 'P':
+    case (uint8_t)'P':
         result = MULTIPARAM_V4_ProbeProtocolVersion(&protocol_version);
         break;
-    case 'I':
+    case (uint8_t)'I':
         operation = "切换交互通信";
         result = MULTIPARAM_V4_EnterInteractive();
         break;
-    case 'A':
+    case (uint8_t)'A':
         operation = "切换主动通信";
         result = MULTIPARAM_V4_EnterActive();
         print_active_after = 1U;
         break;
-    case 'D':
+    case (uint8_t)'D':
         operation = "切换密度模式";
         result = MULTIPARAM_V4_SelectDensityMode();
         break;
-    case 'S':
+    case (uint8_t)'S':
         operation = "切换液位模式";
         result = MULTIPARAM_V4_SelectLevelMode();
         break;
-    case 'L':
-        operation = (command[4] == '1') ? "开启测水" : "关闭测水";
+    case (uint8_t)'L':
+        operation = (command[4] == (uint8_t)'1') ? "开启测水" : "关闭测水";
         result = MULTIPARAM_V4_EnsureWaterEnabled((uint8_t)(command[4] - '0'));
         break;
-    case 'M':
-        operation = (command[4] == '1') ? "开启磁零点" : "关闭磁零点";
+    case (uint8_t)'M':
+        operation = (command[4] == (uint8_t)'1') ? "开启磁零点" : "关闭磁零点";
         result = MULTIPARAM_V4_EnsureMagneticZeroEnabled((uint8_t)(command[4] - '0'));
         break;
-    case 'O':
+    case (uint8_t)'O':
         operation = "读取并解码R02";
         result = MULTIPARAM_V4_ReadOperatingState(&status_word, &operating_state);
         break;
-    case 'R':
+    case (uint8_t)'R':
         parameter = strtoul((const char *)&command[4], NULL, 10);
         operation = "读取原始参数";
         result = MULTIPARAM_V4_ReadParamRaw((uint8_t)parameter, &raw);
         break;
     default:
-        result = SYSTEM_CALL_CONDITION_ERROR;
+        result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
         break;
     }
     MULTIPARAM_V4_SetProbeTraceEnabled(0U);
 
-    printf("V4调试\t操作=%s\t结果=0x%08lX\t通信=%s\t主动接收=%u\r\n",
+    (void)printf("V4调试\t操作=%s\t结果=0x%08lX\t通信=%s\t主动接收=%u\r\n",
            operation,
-           (unsigned long)result,
+           (uint32_t)result,
            TestCommand_V4CommunicationModeName(MULTIPARAM_V4_GetCommunicationMode()),
-           (unsigned int)MULTIPARAM_V4_IsActiveReceiverRunning());
-    if ((result == SENSOR_STREAM_STATE_ERROR) &&
+           (uint_fast32_t)MULTIPARAM_V4_IsActiveReceiverRunning());
+    if ((result == (uint32_t)SENSOR_STREAM_STATE_ERROR) &&
         (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_ACTIVE)) {
-        printf("V4调试\t当前处于主动通信，请先发送V4I取得交互窗口\r\n");
+        (void)printf("V4调试\t当前处于主动通信，请先发送V4I取得交互窗口\r\n");
     }
-    if ((command[2] == 'P') && (result == NO_ERROR)) {
-        printf("V4调试\tR01协议版本=%.3f\r\n", (double)protocol_version);
-    } else if ((command[2] == 'O') && (result == NO_ERROR)) {
-        printf("V4状态\tR02=0x%08lX\t模式=%s\t测水=%u\t磁零点=%u"
+    if ((command[2] == (uint8_t)'P') && (result == (uint32_t)NO_ERROR)) {
+        (void)printf("V4调试\tR01协议版本=%.3f\r\n", (double)protocol_version);
+    } else if ((command[2] == (uint8_t)'O') && (result == (uint32_t)NO_ERROR)) {
+        (void)printf("V4状态\tR02=0x%08lX\t模式=%s\t测水=%u\t磁零点=%u"
                "\t扫频阶段=%u\t驱动阶段=%u\t温度新值=%u\t密度新值=%u\t粘度新值=%u"
                "\t姿态诊断=%u\t测水诊断=%u\t自激环路诊断=%u\t电压异常=%u\r\n",
-               (unsigned long)status_word,
+               (uint32_t)status_word,
                TestCommand_V4MeasurementModeName(operating_state.measurement_mode),
-               (unsigned int)operating_state.water_enabled,
-               (unsigned int)operating_state.magnetic_zero_enabled,
-               (unsigned int)operating_state.sweep_stage,
-               (unsigned int)operating_state.drive_stage,
-               (unsigned int)((status_word >> 9U) & 1U),
-               (unsigned int)((status_word >> 10U) & 1U),
-               (unsigned int)((status_word >> 11U) & 1U),
-               (unsigned int)((status_word >> 12U) & 3U),
-               (unsigned int)((status_word >> 14U) & 3U),
-               (unsigned int)((status_word >> 16U) & 3U),
-               (unsigned int)((status_word >> 18U) & 1U));
-    } else if ((command[2] == 'R') && (result == NO_ERROR)) {
-        printf("V4参数\tR%02lu\tRAW=0x%08lX\tU32=%lu\tI32=%ld\tFLOAT=%.9g\r\n",
+               (uint_fast32_t)operating_state.water_enabled,
+               (uint_fast32_t)operating_state.magnetic_zero_enabled,
+               (uint_fast32_t)operating_state.sweep_stage,
+               (uint_fast32_t)operating_state.drive_stage,
+               (uint_fast32_t)((status_word >> 9U) & 1U),
+               (uint_fast32_t)((status_word >> 10U) & 1U),
+               (uint_fast32_t)((status_word >> 11U) & 1U),
+               (uint_fast32_t)((status_word >> 12U) & 3U),
+               (uint_fast32_t)((status_word >> 14U) & 3U),
+               (uint_fast32_t)((status_word >> 16U) & 3U),
+               (uint_fast32_t)((status_word >> 18U) & 1U));
+    } else if ((command[2] == (uint8_t)'R') && (result == (uint32_t)NO_ERROR)) {
+        (void)printf("V4参数\tR%02lu\tRAW=0x%08lX\tU32=%lu\tI32=%ld\tFLOAT=%.9g\r\n",
                parameter,
-               (unsigned long)raw,
-               (unsigned long)raw,
-               (long)((int32_t)raw),
+               (uint32_t)raw,
+               (uint32_t)raw,
+               (int32_t)((int32_t)raw),
                (double)TestCommand_V4RawToFloat(raw));
-    }
-    if ((print_active_after != 0U) && (result == NO_ERROR)) {
+    } else { /* No action. */ }
+    if ((print_active_after != 0U) && (result == (uint32_t)NO_ERROR)) {
         TestCommand_PrintV4ActiveSnapshot();
     }
     return 1U;

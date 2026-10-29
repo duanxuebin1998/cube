@@ -98,12 +98,12 @@ static uint8_t SensorSafeClient_StartPayloadEqual(
     if ((left == NULL) || (right == NULL)) {
         return 0U;
     }
-    return (uint8_t)((left->payload_version == right->payload_version) &&
+    return (((left->payload_version == right->payload_version) &&
                      (left->profile_id == right->profile_id) &&
                      (left->profile_version == right->profile_version) &&
                      (left->safety_function_id == right->safety_function_id) &&
                      (left->profile_config_crc32 == right->profile_config_crc32) &&
-                     (left->safety_param_crc32 == right->safety_param_crc32));
+                     (left->safety_param_crc32 == right->safety_param_crc32)) ? 1U : 0U);
 }
 
 /*

@@ -2,6 +2,7 @@
 /* sil__MB85RS16_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define sil__MB85RS16_H
 #include "main.h"
+#include "spi.h"
 
 #define FRAM_CS_Pin GPIO_PIN_11 /* FRAM 片选 GPIO 引脚。 */
 #define FRAM_CS_GPIO_Port GPIOE /* FRAM 片选 GPIO 端口。 */
@@ -17,7 +18,7 @@
 /* MB85RS2M总容量256KiB，用于统一地址与长度越界检查。 */
 #define FRAM_CAPACITY_BYTES 0x40000u
 
-extern SPI_HandleTypeDef FRAM_SPI;
+
 
 /* 统一FRAM事务结果；调用方必须区分参数错误、仲裁忙、超时和硬件错误。 */
 typedef enum {
@@ -30,7 +31,7 @@ typedef enum {
 } FRAM_Status;
 
 /* 历史编码器数据起始地址；V3 A槽继续沿用该地址保证迁移兼容。 */
-#define FRAM_ANGLE_ADDRESS 0x1000
+#define FRAM_ANGLE_ADDRESS 0x1000U
 /* 历史编码器持久化区的 FRAM 起始地址 0x1004；新 A/B 记录布局仍需兼容从该旧地址迁移。 */
 #define FRAM_ENCODER_ADDRESS 0x1004
 

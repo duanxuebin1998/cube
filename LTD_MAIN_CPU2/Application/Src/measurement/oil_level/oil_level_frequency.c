@@ -60,15 +60,15 @@ static uint32_t FrequencyLevel_StopAndReturn(uint32_t error_code, const char *re
 static uint32_t FrequencyLevel_ValidateTarget(uint32_t target_frequency_hz)
 {
     if (target_frequency_hz == 0U) {
-        printf("固定频率找液位\t目标频率为0\r\n");
-        return PARAM_CONFIG_MISSING;
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("固定频率找液位\t目标频率为0\r\n");
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
     if (target_frequency_hz > FREQUENCY_LEVEL_VALID_MAX_HZ) {
-        printf("固定频率找液位\t目标频率超出有效范围：%lu Hz\r\n",
-               (unsigned long)target_frequency_hz);
-        return PARAM_RANGE_ERROR;
+        (void)printf("固定频率找液位\t目标频率超出有效范围：%lu Hz\r\n",
+               (uint32_t)target_frequency_hz);
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -84,7 +84,7 @@ static uint32_t FrequencyLevel_ValidateFixedConfig(uint32_t target_frequency_hz,
     uint32_t ret = FrequencyLevel_ValidateTarget(target_frequency_hz);
     int64_t zero_weight_limit;
 
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (((deadband_hz != 0U) &&
@@ -96,16 +96,16 @@ static uint32_t FrequencyLevel_ValidateFixedConfig(uint32_t target_frequency_hz,
         (g_deviceParams.full_weight > (uint32_t)INT32_MAX) ||
         (g_deviceParams.bottom_weight_threshold > (uint32_t)INT32_MAX) ||
         (g_deviceParams.zero_weight_threshold_ratio > 100U)) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
     zero_weight_limit = ((int64_t)g_deviceParams.full_weight *
                          (100LL + (int64_t)g_deviceParams.zero_weight_threshold_ratio)) /
                         100LL;
     if ((zero_weight_limit > (int64_t)INT32_MAX) ||
         ((int64_t)g_deviceParams.bottom_weight_threshold >= zero_weight_limit)) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -119,7 +119,7 @@ uint32_t FrequencyLevel_RunFixedClosedLoop(uint32_t follow_mode)
     uint32_t ret = FrequencyLevel_ValidateFixedConfig(
             g_deviceParams.oilLevelFrequency,
             0U);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     return FrequencyLevel_RunClosedLoopConfigured(follow_mode,
@@ -143,17 +143,20 @@ uint32_t OilLevel_RunFixedFrequencySearch(uint32_t target_frequency_hz,
                                                       deadband_hz);
     uint32_t saved_follow_frequency = g_measurement.oil_measurement.follow_frequency;
 
-    if ((ret == NO_ERROR) && (deadband_hz == 0U)) {
-        printf("固定频率找液位\t目标、死区或安全边界参数无效：%lu Hz\r\n",
-               (unsigned long)deadband_hz);
-        ret = PARAM_RANGE_ERROR;
+    if ((ret == (uint32_t)NO_ERROR) && (deadband_hz == 0U)) {
+        (void)printf("固定频率找液位\t目标、死区或安全边界参数无效：%lu Hz\r\n",
+               (uint32_t)deadband_hz);
+        ret = (uint32_t)PARAM_RANGE_ERROR;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
-    OilLevel_ResetSearchRuntimeState();
-    ret = FrequencyLevel_RunClosedLoopConfigured(OIL_LEVEL_CLOSED_LOOP_SEARCH,
+    ret = OilLevel_ResetSearchRuntimeState();
+    if (ret != (uint32_t)NO_ERROR) {
+        return ret;
+    }
+    ret = FrequencyLevel_RunClosedLoopConfigured((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH,
                                                  target_frequency_hz,
                                                  (float)deadband_hz,
                                                  1U, NULL);
@@ -260,9 +263,9 @@ static float FrequencyLevel_ComputeFineSpeedMMin(float frequency_error, float de
         error_ratio = 1.0f;
     }
     speed_m_min = FREQUENCY_LEVEL_FINE_MIN_SPEED_M_MIN +
-                  (FREQUENCY_LEVEL_FINE_MAX_SPEED_M_MIN -
+                  ((FREQUENCY_LEVEL_FINE_MAX_SPEED_M_MIN -
                    FREQUENCY_LEVEL_FINE_MIN_SPEED_M_MIN) *
-                  error_ratio * error_ratio;
+                  error_ratio * error_ratio);
     if (speed_m_min < FREQUENCY_LEVEL_FINE_MIN_SPEED_M_MIN) {
         speed_m_min = FREQUENCY_LEVEL_FINE_MIN_SPEED_M_MIN;
     }
@@ -289,24 +292,24 @@ static uint32_t FrequencyLevel_StartOrUpdateFineMotion(int dir,
     uint32_t ret;
 
     if ((active_dir == NULL) || (active_speed_m_min == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     if (speed_m_min <= 0.0f) {
         if (*active_dir != OIL_LEVEL_DIRECTION_NONE) {
             ret = MotorCtrl_SlowStop();
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return ret;
             }
         }
         *active_dir = OIL_LEVEL_DIRECTION_NONE;
         *active_speed_m_min = 0.0f;
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if ((*active_dir != OIL_LEVEL_DIRECTION_NONE) && (*active_dir != dir)) {
         ret = MotorCtrl_SlowStop();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         *active_dir = OIL_LEVEL_DIRECTION_NONE;
@@ -315,17 +318,17 @@ static uint32_t FrequencyLevel_StartOrUpdateFineMotion(int dir,
 
     if ((*active_dir == dir) &&
         (fabsf(speed_m_min - *active_speed_m_min) < FREQUENCY_LEVEL_FINE_SPEED_EPS_M_MIN)) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     ret = MotorCtrl_StartFineVelocity(dir, speed_m_min);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     *active_dir = dir;
     *active_speed_m_min = speed_m_min;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -342,7 +345,7 @@ static uint8_t FrequencyLevel_IsStableInsideBand(float frequency_error, float de
         return 0U;
     }
 
-    if (g_deviceParams.liquidLevelMeasurementMethod == OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ) {
+    if (g_deviceParams.liquidLevelMeasurementMethod == (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ) {
         float air_frequency = (float)((search != NULL) ? search->reference.air_frequency : g_measurement.oil_measurement.air_frequency);
         float oil_frequency = (float)((search != NULL) ? search->reference.oil_frequency : g_measurement.oil_measurement.oil_frequency);
         float current_frequency = (float)g_measurement.oil_measurement.current_frequency;
@@ -368,7 +371,7 @@ static uint8_t FrequencyLevel_IsStableInsideBand(float frequency_error, float de
 static int FrequencyLevel_CorrectRelativeEndpointDirection(int dir, const OilLevelRefreshSearch *search)
 {
     if ((dir == OIL_LEVEL_DIRECTION_NONE) &&
-        (g_deviceParams.liquidLevelMeasurementMethod == OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ)) {
+        (g_deviceParams.liquidLevelMeasurementMethod == (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ)) {
         float air_frequency = (float)((search != NULL) ? search->reference.air_frequency : g_measurement.oil_measurement.air_frequency);
         float oil_frequency = (float)((search != NULL) ? search->reference.oil_frequency : g_measurement.oil_measurement.oil_frequency);
         float current_frequency = (float)g_measurement.oil_measurement.current_frequency;
@@ -379,7 +382,7 @@ static int FrequencyLevel_CorrectRelativeEndpointDirection(int dir, const OilLev
                 dir = MOTOR_DIRECTION_DOWN;
             } else if ((current_frequency - oil_frequency) <= FREQUENCY_LEVEL_RELATIVE_EDGE_MARGIN_HZ) {
                 dir = MOTOR_DIRECTION_UP;
-            }
+            } else { /* No action. */ }
         }
     }
 
@@ -416,8 +419,8 @@ uint32_t FrequencyLevel_RunClosedLoop(uint32_t follow_mode)
 /* 候选定位复用生产连续闭环；不改正式目标、不发布中途结果，预算由调用方统一提供。 */
 uint32_t FrequencyLevel_SearchReference(OilLevelRefreshSearch *search, bool fixed)
 {
-    if (search == NULL) { return SYSTEM_CALL_CONDITION_ERROR; }
-    return FrequencyLevel_RunClosedLoopConfigured(OIL_LEVEL_CLOSED_LOOP_SEARCH,
+    if (search == NULL) { return (uint32_t)SYSTEM_CALL_CONDITION_ERROR; }
+    return FrequencyLevel_RunClosedLoopConfigured((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH,
             search->reference.target_frequency, 0.0f, fixed ? 1U : 0U, search);
 }
 
@@ -425,19 +428,19 @@ uint32_t FrequencyLevel_SearchReference(OilLevelRefreshSearch *search, bool fixe
 static void FrequencyLevel_PrintCollisionSnapshot(const FrequencyLevelCollisionSnapshot *snapshot)
 {
     if (snapshot->absolute_limit_triggered != 0U) {
-        printf("频率找液位\t扭力绝对上限触发\t当前=%ld\t稳定=%ld\t绝对上限=%ld\t保护方向=%d\t命令方向=%d\t电机状态=%lu\t位置=%ld(0.1mm)\t当前频率=%lu Hz\t目标频率=%lu Hz\t频差=%ld Hz\t返回=0x%08lX\t错误名=%s\r\n",
-               (long)snapshot->weight.current_weight,
-               (long)snapshot->weight.stable_weight,
-               (long)snapshot->absolute_limit,
+        (void)printf("频率找液位\t扭力绝对上限触发\t当前=%ld\t稳定=%ld\t绝对上限=%ld\t保护方向=%d\t命令方向=%d\t电机状态=%lu\t位置=%ld(0.1mm)\t当前频率=%lu Hz\t目标频率=%lu Hz\t频差=%ld Hz\t返回=0x%08lX\t错误名=%s\r\n",
+               (int32_t)snapshot->weight.current_weight,
+               (int32_t)snapshot->weight.stable_weight,
+               (int32_t)snapshot->absolute_limit,
                snapshot->guard_direction,
                snapshot->command_direction,
-               (unsigned long)snapshot->motor_state,
-               (long)snapshot->sensor_position,
-               (unsigned long)snapshot->current_frequency,
-               (unsigned long)snapshot->target_frequency,
-               (long)((int64_t)snapshot->current_frequency - (int64_t)snapshot->target_frequency),
-               (unsigned long)WEIGHT_COLLISION_DETECTED,
-               ErrorLog_GetCodeName(WEIGHT_COLLISION_DETECTED));
+               (uint32_t)snapshot->motor_state,
+               (int32_t)snapshot->sensor_position,
+               (uint32_t)snapshot->current_frequency,
+               (uint32_t)snapshot->target_frequency,
+               (int32_t)((int64_t)snapshot->current_frequency - (int64_t)snapshot->target_frequency),
+               (uint32_t)WEIGHT_COLLISION_DETECTED,
+               ErrorLog_GetCodeName((uint32_t)WEIGHT_COLLISION_DETECTED));
     } else {
         Weight_PrintCollisionSnapshot(&snapshot->weight);
     }
@@ -465,24 +468,24 @@ static uint32_t FrequencyLevel_CheckMotionGuards(int guard_direction,
     int64_t zero_weight_limit;
     int32_t current_weight;
 
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     if (((guard_direction == MOTOR_DIRECTION_DOWN) ||
          (guard_direction == OIL_LEVEL_DIRECTION_NONE)) &&
         ((int64_t)g_measurement.debug_data.sensor_position <=
          (int64_t)g_deviceParams.blindZone)) {
-        return MEASUREMENT_OILLEVEL_LOW;
+        return (uint32_t)MEASUREMENT_OILLEVEL_LOW;
     }
     if (((guard_direction == MOTOR_DIRECTION_UP) ||
          (guard_direction == OIL_LEVEL_DIRECTION_NONE)) &&
         (g_deviceParams.tankHeight > 1000U) &&
         ((int64_t)g_measurement.debug_data.sensor_position >=
          ((int64_t)g_deviceParams.tankHeight - 1000LL))) {
-        return MEASUREMENT_OILLEVEL_HIGH;
+        return (uint32_t)MEASUREMENT_OILLEVEL_HIGH;
     }
     ret = Weight_CheckCommunicationTimeout();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     current_weight = (int32_t)weight_parament.current_weight;
@@ -502,15 +505,15 @@ static uint32_t FrequencyLevel_CheckMotionGuards(int guard_direction,
         collision_snapshot->sensor_position = g_measurement.debug_data.sensor_position;
         collision_snapshot->current_frequency = g_measurement.oil_measurement.current_frequency;
         collision_snapshot->target_frequency = target_frequency_hz;
-        return WEIGHT_COLLISION_DETECTED;
+        return (uint32_t)WEIGHT_COLLISION_DETECTED;
     }
     /* 普通液位运动只保留通用相对碰撞保护，罐底绝对阈值由专用探底流程消费。 */
     if (guard_direction == OIL_LEVEL_DIRECTION_NONE) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot->weight);
-    if ((ret != NO_ERROR) || (check_lost_step == 0U)) {
+    if ((ret != (uint32_t)NO_ERROR) || (check_lost_step == 0U)) {
         return ret;
     }
     return MotorCtrl_CheckLostStepAutoTimingWithSpeed(
@@ -533,7 +536,7 @@ static uint32_t FrequencyLevel_ReadCurrentWithGuards(int active_dir,
                                                      uint32_t target_frequency_hz,
                                                  FrequencyLevelCollisionSnapshot *collision_snapshot)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
 
     if (active_dir != OIL_LEVEL_DIRECTION_NONE) {
         ret = FrequencyLevel_CheckMotionGuards(active_dir,
@@ -542,7 +545,7 @@ static uint32_t FrequencyLevel_ReadCurrentWithGuards(int active_dir,
                                                effective_command_speed_m_min,
                                                target_frequency_hz,
                                                collision_snapshot);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
@@ -570,14 +573,14 @@ static uint32_t FrequencyLevel_HandleLowLimit(uint32_t follow_mode,
 
     if ((follow_mode == 0U) || (active_dir == NULL) ||
         (active_speed_x100 == NULL) || (stable_count == NULL)) {
-        return (follow_mode == 0U) ?
-               MEASUREMENT_OILLEVEL_LOW : SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)((follow_mode == 0U) ?
+               MEASUREMENT_OILLEVEL_LOW : SYSTEM_CALL_CONDITION_ERROR);
     }
     ret = LevelVelocity_StartOrUpdateMotion(OIL_LEVEL_DIRECTION_NONE,
                                             0U,
                                             active_dir,
                                             active_speed_x100);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     g_measurement.oil_measurement.probe_at_liquid_level = 0U;
@@ -585,20 +588,20 @@ static uint32_t FrequencyLevel_HandleLowLimit(uint32_t follow_mode,
     *stable_count = 0U;
     while (1) {
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         ret = OilLevel_ReadValidatedFrequency(
                 &g_measurement.oil_measurement.current_frequency);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (((float)g_measurement.oil_measurement.current_frequency -
              (float)g_measurement.oil_measurement.follow_frequency) <
             -deadband) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         ret = AbortableDelay_CommandSwitch(FREQUENCY_LEVEL_SAMPLE_DELAY_MS, 50U);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
@@ -631,34 +634,34 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
     uint32_t ret;
     uint32_t start_tick;
     uint32_t stable_count = 0U;
-    int active_dir = OIL_LEVEL_DIRECTION_NONE;
+    int_fast32_t active_dir = OIL_LEVEL_DIRECTION_NONE;
     uint32_t active_speed_x100 = 0U;
     float active_fine_speed_m_min = 0.0f;
     uint8_t fine_motion_active = 0U;
     uint8_t lost_step_check_active = 0U;
     uint8_t frequency_unstable_reported = 0U; /* 仅抑制持续零频率的重复提示。 */
-    int initial_dir = OIL_LEVEL_DIRECTION_NONE;
+    int_fast32_t initial_dir = OIL_LEVEL_DIRECTION_NONE;
     uint8_t slow_speed_latched = (follow_mode != 0U) ? 1U : 0U;
     float deadband;
     float follow_deadband;
     uint32_t method = (fixed_target_mode != 0U) ?
-                      OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ :
+                      (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ :
                       g_deviceParams.liquidLevelMeasurementMethod;
     const char *method_text = "频率";
 
     if (target_frequency_hz == 0U) {
-        printf("频率找液位\t目标频率未配置\r\n");
-        return PARAM_CONFIG_MISSING;
+        (void)printf("频率找液位\t目标频率未配置\r\n");
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
     if (search == NULL) {
         g_measurement.oil_measurement.follow_frequency = target_frequency_hz;
     }
 
-    if (method == OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ) {
+    if (method == (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ) {
         method_text = "连续相对频率";
-    } else if (method == OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ) {
+    } else if (method == (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ) {
         method_text = "连续固定频率";
-    }
+    } else { /* No action. */ }
 
     deadband = FrequencyLevel_GetDeadband(g_deviceParams.oilLevelThreshold);
     follow_deadband = FrequencyLevel_GetDeadband(g_deviceParams.oilLevelHysteresisThreshold);
@@ -672,38 +675,38 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
     OilLevelRuntime_ClearStableState();
 
     /* 刷新始终处于液位模式，不重复切模式及附带无预算的模式等待。 */
-    ret = (search != NULL) ? NO_ERROR : SensorService_EnableLevelMode();
-    if (ret != NO_ERROR) {
+    ret = (search != NULL) ? (uint32_t)NO_ERROR : SensorService_EnableLevelMode();
+    if (ret != (uint32_t)NO_ERROR) {
         return FrequencyLevel_StopAndReturn(ret, "切换液位模式失败");
     }
     MotorCtrl_LostStepInit();
 
-    printf("频率找液位\t开始闭环\t方法=%s\t模式=%s\t目标频率=%lu Hz\t死区=%.1f Hz\r\n",
+    (void)printf("频率找液位\t开始闭环\t方法=%s\t模式=%s\t目标频率=%lu Hz\t死区=%.1f Hz\r\n",
            method_text,
            (follow_mode != 0U) ? "跟随" : "查找",
-           (unsigned long)g_measurement.oil_measurement.follow_frequency,
+           (uint32_t)g_measurement.oil_measurement.follow_frequency,
            (double)deadband);
 
     start_tick = HAL_GetTick();
     while (1) {
         float frequency_error;
         uint32_t speed_x100;
-        int dir;
+        int_fast32_t dir;
         uint8_t previous_motion_active;
         uint8_t left_stable_band;
         uint8_t motion_log_changed;
         FrequencyLevelCollisionSnapshot guard_collision_snapshot = { 0 };
         ret = OilLevelReferenceRefresh_Check(search);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return FrequencyLevel_StopAndReturn(ret, "刷新预算或运行状态退出");
         }
         if (follow_mode != 0U) {
             ret = OilLevelReferenceRefresh_Poll(stable_count >= FREQUENCY_LEVEL_STABLE_COUNT);
-            if (ret != NO_ERROR) { return FrequencyLevel_StopAndReturn(ret, "液位定时矫正退出"); }
+            if (ret != (uint32_t)NO_ERROR) { return FrequencyLevel_StopAndReturn(ret, "液位定时矫正退出"); }
             target_frequency_hz = g_measurement.oil_measurement.follow_frequency;
         }
         if (HasEffectiveCommandSwitchRequest()) {
-            return FrequencyLevel_StopAndReturn(STATE_SWITCH, "命令切换");
+            return FrequencyLevel_StopAndReturn((uint32_t)STATE_SWITCH, "命令切换");
         }
 
         if (fixed_target_mode != 0U) {
@@ -714,19 +717,19 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                     active_fine_speed_m_min : ((float)active_speed_x100 / 100.0f),
                     target_frequency_hz,
                     &guard_collision_snapshot);
-            if (ret == MEASUREMENT_OILLEVEL_LOW) {
+            if (ret == (uint32_t)MEASUREMENT_OILLEVEL_LOW) {
                 ret = FrequencyLevel_HandleLowLimit(follow_mode,
                                                     &active_dir,
                                                     &active_speed_x100,
                                                     &stable_count,
                                                     deadband);
-                if (ret == NO_ERROR) {
+                if (ret == (uint32_t)NO_ERROR) {
                     continue;
                 }
             }
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 const uint32_t exit_ret = FrequencyLevel_StopAndReturn(ret, "读取频率或运动保护失败");
-                if (ret == WEIGHT_COLLISION_DETECTED) {
+                if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     FrequencyLevel_PrintCollisionSnapshot(&guard_collision_snapshot);
                 }
                 return exit_ret;
@@ -734,7 +737,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
         } else {
             ret = OilLevel_ReadFrequencySample(
                     &g_measurement.oil_measurement.current_frequency);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "读取液位频率失败");
             }
         }
@@ -744,7 +747,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                                                     0U,
                                                     &active_dir,
                                                     &active_speed_x100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "频率未稳定停机失败");
             }
             fine_motion_active = 0U;
@@ -753,18 +756,18 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
             stable_count = 0U;
             OilLevelRuntime_ClearStableState();
             if (frequency_unstable_reported == 0U) {
-                printf("频率找液位\t频率未稳定，停机等待有效样本\r\n");
+                (void)printf("频率找液位\t频率未稳定，停机等待有效样本\r\n");
                 frequency_unstable_reported = 1U;
             }
 
             if ((follow_mode == 0U) &&
                 ((HAL_GetTick() - start_tick) > FREQUENCY_LEVEL_SEARCH_TIMEOUT_MS)) {
                 return FrequencyLevel_StopAndReturn(
-                        MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT,
+                        (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT,
                         "频率闭环超时");
             }
             ret = OilLevelReferenceRefresh_Delay(search, FREQUENCY_LEVEL_SAMPLE_DELAY_MS);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "命令切换");
             }
             continue;
@@ -777,7 +780,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                                                     0U,
                                                     &active_dir,
                                                     &active_speed_x100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "频率越界停机失败");
             }
             fine_motion_active = 0U;
@@ -786,13 +789,13 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
             stable_count = 0U;
             OilLevelRuntime_ClearStableState();
             if (search != NULL) {
-                return FrequencyLevel_StopAndReturn(SONIC_FREQ_ABNORMAL, "刷新频率越界");
+                return FrequencyLevel_StopAndReturn((uint32_t)SONIC_FREQ_ABNORMAL, "刷新频率越界");
             }
             ret = OilLevel_ReadValidatedFrequencyWithDeadline(
                     &g_measurement.oil_measurement.current_frequency,
                     start_tick,
                     (follow_mode == 0U) ? FREQUENCY_LEVEL_SEARCH_TIMEOUT_MS : 0U);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "液位频率越界恢复失败");
             }
         }
@@ -800,7 +803,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
         frequency_error = (float)g_measurement.oil_measurement.current_frequency -
                           (float)target_frequency_hz;
         ret = OilLevelReferenceRefresh_Check(search);
-        if (ret != NO_ERROR) { return FrequencyLevel_StopAndReturn(ret, "刷新采样后截止"); }
+        if (ret != (uint32_t)NO_ERROR) { return FrequencyLevel_StopAndReturn(ret, "刷新采样后截止"); }
 
         if (frequency_error > deadband) {
             dir = MOTOR_DIRECTION_DOWN;
@@ -823,19 +826,19 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                     active_fine_speed_m_min : ((float)active_speed_x100 / 100.0f),
                     target_frequency_hz,
                     &guard_collision_snapshot);
-            if (ret == MEASUREMENT_OILLEVEL_LOW) {
+            if (ret == (uint32_t)MEASUREMENT_OILLEVEL_LOW) {
                 ret = FrequencyLevel_HandleLowLimit(follow_mode,
                                                     &active_dir,
                                                     &active_speed_x100,
                                                     &stable_count,
                                                     deadband);
-                if (ret == NO_ERROR) {
+                if (ret == (uint32_t)NO_ERROR) {
                     continue;
                 }
             }
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 const uint32_t exit_ret = FrequencyLevel_StopAndReturn(ret, "运动安全保护");
-                if (ret == WEIGHT_COLLISION_DETECTED) {
+                if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     FrequencyLevel_PrintCollisionSnapshot(&guard_collision_snapshot);
                 }
                 return exit_ret;
@@ -846,7 +849,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
             ((fixed_target_mode == 0U) &&
              (FrequencyLevel_IsStableInsideBand(frequency_error, deadband, search) != 0U))) {
             ret = LevelVelocity_StartOrUpdateMotion(OIL_LEVEL_DIRECTION_NONE, 0U, &active_dir, &active_speed_x100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "停止确认失败");
             }
             fine_motion_active = 0U;
@@ -854,28 +857,28 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
             lost_step_check_active = 0U;
             if (stable_count < FREQUENCY_LEVEL_STABLE_COUNT) {
                 stable_count++;
-                printf("频率找液位\t%s\t稳定计数=%lu/%lu\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
+                (void)printf("频率找液位\t%s\t稳定计数=%lu/%lu\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
                        (stable_count == 1U) ? "进入死区" : "死区稳定确认",
-                       (unsigned long)stable_count,
-                       (unsigned long)FREQUENCY_LEVEL_STABLE_COUNT,
-                       (unsigned long)g_measurement.oil_measurement.current_frequency,
-                       (unsigned long)target_frequency_hz,
+                       (uint32_t)stable_count,
+                       (uint32_t)FREQUENCY_LEVEL_STABLE_COUNT,
+                       (uint32_t)g_measurement.oil_measurement.current_frequency,
+                       (uint32_t)target_frequency_hz,
                        (double)frequency_error);
             }
             if (stable_count >= FREQUENCY_LEVEL_STABLE_COUNT) {
                 FrequencyLevel_RecordCurrentPosition((follow_mode != 0U) ? "频率跟随" : "频率查找");
                 if (follow_mode == 0U) {
-                    return NO_ERROR;
+                    return (uint32_t)NO_ERROR;
                 }
                 stable_count = FREQUENCY_LEVEL_STABLE_COUNT;
             }
             ret = OilLevelReferenceRefresh_Delay(search, DensityLevel_GetStableDelayMs());
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "命令切换");
             }
             if (follow_mode != 0U) {
                 FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-                if (g_measurement.device_status.error_code != NO_ERROR) {
+                if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
                     /* 异步保护已经接管错误码，仍需统一停机并使频率闭环 AO 样本失效。 */
                     return FrequencyLevel_StopAndReturn(
                             g_measurement.device_status.error_code,
@@ -894,7 +897,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                 initial_dir = dir;
             } else if (dir != initial_dir) {
                 slow_speed_latched = 1U;
-            }
+            } else { /* No action. */ }
         }
 
         if ((fixed_target_mode != 0U) &&
@@ -906,7 +909,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                     g_measurement.debug_data.sensor_position,
                     active_dir,
                     0.0f);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "换向前丢步检测失败");
             }
         }
@@ -924,7 +927,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                                                          fine_speed_m_min,
                                                          &active_dir,
                                                          &active_fine_speed_m_min);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "启动精细速度模式失败");
             }
             active_speed_x100 = 0U;
@@ -946,7 +949,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                                                     speed_x100,
                                                     &active_dir,
                                                     &active_speed_x100);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "启动速度模式失败");
             }
 
@@ -964,7 +967,7 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                 (next_lost_step_check_active != lost_step_check_active)) {
                 /* 只在启停或检测启用状态变化时重建窗口；换向和速度变化由方式5检测器累计。 */
                 MotorCtrl_LostStepInit();
-                printf("频率找液位\t丢步检测新窗口\t方向=%s\t模式=%s\t检测=%s\r\n",
+                (void)printf("频率找液位\t丢步检测新窗口\t方向=%s\t模式=%s\t检测=%s\r\n",
                        MotorCtrl_DirectionText(active_dir),
                        (fine_motion_active != 0U) ? "精细速度" : "常规速度",
                        (next_lost_step_check_active != 0U) ? "启用" : "暂停");
@@ -981,12 +984,12 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                     active_fine_speed_m_min : ((float)active_speed_x100 / 100.0f),
                     target_frequency_hz,
                     &guard_collision_snapshot);
-            if (ret == MEASUREMENT_OILLEVEL_LOW) {
+            if (ret == (uint32_t)MEASUREMENT_OILLEVEL_LOW) {
                 ret = LevelVelocity_StartOrUpdateMotion(OIL_LEVEL_DIRECTION_NONE,
                                                         0U,
                                                         &active_dir,
                                                         &active_speed_x100);
-                if (ret != NO_ERROR) {
+                if (ret != (uint32_t)NO_ERROR) {
                     return FrequencyLevel_StopAndReturn(ret, "盲区停机失败");
                 }
                 if (follow_mode != 0U) {
@@ -995,88 +998,88 @@ static uint32_t FrequencyLevel_RunClosedLoopConfigured(uint32_t follow_mode,
                                                         &active_speed_x100,
                                                         &stable_count,
                                                         deadband);
-                    if (ret == NO_ERROR) {
+                    if (ret == (uint32_t)NO_ERROR) {
                         continue;
                     }
                 } else {
-                    ret = MEASUREMENT_OILLEVEL_LOW;
+                    ret = (uint32_t)MEASUREMENT_OILLEVEL_LOW;
                 }
             }
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 const uint32_t exit_ret = FrequencyLevel_StopAndReturn(ret, "运动安全保护");
-                if (ret == WEIGHT_COLLISION_DETECTED) {
+                if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     FrequencyLevel_PrintCollisionSnapshot(&guard_collision_snapshot);
                 }
                 return exit_ret;
             }
         } else {
             ret = OilLevel_UpdatePositionAndCheckBounds();
-            if ((ret == MEASUREMENT_OILLEVEL_LOW) && (search == NULL)) {
+            if ((ret == (uint32_t)MEASUREMENT_OILLEVEL_LOW) && (search == NULL)) {
                 active_dir = OIL_LEVEL_DIRECTION_NONE;
                 active_speed_x100 = 0U;
                 ret = OilLevel_WaitForBlindZone();
-                if (ret == NO_ERROR) {
+                if (ret == (uint32_t)NO_ERROR) {
                     continue;
                 }
             }
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn((uint32_t)ret, "位置越界");
             }
             WeightCollisionSnapshot collision_snapshot = { 0 };
             ret = Weight_CheckCollisionWithSnapshot(&collision_snapshot);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 const uint32_t exit_ret = FrequencyLevel_StopAndReturn(ret, "扭力碰撞");
-                if (ret == WEIGHT_COLLISION_DETECTED) {
+                if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     Weight_PrintCollisionSnapshot(&collision_snapshot);
                 }
                 return exit_ret;
             }
             ret = MotorCtrl_CheckLostStepAutoTiming(
                     g_measurement.debug_data.sensor_position);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return FrequencyLevel_StopAndReturn(ret, "丢步检测失败");
             }
         }
 
         if ((follow_mode == 0U) &&
             ((HAL_GetTick() - start_tick) > FREQUENCY_LEVEL_SEARCH_TIMEOUT_MS)) {
-            return FrequencyLevel_StopAndReturn(MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT, "频率闭环超时");
+            return FrequencyLevel_StopAndReturn((uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT, "频率闭环超时");
         }
 
         /* 本轮运动与保护检查完成后，仅在方向、速度或稳定区发生变化时输出。 */
         if (motion_log_changed != 0U) {
             if (fine_motion_active != 0U) {
-                printf("频率找液位\t精细比例闭环\t方向=%s\t速度=%.4f m/min\t4秒理论位移=%.3f mm\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
+                (void)printf("频率找液位\t精细比例闭环\t方向=%s\t速度=%.4f m/min\t4秒理论位移=%.3f mm\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
                        MotorCtrl_DirectionText(active_dir),
                        (double)active_fine_speed_m_min,
                        (double)(active_fine_speed_m_min * 1000.0f * FREQUENCY_LEVEL_FEEDBACK_WINDOW_S / 60.0f),
-                       (unsigned long)g_measurement.oil_measurement.current_frequency,
-                       (unsigned long)target_frequency_hz,
+                       (uint32_t)g_measurement.oil_measurement.current_frequency,
+                       (uint32_t)target_frequency_hz,
                        (double)frequency_error);
             } else {
-                printf("频率找液位\t速度闭环\t方向=%s\t速度=%.2f m/min\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
+                (void)printf("频率找液位\t速度闭环\t方向=%s\t速度=%.2f m/min\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
                        MotorCtrl_DirectionText(active_dir),
                        (double)active_speed_x100 / 100.0,
-                       (unsigned long)g_measurement.oil_measurement.current_frequency,
-                       (unsigned long)target_frequency_hz,
+                       (uint32_t)g_measurement.oil_measurement.current_frequency,
+                       (uint32_t)target_frequency_hz,
                        (double)frequency_error);
             }
         }
 
         if (left_stable_band != 0U) {
-            printf("频率找液位\t离开死区，恢复闭环运动\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
-                   (unsigned long)g_measurement.oil_measurement.current_frequency,
-                   (unsigned long)target_frequency_hz,
+            (void)printf("频率找液位\t离开死区，恢复闭环运动\t当前频率=%lu Hz\t目标=%lu Hz\t偏差=%.1f Hz\r\n",
+                   (uint32_t)g_measurement.oil_measurement.current_frequency,
+                   (uint32_t)target_frequency_hz,
                    (double)frequency_error);
         }
 
         ret = OilLevelReferenceRefresh_Delay(search, FREQUENCY_LEVEL_SAMPLE_DELAY_MS);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return FrequencyLevel_StopAndReturn(ret, "命令切换");
         }
         if (follow_mode != 0U) {
             FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-            if (g_measurement.device_status.error_code != NO_ERROR) {
+            if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
                 /* 异步保护已经接管错误码，仍需统一停机并使频率闭环 AO 样本失效。 */
                 return FrequencyLevel_StopAndReturn(
                         g_measurement.device_status.error_code,

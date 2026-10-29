@@ -161,14 +161,14 @@ static void MotorCtrl_ResetMethod5LostStepState(void)
  */
 static void MotorCtrl_StoreMethod5LostStepSnapshot(uint32_t now)
 {
-    int index = s_method5_lost_step.write_idx;
+    int_fast32_t local_index = s_method5_lost_step.write_idx;
 
-    s_method5_lost_step.pos_progress_buf[index] = s_method5_lost_step.pos_progress_01mm;
-    s_method5_lost_step.motor_progress_buf[index] = s_method5_lost_step.motor_progress_01mm;
-    s_method5_lost_step.encoder_progress_buf[index] = s_method5_lost_step.encoder_progress_01mm;
-    s_method5_lost_step.expected_distance_buf[index] = s_method5_lost_step.expected_distance_mm;
-    s_method5_lost_step.tick_buf[index] = now;
-    s_method5_lost_step.write_idx = (index + 1) % LOST_STEP_WINDOW;
+    s_method5_lost_step.pos_progress_buf[local_index] = s_method5_lost_step.pos_progress_01mm;
+    s_method5_lost_step.motor_progress_buf[local_index] = s_method5_lost_step.motor_progress_01mm;
+    s_method5_lost_step.encoder_progress_buf[local_index] = s_method5_lost_step.encoder_progress_01mm;
+    s_method5_lost_step.expected_distance_buf[local_index] = s_method5_lost_step.expected_distance_mm;
+    s_method5_lost_step.tick_buf[local_index] = now;
+    s_method5_lost_step.write_idx = (local_index + 1) % LOST_STEP_WINDOW;
     if (s_method5_lost_step.samples < LOST_STEP_WINDOW) {
         s_method5_lost_step.samples++;
     }
@@ -185,7 +185,7 @@ void MotorCtrl_LostStepInit(void)
     last_check_tick = 0;
     last_alarm_tick = 0;
 
-    for (int i = 0; i < LOST_STEP_WINDOW; i++) {
+    for (int_fast32_t i = 0; i < LOST_STEP_WINDOW; i++) {
         pos_buf[i]  = 0;
         motor_pos_buf[i] = 0;
         encoder_pos_buf[i] = 0;
@@ -206,8 +206,8 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
     uint32_t now = HAL_GetTick();
 
     /* 每1秒检查一次 */
-    if ((now - last_check_tick) < LOST_STEP_INTERVAL_MS) {
-        return NO_ERROR;
+    if ((now - last_check_tick) < (uint32_t)LOST_STEP_INTERVAL_MS) {
+        return (uint32_t)NO_ERROR;
     }
 
     last_check_tick = now;
@@ -227,12 +227,12 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
 
     /* 样本不足，先不判定 */
     if (samples < LOST_STEP_WINDOW) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* oldest_idx 指向最旧样本 */
-    int oldest_idx = write_idx;
-    int newest_idx = (write_idx + LOST_STEP_WINDOW - 1) % LOST_STEP_WINDOW;
+    int_fast32_t oldest_idx = write_idx;
+    int_fast32_t newest_idx = (write_idx + LOST_STEP_WINDOW - 1) % LOST_STEP_WINDOW;
 
     int32_t pos_old = pos_buf[oldest_idx];
     int32_t pos_new = pos_buf[newest_idx];
@@ -244,7 +244,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
     uint32_t tick_new = tick_buf[newest_idx];
 
     if (tick_new <= tick_old) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* 最近5秒总位移（绝对值），单位：0.1mm */
@@ -264,7 +264,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
     /* 时间差，单位：s */
     float dt_s = (float)(tick_new - tick_old) / 1000.0f;
     if (dt_s < 0.001f) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     /* 平均速度，单位：mm/s */
@@ -295,26 +295,26 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
         }
 
         if (encoder_delta_01mm < encoder_min_delta_01mm) {
-            if ((now - last_alarm_tick) >= LOST_STEP_SUPPRESS_MS) {
+            if ((now - last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
                 last_alarm_tick = now;
-                printf("编码轮未跟随报警 | 最近%.1f s电机尺带变化=%.1fmm | 编码轮尺带变化=%.1fmm | 最小跟随=%.1fmm\r\n",
+                /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("编码轮未跟随报警 | 最近%.1f s电机尺带变化=%.1fmm | 编码轮尺带变化=%.1fmm | 最小跟随=%.1fmm\r\n",
                        dt_s,
                        (double)motor_delta_01mm * 0.1,
                        (double)encoder_delta_01mm * 0.1,
                        (double)encoder_min_delta_01mm * 0.1);
-                return ENCODER_LOST_STEP;
+                return (uint32_t)ENCODER_LOST_STEP;
             }
         }
     }
     /* 中间区域才启用丢步判定，避免靠近零点/罐底误判 */
     if ((g_measurement.debug_data.cable_length > 1000) &&
-        (g_measurement.debug_data.cable_length < s_bottom_reference_01mm - 1000)) {
+        (g_measurement.debug_data.cable_length < (s_bottom_reference_01mm - 1000))) {
 
         if (avg_speed_mm_s < speed_threshold_mm_s) {
-            if ((now - last_alarm_tick) >= LOST_STEP_SUPPRESS_MS) {
+            if ((now - last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
                 last_alarm_tick = now;
 
-                printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s平均速度=%.3f mm/s < 阈值=%.3f mm/s | 设定=%.3f mm/s\r\n",
+                (void)printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s平均速度=%.3f mm/s < 阈值=%.3f mm/s | 设定=%.3f mm/s\r\n",
                        (float)currentPos / 10.0f,
                        dt_s,
                        avg_speed_mm_s,
@@ -322,13 +322,13 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
                        set_speed_mm_s);
 
                 if (MotorCtrl_IsPositionSourceMotor()) {
-                    printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
-                    return NO_ERROR;
+                    (void)printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
+                    return (uint32_t)NO_ERROR;
                 }
-                return ENCODER_LOST_STEP;
+                return (uint32_t)ENCODER_LOST_STEP;
             }
         } else {
-            printf("丢步检测正常 | 当前位置=%.1f mm | 最近%.1f s平均速度=%.3f mm/s | 阈值=%.3f mm/s | 设定=%.3f mm/s\r\n",
+            (void)printf("丢步检测正常 | 当前位置=%.1f mm | 最近%.1f s平均速度=%.3f mm/s | 阈值=%.3f mm/s | 设定=%.3f mm/s\r\n",
                    (float)currentPos / 10.0f,
                    dt_s,
                    avg_speed_mm_s,
@@ -337,7 +337,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
         }
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -365,7 +365,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
          (command_dir != MOTOR_DIRECTION_DOWN)) ||
         (!(effective_command_speed_m_min >= 0.0f)) ||
         (effective_command_speed_m_min > ((float)MOTOR_LINEAR_SPEED_MAX_X100 / 100.0f))) {
-        return PARAM_RANGE_ERROR;
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     now = HAL_GetTick();
@@ -382,7 +382,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
         s_method5_lost_step.last_command_speed_m_min = effective_command_speed_m_min;
         s_method5_lost_step.last_command_dir = (int8_t)command_dir;
         MotorCtrl_StoreMethod5LostStepSnapshot(now);
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     elapsed_ms = now - s_method5_lost_step.last_update_tick;
@@ -394,7 +394,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                 currentPos,
                 motor_pos_01mm,
                 encoder_pos_01mm,
-                (int)s_method5_lost_step.last_command_dir);
+                (int_fast32_t)s_method5_lost_step.last_command_dir);
     } else {
         /* 停机时段不计入进度，并用最新位置吸收减速余量和静止抖动。 */
         MotorCtrl_SetMethod5ProgressFrontiers(currentPos,
@@ -402,7 +402,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                                               encoder_pos_01mm);
     }
 
-    if (command_dir != (int)s_method5_lost_step.last_command_dir) {
+    if (command_dir != (int_fast32_t)s_method5_lost_step.last_command_dir) {
         /* 新方向从当前点建立独立前沿，保留此前累计量但不跨方向比较位置。 */
         MotorCtrl_SetMethod5ProgressFrontiers(currentPos,
                                               motor_pos_01mm,
@@ -413,18 +413,18 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
     s_method5_lost_step.last_command_speed_m_min = effective_command_speed_m_min;
     s_method5_lost_step.last_command_dir = (int8_t)command_dir;
 
-    if ((now - s_method5_lost_step.last_sample_tick) < LOST_STEP_INTERVAL_MS) {
-        return NO_ERROR;
+    if ((now - s_method5_lost_step.last_sample_tick) < (uint32_t)LOST_STEP_INTERVAL_MS) {
+        return (uint32_t)NO_ERROR;
     }
     s_method5_lost_step.last_sample_tick = now;
     MotorCtrl_StoreMethod5LostStepSnapshot(now);
     if (s_method5_lost_step.samples < LOST_STEP_WINDOW) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     {
-        int oldest_idx = s_method5_lost_step.write_idx;
-        int newest_idx = (s_method5_lost_step.write_idx + LOST_STEP_WINDOW - 1) % LOST_STEP_WINDOW;
+        int_fast32_t oldest_idx = s_method5_lost_step.write_idx;
+        int_fast32_t newest_idx = (s_method5_lost_step.write_idx + LOST_STEP_WINDOW - 1) % LOST_STEP_WINDOW;
         uint32_t window_ms = s_method5_lost_step.tick_buf[newest_idx] -
                              s_method5_lost_step.tick_buf[oldest_idx];
         uint64_t pos_progress_01mm = s_method5_lost_step.pos_progress_buf[newest_idx] -
@@ -441,7 +441,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
         double speed_threshold_mm_s;
 
         if ((window_ms == 0U) || (!(expected_distance_mm > 0.0))) {
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
         dt_s = (double)window_ms / 1000.0;
         avg_speed_mm_s = ((double)pos_progress_01mm / 10.0) / dt_s;
@@ -457,24 +457,24 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                 encoder_min_progress_01mm = 10U;
             }
             if ((encoder_progress_01mm < encoder_min_progress_01mm) &&
-                ((now - s_method5_lost_step.last_alarm_tick) >= LOST_STEP_SUPPRESS_MS)) {
+                ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS)) {
                 s_method5_lost_step.last_alarm_tick = now;
-                printf("编码轮未跟随报警 | 最近%.1f s电机有效前进=%.1fmm | 编码轮有效前进=%.1fmm | 最小跟随=%.1fmm | 速度源=方式5有效指令\r\n",
+                (void)printf("编码轮未跟随报警 | 最近%.1f s电机有效前进=%.1fmm | 编码轮有效前进=%.1fmm | 最小跟随=%.1fmm | 速度源=方式5有效指令\r\n",
                        dt_s,
                        (double)motor_progress_01mm * 0.1,
                        (double)encoder_progress_01mm * 0.1,
                        (double)encoder_min_progress_01mm * 0.1);
-                return ENCODER_LOST_STEP;
+                return (uint32_t)ENCODER_LOST_STEP;
             }
         }
 
         /* 中间区域才启用进度判定，方式5不叠加常规速度绝对下限。 */
         if ((g_measurement.debug_data.cable_length > 1000) &&
-            (g_measurement.debug_data.cable_length < s_bottom_reference_01mm - 1000)) {
+            (g_measurement.debug_data.cable_length < (s_bottom_reference_01mm - 1000))) {
             if (avg_speed_mm_s < speed_threshold_mm_s) {
-                if ((now - s_method5_lost_step.last_alarm_tick) >= LOST_STEP_SUPPRESS_MS) {
+                if ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
                     s_method5_lost_step.last_alarm_tick = now;
-                    printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s有效前进=%.1f mm | 平均速度=%.3f mm/s < 阈值=%.3f mm/s | 有效指令=%.3f mm/s | 期望位移=%.3f mm\r\n",
+                    (void)printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s有效前进=%.1f mm | 平均速度=%.3f mm/s < 阈值=%.3f mm/s | 有效指令=%.3f mm/s | 期望位移=%.3f mm\r\n",
                            (double)currentPos / 10.0,
                            dt_s,
                            (double)pos_progress_01mm * 0.1,
@@ -483,13 +483,13 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                            effective_set_speed_mm_s,
                            expected_distance_mm);
                     if (MotorCtrl_IsPositionSourceMotor()) {
-                        printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
-                        return NO_ERROR;
+                        (void)printf("当前为电机步进位置源，忽略编码器丢步异常\r\n");
+                        return (uint32_t)NO_ERROR;
                     }
-                    return ENCODER_LOST_STEP;
+                    return (uint32_t)ENCODER_LOST_STEP;
                 }
             } else {
-                printf("丢步检测正常 | 当前位置=%.1f mm | 最近%.1f s有效前进=%.1f mm | 平均速度=%.3f mm/s | 阈值=%.3f mm/s | 有效指令=%.3f mm/s | 期望位移=%.3f mm\r\n",
+                (void)printf("丢步检测正常 | 当前位置=%.1f mm | 最近%.1f s有效前进=%.1f mm | 平均速度=%.3f mm/s | 阈值=%.3f mm/s | 有效指令=%.3f mm/s | 期望位移=%.3f mm\r\n",
                        (double)currentPos / 10.0,
                        dt_s,
                        (double)pos_progress_01mm * 0.1,
@@ -501,7 +501,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
         }
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /* ===================== 内部跨文件接口 ===================== */
@@ -517,11 +517,11 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
     static uint32_t last_den_tick  = 0;
 
     uint32_t now = HAL_GetTick();
-    uint32_t density_ret = NO_ERROR;
+    uint32_t density_ret = (uint32_t)NO_ERROR;
     bool density_read_attempted = false;
 
     /* 1) 位置/尺带/扭力 */
-    g_measurement.debug_data.current_weight = weight_parament.current_weight;
+    g_measurement.debug_data.current_weight = (uint32_t)weight_parament.current_weight;
     g_measurement.debug_data.current_encoder_value = -g_encoder_count;
 
     /* 2) 陀螺仪 */
@@ -545,7 +545,7 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
         /* 下一周期从本次阻塞读取结束后计时，避免慢事务结束后立即再次占用 UART6。 */
         last_den_tick = HAL_GetTick();
         (void)f; (void)d; (void)t;
-        if (ret == NO_ERROR) {
+        if (ret == (uint32_t)NO_ERROR) {
             /* SensorService_ReadDensity 内部写 debug_data.temperature/frequency 等 */
         }
     }
@@ -557,19 +557,19 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void)
     last_log_tick = now;
 
     /* 摘要使用已有缓存；本次未读取或读取失败时，不能把缓存当成本次实测。 */
-    printf("无检测运行 | 方向：%lu 扭力=%ld 距离零点：%ld(0.1mm) 罐底距离=%ld "
+    (void)printf("无检测运行 | 方向：%lu 扭力=%ld 距离零点：%ld(0.1mm) 罐底距离=%ld "
            "| X轴（X100）=%ld Y轴（X100）=%ld | 单点密度缓存原值=%lu 单点温度缓存原值=%lu 频率缓存=%lu "
            "| 本次组合读取=%s 返回(仅已执行有效)=0x%08lX 频率缓存有效性=%s\r\n",
-           (unsigned long)g_measurement.debug_data.motor_state,
-           (long)(int32_t)g_measurement.debug_data.current_weight,
-           (long)g_measurement.debug_data.cable_length,
-           (long)g_measurement.debug_data.sensor_position,
-           (long)g_measurement.debug_data.angle_x,
-           (long)g_measurement.debug_data.angle_y,
-           (unsigned long)g_measurement.single_point_monitoring.density,
-           (unsigned long)g_measurement.single_point_monitoring.temperature,
-           (unsigned long)g_measurement.debug_data.frequency,
-           !density_read_attempted ? "未执行" : ((density_ret == NO_ERROR) ? "成功" : "失败"),
-           (unsigned long)density_ret,
-           (density_read_attempted && (density_ret == NO_ERROR)) ? "本次已确认" : "本次未确认");
+           (uint32_t)g_measurement.debug_data.motor_state,
+           (int32_t)(int32_t)g_measurement.debug_data.current_weight,
+           (int32_t)g_measurement.debug_data.cable_length,
+           (int32_t)g_measurement.debug_data.sensor_position,
+           (int32_t)g_measurement.debug_data.angle_x,
+           (int32_t)g_measurement.debug_data.angle_y,
+           (uint32_t)g_measurement.single_point_monitoring.density,
+           (uint32_t)g_measurement.single_point_monitoring.temperature,
+           (uint32_t)g_measurement.debug_data.frequency,
+           !density_read_attempted ? "未执行" : ((density_ret == (uint32_t)NO_ERROR) ? "成功" : "失败"),
+           (uint32_t)density_ret,
+           (density_read_attempted && (density_ret == (uint32_t)NO_ERROR)) ? "本次已确认" : "本次未确认");
 }

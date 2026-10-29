@@ -8,9 +8,9 @@
  * Copyright 2025 Aubon, All Rights Reserved.
  * 2025-07-15 11:01:57
  */
-#ifndef _SYSTEM_PARAMETER_H
-/* _SYSTEM_PARAMETER_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
-#define _SYSTEM_PARAMETER_H
+#ifndef CUBE_CPU2_SYSTEM_PARAMETER_H
+/* CUBE_CPU2_SYSTEM_PARAMETER_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
+#define CUBE_CPU2_SYSTEM_PARAMETER_H
 
 #include <stdint.h>
 #include <stddef.h>
@@ -224,7 +224,7 @@ typedef enum {
 	DM4_SENSOR = 14,   /* DM4物理传感器；普通运行走V4，安全模式走Safe协议 */
 } SENSOR_TYPE;
 
-#define TEMP_TO_RAW(t)  ((uint32_t)((t) * 100.0f + 20000.0f)) /* 温度存储到寄存器 */
+#define TEMP_TO_RAW(t)  ((uint32_t)(((t) * 100.0f) + 20000.0f)) /* 温度存储到寄存器 */
 #define DENSITY_RAW_SCALE 100U /* 密度内部原始值倍率，单位 0.01kg/m3。 */
 #define DENSITY_EXTERNAL_SCALE_X10 10U /* 旧外部协议密度倍率，单位 0.1kg/m3。 */
 #define DENSITY_PARAM_MIGRATE_FACTOR 10U /* 旧 x10 密度参数迁移到 x100 的倍率。 */
@@ -646,7 +646,7 @@ static inline bool DeviceContext_AllowsPersistentParamWrite(
     if (state == STATE_ERROR) {
         return !fault_recovery_active;
     }
-    return error_code == NO_ERROR;
+    return error_code == (uint32_t)NO_ERROR;
 }
 
 

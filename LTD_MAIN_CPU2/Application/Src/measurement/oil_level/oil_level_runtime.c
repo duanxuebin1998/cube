@@ -39,36 +39,36 @@ uint32_t OilLevelRuntime_StopAndInvalidate(uint32_t error_code,
                                            const char *reason,
                                            OilLevelRuntimeDomain domain)
 {
-    if (error_code == NO_ERROR) {
-        return NO_ERROR;
+    uint32_t local_error_code = error_code;
+    if (local_error_code == (uint32_t)NO_ERROR) {
+        return (uint32_t)NO_ERROR;
     }
-
     /* 预算截止仅通知刷新编排回退，真实停机失败仍必须使旧样本失效。 */
-    if (error_code == OIL_LEVEL_REFRESH_STAGE_EXPIRED) {
+    if (local_error_code == OIL_LEVEL_REFRESH_STAGE_EXPIRED) {
         uint32_t stop_ret = MotorCtrl_SlowStop();
-        if (stop_ret == NO_ERROR) { return error_code; }
-        error_code = stop_ret;
+        if (stop_ret == (uint32_t)NO_ERROR) { return local_error_code; }
+        local_error_code = stop_ret;
     }
 
     AoOutput_InvalidateProcessSample(AO_PROCESS_SOURCE_TANK_LEVEL);
     /* 取消不能掩盖真实停机失败；已有具体故障仍保留最初原因。 */
     {
         uint32_t stop_ret = MotorCtrl_SlowStop();
-        if ((error_code == STATE_SWITCH) && (stop_ret != NO_ERROR) && (stop_ret != STATE_SWITCH)) {
-            error_code = stop_ret;
+        if ((local_error_code == (uint32_t)STATE_SWITCH) && (stop_ret != (uint32_t)NO_ERROR) && (stop_ret != (uint32_t)STATE_SWITCH)) {
+            local_error_code = stop_ret;
         }
     }
-    if (error_code == STATE_SWITCH) {
-        printf("液位流程\t%s\t命令切换退出，当前液位样本已失效\r\n",
+    if (local_error_code == (uint32_t)STATE_SWITCH) {
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("液位流程\t%s\t命令切换退出，当前液位样本已失效\r\n",
             (reason != NULL) ? reason : "闭环退出");
     }
-    if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_GENERIC) && (error_code != STATE_SWITCH)) {
-        printf("%s\t%s\t停止并返回\t错误码=0x%08lX\r\n",
+    if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_GENERIC) && (local_error_code != (uint32_t)STATE_SWITCH)) {
+        (void)printf("%s\t%s\t停止并返回\t错误码=0x%08lX\r\n",
                OilLevelRuntime_GetDomainText(domain),
                (reason != NULL) ? reason : "闭环退出",
-               (unsigned long)error_code);
+               (uint32_t)local_error_code);
     }
-    return error_code;
+    return local_error_code;
 }
 
 /**
@@ -103,15 +103,15 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
     const char *commit_reason = (reason != NULL) ? reason : "记录"; /* 负位置诊断来源。 */
     uint32_t ao_ret; /* AO 刷新结果，仅在整机尚无故障时升级。 */
     uint32_t primask;
-
+    int32_t effective_oil_level = oil_level;
     /* 刷新离面位置仅用于安全检查，不能成为液位、密度液位缓存或AO的新过程样本。 */
     if (OilLevelReferenceRefresh_IsHolding()) { return; }
 
-    if (oil_level < 0) {
-        printf("液位结果\t%s位置为负%ld(0.1mm)，按0上报\r\n",
+    if (effective_oil_level < 0) {
+        (void)printf("液位结果\t%s位置为负%ld(0.1mm)，按0上报\r\n",
                commit_reason,
-               (long)oil_level);
-        oil_level = 0;
+               (int32_t)effective_oil_level);
+        effective_oil_level = 0;
     }
 
     /* 板间中断不能读到新端点配旧液位的半提交快照；外设操作不进入临界区。 */
@@ -122,7 +122,7 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
         g_measurement.oil_measurement.oil_frequency = reference->oil_frequency;
         g_measurement.oil_measurement.follow_frequency = reference->target_frequency;
     }
-    g_measurement.oil_measurement.oil_level = (uint32_t)oil_level;
+    g_measurement.oil_measurement.oil_level = (uint32_t)effective_oil_level;
     g_measurement.density_distribution.Density_oil_level =
             g_measurement.oil_measurement.oil_level;
     g_measurement.oil_measurement.probe_at_liquid_level = 1U;
@@ -138,8 +138,8 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
 
     __set_PRIMASK(primask);
     ao_ret = AoOutput_Update();
-    if ((ao_ret != NO_ERROR) && (ao_ret != STATE_SWITCH) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
+    if ((ao_ret != (uint32_t)NO_ERROR) && (ao_ret != (uint32_t)STATE_SWITCH) &&
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
         /* AO 刷新失败时转入通用设备故障状态。 */
         FaultManager_SetErrorState(ao_ret,
                                     GetShortFilename(__FILE__),
@@ -176,16 +176,16 @@ void OilLevelRuntime_RecordCurrentPosition(const char *tag,
     OilLevelRuntime_CommitLevel(g_measurement.debug_data.sensor_position, reason);
 
     if (domain == OIL_LEVEL_RUNTIME_DOMAIN_SYNC) {
-        printf("液位结果\t%s同步液位=%lu(0.1mm)\r\n",
+        (void)printf("液位结果\t%s同步液位=%lu(0.1mm)\r\n",
                reason,
-               (unsigned long)g_measurement.oil_measurement.oil_level);
+               (uint32_t)g_measurement.oil_measurement.oil_level);
     } else if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY) ||
                (previously_stable == 0U) ||
                (previous_oil_level != g_measurement.oil_measurement.oil_level)) {
         /* 频率跟随仍逐次提交样本，仅省略已稳定且液位未变的重复提示。 */
-        printf("%s\t%s\t液位=%lu(0.1mm)\r\n",
+        (void)printf("%s\t%s\t液位=%lu(0.1mm)\r\n",
                OilLevelRuntime_GetDomainText(domain),
                reason,
-               (unsigned long)g_measurement.oil_measurement.oil_level);
-    }
+               (uint32_t)g_measurement.oil_measurement.oil_level);
+    } else { /* No action. */ }
 }

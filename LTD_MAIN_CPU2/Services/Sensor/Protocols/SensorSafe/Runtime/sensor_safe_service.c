@@ -89,9 +89,9 @@ static SensorSafeResult SensorSafeService_RejectRuntimeReport(
     SensorSafeResult reason)
 {
     SensorSafeService_Increment(&context->rejected_frame_count);
-    reason = SensorSafeService_ContainMonitorFailure(context, reason);
-    context->last_result = reason;
-    return reason;
+    SensorSafeResult local_reason = SensorSafeService_ContainMonitorFailure(context, reason);
+    context->last_result = local_reason;
+    return local_reason;
 }
 
 /*
@@ -105,7 +105,7 @@ SensorSafeResult SensorSafeService_Init(
     const SensorSafeEndpointConfig *endpoint_configs,
     size_t endpoint_count)
 {
-    size_t index;
+    size_t local_index;
     SensorSafeResult result;
 
     if ((context == NULL) || (transport_ops == NULL) ||
@@ -120,18 +120,18 @@ SensorSafeResult SensorSafeService_Init(
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
-    for (index = 0U; index < endpoint_count; index++) {
+    for (local_index = 0U; local_index < endpoint_count; local_index++) {
         result = SensorSafeBus_ConfigureEndpoint(
-            &context->bus, (uint8_t)index, &endpoint_configs[index]);
+            &context->bus, (uint8_t)local_index, &endpoint_configs[local_index]);
         if (result != SENSOR_SAFE_OK) {
             return result;
         }
     }
     SensorSafeBus_BindInvalidator(&context->bus,
-                                   SensorSafeService_InvalidateCallback,
+                                   &SensorSafeService_InvalidateCallback,
                                    &context->monitor);
     SensorSafeTransport_BindViolationCallback(
-        &context->transport, SensorSafeBus_Lock, &context->bus);
+        &context->transport, &SensorSafeBus_Lock, &context->bus);
     result = SensorSafeClient_Init(&context->client, &context->bus,
                                      &context->monitor, &context->transport);
     if (result != SENSOR_SAFE_OK) {
@@ -372,7 +372,7 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
     } else if (result == SENSOR_SAFE_OK) {
         /* 未显式分配强类型解码对象的 Profile 不能借用字节数组规避有效类型规则。 */
         result = SENSOR_SAFE_BAD_PROFILE;
-    }
+    } else { /* No action. */ }
     if ((result == SENSOR_SAFE_OK) &&
         (contract->key.sensor_type == SENSOR_SAFE_DM4_SENSOR_TYPE)) {
         result = SensorSafeProfileDm4_CheckRequiredFields(
@@ -419,7 +419,7 @@ void SensorSafeService_ReportReceiveError(
         (void)SensorSafeService_RejectRuntimeReport(
             context,
             (reason == SENSOR_SAFE_OK) ? SENSOR_SAFE_DATA_INVALID : reason);
-    }
+    } else { /* No action. */ }
 }
 
 /*
@@ -495,9 +495,9 @@ uint8_t SensorSafeService_IsActive(
     if ((context == NULL) || (context->initialized == 0U)) {
         return 0U;
     }
-    return (uint8_t)((context->bus.state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY) &&
+    return (((context->bus.state == SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY) &&
                      (context->bus.active_endpoint_index <
-                      SENSOR_SAFE_ENDPOINT_COUNT));
+                      SENSOR_SAFE_ENDPOINT_COUNT)) ? 1U : 0U);
 }
 
 /*

@@ -39,11 +39,11 @@ void CMD_MeasureDensitySpread_Spread(void)
 
     ret = Density_MeasureByMode_Exact(DENS_MODE_SPREAD, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
-    if (ret == STATE_SWITCH) {
-        printf("普通分布测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("普通分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         SET_ERROR(ret);
     }
 
@@ -70,11 +70,11 @@ void CMD_MeasureDensitySpread_GB(void)
 
     ret = Density_MeasureByMode_Exact(DENS_MODE_GB, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
-    if (ret == STATE_SWITCH) {
-        printf("国标分布测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("国标分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         SET_ERROR(ret);
     }
 
@@ -101,11 +101,11 @@ void CMD_MeasureDensitySpread_Meter(void)
 
     ret = Density_MeasureByMode_Exact(DENS_MODE_METER, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
-    if (ret == STATE_SWITCH) {
-        printf("每米分布测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("每米分布测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         SET_ERROR(ret);
     }
 
@@ -132,12 +132,12 @@ void CMD_MeasureDensitySpread_Interval(void)
 
     ret = Density_MeasureByMode_Exact(DENS_MODE_INTERVAL, &temp);
     /* STATE_SWITCH 是命令切换的正常退出，不进入错误重试或报警。 */
-    if (ret == STATE_SWITCH) {
-        printf("区间密度测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("区间密度测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     /* 区间测失败时禁止发布空结果或部分结果，也不得进入完成态。 */
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         SET_ERROR(ret);
         return;
     }
@@ -205,7 +205,7 @@ static void gb_copy_point(DensityMeasurement *dst, const DensityMeasurement *src
  */
 static void gb_recalc_average(DensityDistribution *dist)
 {
-    if (!dist || dist->measurement_points == 0) return;
+    if ((dist == NULL) || (dist->measurement_points == 0U)) { return; }
 
     uint32_t n = dist->measurement_points;
     uint64_t sum_t = 0, sum_d = 0, sum_sd = 0, sum_v = 0, sum_wd = 0;
@@ -247,10 +247,10 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
                                        uint32_t order,
                                        int32_t oil_standard_th)
 {
-    if (!dist) return;
+    if ((dist == NULL)) { return; }
 
     uint32_t n = dist->measurement_points;
-    if (n < 2) return;
+    if (n < 2U) { return; }
 
     /* 3m 以下：不处理 */
     if (oil_level_01mm < (int32_t)Spread_Gb_Onepiont_Posion) {
@@ -259,7 +259,7 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
 
     /* 3m~4.5m：仅处理 n==3 -> 2 */
     if (oil_level_01mm <= (int32_t)Spread_Gb_Twopiont_Posion) {
-        if (n == 3) {
+        if (n == 3U) {
             int32_t d1 = gb_get_density20_raw(&dist->single_density_data[0]);
             int32_t d3 = gb_get_density20_raw(&dist->single_density_data[2]);
             if (gb_abs_i32(d1 - d3) <= oil_standard_th) {
@@ -272,7 +272,7 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
     }
 
     /* >4.5m：处理 n==3/4/5 */
-    if (n == 3) {
+    if (n == 3U) {
         int32_t d1 = gb_get_density20_raw(&dist->single_density_data[0]);
         int32_t d3 = gb_get_density20_raw(&dist->single_density_data[2]);
         if (gb_abs_i32(d1 - d3) <= oil_standard_th) {
@@ -283,15 +283,15 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
         return;
     }
 
-    if (n == 4) {
-        if (order == 0) {
+    if (n == 4U) {
+        if (order == 0U) {
             int32_t d1 = gb_get_density20_raw(&dist->single_density_data[0]);
             int32_t d3 = gb_get_density20_raw(&dist->single_density_data[2]);
             int32_t d4 = gb_get_density20_raw(&dist->single_density_data[3]);
 
-            if (gb_abs_i32(d1 - d3) <= oil_standard_th &&
-                gb_abs_i32(d1 - d4) <= oil_standard_th &&
-                gb_abs_i32(d4 - d3) <= oil_standard_th) {
+            if ((gb_abs_i32(d1 - d3) <= oil_standard_th) &&
+                (gb_abs_i32(d1 - d4) <= oil_standard_th) &&
+                (gb_abs_i32(d4 - d3) <= oil_standard_th)) {
 
                 /* [1,3,4] -> 压缩为 3 点 */
                 gb_copy_point(&dist->single_density_data[1], &dist->single_density_data[2]); /* 3 -> 2 */
@@ -304,9 +304,9 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
             int32_t d2 = gb_get_density20_raw(&dist->single_density_data[1]);
             int32_t d4 = gb_get_density20_raw(&dist->single_density_data[3]);
 
-            if (gb_abs_i32(d1 - d2) <= oil_standard_th &&
-                gb_abs_i32(d1 - d4) <= oil_standard_th &&
-                gb_abs_i32(d4 - d2) <= oil_standard_th) {
+            if ((gb_abs_i32(d1 - d2) <= oil_standard_th) &&
+                (gb_abs_i32(d1 - d4) <= oil_standard_th) &&
+                (gb_abs_i32(d4 - d2) <= oil_standard_th)) {
 
                 /* [1,2,4] -> 压缩为 3 点：4 搬到 3 */
                 gb_copy_point(&dist->single_density_data[2], &dist->single_density_data[3]); /* 4 -> 3 */
@@ -317,14 +317,14 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
         return;
     }
 
-    if (n == 5) {
+    if (n == 5U) {
         int32_t d1 = gb_get_density20_raw(&dist->single_density_data[0]);
         int32_t d3 = gb_get_density20_raw(&dist->single_density_data[2]);
         int32_t d5 = gb_get_density20_raw(&dist->single_density_data[4]);
 
-        if (gb_abs_i32(d1 - d3) <= oil_standard_th &&
-            gb_abs_i32(d1 - d5) <= oil_standard_th &&
-            gb_abs_i32(d5 - d3) <= oil_standard_th) {
+        if ((gb_abs_i32(d1 - d3) <= oil_standard_th) &&
+            (gb_abs_i32(d1 - d5) <= oil_standard_th) &&
+            (gb_abs_i32(d5 - d3) <= oil_standard_th)) {
 
             /* [1,3,5] -> 压缩为 3 点 */
             gb_copy_point(&dist->single_density_data[1], &dist->single_density_data[2]); /* 3 -> 2 */
@@ -345,41 +345,41 @@ void DensityInternal_FilterGbPointsByDensity20(DensityDistribution *dist,
 void Print_DensitySpreadResult(const DensityDistribution *dist)
 {
     if (dist == NULL) {
-        printf("分布测量结果为空！\r\n");
+        (void)printf("分布测量结果为空！\r\n");
         return;
     }
 
-    printf("\r\n========== 密度分布测量结果 ==========\r\n");
+    (void)printf("\r\n========== 密度分布测量结果 ==========\r\n");
 
-    printf("测量点数量             : %lu\r\n", (unsigned long) dist->measurement_points);
-    printf("测量液位/罐高(0.1mm)   : %lu  =>  实际: %.1f mm\r\n",
-           (unsigned long) dist->Density_oil_level,
+    (void)printf("测量点数量             : %lu\r\n", (uint32_t) dist->measurement_points);
+    (void)printf("测量液位/罐高(0.1mm)   : %lu  =>  实际: %.1f mm\r\n",
+           (uint32_t) dist->Density_oil_level,
            (double) dist->Density_oil_level / 10.0);
 
     /* average_* 为 RAW（编码值） */
-    printf("平均温度 原始值    : %lu  =>  实际: %.2f ℃\r\n",
-           (unsigned long) dist->average_temperature,
+    (void)printf("平均温度 原始值    : %lu  =>  实际: %.2f ℃\r\n",
+           (uint32_t) dist->average_temperature,
            RAW_TO_TEMP(dist->average_temperature));
 
-    printf("平均密度 原始值    : %lu  =>  实际: %.2f\r\n",
-           (unsigned long) dist->average_density,
+    (void)printf("平均密度 原始值    : %lu  =>  实际: %.2f\r\n",
+           (uint32_t) dist->average_density,
            RAW_TO_DENSITY(dist->average_density));
 
-    printf("标准密度 原始值    : %lu  =>  实际: %.2f\r\n",
-           (unsigned long) dist->average_standard_density,
+    (void)printf("标准密度 原始值    : %lu  =>  实际: %.2f\r\n",
+           (uint32_t) dist->average_standard_density,
            RAW_TO_DENSITY(dist->average_standard_density));
 
-    printf("VCF20 原始值       : %lu\r\n", (unsigned long) dist->average_vcf20);
+    (void)printf("VCF20 原始值       : %lu\r\n", (uint32_t) dist->average_vcf20);
 
-    printf("计重密度 原始值    : %lu  =>  实际: %.2f\r\n",
-           (unsigned long) dist->average_weight_density,
+    (void)printf("计重密度 原始值    : %lu  =>  实际: %.2f\r\n",
+           (uint32_t) dist->average_weight_density,
            RAW_TO_DENSITY(dist->average_weight_density));
 
-    printf("\r\n------ 单点数据列表 ------\r\n");
-    printf("序号  位置(mm)  密度原始值  密度(实测)  温度原始值   温度(℃)\r\n");
+    (void)printf("\r\n------ 单点数据列表 ------\r\n");
+    (void)printf("序号  位置(mm)  密度原始值  密度(实测)  温度原始值   温度(℃)\r\n");
 
     uint32_t n = dist->measurement_points;
-    if (n > MAX_MEASUREMENT_POINTS) n = MAX_MEASUREMENT_POINTS;
+    if (n > (uint32_t)MAX_MEASUREMENT_POINTS) { n = MAX_MEASUREMENT_POINTS; }
 
     for (uint32_t i = 0; i < n; i++) {
         const DensityMeasurement *p = &dist->single_density_data[i];
@@ -388,16 +388,16 @@ void Print_DensitySpreadResult(const DensityDistribution *dist)
         float temp_f = RAW_TO_TEMP(p->temperature);
         float temp_position = (float)(p->temperature_position) / 10.0f;
 
-        printf("%3lu   %.1f   %7lu   %8.2f   %7lu   %7.2f\r\n",
-               (unsigned long) i,
+        (void)printf("%3lu   %.1f   %7lu   %8.2f   %7lu   %7.2f\r\n",
+               (uint32_t) i,
                temp_position,
-               (unsigned long) p->density,
+               (uint32_t) p->density,
                dens_f,
-               (unsigned long) p->temperature,
+               (uint32_t) p->temperature,
                temp_f);
     }
 
-    printf("=====================================\r\n\r\n");
+    (void)printf("=====================================\r\n\r\n");
 }
 
 /**
@@ -406,32 +406,32 @@ void Print_DensitySpreadResult(const DensityDistribution *dist)
  */
 static uint32_t Wartsila_MoveToMonitorPositionOnly(void)
 {
-    uint32_t ret = NO_ERROR;
+    uint32_t ret = (uint32_t)NO_ERROR;
     const uint32_t max_attempts = 3U;
     float target_mm = (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f;
 
     g_measurement.device_status.device_state = STATE_RUNTOPOINTING;
-    printf("瓦锡兰测后探底\t先回固定点监测位置：%.1fmm，仅移动不读密度\r\n", (double)target_mm);
+    (void)printf("瓦锡兰测后探底\t先回固定点监测位置：%.1fmm，仅移动不读密度\r\n", (double)target_mm);
 
     ret = SinglePoint_CheckTargetPosition("瓦锡兰测后回固定点", DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION));
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     for (uint32_t attempt = 1U; attempt <= max_attempts; attempt++) {
         ret = MotorCtrl_JogMoveToPosition(target_mm, MotorCtrl_GetDefaultSpeedX100());
         /* 回固定监测位置成功或收到命令切换时立即结束；只有真实运动失败才继续消耗剩余尝试次数。 */
-        if ((ret == NO_ERROR) || (ret == STATE_SWITCH)) {
+        if ((ret == (uint32_t)NO_ERROR) || (ret == (uint32_t)STATE_SWITCH)) {
             return ret;
         }
 
-        printf("瓦锡兰测后探底\t回固定点监测位置失败：0x%08lX，尝试：%lu/%lu\r\n",
-               (unsigned long)ret,
-               (unsigned long)attempt,
-               (unsigned long)max_attempts);
+        (void)printf("瓦锡兰测后探底\t回固定点监测位置失败：0x%08lX，尝试：%lu/%lu\r\n",
+               (uint32_t)ret,
+               (uint32_t)attempt,
+               (uint32_t)max_attempts);
     }
 
-    printf("瓦锡兰测后探底\t回固定点监测位置重试失败，跳过探底且不置错误状态\r\n");
+    (void)printf("瓦锡兰测后探底\t回固定点监测位置重试失败，跳过探底且不置错误状态\r\n");
     return ret;
 }
 
@@ -458,11 +458,11 @@ void CMD_WartsilaDensitySpread(void) {
 	g_measurement.device_status.device_state = STATE_WARTSILA_DENSITY_MEASURING;
 
 	ret = Wartsila_Density_SpreadMeasurement(&temp);
-	if (ret == STATE_SWITCH) {
+	if (ret == (uint32_t)STATE_SWITCH) {
 		return;
 	}
-	if (ret != NO_ERROR) {
-		printf("瓦锡兰分布测量失败，错误码：0x%08lX，不更新新的有效结果\r\n", (unsigned long)ret);
+	if (ret != (uint32_t)NO_ERROR) {
+		(void)printf("瓦锡兰分布测量失败，错误码：0x%08lX，不更新新的有效结果\r\n", (uint32_t)ret);
 		SET_ERROR(ret);
 		return;
 	}
@@ -470,24 +470,24 @@ void CMD_WartsilaDensitySpread(void) {
 	/* 完整点阵写入后最后递增完成计数，CPU3只会同步完整新代际。 */
 	DensityProfile_PublishResult(&temp, PROFILE_SOURCE_WARTSILA);
 
-	if (AbortableDelay_CommandSwitch(1000U, 100U) == STATE_SWITCH) {
+	if (AbortableDelay_CommandSwitch(1000U, 100U) == (uint32_t)STATE_SWITCH) {
 		return;
 	}
 	Print_DensitySpreadResult(&temp);
 /* 测量结束，状态切换为分布测量完成 */
 	g_measurement.device_status.device_state = STATE_WARTSILA_DENSITY_OVER;
-	printf("瓦锡兰分布测量结果保留8秒，原因：等待CPU3读取结果，期间可切换命令退出\r\n");
+	(void)printf("瓦锡兰分布测量结果保留8秒，原因：等待CPU3读取结果，期间可切换命令退出\r\n");
 	for (uint32_t remain_s = 8U; remain_s > 0U; remain_s--) {
-		printf("瓦锡兰分布测量结果保留倒计时：%lu秒\r\n", (unsigned long)remain_s);
-		if (AbortableDelay_CommandSwitch(1000U, 100U) == STATE_SWITCH) {
+		(void)printf("瓦锡兰分布测量结果保留倒计时：%lu秒\r\n", (uint32_t)remain_s);
+		if (AbortableDelay_CommandSwitch(1000U, 100U) == (uint32_t)STATE_SWITCH) {
 			return;
 		}
 	}
     wartsila_measure_total_count++;
     /* 按参数控制瓦锡兰测量后的探底频率：0不探底，N表示每N次测量后探底一次，最大100。 */
     if (bottom_detect_interval > 100U) {
-        printf("瓦锡兰测后探底\t探底频次参数=%lu 超出上限100，按每1次执行\r\n",
-               (unsigned long)bottom_detect_interval);
+        (void)printf("瓦锡兰测后探底\t探底频次参数=%lu 超出上限100，按每1次执行\r\n",
+               (uint32_t)bottom_detect_interval);
         bottom_detect_interval = 1U;
     }
 
@@ -495,47 +495,47 @@ void CMD_WartsilaDensitySpread(void) {
         uint32_t current_cycle_count = bottom_detect_count + 1U;
         bool will_search_bottom = (current_cycle_count >= bottom_detect_interval);
 
-        printf("瓦锡兰测后探底\t测量总次数=%lu | 探底频次=每%lu次 | 当前周期第%lu/%lu次 | 本次%s探底\r\n",
-               (unsigned long)wartsila_measure_total_count,
-               (unsigned long)bottom_detect_interval,
-               (unsigned long)current_cycle_count,
-               (unsigned long)bottom_detect_interval,
+        (void)printf("瓦锡兰测后探底\t测量总次数=%lu | 探底频次=每%lu次 | 当前周期第%lu/%lu次 | 本次%s探底\r\n",
+               (uint32_t)wartsila_measure_total_count,
+               (uint32_t)bottom_detect_interval,
+               (uint32_t)current_cycle_count,
+               (uint32_t)bottom_detect_interval,
                will_search_bottom ? "执行" : "不执行");
 
         bottom_detect_count = current_cycle_count;
         if (will_search_bottom) {
             bottom_detect_count = 0U;
             ret = Wartsila_MoveToMonitorPositionOnly();
-            if (ret == STATE_SWITCH) {
+            if (ret == (uint32_t)STATE_SWITCH) {
                 return;
             }
             /* 缺失、冲突或越界的瓦锡兰配置属于确定性参数错误，先发布故障码，不能把它当作普通测量抖动静默重试。 */
-            if ((ret == PARAM_CONFIG_MISSING) ||
-                (ret == PARAM_COMBINATION_CONFLICT) ||
-                (ret == PARAM_RANGE_ERROR)) {
+            if ((ret == (uint32_t)PARAM_CONFIG_MISSING) ||
+                (ret == (uint32_t)PARAM_COMBINATION_CONFLICT) ||
+                (ret == (uint32_t)PARAM_RANGE_ERROR)) {
                 SET_ERROR(ret);
             }
             /* 瓦锡兰测量未成功时排队恢复固定点监测；参数错误已在上一步发布，其他错误保留原返回语义。 */
-            if (ret != NO_ERROR) {
-                DeviceCommand_Queue(CMD_MONITOR_SINGLE);
+            if (ret != (uint32_t)NO_ERROR) {
+                (void)DeviceCommand_Queue(CMD_MONITOR_SINGLE);
                 return;
             }
 
             ret = SearchBottom();
-            if (ret == STATE_SWITCH) {
+            if (ret == (uint32_t)STATE_SWITCH) {
                 return;
             }
-            if (ret != NO_ERROR) {
-                printf("瓦锡兰测后探底\t罐底测量失败：0x%08lX，退出且不置错误状态\r\n", (unsigned long)ret);
-                DeviceCommand_Queue(CMD_MONITOR_SINGLE);
+            if (ret != (uint32_t)NO_ERROR) {
+                (void)printf("瓦锡兰测后探底\t罐底测量失败：0x%08lX，退出且不置错误状态\r\n", (uint32_t)ret);
+                (void)DeviceCommand_Queue(CMD_MONITOR_SINGLE);
                 return;
             }
         }
     } else {
         bottom_detect_count = 0U;
-        printf("瓦锡兰测后探底\t测量总次数=%lu | 探底频次=0，不探底\r\n",
-               (unsigned long)wartsila_measure_total_count);
+        (void)printf("瓦锡兰测后探底\t测量总次数=%lu | 探底频次=0，不探底\r\n",
+               (uint32_t)wartsila_measure_total_count);
     }
-    DeviceCommand_Queue(CMD_MONITOR_SINGLE); /* 切回单点监测状态，继续监测当前液位/密度 */
+    (void)DeviceCommand_Queue(CMD_MONITOR_SINGLE); /* 切回单点监测状态，继续监测当前液位/密度 */
 	return;
 }

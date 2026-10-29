@@ -32,9 +32,9 @@ typedef enum {
 static inline uint8_t SafetyFixedFrequency_IsDirectionValid(
     SafetyFixedFrequencyDirection direction)
 {
-    return (uint8_t)((direction == SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED) ||
+    return (((direction == SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED) ||
         (direction == SAFETY_FIXED_FREQUENCY_DIRECTION_UP) ||
-        (direction == SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN));
+        (direction == SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN)) ? 1U : 0U);
 }
 
 /* 本轮需要调用方执行的有界动作。 */

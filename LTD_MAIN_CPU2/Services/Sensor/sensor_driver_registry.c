@@ -92,10 +92,10 @@ static uint32_t SensorDriverV3_ReadDensity(float *frequency_hz,
 
     /* 保留原V3部件参数读取顺序：温度 -> 密度 -> 三组频率，首个错误立即返回。 */
     result = (uint32_t)MULTIPARAM_V3_Read_Temperature(temperature_c);
-    if (result == NO_ERROR) {
+    if (result == (uint32_t)NO_ERROR) {
         result = (uint32_t)MULTIPARAM_V3_Read_Density(density_kg_m3);
     }
-    if (result == NO_ERROR) {
+    if (result == (uint32_t)NO_ERROR) {
         result = (uint32_t)MULTIPARAM_V3_Read_DensityFrequency(frequency_hz,
                                                                &frequency_45,
                                                                &frequency_22_5);
@@ -115,27 +115,27 @@ static uint32_t SensorDriverV4_RunModeCommand(uint32_t (*command)(void))
     uint32_t restore_result;
 
     if (command == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     original_mode = MULTIPARAM_V4_GetCommunicationMode();
     if (original_mode == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
         return command();
     }
     if (original_mode != MULTIPARAM_V4_COMMUNICATION_ACTIVE) {
-        return SENSOR_STREAM_STATE_ERROR;
+        return (uint32_t)SENSOR_STREAM_STATE_ERROR;
     }
     command_result = MULTIPARAM_V4_EnterInteractive();
-    if (command_result != NO_ERROR) {
+    if (command_result != (uint32_t)NO_ERROR) {
         return command_result;
     }
     command_result = command();
     /* 即使模式命令失败也恢复主动上发，避免诊断失败后UART6长期停在交互态。 */
     restore_result = MULTIPARAM_V4_EnterActive();
-    if ((restore_result != NO_ERROR) && (restore_result != STATE_SWITCH)) {
-        printf("DM4模式事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
-            (unsigned long)command_result, (unsigned long)restore_result, ErrorLog_GetReasonByCode(restore_result));
+    if ((restore_result != (uint32_t)NO_ERROR) && (restore_result != (uint32_t)STATE_SWITCH)) {
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("DM4模式事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
+            (uint32_t)command_result, (uint32_t)restore_result, ErrorLog_GetReasonByCode(restore_result));
     }
-    return (command_result != NO_ERROR) ? command_result : restore_result;
+    return (command_result != (uint32_t)NO_ERROR) ? command_result : restore_result;
 }
 
 /*
@@ -145,7 +145,7 @@ static uint32_t SensorDriverV4_RunModeCommand(uint32_t (*command)(void))
  */
 static uint32_t SensorDriverV4_EnableDensityMode(void)
 {
-    return SensorDriverV4_RunModeCommand(MULTIPARAM_V4_SelectDensityMode);
+    return SensorDriverV4_RunModeCommand(&MULTIPARAM_V4_SelectDensityMode);
 }
 
 /*
@@ -155,7 +155,7 @@ static uint32_t SensorDriverV4_EnableDensityMode(void)
  */
 static uint32_t SensorDriverV4_EnableLevelMode(void)
 {
-    return SensorDriverV4_RunModeCommand(MULTIPARAM_V4_SelectLevelMode);
+    return SensorDriverV4_RunModeCommand(&MULTIPARAM_V4_SelectLevelMode);
 }
 
 /*
@@ -172,14 +172,14 @@ static uint8_t SensorDriverV4_ActiveFeatureMatches(uint8_t water_feature,
     if (MULTIPARAM_V4_GetCommunicationMode() != MULTIPARAM_V4_COMMUNICATION_ACTIVE) {
         return 0U;
     }
-    if ((MULTIPARAM_V4_CopyLatestSnapshot(&snapshot) != NO_ERROR) ||
+    if ((MULTIPARAM_V4_CopyLatestSnapshot(&snapshot) != (uint32_t)NO_ERROR) ||
         ((HAL_GetTick() - snapshot.received_tick) > MULTIPARAM_V4_ACTIVE_TIMEOUT_MS)) {
         return 0U;
     }
     actual_enabled = (water_feature != 0U)
                          ? snapshot.water_enabled
                          : snapshot.magnetic_zero_enabled;
-    return (uint8_t)(actual_enabled == ((enabled != 0U) ? 1U : 0U));
+    return ((actual_enabled == ((enabled != 0U) ? 1U : 0U)) ? 1U : 0U);
 }
 
 /*
@@ -195,27 +195,27 @@ static uint32_t SensorDriverV4_RunFeatureCommand(uint32_t (*command)(uint8_t),
     uint32_t restore_result;
 
     if (command == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     original_mode = MULTIPARAM_V4_GetCommunicationMode();
     if (original_mode == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
         return command(enabled);
     }
     if (original_mode != MULTIPARAM_V4_COMMUNICATION_ACTIVE) {
-        return SENSOR_STREAM_STATE_ERROR;
+        return (uint32_t)SENSOR_STREAM_STATE_ERROR;
     }
     command_result = MULTIPARAM_V4_EnterInteractive();
-    if (command_result != NO_ERROR) {
+    if (command_result != (uint32_t)NO_ERROR) {
         return command_result;
     }
     command_result = command(enabled);
     /* 功能开关在传感器端保持；这里只恢复通信方式，不在读取完成后关闭功能。 */
     restore_result = MULTIPARAM_V4_EnterActive();
-    if ((restore_result != NO_ERROR) && (restore_result != STATE_SWITCH)) {
-        printf("DM4功能事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
-            (unsigned long)command_result, (unsigned long)restore_result, ErrorLog_GetReasonByCode(restore_result));
+    if ((restore_result != (uint32_t)NO_ERROR) && (restore_result != (uint32_t)STATE_SWITCH)) {
+        (void)printf("DM4功能事务收尾失败：命令结果=0x%08lX，主动接收恢复结果=0x%08lX，原因=%s\r\n",
+            (uint32_t)command_result, (uint32_t)restore_result, ErrorLog_GetReasonByCode(restore_result));
     }
-    return (command_result != NO_ERROR) ? command_result : restore_result;
+    return (command_result != (uint32_t)NO_ERROR) ? command_result : restore_result;
 }
 
 /*
@@ -228,9 +228,9 @@ static uint32_t SensorDriverV4_SetWaterEnabled(uint8_t enabled)
     uint8_t target = (enabled != 0U) ? 1U : 0U;
 
     if (SensorDriverV4_ActiveFeatureMatches(1U, target) != 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    return SensorDriverV4_RunFeatureCommand(MULTIPARAM_V4_EnsureWaterEnabled, target);
+    return SensorDriverV4_RunFeatureCommand(&MULTIPARAM_V4_EnsureWaterEnabled, target);
 }
 
 /*
@@ -243,9 +243,9 @@ static uint32_t SensorDriverV4_SetMagneticZeroEnabled(uint8_t enabled)
     uint8_t target = (enabled != 0U) ? 1U : 0U;
 
     if (SensorDriverV4_ActiveFeatureMatches(0U, target) != 0U) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
-    return SensorDriverV4_RunFeatureCommand(MULTIPARAM_V4_EnsureMagneticZeroEnabled, target);
+    return SensorDriverV4_RunFeatureCommand(&MULTIPARAM_V4_EnsureMagneticZeroEnabled, target);
 }
 
 /*
@@ -261,11 +261,11 @@ static uint32_t SensorDriverV4_WaitForValue(uint32_t (*reader)(float *), float *
     do {
         /* 使能后的旧快照可能还没有目标字段，等待第一帧新鲜有效值后再返回。 */
         result = reader(value);
-        if (result != SENSOR_DATA_STALE) {
+        if (result != (uint32_t)SENSOR_DATA_STALE) {
             break;
         }
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         if ((HAL_GetTick() - start_tick) >= MULTIPARAM_V4_ACTIVE_TIMEOUT_MS) {
             break;
@@ -285,9 +285,9 @@ static uint32_t SensorDriverV4_ReadWaterCapacitance(float *capacitance_pf)
     /* 协议层会先关闭零点霍尔再开启水位，保证两个密度模式功能不同时开启。 */
     uint32_t result = SensorDriverV4_SetWaterEnabled(1U);
 
-    if (result == NO_ERROR) {
+    if (result == (uint32_t)NO_ERROR) {
         result = SensorDriverV4_WaitForValue(
-            MULTIPARAM_V4_MeasurementReadWaterCapacitance,
+            &MULTIPARAM_V4_MeasurementReadWaterCapacitance,
             capacitance_pf);
     }
     return result;
@@ -303,9 +303,9 @@ static uint32_t SensorDriverV4_ReadMagneticZeroVoltage(float *voltage_v)
     /* 协议层会先关闭水位再开启零点霍尔，功能阶段结束后保持零点霍尔开启。 */
     uint32_t result = SensorDriverV4_SetMagneticZeroEnabled(1U);
 
-    if (result == NO_ERROR) {
+    if (result == (uint32_t)NO_ERROR) {
         result = SensorDriverV4_WaitForValue(
-            MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage,
+            &MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage,
             voltage_v);
     }
     return result;
@@ -323,11 +323,11 @@ static uint32_t SensorDriverV4_ReadDensity(float *frequency_hz,
     uint32_t result = MULTIPARAM_V4_MeasurementReadDensity(frequency_hz,
                                                            density_kg_m3,
                                                            temperature_c);
-    if ((result == NO_ERROR) &&
+    if ((result == (uint32_t)NO_ERROR) &&
         ((*frequency_hz < 0.0f) || (*frequency_hz > 6600.0f) ||
          (*density_kg_m3 < 0.0f) || (*density_kg_m3 > 3000.0f) ||
          (*temperature_c < -200.0f) || (*temperature_c > 300.0f))) {
-        result = SENSOR_RESP_FORMAT_ERROR;
+        result = (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     return result;
 }
@@ -335,48 +335,48 @@ static uint32_t SensorDriverV4_ReadDensity(float *frequency_hz,
 /* 未识别状态的空驱动；所有能力关闭且没有协议回调。 */
 static const SensorDriverOps s_none_driver = {
     .kind = SENSOR_DRIVER_NONE,
-    .capabilities = SENSOR_CAP_NONE
+    .capabilities = (uint32_t)SENSOR_CAP_NONE
 };
 
 /* DSM一代文本协议驱动表；能力与原DSM接口保持一致。 */
 static const SensorDriverOps s_dsm_driver = {
     .kind = SENSOR_DRIVER_DSM,
-    .capabilities = SENSOR_CAP_DENSITY | SENSOR_CAP_LEVEL | SENSOR_CAP_WATER |
-                    SENSOR_CAP_GYRO | SENSOR_CAP_SUPPLY_VOLTAGE |
-                    SENSOR_CAP_DENSITY_ANALYSIS,
-    .enable_density_mode = SensorDriverDsm_EnableDensityMode,
-    .enable_level_mode = SensorDriverDsm_EnableLevelMode,
-    .read_density = SensorDriverDsm_ReadDensity,
-    .read_level_frequency = Read_Level_Frequency,
-    .read_water_capacitance = Read_Water_Capacitance,
-    .read_gyro = Read_Gyro_Angle,
-    .read_supply_voltage = Read_Sensor_Voltage,
-    .read_density_analysis = DSM_ReadDensityAnalysis
+    .capabilities = (uint32_t)SENSOR_CAP_DENSITY | (uint32_t)SENSOR_CAP_LEVEL | (uint32_t)SENSOR_CAP_WATER |
+                    (uint32_t)SENSOR_CAP_GYRO | (uint32_t)SENSOR_CAP_SUPPLY_VOLTAGE |
+                    (uint32_t)SENSOR_CAP_DENSITY_ANALYSIS,
+    .enable_density_mode = &SensorDriverDsm_EnableDensityMode,
+    .enable_level_mode = &SensorDriverDsm_EnableLevelMode,
+    .read_density = &SensorDriverDsm_ReadDensity,
+    .read_level_frequency = &Read_Level_Frequency,
+    .read_water_capacitance = &Read_Water_Capacitance,
+    .read_gyro = &Read_Gyro_Angle,
+    .read_supply_voltage = &Read_Sensor_Voltage,
+    .read_density_analysis = &DSM_ReadDensityAnalysis
 };
 
 /* 多参数V3固定帧驱动表。 */
 static const SensorDriverOps s_v3_driver = {
     .kind = SENSOR_DRIVER_MULTIPARAM_V3,
-    .capabilities = SENSOR_CAP_DENSITY | SENSOR_CAP_LEVEL,
-    .enable_density_mode = SensorDriverV3_EnableDensityMode,
-    .enable_level_mode = SensorDriverV3_EnableLevelMode,
-    .read_density = SensorDriverV3_ReadDensity,
-    .read_level_frequency = SensorDriverV3_ReadLevelFrequency
+    .capabilities = (uint32_t)SENSOR_CAP_DENSITY | (uint32_t)SENSOR_CAP_LEVEL,
+    .enable_density_mode = &SensorDriverV3_EnableDensityMode,
+    .enable_level_mode = &SensorDriverV3_EnableLevelMode,
+    .read_density = &SensorDriverV3_ReadDensity,
+    .read_level_frequency = &SensorDriverV3_ReadLevelFrequency
 };
 
 /* DM4普通V4协议驱动表，支持主动/交互以及密度模式互斥功能。 */
 static const SensorDriverOps s_v4_driver = {
     .kind = SENSOR_DRIVER_DM4,
-    .capabilities = SENSOR_CAP_DENSITY | SENSOR_CAP_LEVEL | SENSOR_CAP_WATER |
-                    SENSOR_CAP_GYRO | SENSOR_CAP_MAGNETIC_ZERO |
-                    SENSOR_CAP_ACTIVE_REPORT,
-    .enable_density_mode = SensorDriverV4_EnableDensityMode,
-    .enable_level_mode = SensorDriverV4_EnableLevelMode,
-    .read_density = SensorDriverV4_ReadDensity,
-    .read_level_frequency = MULTIPARAM_V4_MeasurementReadLevelFrequency,
-    .read_water_capacitance = SensorDriverV4_ReadWaterCapacitance,
-    .read_gyro = MULTIPARAM_V4_MeasurementReadGyro,
-    .read_magnetic_zero_voltage = SensorDriverV4_ReadMagneticZeroVoltage
+    .capabilities = (uint32_t)SENSOR_CAP_DENSITY | (uint32_t)SENSOR_CAP_LEVEL | (uint32_t)SENSOR_CAP_WATER |
+                    (uint32_t)SENSOR_CAP_GYRO | (uint32_t)SENSOR_CAP_MAGNETIC_ZERO |
+                    (uint32_t)SENSOR_CAP_ACTIVE_REPORT,
+    .enable_density_mode = &SensorDriverV4_EnableDensityMode,
+    .enable_level_mode = &SensorDriverV4_EnableLevelMode,
+    .read_density = &SensorDriverV4_ReadDensity,
+    .read_level_frequency = &MULTIPARAM_V4_MeasurementReadLevelFrequency,
+    .read_water_capacitance = &SensorDriverV4_ReadWaterCapacitance,
+    .read_gyro = &MULTIPARAM_V4_MeasurementReadGyro,
+    .read_magnetic_zero_voltage = &SensorDriverV4_ReadMagneticZeroVoltage
 };
 
 /*
@@ -388,7 +388,7 @@ uint32_t SensorDriver_GetCapabilities(const SensorDriverOps *driver)
 {
     /* 驱动使用注册表中的固定能力位；独立报文格式0x02不经普通业务表分派。 */
     if (driver == NULL) {
-        return SENSOR_CAP_NONE;
+        return (uint32_t)SENSOR_CAP_NONE;
     }
     return (driver->get_capabilities != NULL)
                ? driver->get_capabilities()

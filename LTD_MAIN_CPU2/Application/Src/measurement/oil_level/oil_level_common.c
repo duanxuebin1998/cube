@@ -51,7 +51,7 @@ uint8_t OilLevel_ConfirmFollowDeviation(uint32_t *ret_code)
         return 0U;
     }
 
-    *ret_code = NO_ERROR;
+    *ret_code = (uint32_t)NO_ERROR;
     confirm_time_ms = OilLevel_GetFollowChangeConfirmTimeMs();
     if (confirm_time_ms == 0U) {
         return 1U;
@@ -59,8 +59,8 @@ uint8_t OilLevel_ConfirmFollowDeviation(uint32_t *ret_code)
 
     threshold_hz = FrequencyLevel_GetCompatThresholdHz(g_deviceParams.oilLevelHysteresisThreshold);
     start_tick = HAL_GetTick();
-    printf("液位跟随\t偏差超阈值\t连续确认%lu秒\r\n",
-           (unsigned long)g_deviceParams.oilLevelHysteresisTime);
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("液位跟随\t偏差超阈值\t连续确认%lu秒\r\n",
+           (uint32_t)g_deviceParams.oilLevelHysteresisTime);
 
     while (1) {
         uint32_t elapsed_ms = HAL_GetTick() - start_tick; /* 确认窗口已耗时。 */
@@ -77,24 +77,24 @@ uint8_t OilLevel_ConfirmFollowDeviation(uint32_t *ret_code)
 
         /* 分段等待，保证新的设备命令可以及时中断确认过程。 */
         *ret_code = AbortableDelay_CommandSwitch(wait_ms, 50U);
-        if (*ret_code != NO_ERROR) {
+        if (*ret_code != (uint32_t)NO_ERROR) {
             return 0U;
         }
 
         /* 使用公共可靠读频接口，保持所有液位方式的错误语义一致。 */
         *ret_code = OilLevel_ReadValidatedFrequency(&g_measurement.oil_measurement.current_frequency);
-        if (*ret_code != NO_ERROR) {
+        if (*ret_code != (uint32_t)NO_ERROR) {
             return 0U;
         }
 
         frequency_error = OilLevel_GetFrequencyDifference();
         if (fabsf(frequency_error) < (float)threshold_hz) {
-            printf("液位跟随\t确认期间回到稳定区\t取消重找\r\n");
+            (void)printf("液位跟随\t确认期间回到稳定区\t取消重找\r\n");
             return 0U;
         }
     }
 
-    printf("液位跟随\t连续偏差确认完成\t重找液位\r\n");
+    (void)printf("液位跟随\t连续偏差确认完成\t重找液位\r\n");
     return 1U;
 }
 
@@ -139,7 +139,7 @@ void OilLevel_PrintFollowPositionInfo(void)
         motor_cable_mm = (double)g_measurement.debug_data.motor_distance / 10.0;
     }
 
-    printf("\t{编码模式}%s\t{电机记步尺带长度}%.1f\t{编码记步尺带长度}%.1f",
+    (void)printf("\t{编码模式}%s\t{电机记步尺带长度}%.1f\t{编码记步尺带长度}%.1f",
            MotorCtrl_IsPositionSourceMotor() ? "电机记步" : "编码轮记步",
            motor_cable_mm,
            encoder_cable_mm);
@@ -205,24 +205,24 @@ uint32_t LevelVelocity_StartOrUpdateMotion(int dir,
     uint32_t delta_speed;
 
     if ((active_dir == NULL) || (active_speed_x100 == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     if (speed_x100 == 0U) {
         if (*active_dir != OIL_LEVEL_DIRECTION_NONE) {
             ret = MotorCtrl_SlowStop();
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return ret;
             }
             *active_dir = OIL_LEVEL_DIRECTION_NONE;
             *active_speed_x100 = 0U;
         }
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     if ((*active_dir != OIL_LEVEL_DIRECTION_NONE) && (*active_dir != dir)) {
         ret = MotorCtrl_SlowStop();
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         *active_dir = OIL_LEVEL_DIRECTION_NONE;
@@ -232,17 +232,17 @@ uint32_t LevelVelocity_StartOrUpdateMotion(int dir,
     old_speed = *active_speed_x100;
     delta_speed = (speed_x100 >= old_speed) ? (speed_x100 - old_speed) : (old_speed - speed_x100);
     if ((*active_dir == dir) && (delta_speed < DENSITY_LEVEL_SPEED_DELTA_X100)) {
-        return NO_ERROR;
+        return (uint32_t)NO_ERROR;
     }
 
     ret = MotorCtrl_StartVelocity(dir, speed_x100);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
 
     *active_dir = dir;
     *active_speed_x100 = speed_x100;
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -262,7 +262,7 @@ uint8_t OilLevel_IsMotorStopped(void)
     }
 
     ret = MotorCtrl_IsDriverMoving(&stepper, &is_moving);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return 0U;
     }
     return is_moving ? 0U : 1U;
@@ -277,37 +277,37 @@ uint32_t OilLevel_RecoverLevelFrequencyWhenStopped(void)
 {
 	uint32_t ret;
 
-	if (!OilLevel_IsMotorStopped()) {
+	if ((OilLevel_IsMotorStopped() == 0U)) {
 		ret = SensorService_EnableLevelMode();
-		if (ret != NO_ERROR) {
+		if (ret != (uint32_t)NO_ERROR) {
 			return ret;
 		}
-		return NO_ERROR;
+		return (uint32_t)NO_ERROR;
 	}
 
 	ret = MotorCtrl_MoveAndWait(OIL_LEVEL_FREQ_RECOVERY_LIFT_MM,
 	                            MOTOR_DIRECTION_UP,
 	                            MotorCtrl_GetDefaultSpeedX100());
-	if (ret != NO_ERROR) {
+	if (ret != (uint32_t)NO_ERROR) {
 		return ret;
 	}
 
 	ret = SensorService_EnableDensityMode();
-	if (ret != NO_ERROR) {
+	if (ret != (uint32_t)NO_ERROR) {
 		return ret;
 	}
 
 	ret = AbortableDelay_CommandSwitch(OIL_LEVEL_DENSITY_MODE_SETTLE_MS, 100U);
-	if (ret != NO_ERROR) {
+	if (ret != (uint32_t)NO_ERROR) {
 		return ret;
 	}
 
 	ret = SensorService_EnableLevelMode();
-	if (ret != NO_ERROR) {
+	if (ret != (uint32_t)NO_ERROR) {
 		return ret;
 	}
 
-	return NO_ERROR;
+	return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -320,17 +320,17 @@ uint32_t OilLevel_ReadFrequencySample(volatile uint32_t *frequency_out) {
 	uint32_t hz = 0U;
 
 	if (frequency_out == NULL) {
-		return SYSTEM_CALL_CONDITION_ERROR;
+		return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
 	}
 
 	ret = SensorService_ReadLevelFrequency(&hz);
-	if (ret != NO_ERROR) {
+	if (ret != (uint32_t)NO_ERROR) {
 		SensorComm_PrintFailurePackets(ret, "读取液位频率");
 		return SensorComm_DiagnoseTimeout(ret, "读取液位频率");
 	}
 
 	*frequency_out = hz;
-	return NO_ERROR;
+	return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -343,52 +343,52 @@ static uint32_t OilLevel_ReadValidatedFrequencyInternal(
     uint32_t start_tick,
     uint32_t timeout_ms) {
 	if (frequency_out == NULL) {
-		return SYSTEM_CALL_CONDITION_ERROR;   /* 比设备通信错误更合理 */
+		return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;   /* 比设备通信错误更合理 */
 	}
 
 	uint32_t ret;
 	uint32_t hz = 0;
 	const int MAX_INVALID_FREQ_RETRY = 3;
 	const int MAX_MODE_SWITCH_RECOVERY = 3;
-	int mode_switch_recovery_count = 0;
+	int_fast32_t mode_switch_recovery_count = 0;
 
 	while (1) {
-		int invalid_frequency_count = 0;
+		int_fast32_t invalid_frequency_count = 0;
 
 		if ((timeout_ms != 0U) &&
 		    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-			printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
-                (unsigned long)timeout_ms, (unsigned long)hz);
-            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+			(void)printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (uint32_t)timeout_ms, (uint32_t)hz);
+            return (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 		}
 		while (invalid_frequency_count < MAX_INVALID_FREQ_RETRY) {
 			if ((timeout_ms != 0U) &&
 			    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-				printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
-                (unsigned long)timeout_ms, (unsigned long)hz);
-            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+				(void)printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (uint32_t)timeout_ms, (uint32_t)hz);
+            return (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 			}
 			ret = OilLevel_ReadFrequencySample(&hz);
-			if (ret != NO_ERROR) {
+			if (ret != (uint32_t)NO_ERROR) {
 				return ret;
 			}
 			if ((timeout_ms != 0U) &&
 			    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-				printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
-                (unsigned long)timeout_ms, (unsigned long)hz);
-            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+				(void)printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (uint32_t)timeout_ms, (uint32_t)hz);
+            return (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 			}
 
 			if ((hz > 0U) && (hz <= 6500U)) {
 				*frequency_out = hz;
-				printf("液位频率: %lu Hz\r\n", (unsigned long)*frequency_out);
-				return NO_ERROR;
+				(void)printf("液位频率: %lu Hz\r\n", (uint32_t)*frequency_out);
+				return (uint32_t)NO_ERROR;
 			}
 
             if (hz == 0U) {
                 /* 0表示当前测量尚未稳定，只等待下一样本，不计错、不恢复通信方式。 */
 				ret = AbortableDelay_CommandSwitch(1000U, 100U);
-				if (ret != NO_ERROR) {
+				if (ret != (uint32_t)NO_ERROR) {
 					return ret;
 				}
                 continue;
@@ -397,42 +397,42 @@ static uint32_t OilLevel_ReadValidatedFrequencyInternal(
             invalid_frequency_count++;
             ErrorLog_Retry(ERROR_LOG_MODULE_SENSOR,
                            ERROR_LOG_OP_READ_LEVEL_FREQ,
-                           ErrorLog_GetCodeName(SONIC_FREQ_ABNORMAL),
+                           ErrorLog_GetCodeName((uint32_t)SONIC_FREQ_ABNORMAL),
                            (uint32_t)invalid_frequency_count,
                            MAX_INVALID_FREQ_RETRY,
-                           SONIC_FREQ_ABNORMAL);
+                           (uint32_t)SONIC_FREQ_ABNORMAL);
             /* 非零频率超过液位业务上限时打印对应V4包，便于核对R02和R04。 */
-            SensorComm_PrintFailurePackets(SONIC_FREQ_ABNORMAL, "读取液位频率");
+            SensorComm_PrintFailurePackets((uint32_t)SONIC_FREQ_ABNORMAL, "读取液位频率");
 			ret = AbortableDelay_CommandSwitch(1000U, 100U);
-			if (ret != NO_ERROR) {
+			if (ret != (uint32_t)NO_ERROR) {
 				return ret;
 			}
 		}
 
 		if ((timeout_ms != 0U) &&
 		    ((HAL_GetTick() - start_tick) >= timeout_ms)) {
-			printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
-                (unsigned long)timeout_ms, (unsigned long)hz);
-            return MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
+			(void)printf("液位频率采样\t本轮采样预算到期\t预算=%lums\t最近频率=%luHz\r\n",
+                (uint32_t)timeout_ms, (uint32_t)hz);
+            return (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT;
 		}
 		if (mode_switch_recovery_count >= MAX_MODE_SWITCH_RECOVERY) {
-			return SONIC_FREQ_ABNORMAL;
+			return (uint32_t)SONIC_FREQ_ABNORMAL;
 		}
 
 		mode_switch_recovery_count++;
         ErrorLog_Retry(ERROR_LOG_MODULE_SENSOR,
                        ERROR_LOG_OP_SWITCH_MODE,
-                       ErrorLog_GetCodeName(SONIC_FREQ_ABNORMAL),
+                       ErrorLog_GetCodeName((uint32_t)SONIC_FREQ_ABNORMAL),
                        (uint32_t)mode_switch_recovery_count,
                        MAX_MODE_SWITCH_RECOVERY,
-                       SONIC_FREQ_ABNORMAL);
+                       (uint32_t)SONIC_FREQ_ABNORMAL);
 		ret = OilLevel_RecoverLevelFrequencyWhenStopped();
-		if (ret != NO_ERROR) {
+		if (ret != (uint32_t)NO_ERROR) {
 			return ret;
 		}
         ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
                          ERROR_LOG_OP_SWITCH_MODE,
-                         ErrorLog_GetCodeName(SONIC_FREQ_ABNORMAL),
+                         ErrorLog_GetCodeName((uint32_t)SONIC_FREQ_ABNORMAL),
                          (uint32_t)mode_switch_recovery_count,
                          MAX_MODE_SWITCH_RECOVERY);
 	}
@@ -459,27 +459,27 @@ uint32_t OilLevel_ReadValidatedFrequencyWithDeadline(
  */
 uint32_t OilLevel_ReadAverageFrequency(volatile uint32_t *frequency_out) {
 	if (frequency_out == NULL) {
-		return SYSTEM_CALL_CONDITION_ERROR;
+		return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
 	}
 
 	uint32_t values[10];
 	uint32_t ret;
 
-	for (int i = 0; i < 10; i++) {
+	for (int_fast32_t i = 0; i < 10; i++) {
 		ret = OilLevel_ReadValidatedFrequency(&values[i]);
-		if (ret != NO_ERROR) {
+		if (ret != (uint32_t)NO_ERROR) {
 			return ret;
 		}
-		printf("第 %d 次液位频率: %lu Hz\r\n", i + 1, (unsigned long) values[i]);
+		(void)printf("第 %d 次液位频率: %lu Hz\r\n", i + 1, (uint32_t) values[i]);
 		ret = AbortableDelay_CommandSwitch(2000U, 100U); /* 2 秒间隔，可被命令切换打断 */
-		if (ret != NO_ERROR) {
+		if (ret != (uint32_t)NO_ERROR) {
 			return ret;
 		}
 	}
 
 	/* 冒泡排序（升序） */
-	for (int i = 0; i < 9; i++) {
-		for (int j = 0; j < 9 - i; j++) {
+	for (int_fast32_t i = 0; i < 9; i++) {
+		for (int_fast32_t j = 0; j < (9 - i); j++) {
 			if (values[j] > values[j + 1]) {
 				uint32_t tmp = values[j];
 				values[j] = values[j + 1];
@@ -490,7 +490,7 @@ uint32_t OilLevel_ReadAverageFrequency(volatile uint32_t *frequency_out) {
 
 	/* 去掉两个最大与两个最小 */
 	float sum = 0.0f;
-	for (int i = 2; i < 8; i++) {
+	for (int_fast32_t i = 2; i < 8; i++) {
 		sum += (float) values[i];
 	}
 
@@ -498,8 +498,8 @@ uint32_t OilLevel_ReadAverageFrequency(volatile uint32_t *frequency_out) {
 	uint32_t avg_u32 = (avg >= 0.0f) ? (uint32_t) (avg + 0.5f) : 0u;
 	*frequency_out = avg_u32;
 
-	printf("液位频率平均值(去极值): %lu Hz\r\n", (unsigned long) *frequency_out);
-	return NO_ERROR;
+	(void)printf("液位频率平均值(去极值): %lu Hz\r\n", (uint32_t) *frequency_out);
+	return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -516,15 +516,15 @@ uint32_t OilLevel_ReadAverageFrequencyWithRetry(volatile uint32_t *frequency_out
                                                        const char *stage_text)
 {
     uint32_t try_times;
-    uint32_t last_ret = SYSTEM_CALL_CONDITION_ERROR;
+    uint32_t last_ret = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
 
     if (frequency_out == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     for (try_times = 1U; try_times <= 3U; try_times++) {
         uint32_t read_ret = OilLevel_ReadAverageFrequency(frequency_out);
-        if (read_ret == NO_ERROR) {
+        if (read_ret == (uint32_t)NO_ERROR) {
             if (try_times > 1U) {
                 ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
                                  ERROR_LOG_OP_READ_LEVEL_FREQ,
@@ -532,17 +532,17 @@ uint32_t OilLevel_ReadAverageFrequencyWithRetry(volatile uint32_t *frequency_out
                                  try_times,
                                  3U);
             }
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
-        if (read_ret == STATE_SWITCH) {
-            return STATE_SWITCH;
+        if (read_ret == (uint32_t)STATE_SWITCH) {
+            return (uint32_t)STATE_SWITCH;
         }
 
         last_ret = read_ret;
-        printf("液位测量\t%s读取平均频率失败\t第%lu/3次\t错误码=0x%08lX\r\n",
+        (void)printf("液位测量\t%s读取平均频率失败\t第%lu/3次\t错误码=0x%08lX\r\n",
                (stage_text != NULL) ? stage_text : "端点频率",
-               (unsigned long)try_times,
-               (unsigned long)read_ret);
+               (uint32_t)try_times,
+               (uint32_t)read_ret);
         ErrorLog_Retry(ERROR_LOG_MODULE_SENSOR,
                        ERROR_LOG_OP_READ_LEVEL_FREQ,
                        ErrorLog_GetReasonByCode(read_ret),
@@ -551,7 +551,7 @@ uint32_t OilLevel_ReadAverageFrequencyWithRetry(volatile uint32_t *frequency_out
                        read_ret);
         if (try_times < 3U) {
             uint32_t delay_ret = AbortableDelay_CommandSwitch(500U, 100U);
-            if (delay_ret != NO_ERROR) {
+            if (delay_ret != (uint32_t)NO_ERROR) {
                 return delay_ret;
             }
         }

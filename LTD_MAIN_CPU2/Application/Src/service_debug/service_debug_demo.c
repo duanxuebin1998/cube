@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+/* 维护提示尽力输出；输出返回值不参与动作或故障判断。 */
 
 #define DEMO_SINGLE_POINT_DISPLAY_BASE_DENS_RAW 83521U /* 单点展示基础密度，单位 kg/m3 x100。 */
 #define DEMO_SINGLE_POINT_DISPLAY_STD_OFFSET_RAW 7U /* 单点展示标密偏移，单位 kg/m3 x100。 */
@@ -27,7 +28,7 @@ static uint8_t Demo_SinglePointDisplay_ShouldAbort(void)
         return 0;
     }
 
-    printf("单点展示检测到新命令，退出当前演示\r\n");
+    (void)printf("单点展示检测到新命令，退出当前演示\r\n");
     g_measurement.device_status.device_state = STATE_STANDBY;
     g_measurement.debug_data.motor_state = 0U;
     return 1;
@@ -111,18 +112,18 @@ void Demo_SinglePointDisplayMock(void)
     start_pos_01mm = (target_pos_01mm > 3000U) ? (target_pos_01mm - 3000U) : 0U;
     current_pos_01mm = start_pos_01mm;
 
-    printf("\r\n===== 单点测量展示模式开始 =====\r\n");
-    printf("展示说明: 不读真实传感器、不驱动电机，只刷新单点测量显示字段\r\n");
-    printf("停止方式: 下发任意新命令即可退出展示\r\n");
+    (void)printf("\r\n===== 单点测量展示模式开始 =====\r\n");
+    (void)printf("展示说明: 不读真实传感器、不驱动电机，只刷新单点测量显示字段\r\n");
+    (void)printf("停止方式: 下发任意新命令即可退出展示\r\n");
 
     g_measurement.device_status.zero_point_status = 0U;
-    g_measurement.device_status.error_code = NO_ERROR;
+    g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
     g_measurement.device_status.device_state = STATE_RUNTOPOINTING;
     g_measurement.debug_data.motor_state = 2U;
     g_measurement.debug_data.motor_speed = 120U;
 
     for (i = 0U; i < 6U; i++) {
-        if (Demo_SinglePointDisplay_ShouldAbort()) {
+        if (Demo_SinglePointDisplay_ShouldAbort() != 0U) {
             return;
         }
 
@@ -135,10 +136,10 @@ void Demo_SinglePointDisplayMock(void)
         g_measurement.debug_data.cable_length = (int32_t)cable_01mm;
         g_measurement.debug_data.motor_distance = (int32_t)cable_01mm;
         g_measurement.debug_data.temperature = 22580U;
-        g_measurement.debug_data.frequency = 121300U + i * 20U;
+        g_measurement.debug_data.frequency = 121300U + (i * 20U);
         g_measurement.debug_data.air_frequency = 121900U;
         g_measurement.debug_data.current_amplitude = 88U + i;
-        g_measurement.debug_data.current_weight = 3200U + i * 10U;
+        g_measurement.debug_data.current_weight = 3200U + (i * 10U);
 
         if (Demo_SinglePointDisplay_PublishResult(
                 22580U,
@@ -148,18 +149,18 @@ void Demo_SinglePointDisplayMock(void)
                 9997U,
                 DEMO_SINGLE_POINT_DISPLAY_APPROACH_DENS_RAW - DEMO_SINGLE_POINT_DISPLAY_WEIGHT_OFFSET_RAW) == 0U) {
             if (Demo_SinglePointDisplay_ShouldAbort() == 0U) {
-                printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
+                (void)printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
             }
             return;
         }
 
-        printf("单点展示\t运行到测量点 [%lu/6] 位置=%.1fmm\r\n",
-               (unsigned long)(i + 1U),
+        (void)printf("单点展示\t运行到测量点 [%lu/6] 位置=%.1fmm\r\n",
+               (uint32_t)(i + 1U),
                current_pos_01mm / 10.0f);
         HAL_Delay(500);
     }
 
-    printf("单点展示\t已到达展示点，开始刷新虚拟温度/密度\r\n");
+    (void)printf("单点展示\t已到达展示点，开始刷新虚拟温度/密度\r\n");
 
     for (i = 0U;; i++) {
         uint32_t idx = i % wave_count;
@@ -169,7 +170,7 @@ void Demo_SinglePointDisplayMock(void)
         uint32_t weight_density_raw;
         uint32_t vcf20_raw;
 
-        if (Demo_SinglePointDisplay_ShouldAbort()) {
+        if (Demo_SinglePointDisplay_ShouldAbort() != 0U) {
             return;
         }
 
@@ -189,10 +190,10 @@ void Demo_SinglePointDisplayMock(void)
         g_measurement.debug_data.cable_length = (int32_t)cable_01mm;
         g_measurement.debug_data.motor_distance = (int32_t)cable_01mm;
         g_measurement.debug_data.temperature = temperature_raw;
-        g_measurement.debug_data.frequency = 121500U + idx * 15U;
+        g_measurement.debug_data.frequency = 121500U + (idx * 15U);
         g_measurement.debug_data.air_frequency = 121980U;
         g_measurement.debug_data.current_amplitude = 96U + (idx % 5U);
-        g_measurement.debug_data.current_weight = 3280U + (idx % 4U) * 8U;
+        g_measurement.debug_data.current_weight = 3280U + ((idx % 4U) * 8U);
 
         if (Demo_SinglePointDisplay_PublishResult(temperature_raw,
                                                   density_raw,
@@ -201,17 +202,17 @@ void Demo_SinglePointDisplayMock(void)
                                                   vcf20_raw,
                                                   weight_density_raw) == 0U) {
             if (Demo_SinglePointDisplay_ShouldAbort() == 0U) {
-                printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
+                (void)printf("单点展示\t本轮虚拟候选未能发布，结束演示\r\n");
             }
             return;
         }
 
-        printf("单点展示\t状态=固定点测量中 位置=%.1fmm 温度=%.2fC 密度=%.2f 标密=%.2f VCF20=%lu 重量密度=%.2f\r\n",
+        (void)printf("单点展示\t状态=固定点测量中 位置=%.1fmm 温度=%.2fC 密度=%.2f 标密=%.2f VCF20=%lu 重量密度=%.2f\r\n",
                current_pos_01mm / 10.0f,
                RAW_TO_TEMP(temperature_raw),
                RAW_TO_DENSITY(density_raw),
                RAW_TO_DENSITY(standard_density_raw),
-               (unsigned long)vcf20_raw,
+               (uint32_t)vcf20_raw,
                RAW_TO_DENSITY(weight_density_raw));
 
         HAL_Delay(500);

@@ -12,14 +12,14 @@ History: 2022-03-16(初版)
 #include "ad5421.h"
 #include "AoOutput/ao_output.h"
 #include "system_parameter.h"
-/* #include "timer5.h" */
+
 #include "usart.h"
 
 
 HartParametersTPYE HartParameters; /* 全局变量：HART参数结构体 */
 float SetGlobalVariables = 1.0f; /* TEXT */
 
-static int AnalyseRcvPackage(RCV_TYPE *RcvPackage,u8* HartCommand,u8* FlagofLongFrame);			/* hart接收解包、校验 */
+static int AnalyseRcvPackage(RCV_TYPE *RcvPackage,u8* HartCommand,u8* pFlagofLongFrame);			/* hart接收解包、校验 */
 static void InitializeSndPackage(SND_TYPE *sendframe,u8 HartCommand);							/* 设置长指令响应时发送数据包的定界符，地址，命令，通信状态，设备状态 */
 static u8 CalculateBCC(SND_TYPE *sendframe,u8 datalen);											/* 计算发送包的BCC校验位 */
 static u32 SetFloatData(float Variable);														/* 把FLOAT变量小端存储转化成大端存储 */
@@ -117,7 +117,7 @@ static float Hart_GetPrimaryVariable(void)
 {
     AoProcessSample sample;
 
-    if ((AoOutput_GetSelectedProcessSample(&sample) != NO_ERROR) ||
+    if ((AoOutput_GetSelectedProcessSample(&sample) != (uint32_t)NO_ERROR) ||
         (sample.valid == 0U)) {
         return 0.0f;
     }
@@ -135,8 +135,8 @@ static float Hart_GetPrimaryVariable(void)
  */
 static float Hart_GetSecondaryVariable(void)
 {
-    if ((g_measurement.debug_data.temperature == UNVALID_TEMPERATURE_REALTIME) ||
-        (g_measurement.debug_data.temperature == UNVALID_TEMPERATURE_WIRELESS)) {
+    if ((g_measurement.debug_data.temperature == (uint32_t)UNVALID_TEMPERATURE_REALTIME) ||
+        (g_measurement.debug_data.temperature == (uint32_t)UNVALID_TEMPERATURE_WIRELESS)) {
         return 0.0f;
     }
 
@@ -150,7 +150,7 @@ static float Hart_GetSecondaryVariable(void)
  */
 static float Hart_GetTertiaryVariable(void)
 {
-    if (g_measurement.density_distribution.average_density == UNVALID_DENSITY) {
+    if (g_measurement.density_distribution.average_density == (uint32_t)UNVALID_DENSITY) {
         return 0.0f;
     }
 
@@ -166,7 +166,7 @@ static float Hart_GetTertiaryVariable(void)
  */
 u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen)
 {
-	int ret;
+	int_fast32_t ret;
 	u8 HartCommand;						/* HART指令代码 */
 	u8 FlagofLongFrame;					/* 接收包长短帧标志位 1：长帧 0：短帧 */
 	RCV_TYPE *RcvPackage;				/* 定义接收包共联体 */
@@ -179,7 +179,7 @@ u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen)
 	if ((RcvBuff == NULL) || (SendBuff == NULL)) {
 		return 1U;
 	}
-	if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_HART_SLAVE_OUTPUT) {
+	if (g_deviceParams.ao_output.work_mode != (uint32_t)AO_WORK_MODE_HART_SLAVE_OUTPUT) {
 		return 0U;
 	}
 	RcvPackage = (RCV_TYPE*)RcvBuff;	/* RevBuff强转接收包结构共联体 */
@@ -187,14 +187,14 @@ u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen)
 	ret = AnalyseRcvPackage(RcvPackage,&HartCommand,&FlagofLongFrame); /* hart接收解包、校验，读取指令代码 */
 	if(ret!=0)
 	{	
-		printf("接收包异常： %d\r\n",ret );	/* 打印接收包返回代码 */
-		int i;
-		printf("Rcv %d:\t", USART2_RX_LEN);
+		/* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("接收包异常： %d\r\n",ret );	/* 打印接收包返回代码 */
+		int_fast32_t i;
+		(void)printf("Rcv %d:\t", USART2_RX_LEN);
 		for (i = 0; i < USART2_RX_LEN; i++) {
-			printf("%02X ", USART2_RX_BUF[i]);
+			(void)printf("%02X ", USART2_RX_BUF[i]);
 		}
-		printf("\n");
-		return ret;
+		(void)printf("\n");
+		return (u8)ret;
 	}
 	else
 	{
@@ -202,40 +202,40 @@ u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen)
 		{
 			case COMMAND0_READ_UNIQUE_IDENTIFIE:
 			{
-				printf("收到指令0 \r\n" );
-				*Sendlen = ResponseCommand0(RcvPackage,SndPackage);
+				(void)printf("收到指令0 \r\n" );
+				*Sendlen = (u8)ResponseCommand0(RcvPackage,SndPackage);
 				break;
 			}
 			case COMMAND1_READ_PRIMARY_VARIABLE:
 			{
-				printf("收到指令1 \r\n" );
-				*Sendlen = ResponseCommand1(RcvPackage,SndPackage);
+				(void)printf("收到指令1 \r\n" );
+				*Sendlen = (u8)ResponseCommand1(RcvPackage,SndPackage);
 				break;
 			}
 			case COMMAND2_READ_CURRENT:
 			{
-				printf("收到指令2 \r\n" );
-				*Sendlen = ResponseCommand2(RcvPackage,SndPackage);
+				(void)printf("收到指令2 \r\n" );
+				*Sendlen = (u8)ResponseCommand2(RcvPackage,SndPackage);
 				break;
 			}
 			case COMMAND3_READ_DYNAMIC_VARIABLES_AND_CURRENT:
 			{
-				printf("收到指令3 \r\n" );
-				*Sendlen = ResponseCommand3(RcvPackage,SndPackage);
+				(void)printf("收到指令3 \r\n" );
+				*Sendlen = (u8)ResponseCommand3(RcvPackage,SndPackage);
 				break;
 			}
 			case COMMAND6_WRITE_POLLING_ADDRESS:
 			{
-				printf("收到指令6 \r\n" );
-				*Sendlen = ResponseCommand6(RcvPackage,SndPackage);
+				(void)printf("收到指令6 \r\n" );
+				*Sendlen = (u8)ResponseCommand6(RcvPackage,SndPackage);
 				break;
 			}
 			default:
-				printf("不支持的指令： %d\r\n" ,HartCommand);
+				(void)printf("不支持的指令： %d\r\n" ,HartCommand);
 				break;				
 		}
 	}
-	if(FlagofLongFrame == 0) /* 如果接收包为短地址 */
+	if(FlagofLongFrame == 0U) /* 如果接收包为短地址 */
 	{	
 		 *Sendlen = ConvertToShortAddressResponsePacket(SndPackage, *Sendlen,HartCommand); /* 将长地址发送包转换成短地址发送包 */
 	}
@@ -258,8 +258,8 @@ u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen)
  */
 static int AnalyseRcvPackage(RCV_TYPE *RcvPackage,u8* HartCommand,u8* pFlagofLongFrame)
 {
-	int  i;						/* 循环计数 */
-	int  datalen;				/* 从定界符到数据的字节数 */
+	int_fast32_t  i;						/* 循环计数 */
+	int_fast32_t  datalen;				/* 从定界符到数据的字节数 */
 	u8 chk;						/* 计算出的BCC校验值 */
 	char chkdata;				/* 接收到的BCC校验数据 */
 	switch(RcvPackage->data[0])	/* 根据定界符判断是长帧还是短帧 */
@@ -267,11 +267,11 @@ static int AnalyseRcvPackage(RCV_TYPE *RcvPackage,u8* HartCommand,u8* pFlagofLon
 		case IS_SHORT_FRAME:	/* 短帧 */
 		{
 			*pFlagofLongFrame = 0X0;						/* 短帧标志位置0 */
-			datalen = RcvPackage->ShortFrame.BytesCount+4;	/* 定界符+地址+命令字节+数据总长度+数据 */
+			datalen = (int32_t)RcvPackage->ShortFrame.BytesCount+4;	/* 定界符+地址+命令字节+数据总长度+数据 */
 			chkdata = RcvPackage->data[datalen];			/* 把接收到的BCC校验值赋值给chkdata */
 			*HartCommand = RcvPackage->data[2];		 		/* 读取命令码 */
-			printf("从机地址： %d\r\n" ,HartParameters.PollingAddress);
-			if((RcvPackage->data[1]&0X3F)!= HartParameters.PollingAddress) /* 如果短地址不为轮询地址 */
+			(void)printf("从机地址： %d\r\n" ,HartParameters.PollingAddress);
+			if((RcvPackage->data[1]&0X3FU)!= HartParameters.PollingAddress) /* 如果短地址不为轮询地址 */
 			{	
 				return 3;
 			}
@@ -280,14 +280,14 @@ static int AnalyseRcvPackage(RCV_TYPE *RcvPackage,u8* HartCommand,u8* pFlagofLon
 		case IS_LONG_FRAME:		/* 长帧 */
 		{
 			*pFlagofLongFrame = 0X1;						/* 长帧标志位置1 */
-			datalen = RcvPackage->LongFrame.BytesCount+8;	/* 定界符+地址(5)+命令字节+数据总长度+数据 */
+			datalen = (int32_t)RcvPackage->LongFrame.BytesCount+8;	/* 定界符+地址(5)+命令字节+数据总长度+数据 */
 			chkdata = RcvPackage->data[datalen];			/* 把接收到的BCC校验值赋值给chkdata */
 			*HartCommand = RcvPackage->data[6];		    	/* 读取命令码 */
 			if(((RcvPackage->data[1]&0X3F) != MANUFACTURER_ID)
-			   |(RcvPackage->data[2] != DEVICE_TYPE)
-			   |(RcvPackage->data[3] != DEVICE_ID_1)
-			   |(RcvPackage->data[4] != DEVICE_ID_2)
-			   |(RcvPackage->data[5] != DEVICE_ID_3))		/* 如果长地址错误 */
+			   |(RcvPackage->data[2] != (uint8_t)DEVICE_TYPE)
+			   |(RcvPackage->data[3] != (uint8_t)DEVICE_ID_1)
+			   |(RcvPackage->data[4] != (uint8_t)DEVICE_ID_2)
+			   |(RcvPackage->data[5] != (uint8_t)DEVICE_ID_3))		/* 如果长地址错误 */
 			{	
 				return 3;
 			}
@@ -339,7 +339,7 @@ static void InitializeSndPackage(SND_TYPE *sendframe,u8 HartCommand)
  */
 static u8 CalculateBCC(SND_TYPE *sendframe,u8 datalen)
 {
-	int  i;
+	int_fast32_t  i;
 	u8 chk;							/* 计算出的BCC校验值 */
 	chk = sendframe->data[0];
 	for(i=1;i<datalen;i++)			/* 开始计算BCC校验值 */
@@ -347,7 +347,7 @@ static u8 CalculateBCC(SND_TYPE *sendframe,u8 datalen)
 		chk ^= sendframe->data[i];
 	}
 	sendframe->data[datalen]= chk;	/* 赋值 */
-	return datalen+1;				/* 返回数据长度 */
+	return (u8)(datalen+1U);				/* 返回数据长度 */
 }
 /**
  * @brief 把FLOAT变量小端存储转化成大端存储。
@@ -358,10 +358,10 @@ static u8 CalculateBCC(SND_TYPE *sendframe,u8 datalen)
 static u32 SetFloatData(float Variable)
 {
 	u32* data=(u32*)(&Variable);
-	*data = ((*data & 0xff000000) >> 24)
-		  | ((*data & 0x00ff0000) >>  8)
-		  | ((*data & 0x0000ff00) <<  8)
-		  | ((*data & 0x000000ff) << 24);
+	*data = ((*data & 0xff000000U) >> 24)
+		  | ((*data & 0x00ff0000U) >>  8)
+		  | ((*data & 0x0000ff00U) <<  8)
+		  | ((*data & 0x000000ffU) << 24);
 	return *data;
 }
 /**
@@ -373,7 +373,7 @@ static u32 SetFloatData(float Variable)
  */
 static int ResponseCommand0(RCV_TYPE *revframe,SND_TYPE *sendframe)
 {
-	int datalen;
+	int_fast32_t datalen;
 	
 	InitializeSndPackage(sendframe,0);				/* 初始化定界符，地址，命令，通信状态，设备状态 */
     sendframe->Command0.BytesCount=21u;				/* 数据字节数 */
@@ -396,7 +396,7 @@ static int ResponseCommand0(RCV_TYPE *revframe,SND_TYPE *sendframe)
 	sendframe->Command0.Date[16]=0u;				/* 扩展设备状态：0 设备正常；0x01 设备没有故障但需要维护；0x02 设备变量报警状态 */
 	sendframe->Command0.Date[17]=0;					/* 制造商ID，由HCF分配，2个字节 */
 	sendframe->Command0.Date[18]=0;
-	datalen = sendframe->Command0.BytesCount+8;		/* 定界符+地址+命令字节+数据总长度+数据 */
+	datalen = (int32_t)sendframe->Command0.BytesCount+8;		/* 定界符+地址+命令字节+数据总长度+数据 */
 	return datalen;									/* 返回发送包长度 */
 }
 /**
@@ -408,14 +408,14 @@ static int ResponseCommand0(RCV_TYPE *revframe,SND_TYPE *sendframe)
  */
 static int ResponseCommand1(RCV_TYPE *revframe,SND_TYPE *sendframe)
 {
-	int datalen;
+	int_fast32_t datalen;
 	HartParameters.PrimaryVariable = Hart_GetPrimaryVariable();
 	
 	InitializeSndPackage(sendframe,1);													/* 初始化定界符，地址，命令，通信状态，设备状态 */
 	sendframe->Command1.BytesCount = 7;													/* 数据字节数 */
 	sendframe->Command1.PrimaryVariableUnitsCode = MILLIMETERS;							/* 主变量单位：mm */
 	sendframe->Command1.PrimaryVariable = SetFloatData(HartParameters.PrimaryVariable);
-	datalen = sendframe->Command1.BytesCount+8;											/* 定界符+地址+命令字节+数据总长度+数据 */
+	datalen = (int32_t)sendframe->Command1.BytesCount+8;											/* 定界符+地址+命令字节+数据总长度+数据 */
 	return datalen;	
 }
 /**
@@ -427,14 +427,14 @@ static int ResponseCommand1(RCV_TYPE *revframe,SND_TYPE *sendframe)
  */
 static int ResponseCommand2(RCV_TYPE *revframe,SND_TYPE *sendframe)
 {
-	int datalen;
+	int_fast32_t datalen;
 	HartParameters.Current = AoOutput_GetCurrent_mA();
 	
 	InitializeSndPackage(sendframe,2);									/* 初始化定界符，地址，命令，通信状态，设备状态 */
 	sendframe->Command2.BytesCount = 10;								/* 数据字节数 */
 	sendframe->Command2.Current = SetFloatData(HartParameters.Current);
 	sendframe->Command2.PrimaryVariablePercentofRange = SetFloatData(AoOutput_GetPercentOfRange());
-	datalen = sendframe->Command2.BytesCount+8;	
+	datalen = (int32_t)sendframe->Command2.BytesCount+8;
 	return datalen;
 }
 /**
@@ -446,7 +446,7 @@ static int ResponseCommand2(RCV_TYPE *revframe,SND_TYPE *sendframe)
  */
 static int ResponseCommand3(RCV_TYPE *revframe,SND_TYPE *sendframe)
 {
-	int datalen;
+	int_fast32_t datalen;
 	HartParameters.Current = AoOutput_GetCurrent_mA();
 	HartParameters.PrimaryVariable = Hart_GetPrimaryVariable();
     HartParameters.SecondaryVariable = Hart_GetSecondaryVariable();
@@ -464,7 +464,7 @@ static int ResponseCommand3(RCV_TYPE *revframe,SND_TYPE *sendframe)
 	sendframe->Command3.TertiaryVariable = SetFloatData(HartParameters.TertiaryVariable);	/* 第三变量：密度 */
 	sendframe->Command3.FourthVariableUnitsCode = MEGAPASCALS;								/* 第四变量单位：MPa */
 	sendframe->Command3.FourthVariable = SetFloatData(HartParameters.FourthVariable);		/* 第四变量：压力 */
-	datalen = sendframe->Command3.BytesCount+8;												/* 定界符+地址(5)+命令字节+数据总长度+数据 */
+	datalen = (int32_t)sendframe->Command3.BytesCount+8;												/* 定界符+地址(5)+命令字节+数据总长度+数据 */
 	return datalen;
 }
 /**
@@ -476,14 +476,14 @@ static int ResponseCommand3(RCV_TYPE *revframe,SND_TYPE *sendframe)
  */
 static int ResponseCommand6(RCV_TYPE *revframe,SND_TYPE *sendframe)
 {
-	int datalen;
+	int_fast32_t datalen;
 	HartParameters.PollingAddress = revframe->LongFrame.Date[0]; /* 读取命令中的轮询地址 */
 	
 	InitializeSndPackage(sendframe,6);
 	sendframe->Command6.BytesCount = 4; /* 数据字节数 */
 	sendframe->Command6.PollingAddress = HartParameters.PollingAddress;
 	sendframe->Command6.EnableLoopCurrent = 3 ; /* 电流环使能设置 */
-	datalen = sendframe->Command6.BytesCount+8;	/* 定界符+地址(5)+命令字节+数据总长度+数据 */
+	datalen = (int32_t)sendframe->Command6.BytesCount+8;	/* 定界符+地址(5)+命令字节+数据总长度+数据 */
 	return datalen;
 }
 
@@ -496,16 +496,16 @@ static int ResponseCommand6(RCV_TYPE *revframe,SND_TYPE *sendframe)
  * @return 返回按当前映射得到的长地址响应包转换成短地址响应包；非法输入使用 @brief 说明的兜底地址或无效值。
  */
 static u8 ConvertToShortAddressResponsePacket(SND_TYPE *sendframe,u8 datalen,u8 HartCommand)
-{
-	int i = datalen;
+{ (void)HartCommand;
+	int_fast32_t i = datalen;
 	sendframe->data[0] = 0X06;			/* 短地址定界符 */
 	sendframe->data[1] = HartParameters.PollingAddress; /* 短包时地址为轮询地址 */
-	for(i=2;i<datalen-4;i++)			
+	for(i=2;i<(datalen-4);i++)
 	{
 		sendframe->data[i]=sendframe->data[i+4];
 	}
-	datalen -= 4;
-	return datalen;
+	u8 response_length = (u8)(datalen - 4U);
+	return response_length;
 }
 
 /**
@@ -518,7 +518,7 @@ static u8 ConvertToShortAddressResponsePacket(SND_TYPE *sendframe,u8 datalen,u8 
  */
 static u8 AddPreamble(SND_TYPE *sendframe,u8 datalen,u8 NumberOfPreambles)
 {
-	int i = datalen;
+	int_fast32_t i = datalen;
 	for(i=datalen;i>=0;i--)			
 	{
 		sendframe->data[i+NumberOfPreambles]=sendframe->data[i];
@@ -527,6 +527,6 @@ static u8 AddPreamble(SND_TYPE *sendframe,u8 datalen,u8 NumberOfPreambles)
 	{
 		sendframe->data[i]=0XFF;
 	}
-	datalen = datalen+NumberOfPreambles;
-	return datalen;
+	u8 response_length = (u8)(datalen + NumberOfPreambles);
+	return response_length;
 }

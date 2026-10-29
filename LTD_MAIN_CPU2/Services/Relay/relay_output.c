@@ -83,8 +83,8 @@ static uint8_t relay_feedback_release_pending = 0U;
 static uint8_t RelayOutput_EnabledMask(void)
 {
     uint8_t mask = 0U;
-    for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
-        if (g_deviceParams.relayAlarm[channel].operating_mode != RELAY_ALARM_OPERATING_DISABLED) {
+    for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
+        if (g_deviceParams.relayAlarm[channel].operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
             mask |= (uint8_t)(1U << channel);
         }
     }
@@ -99,11 +99,11 @@ static uint8_t RelayOutput_EnabledMask(void)
 static uint8_t RelayOutput_FaultAlarmMask(void)
 {
     uint8_t mask = 0U;
-    for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
+    for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         const volatile RelayAlarmConfig *cfg = &g_deviceParams.relayAlarm[channel];
-        if ((cfg->operating_mode != RELAY_ALARM_OPERATING_DISABLED) &&
-            (cfg->alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
-            (cfg->contact_type == RELAY_ALARM_CONTACT_NORMALLY_OPEN)) {
+        if ((cfg->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) &&
+            (cfg->alarm_source != (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
+            (cfg->contact_type == (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_OPEN)) {
             mask |= (uint8_t)(1U << channel);
         }
     }
@@ -118,7 +118,7 @@ static uint8_t RelayOutput_FaultAlarmMask(void)
 static void RelayOutput_TrackCommand(uint8_t mask, uint32_t now)
 {
     const uint8_t enabled = RelayOutput_EnabledMask();
-    for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
+    for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         RelayFeedbackChannel *state = &relay_feedback_channels[channel];
         const uint8_t required = (uint8_t)((enabled >> channel) & 1U);
         const uint8_t target = (uint8_t)((mask >> channel) & 1U);
@@ -135,7 +135,7 @@ static void RelayOutput_TrackCommand(uint8_t mask, uint32_t now)
             state->matching = 0U;
             state->confirmed = 0U;
             state->monitored = 1U;
-        }
+        } else { /* No action. */ }
         state->target_high = target;
         if (state->confirmed == 0U) {
             /* 启动查询不能在新命令写出后继续借用旧目标的确认位。 */
@@ -155,7 +155,7 @@ static float RelayOutput_RawToFloat(uint32_t raw)
 {
     float value;
     /* 把持久化的 uint32_t 原始位模式解释为 IEEE-754 Float32 阈值；memcpy 用于位级转换，不能改成数值强制转换。 */
-    memcpy(&value, &raw, sizeof(value));
+    (void)memcpy(&value, &raw, sizeof(value));
     return value;
 }
 
@@ -172,7 +172,7 @@ static int32_t RelayOutput_ToTenths(float value)
 {
     double scaled;
 
-    if (!isfinite(value)) {
+    if ((isfinite(value) == 0)) {
         return 0;
     }
     scaled = ((double)value) * 10.0;
@@ -383,16 +383,16 @@ static void RelayOutput_CommitPublishedStatus(uint8_t alarm_inhibited,
 static float RelayOutput_GetInvalidAlarmValue(uint32_t source)
 {
     switch (source) {
-    case RELAY_ALARM_SOURCE_TANK_LEVEL:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL:
         return ((float)UNVALID_LEVEL) / 10.0f;
-    case RELAY_ALARM_SOURCE_LIQUID_TEMP:
+    case (uint32_t)RELAY_ALARM_SOURCE_LIQUID_TEMP:
         return ((float)UNVALID_TEMPERATURE_WIRELESS) / 100.0f;
-    case RELAY_ALARM_SOURCE_WATER_LEVEL:
+    case (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL:
         return ((float)LEVEL_DOWNLIMITWATER) / 10.0f;
-    case RELAY_ALARM_SOURCE_DISPLACER_POS:
-    case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
+    case (uint32_t)RELAY_ALARM_SOURCE_DISPLACER_POS:
+    case (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE:
         return ((float)UNVALID_POSITION) / 10.0f;
-    default:
+    default: /* No action. */
         break;
     }
     return 0.0f;
@@ -406,7 +406,7 @@ static float RelayOutput_GetInvalidAlarmValue(uint32_t source)
  */
 static void RelayOutput_ResetRuntimeState(RelayAlarmRuntimeState *state, const RelayAlarmConfig *cfg)
 {
-    uint32_t source = RELAY_ALARM_SOURCE_NONE;
+    uint32_t source = (uint32_t)RELAY_ALARM_SOURCE_NONE;
 
     if (state == NULL) {
         return;
@@ -417,14 +417,14 @@ static void RelayOutput_ResetRuntimeState(RelayAlarmRuntimeState *state, const R
     }
 
     state->alarm_value = RelayOutput_GetInvalidAlarmValue(source);
-    state->HH_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->H_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->HH_H_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->L_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->LL_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->LL_L_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->any_error = RELAY_ALARM_STATE_INACTIVE;
-    state->clear_alarm = RELAY_ALARM_CLEAR_NO;
+    state->HH_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->H_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->HH_H_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->L_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->LL_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->LL_L_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->any_error = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_NO;
 }
 
 /*
@@ -441,9 +441,9 @@ static SafetyOutputAccessLease RelayOutput_TryBeginService(void)
     if ((lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) &&
         (lease.result != SAFETY_OUTPUT_ACCESS_BUSY) &&
         (lease.result != SAFETY_OUTPUT_ACCESS_CLOSED) &&
-        (g_measurement.device_status.error_code == NO_ERROR)) {
+        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
         /* void 入口通过既有错误状态报告登记异常；忙或主动关闭不是故障，不在 ISR 打印。 */
-        g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
+        g_measurement.device_status.error_code = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     RelayOutput_ExitCritical(primask);
     return lease;
@@ -466,9 +466,9 @@ static void RelayOutput_EndService(SafetyOutputAccessLease lease)
             relay_feedback_fault_mask = 0U;
             relay_feedback_snapshot.fault_mask = 0U;
         }
-    } else if (g_measurement.device_status.error_code == NO_ERROR) {
-        g_measurement.device_status.error_code = SYSTEM_CALL_CONDITION_ERROR;
-    }
+    } else if (g_measurement.device_status.error_code == (uint32_t)NO_ERROR) {
+        g_measurement.device_status.error_code = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    } else { /* No action. */ }
     relay_feedback_release_pending = 0U;
     RelayOutput_ExitCritical(primask);
 }
@@ -481,23 +481,23 @@ static void RelayOutput_EndService(SafetyOutputAccessLease lease)
  */
 static void RelayOutput_WriteMask(uint8_t mask)
 {
+    uint8_t local_mask = mask;
     uint8_t active_mask = 0U;
-
     /* 硬件锁存时所有普通入口都只能重申已配置报警，不能直接设置绕过。 */
     if (relay_feedback_fault_mask != 0U) {
-        mask = RelayOutput_FaultAlarmMask();
+        local_mask = RelayOutput_FaultAlarmMask();
     }
 
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; channel++) {
         const uint8_t bit = (uint8_t)(1U << channel);
-        const GPIO_PinState level = ((mask & bit) != 0U) ?
+        const GPIO_PinState level = ((local_mask & bit) != 0U) ?
                                     RELAY_OUTPUT_ACTIVE_LEVEL :
                                     RELAY_OUTPUT_INACTIVE_LEVEL;
         HAL_GPIO_WritePin(relay_output_ios[channel].port, relay_output_ios[channel].pin, level);
         active_mask |= bit;
     }
 
-    relay_output_state_mask = (uint8_t)(mask & active_mask);
+    relay_output_state_mask = (uint8_t)(local_mask & active_mask);
     RelayOutput_TrackCommand(relay_output_state_mask, HAL_GetTick());
 }
 
@@ -520,7 +520,7 @@ static uint8_t RelayOutput_GetAlarmSourceValue(const RelayAlarmConfig *cfg,
     *value = RelayOutput_GetInvalidAlarmValue(cfg->alarm_source);
 
     switch (cfg->alarm_source) {
-    case RELAY_ALARM_SOURCE_TANK_LEVEL:
+    case (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL:
         if (snapshot->oil_level == UNVALID_LEVEL) {
             return 0U;
         }
@@ -531,7 +531,7 @@ static uint8_t RelayOutput_GetAlarmSourceValue(const RelayAlarmConfig *cfg,
         *value = ((float)snapshot->oil_level) / 10.0f;
         return 1U;
 
-    case RELAY_ALARM_SOURCE_LIQUID_TEMP:
+    case (uint32_t)RELAY_ALARM_SOURCE_LIQUID_TEMP:
         if ((snapshot->temperature == 0) ||
             (snapshot->temperature == (int32_t)UNVALID_TEMPERATURE_REALTIME) ||
             (snapshot->temperature == (int32_t)UNVALID_TEMPERATURE_WIRELESS)) {
@@ -540,21 +540,21 @@ static uint8_t RelayOutput_GetAlarmSourceValue(const RelayAlarmConfig *cfg,
         *value = ((float)snapshot->temperature) / 100.0f;
         return 1U;
 
-    case RELAY_ALARM_SOURCE_WATER_LEVEL:
-        if (snapshot->water_level == LEVEL_DOWNLIMITWATER) {
+    case (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL:
+        if (snapshot->water_level == (uint32_t)LEVEL_DOWNLIMITWATER) {
             return 0U;
         }
         *value = ((float)snapshot->water_level) / 10.0f;
         return 1U;
 
-    case RELAY_ALARM_SOURCE_DISPLACER_POS:
+    case (uint32_t)RELAY_ALARM_SOURCE_DISPLACER_POS:
         if (snapshot->sensor_position == (int32_t)UNVALID_POSITION) {
             return 0U;
         }
         *value = ((float)snapshot->sensor_position) / 10.0f;
         return 1U;
 
-    default:
+    default: /* No action. */
         break;
     }
 
@@ -575,31 +575,31 @@ static void RelayOutput_ApplyInvalidState(const RelayAlarmConfig *cfg,
     }
 
     state->alarm_value = RelayOutput_GetInvalidAlarmValue(cfg->alarm_source);
-    state->HH_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->H_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->L_alarm = RELAY_ALARM_STATE_INACTIVE;
-    state->LL_alarm = RELAY_ALARM_STATE_INACTIVE;
+    state->HH_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->H_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->L_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
+    state->LL_alarm = (uint32_t)RELAY_ALARM_STATE_INACTIVE;
 
     switch (cfg->error_value) {
-    case RELAY_ALARM_ERROR_HH_H:
-        state->HH_alarm = RELAY_ALARM_STATE_ACTIVE;
+    case (uint32_t)RELAY_ALARM_ERROR_HH_H:
+        state->HH_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         break;
-    case RELAY_ALARM_ERROR_H:
-        state->H_alarm = RELAY_ALARM_STATE_ACTIVE;
+    case (uint32_t)RELAY_ALARM_ERROR_H:
+        state->H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         break;
-    case RELAY_ALARM_ERROR_L:
-        state->L_alarm = RELAY_ALARM_STATE_ACTIVE;
+    case (uint32_t)RELAY_ALARM_ERROR_L:
+        state->L_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         break;
-    case RELAY_ALARM_ERROR_LL_L:
-        state->LL_alarm = RELAY_ALARM_STATE_ACTIVE;
+    case (uint32_t)RELAY_ALARM_ERROR_LL_L:
+        state->LL_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         break;
-    case RELAY_ALARM_ERROR_ALL_ALARMS:
-        state->HH_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state->H_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state->L_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state->LL_alarm = RELAY_ALARM_STATE_ACTIVE;
+    case (uint32_t)RELAY_ALARM_ERROR_ALL_ALARMS:
+        state->HH_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state->H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state->L_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state->LL_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         break;
-    default:
+    default: /* No action. */
         break;
     }
 }
@@ -626,29 +626,29 @@ static uint32_t RelayOutput_JudgeAlarm(float current,
 {
     const uint8_t threshold_reached = RelayOutput_Compare(current, target, 0.0f, compare_type);
 
-    if (mode == RELAY_ALARM_MODE_LATCHING) {
+    if (mode == (uint32_t)RELAY_ALARM_MODE_LATCHING) {
         if (threshold_reached != 0U) {
-            state->clear_alarm = RELAY_ALARM_CLEAR_NO;
-            return RELAY_ALARM_STATE_ACTIVE;
+            state->clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_NO;
+            return (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         }
 
-        if (current_state == RELAY_ALARM_STATE_ACTIVE) {
-            if (state->clear_alarm == RELAY_ALARM_CLEAR_YES) {
-                return RELAY_ALARM_STATE_INACTIVE;
+        if (current_state == (uint32_t)RELAY_ALARM_STATE_ACTIVE) {
+            if (state->clear_alarm == (uint32_t)RELAY_ALARM_CLEAR_YES) {
+                return (uint32_t)RELAY_ALARM_STATE_INACTIVE;
             }
-            return RELAY_ALARM_STATE_ACTIVE;
+            return (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         }
 
-        return RELAY_ALARM_STATE_INACTIVE;
+        return (uint32_t)RELAY_ALARM_STATE_INACTIVE;
     }
 
-    if (mode == RELAY_ALARM_MODE_ON) {
-        const float lag = (current_state == RELAY_ALARM_STATE_ACTIVE) ? hysteresis : 0.0f;
-        return (RelayOutput_Compare(current, target, lag, compare_type) != 0U) ?
-               RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE;
+    if (mode == (uint32_t)RELAY_ALARM_MODE_ON) {
+        const float lag = (current_state == (uint32_t)RELAY_ALARM_STATE_ACTIVE) ? hysteresis : 0.0f;
+        return (uint32_t)((RelayOutput_Compare(current, target, lag, compare_type) != 0U) ?
+               RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE);
     }
 
-    return RELAY_ALARM_STATE_INACTIVE;
+    return (uint32_t)RELAY_ALARM_STATE_INACTIVE;
 }
 
 /**
@@ -707,26 +707,26 @@ static uint32_t RelayOutput_SelectDigitalState(const RelayAlarmConfig *cfg,
                                                const RelayAlarmRuntimeState *state)
 {
     if ((cfg == NULL) || (state == NULL)) {
-        return RELAY_ALARM_STATE_INACTIVE;
+        return (uint32_t)RELAY_ALARM_STATE_INACTIVE;
     }
 
     switch (cfg->digital_source) {
-    case RELAY_ALARM_DIGITAL_H:
+    case (uint32_t)RELAY_ALARM_DIGITAL_H:
         return state->H_alarm;
-    case RELAY_ALARM_DIGITAL_HH:
+    case (uint32_t)RELAY_ALARM_DIGITAL_HH:
         return state->HH_alarm;
-    case RELAY_ALARM_DIGITAL_H_OR_HH:
+    case (uint32_t)RELAY_ALARM_DIGITAL_H_OR_HH:
         return state->HH_H_alarm;
-    case RELAY_ALARM_DIGITAL_L:
+    case (uint32_t)RELAY_ALARM_DIGITAL_L:
         return state->L_alarm;
-    case RELAY_ALARM_DIGITAL_LL:
+    case (uint32_t)RELAY_ALARM_DIGITAL_LL:
         return state->LL_alarm;
-    case RELAY_ALARM_DIGITAL_L_OR_LL:
+    case (uint32_t)RELAY_ALARM_DIGITAL_L_OR_LL:
         return state->LL_L_alarm;
-    case RELAY_ALARM_DIGITAL_ANY:
+    case (uint32_t)RELAY_ALARM_DIGITAL_ANY:
         return state->any_error;
     default:
-        return RELAY_ALARM_STATE_INACTIVE;
+        return (uint32_t)RELAY_ALARM_STATE_INACTIVE;
     }
 }
 
@@ -747,10 +747,10 @@ static void RelayOutput_ConsumeClearCommand(uint32_t channel,
         return;
     }
 
-    if (cfg->clear_alarm == RELAY_ALARM_CLEAR_YES) {
-        state->clear_alarm = RELAY_ALARM_CLEAR_YES;
+    if (cfg->clear_alarm == (uint32_t)RELAY_ALARM_CLEAR_YES) {
+        state->clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_YES;
         primask = RelayOutput_EnterCritical();
-        g_deviceParams.relayAlarm[channel].clear_alarm = RELAY_ALARM_CLEAR_NO;
+        g_deviceParams.relayAlarm[channel].clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_NO;
         RelayOutput_ExitCritical(primask);
     }
 }
@@ -779,15 +779,15 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
     RelayOutput_CopyRuntimeSnapshot(channel, &state);
 
     /* 普通域没有可用安全结果：固定失电报警，不消费普通值、清除命令或维护屏蔽。 */
-    if (cfg.alarm_source == RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+    if (cfg.alarm_source == (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
         RelayOutput_ResetRuntimeState(&state, &cfg);
-        state.HH_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.H_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.HH_H_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.L_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.LL_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.LL_L_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.any_error = RELAY_ALARM_STATE_ACTIVE;
+        state.HH_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.HH_H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.L_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.LL_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.LL_L_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.any_error = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         RelayOutput_CommitRuntimeState(channel, &state);
         if (logical_action_active != NULL) {
             *logical_action_active = 1U;
@@ -795,17 +795,17 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
         return 0U;
     }
     if ((relay_feedback_fault_mask != 0U) &&
-        (cfg.operating_mode != RELAY_ALARM_OPERATING_DISABLED)) {
+        (cfg.operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED)) {
         /* 真实输出故障绕过无效值/维护抑制，报警清除命令不能清硬件锁存。 */
         RelayOutput_ResetRuntimeState(&state, &cfg);
-        state.HH_alarm = state.H_alarm = state.HH_H_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.L_alarm = state.LL_alarm = state.LL_L_alarm = RELAY_ALARM_STATE_ACTIVE;
-        state.any_error = RELAY_ALARM_STATE_ACTIVE;
+        state.HH_alarm = state.H_alarm = state.HH_H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.L_alarm = state.LL_alarm = state.LL_L_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
+        state.any_error = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         RelayOutput_CommitRuntimeState(channel, &state);
         if (logical_action_active != NULL) {
             *logical_action_active = 1U;
         }
-        return (cfg.contact_type == RELAY_ALARM_CONTACT_NORMALLY_OPEN) ? 1U : 0U;
+        return (cfg.contact_type == (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_OPEN) ? 1U : 0U;
     }
     RelayOutput_ConsumeClearCommand(channel, &cfg, &state);
 
@@ -813,8 +813,8 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
         *logical_action_active = 0U;
     }
 
-    if ((cfg.operating_mode != RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
-        (cfg.alarm_source >= RELAY_ALARM_SOURCE_NONE)) {
+    if ((cfg.operating_mode != (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+        (cfg.alarm_source >= (uint32_t)RELAY_ALARM_SOURCE_NONE)) {
         RelayOutput_ResetRuntimeState(&state, &cfg);
         RelayOutput_CommitRuntimeState(channel, &state);
         return 0U;
@@ -826,25 +826,25 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
         RelayOutput_ApplyInvalidState(&cfg, &state);
     }
 
-    state.HH_H_alarm = ((state.HH_alarm == RELAY_ALARM_STATE_ACTIVE) ||
-                        (state.H_alarm == RELAY_ALARM_STATE_ACTIVE)) ?
-                       RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE;
-    state.LL_L_alarm = ((state.LL_alarm == RELAY_ALARM_STATE_ACTIVE) ||
-                        (state.L_alarm == RELAY_ALARM_STATE_ACTIVE)) ?
-                       RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE;
-    state.any_error = ((state.HH_H_alarm == RELAY_ALARM_STATE_ACTIVE) ||
-                       (state.LL_L_alarm == RELAY_ALARM_STATE_ACTIVE)) ?
-                      RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE;
+    state.HH_H_alarm = (uint32_t)(((state.HH_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE) ||
+                        (state.H_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE)) ?
+                       RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE);
+    state.LL_L_alarm = (uint32_t)(((state.LL_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE) ||
+                        (state.L_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE)) ?
+                       RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE);
+    state.any_error = (uint32_t)(((state.HH_H_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE) ||
+                       (state.LL_L_alarm == (uint32_t)RELAY_ALARM_STATE_ACTIVE)) ?
+                      RELAY_ALARM_STATE_ACTIVE : RELAY_ALARM_STATE_INACTIVE);
 
     digital_state = RelayOutput_SelectDigitalState(&cfg, &state);
     /* 屏蔽期间继续计算阈值和锁存，只把最终逻辑动作压为0。 */
-    coil_active = ((digital_state == RELAY_ALARM_STATE_ACTIVE) &&
+    coil_active = ((digital_state == (uint32_t)RELAY_ALARM_STATE_ACTIVE) &&
                    (alarm_inhibited == 0U)) ? 1U : 0U;
     if (logical_action_active != NULL) {
         *logical_action_active = coil_active;
     }
 
-    if (cfg.contact_type == RELAY_ALARM_CONTACT_NORMALLY_CLOSED) {
+    if (cfg.contact_type == (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_CLOSED) {
         coil_active = (coil_active == 0U) ? 1U : 0U;
     }
 
@@ -896,7 +896,7 @@ void RelayOutput_Init(void)
 
     if (lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
-            printf("继电器初始化拒绝	原因：未取得普通输出登记	返回：%u\r\n", (unsigned int)lease.result);
+            /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("继电器初始化拒绝	原因：未取得普通输出登记	返回：%u\r\n", (uint_fast32_t)lease.result);
         }
         /* 未获登记时连运行态初始化也不能执行，避免关闭后重新发布普通状态。 */
         return;
@@ -943,7 +943,7 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
     } else {
         RelayOutput_TrackCommand(relay_output_state_mask, now);
     }
-    for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
+    for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         RelayFeedbackChannel *state = &relay_feedback_channels[channel];
         const uint8_t bit = (uint8_t)(1U << channel);
         uint8_t nc_high;
@@ -966,7 +966,7 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
             } else if ((now - state->matching_since) >= RELAY_OUTPUT_FEEDBACK_STABLE_MS) {
                 state->confirmed = 1U;
                 state->pending = 0U;
-            }
+            } else { /* No action. */ }
         } else {
             state->confirmed = 0U;
             state->matching = 0U;
@@ -980,7 +980,7 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
         } else if ((state->pending != 0U) &&
                    ((now - state->pending_since) >= RELAY_FEEDBACK_TIMEOUT_MS)) {
             expired |= bit;
-        }
+        } else { /* No action. */ }
     }
     relay_feedback_snapshot.sample_tick = now;
     relay_feedback_snapshot.monitored_mask = enabled;
@@ -991,14 +991,14 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
         relay_feedback_fault_mask |= expired;
         /* printf("继电器反馈超时：故障/确认/NC/NO掩码=%u/%u/%u/%u，ISR禁止打印；原快照可查询\r\n", expired, confirmed, nc_mask, no_mask); */
         /* 来源锁存立即发布错误态并GPIO禁止运动；本中断不打印、不慢停。 */
-        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_RELAY_OUTPUT, RELAY_CONTACT_FEEDBACK_ERROR);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_RELAY_OUTPUT, (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR);
         RelayOutput_WriteMask(RelayOutput_BuildStateMask());
     } else if ((relay_feedback_fault_mask != 0U) &&
                ((enabled & relay_feedback_fault_mask) == relay_feedback_fault_mask) &&
                ((confirmed & enabled) == enabled)) {
         /* 关闭故障通道不算恢复；原故障通道须重新启用并确认报警命令的实际触点。 */
         relay_feedback_release_pending = 1U;
-    }
+    } else { /* No action. */ }
     relay_feedback_snapshot.fault_mask = relay_feedback_fault_mask;
     relay_feedback_snapshot.command_mask = relay_output_state_mask;
     RelayOutput_EndService(lease);
@@ -1013,17 +1013,17 @@ uint32_t RelayOutput_CheckMeasurementStart(void)
 {
     const uint32_t primask = RelayOutput_EnterCritical();
     const uint8_t enabled = RelayOutput_EnabledMask();
-    uint32_t result = NO_ERROR;
+    uint32_t result = (uint32_t)NO_ERROR;
     if (relay_feedback_fault_mask != 0U) {
-        result = RELAY_CONTACT_FEEDBACK_ERROR;
+        result = (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR;
     } else if ((enabled != 0U) &&
                ((relay_output_initialized == 0U) ||
                 (relay_feedback_snapshot.monitored_mask != enabled) ||
                 ((relay_feedback_snapshot.confirmed_mask & enabled) != enabled) ||
                 ((HAL_GetTick() - relay_feedback_snapshot.sample_tick) > RELAY_FEEDBACK_MAX_AGE_MS))) {
         /* 反馈尚未确认只拒绝本次启动；实际超时仍由反馈监督锁存专用故障。 */
-        result = STATE_SWITCH;
-    }
+        result = (uint32_t)STATE_SWITCH;
+    } else { /* No action. */ }
     RelayOutput_ExitCritical(primask);
     return result;
 }
@@ -1040,19 +1040,19 @@ uint32_t RelayOutput_WaitMeasurementStart(void)
 
     /* 屏蔽态不能等待由中断推进的反馈和时钟，按原调用条件错误返回。 */
     if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     for (;;) {
         result = RelayOutput_CheckMeasurementStart();
-        if (result != STATE_SWITCH) {
+        if (result != (uint32_t)STATE_SWITCH) {
             return result;
         }
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         if ((HAL_GetTick() - started) >= RELAY_FEEDBACK_TIMEOUT_MS) {
             /* 监督未给出新鲜确认时有界失败，不能把缺失反馈当作已就绪。 */
-            return RELAY_CONTACT_FEEDBACK_ERROR;
+            return (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR;
         }
         HAL_Delay(1U);
     }
@@ -1086,7 +1086,7 @@ void RelayOutput_RequestClearAllLatchedAlarms(void)
     /* 保留原四路请求同一短临界区，不在关闭后留下可由旧普通更新消费的新请求。 */
     if (lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) {
         for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
-            g_deviceParams.relayAlarm[channel].clear_alarm = RELAY_ALARM_CLEAR_YES;
+            g_deviceParams.relayAlarm[channel].clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_YES;
         }
         RelayOutput_EndService(lease);
     }

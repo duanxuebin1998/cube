@@ -1092,7 +1092,7 @@ static uint8_t SafetyRuntime_IsEventCanonical(
             }
             break;
 
-        default:
+        default: /* No action. */
             break;
     }
 
@@ -1108,20 +1108,20 @@ static uint32_t SafetyRuntime_UpdateCrcU32(
     uint32_t crc,
     uint32_t value)
 {
-    crc = SensorSafeCrc32c_UpdateByte(
-        crc,
+    uint32_t current_crc = crc;
+    current_crc = SensorSafeCrc32c_UpdateByte(
+        current_crc,
         (uint8_t)(value & 0xFFU));
-    crc = SensorSafeCrc32c_UpdateByte(
-        crc,
+    current_crc = SensorSafeCrc32c_UpdateByte(
+        current_crc,
         (uint8_t)((value >> 8U) & 0xFFU));
-    crc = SensorSafeCrc32c_UpdateByte(
-        crc,
+    current_crc = SensorSafeCrc32c_UpdateByte(
+        current_crc,
         (uint8_t)((value >> 16U) & 0xFFU));
-    crc = SensorSafeCrc32c_UpdateByte(
-        crc,
+    current_crc = SensorSafeCrc32c_UpdateByte(
+        current_crc,
         (uint8_t)((value >> 24U) & 0xFFU));
-
-    return crc;
+    return current_crc;
 }
 
 /*
@@ -1133,10 +1133,10 @@ static uint32_t SafetyRuntime_UpdateCrcU64(
     uint32_t crc,
     uint64_t value)
 {
-    crc = SafetyRuntime_UpdateCrcU32(crc, (uint32_t)value);
-    crc = SafetyRuntime_UpdateCrcU32(crc, (uint32_t)(value >> 32U));
-
-    return crc;
+    uint32_t current_crc = crc;
+    current_crc = SafetyRuntime_UpdateCrcU32(current_crc, (uint32_t)value);
+    current_crc = SafetyRuntime_UpdateCrcU32(current_crc, (uint32_t)(value >> 32U));
+    return current_crc;
 }
 
 /*
@@ -1436,7 +1436,7 @@ static SafetyRuntimeResult SafetyRuntime_EnterFault(
         runtime->fault_reason = fault_reason;
     } else if (runtime->fault_reason == SAFETY_RUNTIME_FAULT_NONE) {
         runtime->fault_reason = fault_reason;
-    }
+    } else { /* No action. */ }
 
     runtime->state = SAFETY_RUNTIME_STATE_FAULT_LOCKED;
     runtime->cancel_requested = 0U;
@@ -1462,6 +1462,7 @@ static SafetyRuntimeResult SafetyRuntime_FinalizeTick(
     SafetyRuntime *next_runtime,
     SafetyRuntimeTickObservation *observation)
 {
+    SafetyRuntimeResult local_result = result;
     runtime->runtime_state_crc32c = SafetyRuntime_CalculateStateCrc(runtime);
     if (SafetyRuntime_IsRuntimeValid(runtime) == 0U) {
         if (observation != NULL) {
@@ -1469,7 +1470,7 @@ static SafetyRuntimeResult SafetyRuntime_FinalizeTick(
         }
         SafetyRuntime_ResetCorruptState(runtime, now_ms);
         SafetyRuntime_ClearAction(action);
-        result = SafetyRuntime_EnterFault(
+        local_result = SafetyRuntime_EnterFault(
             runtime,
             SAFETY_RUNTIME_FAULT_INVALID_STATE,
             now_ms,
@@ -1477,13 +1478,12 @@ static SafetyRuntimeResult SafetyRuntime_FinalizeTick(
         runtime->runtime_state_crc32c =
             SafetyRuntime_CalculateStateCrc(runtime);
     }
-
-    if ((result != SAFETY_RUNTIME_RESULT_OK) && (observation != NULL)) {
+    if ((local_result != SAFETY_RUNTIME_RESULT_OK) && (observation != NULL)) {
         SafetyRuntime_ClearObservation(observation);
     }
 
     *next_runtime = *runtime;
-    return result;
+    return local_result;
 }
 
 /*
@@ -2231,42 +2231,42 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
              (const unsigned char *)current_runtime,
              sizeof(*current_runtime),
              (const unsigned char *)next_runtime,
-             sizeof(*next_runtime)) != 0U)) {
+             sizeof(*next_runtime)))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
             (const unsigned char *)current_runtime,
             sizeof(*current_runtime),
             (const unsigned char *)event,
-            sizeof(*event)) != 0U) {
+            sizeof(*event))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
             (const unsigned char *)current_runtime,
             sizeof(*current_runtime),
             (const unsigned char *)action,
-            sizeof(*action)) != 0U) {
+            sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
             (const unsigned char *)event,
             sizeof(*event),
             (const unsigned char *)next_runtime,
-            sizeof(*next_runtime)) != 0U) {
+            sizeof(*next_runtime))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
             (const unsigned char *)event,
             sizeof(*event),
             (const unsigned char *)action,
-            sizeof(*action)) != 0U) {
+            sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
             (const unsigned char *)next_runtime,
             sizeof(*next_runtime),
             (const unsigned char *)action,
-            sizeof(*action)) != 0U) {
+            sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
@@ -2274,7 +2274,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
              (const unsigned char *)current_runtime,
              sizeof(*current_runtime),
              (const unsigned char *)observation,
-             sizeof(*observation)) != 0U)) {
+             sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
@@ -2282,7 +2282,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
              (const unsigned char *)event,
              sizeof(*event),
              (const unsigned char *)observation,
-             sizeof(*observation)) != 0U)) {
+             sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
@@ -2290,7 +2290,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
              (const unsigned char *)next_runtime,
              sizeof(*next_runtime),
              (const unsigned char *)observation,
-             sizeof(*observation)) != 0U)) {
+             sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
@@ -2298,7 +2298,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
              (const unsigned char *)action,
              sizeof(*action),
              (const unsigned char *)observation,
-             sizeof(*observation)) != 0U)) {
+             sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if (invalid_object_overlap != 0U) {

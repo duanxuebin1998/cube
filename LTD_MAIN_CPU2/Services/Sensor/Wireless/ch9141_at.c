@@ -90,11 +90,11 @@ static const char *CH9141_AT_LogCommand(const char *cmd)
         ((strncmp(cmd, "AT+LINK=", 8U) == 0) ||
          (strncmp(cmd, "AT+CONN=", 8U) == 0) ||
          (strncmp(cmd, "AT+CONADD=", 10U) == 0))) {
-        snprintf(log_cmd, sizeof(log_cmd), "%.*s,******", (int)(comma - cmd), cmd);
+        (void)snprintf(log_cmd, sizeof(log_cmd), "%.*s,******", (int_fast32_t)(comma - cmd), cmd);
         return log_cmd;
     }
 
-    snprintf(log_cmd, sizeof(log_cmd), "%s", cmd);
+    (void)snprintf(log_cmd, sizeof(log_cmd), "%s", cmd);
     return log_cmd;
 }
 
@@ -108,11 +108,11 @@ static const char *CH9141_AT_LogCommand(const char *cmd)
 static void CH9141_AT_PrintRawResponse(const CH9141AtResponse *response)
 {
     if ((response == NULL) || (response->len == 0U)) {
-        printf("CH9141K AT\t响应原文=<空>\r\n");
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("CH9141K AT\t响应原文=<空>\r\n");
         return;
     }
 
-    printf("CH9141K AT\t响应原文开始\r\n%s\r\nCH9141K AT\t响应原文结束\r\n", response->text);
+    (void)printf("CH9141K AT\t响应原文开始\r\n%s\r\nCH9141K AT\t响应原文结束\r\n", response->text);
 }
 
 /**
@@ -133,7 +133,7 @@ static void CH9141_AT_PrintResult(const char *cmd,
                                   const CH9141AtResponse *response)
 {
     /* 关闭详细日志时省略成功事务，失败和异常响应仍必须打印，避免静默丢失链路诊断。 */
-    if ((CH9141_AT_VERBOSE_LOG == 0U) && (ret == NO_ERROR)) {
+    if ((CH9141_AT_VERBOSE_LOG == 0U) && (ret == (uint32_t)NO_ERROR)) {
         return;
     }
 
@@ -145,20 +145,20 @@ static void CH9141_AT_PrintResult(const char *cmd,
     uint8_t has_scan_end = (response == NULL) ? 0U : response->has_scan_end;
     uint8_t has_rssi = (response == NULL) ? 0U : response->has_rssi;
 
-    printf("CH9141K AT\t结果\t指令=%s\t等待=%s\t超时=%lu ms\t返回=0x%08lX\t长度=%u\tOK=%u\tERR=%u\tLINK_OK=%u\tPAIR_ERR=%u\tSCAN_END=%u\tRSSI=%u\r\n",
+    (void)printf("CH9141K AT\t结果\t指令=%s\t等待=%s\t超时=%lu ms\t返回=0x%08lX\t长度=%u\tOK=%u\tERR=%u\tLINK_OK=%u\tPAIR_ERR=%u\tSCAN_END=%u\tRSSI=%u\r\n",
            CH9141_AT_LogCommand(cmd),
            CH9141_AT_WaitModeName(wait_mode),
-           (unsigned long)timeout_ms,
-           (unsigned long)ret,
-           (unsigned)len,
-           (unsigned)has_ok,
-           (unsigned)has_err,
-           (unsigned)has_link_ok,
-           (unsigned)has_pair_err,
-           (unsigned)has_scan_end,
-           (unsigned)has_rssi);
+           (uint32_t)timeout_ms,
+           (uint32_t)ret,
+           (uint_fast32_t)len,
+           (uint_fast32_t)has_ok,
+           (uint_fast32_t)has_err,
+           (uint_fast32_t)has_link_ok,
+           (uint_fast32_t)has_pair_err,
+           (uint_fast32_t)has_scan_end,
+           (uint_fast32_t)has_rssi);
 
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         CH9141_AT_PrintRawResponse(response);
     }
 }
@@ -200,16 +200,16 @@ static uint32_t CH9141_AT_DrainRxUntilIdle(uint32_t idle_ms,
         } else {
             now_tick = HAL_GetTick();
             if ((now_tick - last_rx_tick) >= idle_ms) {
-                return NO_ERROR;
+                return (uint32_t)NO_ERROR;
             }
         }
 
         if ((check_command_switch != 0U) && HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
         /* 持续透传数据会不断刷新空闲计时，必须用固定总时限保证主循环能够退出。 */
         if ((now_tick - start_tick) >= total_timeout_ms) {
-            return SENSOR_DEVICE_COMM_TIMEOUT;
+            return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
         }
     }
 }
@@ -225,7 +225,7 @@ void CH9141_AT_ResetResponse(CH9141AtResponse *response)
         return;
     }
 
-    memset(response->text, 0, sizeof(response->text));
+    (void)memset(response->text, 0, sizeof(response->text));
     response->len = 0U;
     response->has_ok = 0U;
     response->has_err = 0U;
@@ -256,15 +256,15 @@ void CH9141_AT_NotifySensorPowerOn(void)
  */
 static uint8_t CH9141_AT_ResponseIsBootPercentOnly(const CH9141AtResponse *response)
 {
-    uint16_t index;
+    uint16_t local_index;
     uint8_t percent_seen = 0U;
 
     if (response == NULL) {
         return 0U;
     }
 
-    for (index = 0U; index < response->len; index++) {
-        char value = response->text[index];
+    for (local_index = 0U; local_index < response->len; local_index++) {
+        char value = response->text[local_index];
 
         if ((value == '\r') || (value == '\n')) {
             continue;
@@ -288,10 +288,10 @@ static uint8_t CH9141_AT_ResponseIsBootPercentOnly(const CH9141AtResponse *respo
  */
 static uint8_t CH9141_AT_TextHasNumber(const char *text, const char *end)
 {
-    while ((text != NULL) && (end != NULL) && (text < end)) {
-        const char *number = text;
+    const char *cursor_text = text;
+    while ((cursor_text != NULL) && (end != NULL) && (cursor_text < end)) {
+        const char *number = cursor_text;
         uint8_t has_digit = 0U;
-
         if (((*number == '-') || (*number == '+')) && ((number + 1) < end)) {
             number++;
         }
@@ -304,9 +304,9 @@ static uint8_t CH9141_AT_TextHasNumber(const char *text, const char *end)
             if ((number >= end) || (*number != '.')) {
                 return 1U;
             }
-            text = number + 1;
+            cursor_text = number + 1;
         } else {
-            text++;
+            cursor_text++;
         }
     }
     return 0U;
@@ -402,15 +402,15 @@ static uint8_t CH9141_AT_ResponseHasRssiText(const char *text)
  */
 static uint8_t CH9141_AT_TextHasControlLine(const char *text, const char *token, uint8_t prefix_match)
 {
+    const char *cursor_text = text;
     uint16_t token_len;
-
-    if ((text == NULL) || (token == NULL)) {
+    if ((cursor_text == NULL) || (token == NULL)) {
         return 0U;
     }
 
     token_len = (uint16_t)strlen(token);
-    while (*text != '\0') {
-        const char *start = text;
+    while (*cursor_text != '\0') {
+        const char *start = cursor_text;
         const char *end;
         uint16_t line_len;
 
@@ -440,9 +440,9 @@ static uint8_t CH9141_AT_TextHasControlLine(const char *text, const char *token,
             }
         }
 
-        text = end;
-        while ((*text == '\r') || (*text == '\n')) {
-            text++;
+        cursor_text = end;
+        while ((*cursor_text == '\r') || (*cursor_text == '\n')) {
+            cursor_text++;
         }
     }
 
@@ -521,16 +521,16 @@ static uint8_t CH9141_AT_IsComplete(const CH9141AtResponse *response,
 
     switch (wait_mode) {
     case CH9141_AT_WAIT_SCAN_END:
-        return (response->has_scan_end != 0U) || (response->has_err != 0U);
+        return ((response->has_scan_end != 0U) || (response->has_err != 0U)) ? 1U : 0U;
     case CH9141_AT_WAIT_LINK:
-        return (response->has_link_ok != 0U) ||
+        return ((response->has_link_ok != 0U) ||
                (response->has_pair_err != 0U) ||
-               ((response->has_err != 0U) && (response->has_link_ok == 0U));
+               ((response->has_err != 0U) && (response->has_link_ok == 0U))) ? 1U : 0U;
     case CH9141_AT_WAIT_RSSI:
-        return (response->has_rssi != 0U) || (response->has_err != 0U);
+        return ((response->has_rssi != 0U) || (response->has_err != 0U)) ? 1U : 0U;
     case CH9141_AT_WAIT_ACK:
     default:
-        return (response->has_ok != 0U) || (response->has_err != 0U);
+        return ((response->has_ok != 0U) || (response->has_err != 0U)) ? 1U : 0U;
     }
 }
 
@@ -550,14 +550,14 @@ static uint32_t CH9141_AT_CollectResponse(CH9141AtWaitMode wait_mode,
     uint32_t start_tick = HAL_GetTick();
 
     if (response == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     while ((HAL_GetTick() - start_tick) < timeout_ms) {
         HAL_StatusTypeDef status;
 
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
 
         status = HAL_UART_Receive(&huart6, &byte_value, 1U, CH9141_AT_BYTE_RX_TIMEOUT_MS);
@@ -565,20 +565,20 @@ static uint32_t CH9141_AT_CollectResponse(CH9141AtWaitMode wait_mode,
             CH9141_AT_AppendByte(response, byte_value, wait_mode);
             if (CH9141_AT_IsComplete(response, wait_mode) != 0U) {
                 if (response->has_err != 0U) {
-                    return SLIPRING_COMM_FAIL;
+                    return (uint32_t)SLIPRING_COMM_FAIL;
                 }
-                return NO_ERROR;
+                return (uint32_t)NO_ERROR;
             }
         } else if (status == HAL_ERROR) {
             CH9141_AT_ClearUartError();
-            return COMM_UART_TRANSFER_ERROR;
+            return (uint32_t)COMM_UART_TRANSFER_ERROR;
         } else {
             /* 读 1 字节超时是轮询过程的正常空窗，清掉可能残留的硬件错误后继续等。 */
             CH9141_AT_ClearUartError();
         }
     }
 
-    return SENSOR_DEVICE_COMM_TIMEOUT;
+    return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 }
 
 /**
@@ -593,7 +593,7 @@ static uint32_t CH9141_AT_CollectResponse(CH9141AtWaitMode wait_mode,
 static uint32_t CH9141_AT_RecoverTransparentMode(uint8_t send_exit)
 {
     static const uint8_t exit_cmd[] = "AT+EXIT\r\n";
-    uint32_t first_error = NO_ERROR;
+    uint32_t first_error = (uint32_t)NO_ERROR;
     uint32_t step_ret;
 
     s_ch9141_uart6_link_state = CH9141_UART6_RECOVERING;
@@ -605,32 +605,32 @@ static uint32_t CH9141_AT_RecoverTransparentMode(uint8_t send_exit)
                               (uint8_t *)exit_cmd,
                               (uint16_t)(sizeof(exit_cmd) - 1U),
                               CH9141_AT_COMMAND_TX_TIMEOUT_MS) != HAL_OK) {
-            first_error = COMM_UART_TRANSFER_ERROR;
+            first_error = (uint32_t)COMM_UART_TRANSFER_ERROR;
         }
         step_ret = CH9141_AT_DrainRxUntilIdle(CH9141_AT_PRE_COMMAND_IDLE_MS,
                                               CH9141_AT_PRE_COMMAND_DRAIN_TIMEOUT_MS,
                                               0U);
-        if ((first_error == NO_ERROR) && (step_ret != NO_ERROR)) {
+        if ((first_error == (uint32_t)NO_ERROR) && (step_ret != (uint32_t)NO_ERROR)) {
             first_error = step_ret;
         }
     }
-    if ((HAL_UART_Abort(&huart6) != HAL_OK) && (first_error == NO_ERROR)) {
-        first_error = COMM_UART_TRANSFER_ERROR;
+    if ((HAL_UART_Abort(&huart6) != HAL_OK) && (first_error == (uint32_t)NO_ERROR)) {
+        first_error = (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
     CH9141_AT_ClearUartError();
     step_ret = CH9141_AT_DrainRxUntilIdle(CH9141_AT_PRE_COMMAND_IDLE_MS,
                                           CH9141_AT_PRE_COMMAND_DRAIN_TIMEOUT_MS,
                                           0U);
-    if ((first_error == NO_ERROR) && (step_ret != NO_ERROR)) {
+    if ((first_error == (uint32_t)NO_ERROR) && (step_ret != (uint32_t)NO_ERROR)) {
         first_error = step_ret;
     }
     CH9141_AT_ClearUartError();
-    s_ch9141_uart6_link_state = (first_error == NO_ERROR)
+    s_ch9141_uart6_link_state = (first_error == (uint32_t)NO_ERROR)
                                 ? CH9141_UART6_TRANSPARENT_READY
                                 : CH9141_UART6_NOT_READY;
-    printf("CH9141透传收尾：发送退出命令=%u，结果=0x%08lX，原因=%s，链路=%s\r\n",
-        (unsigned int)send_exit, (unsigned long)first_error, ErrorLog_GetReasonByCode(first_error),
-        (first_error == NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
+    (void)printf("CH9141透传收尾：发送退出命令=%u，结果=0x%08lX，原因=%s，链路=%s\r\n",
+        (uint_fast32_t)send_exit, (uint32_t)first_error, ErrorLog_GetReasonByCode(first_error),
+        (first_error == (uint32_t)NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
     return first_error;
 }
 
@@ -645,25 +645,25 @@ static uint32_t CH9141_AT_RecoverRssiQueryOwned(void)
 {
     static const uint8_t rssi_off_cmd[] = "AT+RSSI=OFF\r\n";
     static const uint8_t exit_cmd[] = "AT+EXIT\r\n";
-    uint32_t first_error = NO_ERROR;
+    uint32_t first_error = (uint32_t)NO_ERROR;
     uint32_t step_ret;
 
     s_ch9141_uart6_link_state = CH9141_UART6_RECOVERING;
 
     (void)HAL_UART_DMAStop(&huart6);
     CH9141_AT_ClearUartError();
-    printf("CH9141K AT\tRSSI查询清理\t动作=强制关闭RSSI并退出AT\r\n");
+    (void)printf("CH9141K AT\tRSSI查询清理\t动作=强制关闭RSSI并退出AT\r\n");
 
     if (HAL_UART_Transmit(&huart6,
                           (uint8_t *)rssi_off_cmd,
                           (uint16_t)(sizeof(rssi_off_cmd) - 1U),
                           CH9141_AT_COMMAND_TX_TIMEOUT_MS) != HAL_OK) {
-        first_error = COMM_UART_TRANSFER_ERROR;
+        first_error = (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
     step_ret = CH9141_AT_DrainRxUntilIdle(CH9141_AT_PRE_COMMAND_IDLE_MS,
                                           CH9141_AT_PRE_COMMAND_DRAIN_TIMEOUT_MS,
                                           0U);
-    if ((first_error == NO_ERROR) && (step_ret != NO_ERROR)) {
+    if ((first_error == (uint32_t)NO_ERROR) && (step_ret != (uint32_t)NO_ERROR)) {
         first_error = step_ret;
     }
     CH9141_AT_ClearUartError();
@@ -672,30 +672,30 @@ static uint32_t CH9141_AT_RecoverRssiQueryOwned(void)
                            (uint8_t *)exit_cmd,
                            (uint16_t)(sizeof(exit_cmd) - 1U),
                            CH9141_AT_COMMAND_TX_TIMEOUT_MS) != HAL_OK) &&
-        (first_error == NO_ERROR)) {
-        first_error = COMM_UART_TRANSFER_ERROR;
+        (first_error == (uint32_t)NO_ERROR)) {
+        first_error = (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
     step_ret = CH9141_AT_DrainRxUntilIdle(CH9141_AT_PRE_COMMAND_IDLE_MS,
                                           CH9141_AT_PRE_COMMAND_DRAIN_TIMEOUT_MS,
                                           0U);
-    if ((first_error == NO_ERROR) && (step_ret != NO_ERROR)) {
+    if ((first_error == (uint32_t)NO_ERROR) && (step_ret != (uint32_t)NO_ERROR)) {
         first_error = step_ret;
     }
 
-    if ((HAL_UART_Abort(&huart6) != HAL_OK) && (first_error == NO_ERROR)) {
-        first_error = COMM_UART_TRANSFER_ERROR;
+    if ((HAL_UART_Abort(&huart6) != HAL_OK) && (first_error == (uint32_t)NO_ERROR)) {
+        first_error = (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
     CH9141_AT_ClearUartError();
     step_ret = CH9141_AT_PrepareUart6Internal(CH9141_AT_RECOVERY_IDLE_MS, 0U);
-    if ((first_error == NO_ERROR) && (step_ret != NO_ERROR)) {
+    if ((first_error == (uint32_t)NO_ERROR) && (step_ret != (uint32_t)NO_ERROR)) {
         first_error = step_ret;
     }
-    if (first_error != NO_ERROR) {
+    if (first_error != (uint32_t)NO_ERROR) {
         s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
     }
-    printf("CH9141查询清理结束：结果=0x%08lX，原因=%s，链路=%s\r\n",
-        (unsigned long)first_error, ErrorLog_GetReasonByCode(first_error),
-        (first_error == NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
+    (void)printf("CH9141查询清理结束：结果=0x%08lX，原因=%s，链路=%s\r\n",
+        (uint32_t)first_error, ErrorLog_GetReasonByCode(first_error),
+        (first_error == (uint32_t)NO_ERROR) ? "透传已就绪" : "透传尚未就绪");
     return first_error;
 }
 
@@ -713,7 +713,7 @@ static uint32_t CH9141_AT_PrepareUart6Internal(uint32_t idle_ms, uint8_t check_c
     s_ch9141_uart6_link_state = CH9141_UART6_RECOVERING;
 
     if (CH9141_AT_VERBOSE_LOG != 0U) {
-        printf("CH9141K AT\t准备UART6\t停止DMA并等待空闲=%lu ms\r\n", (unsigned long)idle_ms);
+        (void)printf("CH9141K AT\t准备UART6\t停止DMA并等待空闲=%lu ms\r\n", (uint32_t)idle_ms);
     }
 
     (void)HAL_UART_DMAStop(&huart6);
@@ -723,12 +723,12 @@ static uint32_t CH9141_AT_PrepareUart6Internal(uint32_t idle_ms, uint8_t check_c
                                      CH9141_AT_PREPARE_DRAIN_TIMEOUT_MS,
                                      check_command_switch);
     CH9141_AT_ClearUartError();
-    s_ch9141_uart6_link_state = (ret == NO_ERROR)
+    s_ch9141_uart6_link_state = (ret == (uint32_t)NO_ERROR)
                                 ? CH9141_UART6_TRANSPARENT_READY
                                 : CH9141_UART6_NOT_READY;
-    if ((ret != NO_ERROR) && (ret != STATE_SWITCH)) {
-        printf("CH9141共享串口清场失败：要求连续空闲=%lums，结果=0x%08lX，原因=%s，透传未就绪\r\n",
-            (unsigned long)idle_ms, (unsigned long)ret, ErrorLog_GetReasonByCode(ret));
+    if ((ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)STATE_SWITCH)) {
+        (void)printf("CH9141共享串口清场失败：要求连续空闲=%lums，结果=0x%08lX，原因=%s，透传未就绪\r\n",
+            (uint32_t)idle_ms, (uint32_t)ret, ErrorLog_GetReasonByCode(ret));
     }
     return ret;
 }
@@ -747,7 +747,7 @@ uint32_t CH9141_AT_PrepareUart6(uint32_t idle_ms)
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_PrepareUart6Internal(idle_ms, 1U);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);
@@ -768,7 +768,7 @@ uint32_t CH9141_AT_CompleteTransparentHandoff(uint32_t idle_ms)
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_PrepareUart6Internal(idle_ms, 0U);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);
@@ -788,10 +788,10 @@ static uint32_t CH9141_AT_EnterSoftwareModeOwned(CH9141AtResponse *response)
     uint8_t boot_percent_retry_allowed = ch9141_boot_percent_pending;
 
     if (CH9141_AT_VERBOSE_LOG != 0U) {
-        printf("CH9141K AT\t进入软件AT模式\r\n");
+        (void)printf("CH9141K AT\t进入软件AT模式\r\n");
     }
     ret = CH9141_AT_PrepareUart6(CH9141_AT_SOFTWARE_IDLE_MS);
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         ch9141_boot_percent_pending = 0U;
         return ret;
     }
@@ -799,13 +799,13 @@ static uint32_t CH9141_AT_EnterSoftwareModeOwned(CH9141AtResponse *response)
     s_ch9141_uart6_link_state = CH9141_UART6_ENTERING_AT;
     /* CH9141K 软件 AT 入口命令为 AT...，协议不使用裸 AT 作为入口。 */
     ret = CH9141_AT_SendCommand("AT...", CH9141_AT_WAIT_ACK, CH9141_AT_ENTER_TIMEOUT_MS, response);
-    if ((ret != NO_ERROR) &&
+    if ((ret != (uint32_t)NO_ERROR) &&
         (boot_percent_retry_allowed != 0U) &&
         (CH9141_AT_ResponseIsBootPercentOnly(response) != 0U)) {
         ch9141_boot_percent_pending = 0U;
-        printf("CH9141K AT\t上电百分号透传已忽略\t动作=重试进入AT\r\n");
+        (void)printf("CH9141K AT\t上电百分号透传已忽略\t动作=重试进入AT\r\n");
         ret = CH9141_AT_SendCommand("AT...", CH9141_AT_WAIT_ACK, CH9141_AT_ENTER_TIMEOUT_MS, response);
-    } else if ((ret == SENSOR_DEVICE_COMM_TIMEOUT) &&
+    } else if ((ret == (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) &&
                (boot_percent_retry_allowed != 0U) &&
                (response != NULL) &&
                (response->len != 0U) &&
@@ -819,17 +819,17 @@ static uint32_t CH9141_AT_EnterSoftwareModeOwned(CH9141AtResponse *response)
                        1U,
                        ret);
         /* 首次上电收到非完整响应时先恢复透明模式和 UART6，再从空闲等待开始完整重试一次。 */
-        CH9141_AT_RecoverTransparentMode(1U);
+        (void)CH9141_AT_RecoverTransparentMode(1U);
         CH9141_AT_ResetResponse(response);
         ret = CH9141_AT_PrepareUart6(CH9141_AT_SOFTWARE_IDLE_MS);
-        if (ret == NO_ERROR) {
+        if (ret == (uint32_t)NO_ERROR) {
             s_ch9141_uart6_link_state = CH9141_UART6_ENTERING_AT;
             ret = CH9141_AT_SendCommand("AT...",
                                         CH9141_AT_WAIT_ACK,
                                         CH9141_AT_ENTER_TIMEOUT_MS,
                                         response);
         }
-        if (ret == NO_ERROR) {
+        if (ret == (uint32_t)NO_ERROR) {
             ErrorLog_Recover(ERROR_LOG_MODULE_SLIPRING_COMM,
                              "进入蓝牙AT模式",
                              "上电AT响应恢复",
@@ -840,15 +840,15 @@ static uint32_t CH9141_AT_EnterSoftwareModeOwned(CH9141AtResponse *response)
         ch9141_boot_percent_pending = 0U;
     }
     /* 入口失败时必须恢复透传和 UART6，避免后续传感器命令接在半截 AT 状态后面。 */
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         uint8_t send_exit = 0U;
 
-        if ((ret == SENSOR_DEVICE_COMM_TIMEOUT) &&
+        if ((ret == (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) &&
             (response != NULL) &&
             (response->len == 0U)) {
-            printf("CH9141K AT\tAT...进入无响应\t请检查UART6链路、模块供电、AT入口时序或硬件AT引脚\r\n");
+            (void)printf("CH9141K AT\tAT...进入无响应\t请检查UART6链路、模块供电、AT入口时序或硬件AT引脚\r\n");
         }
-        if ((ret == STATE_SWITCH) ||
+        if ((ret == (uint32_t)STATE_SWITCH) ||
             ((response != NULL) && (response->len != 0U))) {
             send_exit = 1U;
         }
@@ -876,15 +876,15 @@ static uint32_t CH9141_AT_WaitAsyncOwned(CH9141AtWaitMode wait_mode,
     uint32_t ret;
 
     if (response == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     CH9141_AT_ResetResponse(response);
     CH9141_AT_ClearUartError();
     if (CH9141_AT_VERBOSE_LOG != 0U) {
-        printf("CH9141K AT\t等待异步上报\t等待=%s\t超时=%lu ms\r\n",
+        (void)printf("CH9141K AT\t等待异步上报\t等待=%s\t超时=%lu ms\r\n",
                CH9141_AT_WaitModeName(wait_mode),
-               (unsigned long)timeout_ms);
+               (uint32_t)timeout_ms);
     }
 
     ret = CH9141_AT_CollectResponse(wait_mode, timeout_ms, response);
@@ -914,7 +914,7 @@ static uint32_t CH9141_AT_SendCommandOwned(const char *cmd,
     uint8_t leaves_at_mode;
 
     if ((cmd == NULL) || (response == NULL)) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
     leaves_at_mode = (uint8_t)(((strcmp(cmd, "AT+EXIT") == 0) ||
@@ -932,7 +932,7 @@ static uint32_t CH9141_AT_SendCommandOwned(const char *cmd,
                                      CH9141_AT_PRE_COMMAND_DRAIN_TIMEOUT_MS,
                                      1U);
     CH9141_AT_ClearUartError();
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         if (leaves_at_mode != 0U) {
             s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
         }
@@ -941,17 +941,17 @@ static uint32_t CH9141_AT_SendCommandOwned(const char *cmd,
     }
 
     if (CH9141_AT_VERBOSE_LOG != 0U) {
-        printf("CH9141K AT\t发送\t指令=%s\t等待=%s\t超时=%lu ms\r\n",
+        (void)printf("CH9141K AT\t发送\t指令=%s\t等待=%s\t超时=%lu ms\r\n",
                CH9141_AT_LogCommand(cmd),
                CH9141_AT_WaitModeName(wait_mode),
-               (unsigned long)timeout_ms);
+               (uint32_t)timeout_ms);
     }
 
     cmd_len = (uint16_t)strlen(cmd);
     /* AT 命令正文发送失败时清理 UART6 硬件错误并立即返回，不得继续发送行结束符或等待不存在的应答。 */
     if (HAL_UART_Transmit(&huart6, (uint8_t *)cmd, cmd_len, CH9141_AT_COMMAND_TX_TIMEOUT_MS) != HAL_OK) {
         CH9141_AT_ClearUartError();
-        ret = COMM_UART_TRANSFER_ERROR;
+        ret = (uint32_t)COMM_UART_TRANSFER_ERROR;
         if (leaves_at_mode != 0U) {
             s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
         }
@@ -961,7 +961,7 @@ static uint32_t CH9141_AT_SendCommandOwned(const char *cmd,
     /* 命令正文成功但 CRLF 发送失败仍属于不完整 AT 帧，清理 UART6 后按传输错误返回。 */
     if (HAL_UART_Transmit(&huart6, (uint8_t *)line_end, 2U, CH9141_AT_COMMAND_TX_TIMEOUT_MS) != HAL_OK) {
         CH9141_AT_ClearUartError();
-        ret = COMM_UART_TRANSFER_ERROR;
+        ret = (uint32_t)COMM_UART_TRANSFER_ERROR;
         if (leaves_at_mode != 0U) {
             s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
         }
@@ -970,7 +970,7 @@ static uint32_t CH9141_AT_SendCommandOwned(const char *cmd,
     }
 
     ret = CH9141_AT_CollectResponse(wait_mode, timeout_ms, response);
-    if ((leaves_at_mode != 0U) && (ret != NO_ERROR)) {
+    if ((leaves_at_mode != 0U) && (ret != (uint32_t)NO_ERROR)) {
         s_ch9141_uart6_link_state = CH9141_UART6_NOT_READY;
     }
     CH9141_AT_PrintResult(cmd, wait_mode, timeout_ms, ret, response);
@@ -981,7 +981,7 @@ uint32_t CH9141_AT_RecoverRssiQuery(void)
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_RecoverRssiQueryOwned();
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);
@@ -993,7 +993,7 @@ uint32_t CH9141_AT_EnterSoftwareMode(CH9141AtResponse *response)
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_EnterSoftwareModeOwned(response);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);
@@ -1007,7 +1007,7 @@ uint32_t CH9141_AT_WaitAsync(CH9141AtWaitMode wait_mode,
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_WaitAsyncOwned(wait_mode, timeout_ms, response);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);
@@ -1022,7 +1022,7 @@ uint32_t CH9141_AT_SendCommand(const char *cmd,
     uint32_t result;
 
     if (SensorUart6Owner_Acquire(SENSOR_UART6_OWNER_CH9141_AT) == 0U) {
-        return SENSOR_MODE_NOT_READY;
+        return (uint32_t)SENSOR_MODE_NOT_READY;
     }
     result = CH9141_AT_SendCommandOwned(cmd, wait_mode, timeout_ms, response);
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_CH9141_AT);

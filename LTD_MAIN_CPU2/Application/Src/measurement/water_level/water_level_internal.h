@@ -37,23 +37,23 @@ int32_t WaterLevel_CalcFromCable(void);
 
 /**
  * @brief 根据目标水位反算目标尺带长度。
- * @param level_target_01mm 目标水位，单位 0.1 mm。
+ * @param lvl_target_01mm 目标水位，单位 0.1 mm。
  * @return 目标尺带长度，单位 0.1 mm；溢出时饱和到 int32_t 边界。
  */
-int32_t WaterLevel_CableTargetFromLevel(int32_t level_target_01mm);
+int32_t WaterLevel_CableTargetFromLevel(int32_t lvl_target_01mm);
 
 /**
  * @brief 把有符号水位限制为协议可发布的非负值。
- * @param level_01mm 有符号水位，单位 0.1 mm。
+ * @param lvl 有符号水位，单位 0.1 mm。
  * @return 可发布水位，单位 0.1 mm。
  */
-uint32_t WaterLevel_ClampForReport(int32_t level_01mm);
+uint32_t WaterLevel_ClampForReport(int32_t lvl);
 
 /**
  * @brief 更新内部搜索参考、水位测量结果和 AO 过程样本。
- * @param level_01mm 当前水位，单位 0.1 mm。
+ * @param lvl 当前水位，单位 0.1 mm。
  */
-void WaterLevel_SetAndLog(int32_t level_01mm);
+void WaterLevel_SetAndLog(int32_t lvl);
 
 /** 根据当前尺带长度重新计算并发布水位结果。 */
 void WaterLevel_SyncFromCable(void);

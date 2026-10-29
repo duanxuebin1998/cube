@@ -23,15 +23,15 @@ static void OilLevel_PositionPublishFollow(int32_t oil_level)
     if (g_measurement.device_status.device_state == STATE_FLOWOIL) {
         /* 统一提交结果字段、稳定标志和 AO 样本，保持各算法输出口径一致。 */
         OilLevelRuntime_CommitLevel(oil_level, "液位跟随");
-        printf("液位跟随\t液位值为%lu (0.1mm)",
-               (unsigned long)g_measurement.oil_measurement.oil_level);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("液位跟随\t液位值为%lu (0.1mm)",
+               (uint32_t)g_measurement.oil_measurement.oil_level);
         OilLevel_PrintFollowPositionInfo();
-        printf("\r\n");
+        (void)printf("\r\n");
     } else {
-        printf("液位跟随\t动态液位值为%.1f",
+        (void)printf("液位跟随\t动态液位值为%.1f",
                (float)g_measurement.debug_data.sensor_position / 10.0f);
         MotorCtrl_PrintPositionRefs();
-        printf("\r\n");
+        (void)printf("\r\n");
     }
 }
 
@@ -51,20 +51,20 @@ static uint32_t OilLevel_PositionCheckLimit(int32_t oil_level)
         (oil_level_s64 >= upper_limit_01mm)) {
         g_measurement.oil_measurement.probe_at_liquid_level = 0U;
         g_measurement.oil_measurement.liquid_stable = 0U;
-        printf("超声波找液位\t到达位置上限\r\n");
+        (void)printf("超声波找液位\t到达位置上限\r\n");
         /* 保留原错误码和停机路径，避免改变上层故障处理。 */
-        return OilLevel_StopBeforeReturn(MEASUREMENT_OILLEVEL_HIGH, "到达液位上限");
+        return OilLevel_StopBeforeReturn((uint32_t)MEASUREMENT_OILLEVEL_HIGH, "到达液位上限");
     }
     if ((oil_level_s64 >= 0) &&
         (oil_level_s64 < (int64_t)g_deviceParams.blindZone)) {
         g_measurement.oil_measurement.probe_at_liquid_level = 0U;
         g_measurement.oil_measurement.liquid_stable = 0U;
-        printf("超声波找液位\t到达位置下限\r\n");
+        (void)printf("超声波找液位\t到达位置下限\r\n");
         /* 保留原错误码和停机路径，避免改变上层故障处理。 */
-        return OilLevel_StopBeforeReturn(MEASUREMENT_OILLEVEL_LOW, "到达液位下限");
+        return OilLevel_StopBeforeReturn((uint32_t)MEASUREMENT_OILLEVEL_LOW, "到达液位下限");
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -79,7 +79,7 @@ uint32_t OilLevel_UpdatePositionAndCheckBounds(void)
     int32_t oil_level;
     uint32_t ret = MotorCtrl_PollRuntimePosition();
 
-    if (ret != NO_ERROR) {
+    if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
     oil_level = g_measurement.debug_data.sensor_position; /* 本轮传感器实时位置，单位为 0.1 mm。 */
@@ -108,16 +108,16 @@ uint32_t OilLevel_WaitForBlindZone(void)
 
     while (1) {
         if (HasEffectiveCommandSwitchRequest()) {
-            printf("盲区等待\t检测到状态切换，退出等待\r\n");
+            (void)printf("盲区等待\t检测到状态切换，退出等待\r\n");
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
 
         /* 通过公共可靠读频接口读取，统一传感器错误和恢复语义。 */
         ret = OilLevel_ReadValidatedFrequency(&g_measurement.oil_measurement.current_frequency);
         CHECK_COMMAND_SWITCH(ret);
         CHECK_ERROR(ret);
-        printf("盲区等待\t频率阈值\t%ld\t当前频率\t%ld\t阈值差\t%f\r\n",
+        (void)printf("盲区等待\t频率阈值\t%ld\t当前频率\t%ld\t阈值差\t%f\r\n",
                g_measurement.oil_measurement.follow_frequency,
                g_measurement.oil_measurement.current_frequency,
                (double)OilLevel_GetFrequencyDifference());
@@ -128,11 +128,11 @@ uint32_t OilLevel_WaitForBlindZone(void)
 
         HAL_Delay(1000);
         if (HasEffectiveCommandSwitchRequest()) {
-            printf("盲区等待\t检测到状态切换，退出等待\r\n");
+            (void)printf("盲区等待\t检测到状态切换，退出等待\r\n");
             /* 延时后再次检查，避免命令切换被带入下一次测频。 */
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }

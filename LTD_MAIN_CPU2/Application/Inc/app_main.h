@@ -9,9 +9,9 @@
  *      Author: 1
  */
 
-#ifndef __APP_MAIN_H__
-/* __APP_MAIN_H__ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
-#define __APP_MAIN_H__
+#ifndef CUBE_CPU2_APP_MAIN_H
+/* CUBE_CPU2_APP_MAIN_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
+#define CUBE_CPU2_APP_MAIN_H
 
 
 /**

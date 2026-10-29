@@ -43,28 +43,28 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
                                                        uint8_t *stable_out)
 {
     uint32_t ret = 0;
-
+    uint32_t effective_stable_win_ms = stable_win_ms;
     if (stable_out != NULL) {
         *stable_out = 0U;
     }
     if (result == NULL) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (HasEffectiveCommandSwitchRequest()) {
-        return STATE_SWITCH;
+        return (uint32_t)STATE_SWITCH;
     }
 
     /* ---------- 切换到密度测量模式（防御性调用） ---------- */
     ret = SensorService_EnableDensityMode();
-    if (ret == STATE_SWITCH) {
-        return STATE_SWITCH;
+    if (ret == (uint32_t)STATE_SWITCH) {
+        return (uint32_t)STATE_SWITCH;
     }
     CHECK_ERROR(ret);
 
 
     /* 若参数未配置，使用默认 5 秒 */
-    if (stable_win_ms == 0) {
-        stable_win_ms = 5000U;
+    if (effective_stable_win_ms == 0U) {
+        effective_stable_win_ms = 5000U;
     }
 
     /* ---------- 最大等待时间：5 分钟 ----------
@@ -111,7 +111,7 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
 
         /* 固定点监测会长期调用本函数；每轮采样前先检查命令切换，避免传感器异常时卡在内部循环。 */
         if (HasEffectiveCommandSwitchRequest()) {
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
 
         uint32_t now = HAL_GetTick();
@@ -119,12 +119,12 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
         /* ======================================================
          * 1) 超时兜底处理（5 分钟）
          * ====================================================== */
-        if (now - t_start >= MAX_WAIT_MS) {
+        if ((now - t_start) >= MAX_WAIT_MS) {
 
             /* --- 情况 A：曾经读到过非零密度 --- */
-            if (have_last_nonzero) {
+            if (have_last_nonzero != 0U) {
 
-                printf("单点测量 超时未稳定，取最后一次非零密度作为结果。\r\n");
+                /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("单点测量 超时未稳定，取最后一次非零密度作为结果。\r\n");
 
                 result->density          = DENSITY_TO_RAW(last_density_nz);
                 result->temperature      = TEMP_TO_RAW(last_temp_nz);
@@ -135,7 +135,7 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             /* --- 情况 B：5 分钟内从未读到非零密度 --- */
             else {
 
-                printf("单点测量 5分钟内未读到非零密度，输出0作为结果。\r\n");
+                (void)printf("单点测量 5分钟内未读到非零密度，输出0作为结果。\r\n");
 
                 /* 注意：
                  * 这里的 0 仅用于流程兜底，不代表有效密度
@@ -151,27 +151,27 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             result->vcf20 = 1;
             result->temperature_position = DensityInternal_CurrentPositionToU01mmClamped();
 
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
 
         /* ======================================================
          * 2) 读取传感器
          * ====================================================== */
         ret = SensorService_ReadDensity(&cur_freq, &cur_density, &cur_temp);
-        if (ret == STATE_SWITCH) {
+        if (ret == (uint32_t)STATE_SWITCH) {
             /* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
-            return STATE_SWITCH;
+            return (uint32_t)STATE_SWITCH;
         }
-        if (ret != NO_ERROR) {
-            printf("密度采样\t传感器读取失败，结束本次采样并返回上层\t返回=0x%08lX\t错误名=%s\r\n",
-                   (unsigned long)ret, ErrorLog_GetCodeName(ret));
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("密度采样\t传感器读取失败，结束本次采样并返回上层\t返回=0x%08lX\t错误名=%s\r\n",
+                   (uint32_t)ret, ErrorLog_GetCodeName(ret));
             /* SensorService_ReadDensity() 底层已经完成协议重试和链路诊断；这里必须向上返回错误码，
              * 让固定点监测外层 SET_ERROR(ret) 置错误状态，而不是在内部循环吞掉故障。 */
             return ret;
         }
         CHECK_COMMAND_SWITCH(ret);
 
-        printf("单点读数: 位置=%.1fmm  频率=%.3f Hz  密度=%.4f  温度=%.3f ℃\r\n",
+        (void)printf("单点读数: 位置=%.1fmm  频率=%.3f Hz  密度=%.4f  温度=%.3f ℃\r\n",
                (double)g_measurement.debug_data.sensor_position / 10.0,
                cur_freq, cur_density, cur_temp);
 
@@ -186,19 +186,19 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             density_zero_retry_count++;
             if ((density_zero_retry_count == 1U) ||
                 ((density_zero_retry_count % 5U) == 0U)) {
-                printf("单点读数: 密度为0，等待稳定/未测到，已等待约%lu ms\r\n",
-                       (unsigned long)(density_zero_retry_count * SAMPLE_INTERVAL_MS));
+                (void)printf("单点读数: 密度为0，等待稳定/未测到，已等待约%lu ms\r\n",
+                       (uint32_t)(density_zero_retry_count * SAMPLE_INTERVAL_MS));
             }
             /* 密度为 0 时会持续重试；这里同样使用可打断延时响应退出命令。 */
             ret = AbortableDelay_CommandSwitch(SAMPLE_INTERVAL_MS, 50U);
-            if (ret != NO_ERROR) {
+            if (ret != (uint32_t)NO_ERROR) {
                 return ret;
             }
             continue;
         }
         if (density_zero_retry_count > 0U) {
-            printf("单点读数: 密度已恢复为非零，等待稳定次数=%lu\r\n",
-                   (unsigned long)density_zero_retry_count);
+            (void)printf("单点读数: 密度已恢复为非零，等待稳定次数=%lu\r\n",
+                   (uint32_t)density_zero_retry_count);
         }
         density_zero_retry_count = 0U;
 
@@ -210,7 +210,7 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
         /* ======================================================
          * 4) 稳定判定逻辑（仅对非零密度生效）
          * ====================================================== */
-        if (first_sample) {
+        if (first_sample != 0U) {
 
             /* 首次有效样本：直接作为参考值 */
             ref_freq    = cur_freq;
@@ -226,7 +226,7 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             float dt = fabsf(cur_temp    - ref_temp);
 
             /* 任一项超阈值，认为不稳定，重置参考值与计时 */
-            if (df > FREQ_EPS || dd > DENSITY_EPS || dt > TEMP_EPS) {
+            if ((df > FREQ_EPS) || (dd > DENSITY_EPS) || (dt > TEMP_EPS)) {
                 ref_freq    = cur_freq;
                 ref_density = cur_density;
                 ref_temp    = cur_temp;
@@ -237,11 +237,11 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
         /* ======================================================
          * 5) 稳定窗口满足：判定稳定
          * ====================================================== */
-        if (!first_sample && (now - stable_start >= stable_win_ms)) {
+        if ((first_sample == 0U) && ((now - stable_start) >= effective_stable_win_ms)) {
 
-            printf("单点测量 数据稳定，位置=%.1fmm，稳定窗口=%lu ms\r\n",
+            (void)printf("单点测量 数据稳定，位置=%.1fmm，稳定窗口=%lu ms\r\n",
                    (double)g_measurement.debug_data.sensor_position / 10.0,
-                   (unsigned long)stable_win_ms);
+                   (uint32_t)effective_stable_win_ms);
 
             result->temperature_position = DensityInternal_CurrentPositionToU01mmClamped();
             result->density          = DENSITY_TO_RAW(ref_density);
@@ -253,12 +253,12 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
             if (stable_out != NULL) {
                 *stable_out = 1U;
             }
-            return NO_ERROR;
+            return (uint32_t)NO_ERROR;
         }
 
         /* 普通采样间隔也要可打断，固定点监测才能在稳定等待期间退出。 */
         ret = AbortableDelay_CommandSwitch(SAMPLE_INTERVAL_MS, 50U);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
@@ -278,13 +278,13 @@ uint32_t SinglePoint_ReadSensor(volatile DensityMeasurement *result)
 
     do {
         ret = DensityInternal_ReadSensorWithStableWindow(result, stable_win_ms, &stable);
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
         if (stable == 0U) {
-            printf("固定点等待超过5分钟仍未稳定，本轮兜底不发布，重新开始稳定窗口\r\n");
+            (void)printf("固定点等待超过5分钟仍未稳定，本轮兜底不发布，重新开始稳定窗口\r\n");
         }
     } while (stable == 0U);
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }

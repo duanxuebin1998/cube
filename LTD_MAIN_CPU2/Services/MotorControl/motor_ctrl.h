@@ -373,12 +373,12 @@ uint32_t MotorCtrl_StartFineVelocity(int dir, float speed_m_min);
  *
  * 函数只完成目标位置换算和命令下发，返回后电机可能仍在运行；调用方必须自行等待到位、监控停止条件或处理中途故障。
  *
- * @param mm 正向移动距离，单位 mm；负值返回参数范围错误，0 表示无需运动。
+ * @param move_mm 正向移动距离，单位 mm；负值返回参数范围错误，0 表示无需运动。
  * @param dir 运动方向；必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN。
  * @param speed_x100 本次运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return NO_ERROR 表示运动命令已成功下发；其他值为参数、驱动就绪、位置换算或通信错误码。
  */
-uint32_t MotorCtrl_MoveNoWait(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveNoWait(float move_mm, int dir, uint32_t speed_x100);
 
 /**
  * @brief 按距离运动并阻塞等待停止。

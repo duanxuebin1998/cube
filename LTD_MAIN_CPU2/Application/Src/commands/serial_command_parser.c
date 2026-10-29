@@ -33,7 +33,7 @@
  */
 static uint8_t SerialCommandParser_IsExact(const uint8_t *command, const char *expected)
 {
-    return (uint8_t)(strcmp((const char *)command, expected) == 0);
+    return ((strcmp((const char *)command, expected) == 0) ? 1U : 0U);
 }
 
 /**
@@ -44,9 +44,9 @@ static uint8_t SerialCommandParser_IsExact(const uint8_t *command, const char *e
  */
 static uint8_t SerialCommandParser_IsFormalPrefix(uint8_t value)
 {
-    return (uint8_t)((value == 'I') || (value == 'G') || (value == 'K') ||
-                     (value == 'R') || (value == 'W') || (value == 'O') ||
-                     (value == 'P') || (value == 'Q'));
+    return (((value == (uint8_t)'I') || (value == (uint8_t)'G') || (value == (uint8_t)'K') ||
+                     (value == (uint8_t)'R') || (value == (uint8_t)'W') || (value == (uint8_t)'O') ||
+                     (value == (uint8_t)'P') || (value == (uint8_t)'Q')) ? 1U : 0U);
 }
 
 /**
@@ -73,7 +73,7 @@ static uint8_t SerialCommandParser_ParseUnsigned(const char **cursor,
 
     p = *cursor;
     while ((*p >= '0') && (*p <= '9')) {
-        unsigned long digit = (unsigned long)(*p - '0');
+        unsigned long digit = ((uint32_t)(uint8_t)*p - (uint32_t)'0');
         if (parsed > ((maximum - digit) / 10UL)) {
             return 0U;
         }
@@ -107,7 +107,7 @@ static uint8_t SerialCommandParser_ParseLf(const uint8_t *command)
         (SerialCommandParser_IsExact(command, "LF?") != 0U)) {
         return 1U;
     }
-    if (command[2] != '=') {
+    if (command[2] != (uint8_t)'=') {
         return 0U;
     }
 
@@ -122,12 +122,12 @@ static uint8_t SerialCommandParser_ParseLf(const uint8_t *command)
     if (*cursor++ != ',') {
         return 0U;
     }
-    return (uint8_t)((SerialCommandParser_ParseUnsigned(
+    return (((SerialCommandParser_ParseUnsigned(
                               &cursor,
                               1UL,
                               SERIAL_COMMAND_FIXED_FREQUENCY_MAX_HZ,
                               NULL) != 0U) &&
-                     (*cursor == '\0'));
+                     (*cursor == '\0')) ? 1U : 0U);
 }
 /**
  * @brief 解析不带符号和指数的十进制数，并执行有限值和范围检查。
@@ -170,7 +170,7 @@ static uint8_t SerialCommandParser_ParseDecimal(const char **cursor,
         }
     }
 
-    if ((digit_seen == 0U) || (!isfinite(parsed)) ||
+    if ((digit_seen == 0U) || ((isfinite(parsed) == 0)) ||
         ((allow_zero == 0U) && (!(parsed > 0.0))) ||
         (parsed < minimum) || (parsed > maximum)) {
         return 0U;
@@ -207,7 +207,7 @@ static uint8_t SerialCommandParser_ParseOptionalSpeed(const char **cursor)
                                          &speed) == 0U) {
         return 0U;
     }
-    return (uint8_t)(**cursor == '\0');
+    return ((**cursor == '\0') ? 1U : 0U);
 }
 
 /**
@@ -224,13 +224,13 @@ static uint8_t SerialCommandParser_ParseA(const uint8_t *command)
     if (SerialCommandParser_IsExact(command, "A0") != 0U) {
         return 1U;
     }
-    if ((command[1] != '+') && (command[1] != '-')) {
+    if ((command[1] != (uint8_t)'+') && (command[1] != (uint8_t)'-')) {
         return 0U;
     }
 
     cursor = (const char *)&command[2];
-    return (uint8_t)((SerialCommandParser_ParseUnsigned(&cursor, 1UL, 4294967295UL, &distance) != 0U) &&
-                     (*cursor == '\0'));
+    return (((SerialCommandParser_ParseUnsigned(&cursor, 1UL, 4294967295UL, &distance) != 0U) &&
+                     (*cursor == '\0')) ? 1U : 0U);
 }
 
 /**
@@ -249,11 +249,11 @@ static uint8_t SerialCommandParser_ParseAo(const uint8_t *command)
     }
 
     cursor = (const char *)&command[2];
-    return (uint8_t)((SerialCommandParser_ParseUnsigned(&cursor,
+    return (((SerialCommandParser_ParseUnsigned(&cursor,
                                                         SERIAL_COMMAND_AO_MIN_X100,
                                                         SERIAL_COMMAND_AO_MAX_X100,
                                                         &current_x100) != 0U) &&
-                     (*cursor == '\0'));
+                     (*cursor == '\0')) ? 1U : 0U);
 }
 
 /**
@@ -267,14 +267,14 @@ static uint8_t SerialCommandParser_ParseBj(const uint8_t *command)
     const char *cursor;
     double distance;
 
-    if (command[2] == 'P') {
+    if (command[2] == (uint8_t)'P') {
         cursor = (const char *)&command[3];
         if (SerialCommandParser_ParseDecimal(&cursor, 0.0, 4294967295.0, 1U, &distance) == 0U) {
             return 0U;
         }
         return SerialCommandParser_ParseOptionalSpeed(&cursor);
     }
-    if ((command[2] != '+') && (command[2] != '-')) {
+    if ((command[2] != (uint8_t)'+') && (command[2] != (uint8_t)'-')) {
         return 0U;
     }
 
@@ -338,7 +338,7 @@ static uint8_t SerialCommandParser_ParseBe(const uint8_t *command)
         return 0U;
     }
     cursor++;
-    return (uint8_t)(((cursor[0] == 'S') || (cursor[0] == '1')) && (cursor[1] == '\0'));
+    return ((((cursor[0] == 'S') || (cursor[0] == '1')) && (cursor[1] == '\0')) ? 1U : 0U);
 }
 
 /**
@@ -352,10 +352,10 @@ static uint8_t SerialCommandParser_ParseB(const uint8_t *command)
     const char *cursor;
     unsigned long distance;
 
-    if (command[1] == 'J') {
+    if (command[1] == (uint8_t)'J') {
         return SerialCommandParser_ParseBj(command);
     }
-    if (command[1] == 'E') {
+    if (command[1] == (uint8_t)'E') {
         return SerialCommandParser_ParseBe(command);
     }
 
@@ -363,9 +363,9 @@ static uint8_t SerialCommandParser_ParseB(const uint8_t *command)
     if (SerialCommandParser_ParseUnsigned(&cursor, 1UL, 4294967295UL, &distance) == 0U) {
         return 0U;
     }
-    return (uint8_t)((*cursor == '\0') ||
+    return (((*cursor == '\0') ||
                      ((cursor[0] == 'S') && (cursor[1] == '\0')) ||
-                     ((cursor[0] == ',') && (cursor[1] == '1') && (cursor[2] == '\0')));
+                     ((cursor[0] == ',') && (cursor[1] == '1') && (cursor[2] == '\0'))) ? 1U : 0U);
 }
 
 /**
@@ -383,12 +383,12 @@ static uint8_t SerialCommandParser_ParseSp(const uint8_t *command)
         (SerialCommandParser_IsExact(command, "SPC") != 0U)) {
         return 1U;
     }
-    if ((command[2] != 'N') || (command[3] != '=')) {
+    if ((command[2] != (uint8_t)'N') || (command[3] != (uint8_t)'=')) {
         return 0U;
     }
 
     name_length = strlen((const char *)&command[4]);
-    return (uint8_t)((name_length > 0U) && (name_length <= SERIAL_COMMAND_PAIR_NAME_MAX));
+    return (((name_length > 0U) && (name_length <= SERIAL_COMMAND_PAIR_NAME_MAX)) ? 1U : 0U);
 }
 
 /**
@@ -416,13 +416,13 @@ static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
         (SerialCommandParser_IsExact(command, "V4C") != 0U)) {
         return 1U;
     }
-    if (((command[2] == 'L') || (command[2] == 'M')) &&
-        (command[3] == '=') &&
-        ((command[4] == '0') || (command[4] == '1')) &&
-        (command[5] == '\0')) {
+    if (((command[2] == (uint8_t)'L') || (command[2] == (uint8_t)'M')) &&
+        (command[3] == (uint8_t)'=') &&
+        ((command[4] == (uint8_t)'0') || (command[4] == (uint8_t)'1')) &&
+        (command[5] == (uint8_t)'\0')) {
         return 1U;
     }
-    if ((command[2] == 'W') && (command[3] == '=')) {
+    if ((command[2] == (uint8_t)'W') && (command[3] == (uint8_t)'=')) {
         cursor = (const char *)&command[4];
         /* 新版读写区延伸到160，保留原串口命令语法与写入下界。 */
         if ((SerialCommandParser_ParseUnsigned(&cursor, 66UL, 160UL, &parameter) == 0U) ||
@@ -436,7 +436,7 @@ static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
         }
         return 1U;
     }
-    if ((command[2] != 'R') || (command[3] != '=')) {
+    if ((command[2] != (uint8_t)'R') || (command[3] != (uint8_t)'=')) {
         return 0U;
     }
 
@@ -465,7 +465,7 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
         (SerialCommandParser_IsExact(command, "V3A") != 0U)) {
         return 1U;
     }
-    if ((command[2] == 'W') && (command[3] == '=')) {
+    if ((command[2] == (uint8_t)'W') && (command[3] == (uint8_t)'=')) {
         uint8_t digit_seen = 0U;
         uint8_t fraction_seen = 0U;
 
@@ -489,11 +489,11 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
                 cursor++;
             }
         }
-        return (uint8_t)((digit_seen != 0U) &&
+        return (((digit_seen != 0U) &&
                          ((fraction_seen == 0U) || (digit_seen != 0U)) &&
-                         (*cursor == '\0'));
+                         (*cursor == '\0')) ? 1U : 0U);
     }
-    if ((command[2] != 'R') || (command[3] != '=')) {
+    if ((command[2] != (uint8_t)'R') || (command[3] != (uint8_t)'=')) {
         return 0U;
     }
 
@@ -502,7 +502,7 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
         (*cursor != '\0')) {
         return 0U;
     }
-    return (uint8_t)((parameter == 0UL) ||
+    return (((parameter == 0UL) ||
                      (parameter == 4UL) ||
                      (parameter == 6UL) ||
                      (parameter == 7UL) ||
@@ -510,7 +510,7 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
                      (parameter == 9UL) ||
                      (parameter == 17UL) ||
                      (parameter == 18UL) ||
-                     (parameter == 22UL));
+                     (parameter == 22UL)) ? 1U : 0U);
 }
 
 /**
@@ -537,7 +537,7 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
     SerialCommandParseResult result = { SERIAL_COMMAND_KIND_UNSUPPORTED, 0U };
     size_t i;
 
-    if ((command == NULL) || (command[0] == '\0')) {
+    if ((command == NULL) || (command[0] == (uint8_t)'\0')) {
         result.kind = SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
@@ -583,7 +583,7 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
     }
 
     if (SerialCommandParser_IsFormalPrefix(command[0]) != 0U) {
-        if (command[1] == '\0') {
+        if (command[1] == (uint8_t)'\0') {
             result.kind = SERIAL_COMMAND_KIND_FORMAL;
             result.formal_command = command[0];
         } else {
@@ -592,37 +592,37 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
         return result;
     }
 
-    if ((command[0] == 'L') && (command[1] == 'F')) {
+    if ((command[0] == (uint8_t)'L') && (command[1] == (uint8_t)'F')) {
         result.kind = (SerialCommandParser_ParseLf(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if ((command[0] == 'A') && (command[1] == 'O')) {
+    if ((command[0] == (uint8_t)'A') && (command[1] == (uint8_t)'O')) {
         result.kind = (SerialCommandParser_ParseAo(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if (command[0] == 'A') {
+    if (command[0] == (uint8_t)'A') {
         result.kind = (SerialCommandParser_ParseA(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if (command[0] == 'B') {
+    if (command[0] == (uint8_t)'B') {
         result.kind = (SerialCommandParser_ParseB(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if ((command[0] == 'S') && (command[1] == 'P')) {
+    if ((command[0] == (uint8_t)'S') && (command[1] == (uint8_t)'P')) {
         result.kind = (SerialCommandParser_ParseSp(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if ((command[0] == 'V') && (command[1] == '4')) {
+    if ((command[0] == (uint8_t)'V') && (command[1] == (uint8_t)'4')) {
         result.kind = (SerialCommandParser_ParseV4(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
     }
-    if ((command[0] == 'V') && (command[1] == '3')) {
+    if ((command[0] == (uint8_t)'V') && (command[1] == (uint8_t)'3')) {
         result.kind = (SerialCommandParser_ParseV3(command) != 0U) ?
                       SERIAL_COMMAND_KIND_TEST : SERIAL_COMMAND_KIND_INVALID;
         return result;
@@ -635,11 +635,11 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
         }
     }
 
-    if ((command[0] == 'C') || (command[0] == 'D') || (command[0] == 'E') ||
-        (command[0] == 'F') || (command[0] == 'H') || (command[0] == 'J') ||
-        (command[0] == 'L') || (command[0] == 'M') || (command[0] == 'N') ||
-        (command[0] == 'T') || (command[0] == 'Y') || (command[0] == 'X') ||
-        (command[0] == 'S')) {
+    if ((command[0] == (uint8_t)'C') || (command[0] == (uint8_t)'D') || (command[0] == (uint8_t)'E') ||
+        (command[0] == (uint8_t)'F') || (command[0] == (uint8_t)'H') || (command[0] == (uint8_t)'J') ||
+        (command[0] == (uint8_t)'L') || (command[0] == (uint8_t)'M') || (command[0] == (uint8_t)'N') ||
+        (command[0] == (uint8_t)'T') || (command[0] == (uint8_t)'Y') || (command[0] == (uint8_t)'X') ||
+        (command[0] == (uint8_t)'S')) {
         result.kind = SERIAL_COMMAND_KIND_INVALID;
     }
     return result;
@@ -655,7 +655,7 @@ void SerialCommandRx_Init(SerialCommandRxState *state)
     if (state == NULL) {
         return;
     }
-    memset(state, 0, sizeof(*state));
+    (void)memset(state, 0, sizeof(*state));
 }
 
 /**
@@ -672,10 +672,10 @@ SerialCommandRxEvent SerialCommandRx_PushByte(SerialCommandRxState *state, uint8
         return SERIAL_COMMAND_RX_NONE;
     }
 
-    if (byte == '\r') {
+    if (byte == (uint8_t)'\r') {
         return SERIAL_COMMAND_RX_NONE;
     }
-    if (byte == '\n') {
+    if (byte == (uint8_t)'\n') {
         if (state->discarding != 0U) {
             SerialCommandRx_Init(state);
             return SERIAL_COMMAND_RX_TOO_LONG;

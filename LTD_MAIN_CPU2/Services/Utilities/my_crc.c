@@ -45,15 +45,15 @@ static const uint8_t auchCRCLo[256] = { 0x00, 0xC0, 0xC1, 0x01, 0xC3, 0x03, 0x02
  * @return 16位CRC校验值
  */
 uint16_t CRC16_Calculate(const uint8_t *data, uint32_t length) {
+    const uint8_t *cursor_data = data;
+    uint32_t cursor_length = length;
 	uint8_t crc_hi = 0xFF;
 	uint8_t crc_lo = 0xFF;
-
-	while (length--) {
-		uint8_t index = crc_lo ^ *data++;
-		crc_lo = crc_hi ^ auchCRCHi[index];
-		crc_hi = auchCRCLo[index];
+	while ((cursor_length--) != 0U) {
+		uint8_t local_index = crc_lo ^ *cursor_data++;
+		crc_lo = crc_hi ^ auchCRCHi[local_index];
+		crc_hi = auchCRCLo[local_index];
 	}
-
 	return (crc_hi << 8) | crc_lo;
 }
 
@@ -71,7 +71,7 @@ bool SlaveCheckCRC(uint8_t const *revframe, int framelen) {
     /* 修复类型不匹配问题 */
     crc = CRC16_Calculate((const unsigned char *)revframe, framelen - 2);
 
-    Lo = crc & 0x00ff;
+    Lo = (uint8_t)(crc & 0x00ffU);
     Hi = crc >> 8;
 
     if ((Hi != revframe[framelen - 1]) || (Lo != revframe[framelen - 2])) {
@@ -102,9 +102,9 @@ uint32_t CRC32_HAL(const uint8_t *buf, uint32_t lenBytes) {
 
 	/* 处理尾部 1‒3 个字节 */
 	uint8_t remain = lenBytes & 3U;
-	if (remain) {
+	if (remain != 0U) {
 		word = 0;
-		memcpy(&word, buf + (words << 2), remain);
+		(void)memcpy(&word, buf + (words << 2), remain);
 		crc = HAL_CRC_Accumulate(&hcrc, &word, 1);
 	}
 	if (primask == 0U) {
@@ -127,8 +127,8 @@ static const uint8_t vector2[] = { 0x00 }; /* 0xD202EF8D */
 static const uint8_t vector3[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A }; /* 0xE3069283 */
 
 /* CRC 自检用例表；每项绑定输入向量、字节长度和当前硬件 CRC 配置下的期望结果。 */
-static const CRC_TestCase kCases[] = { { "ASCII 123456789", vector1, sizeof(vector1) - 1, 0xAFF19057 }, { "Single 0x00 Byte", vector2, sizeof(vector2),
-		0xC704DD7B }, { "10-byte Incremental", vector3, sizeof(vector3), 0xE8008411 }, };
+static const CRC_TestCase kCases[] = { { "ASCII 123456789", vector1, sizeof(vector1) - 1U, 0xAFF19057U }, { "Single 0x00 Byte", vector2, sizeof(vector2),
+		0xC704DD7BU }, { "10-byte Incremental", vector3, sizeof(vector3), 0xE8008411U }, };
 /* 当前 CRC 自检用例数组的元素数量；由 sizeof 自动推导，新增或删除用例时无需手工同步计数。 */
 #define CASE_COUNT (sizeof(kCases)/sizeof(kCases[0]))
 
@@ -138,20 +138,20 @@ static const CRC_TestCase kCases[] = { { "ASCII 123456789", vector1, sizeof(vect
 void CRC32_HAL_Test(void) {
 	uint32_t ok = 0;
 
-	printf("\r\n===== CRC32_HAL 单元测试开始 =====\r\n");
+	/* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("\r\n===== CRC32_HAL 单元测试开始 =====\r\n");
 	for (uint32_t i = 0; i < CASE_COUNT; ++i) {
 		const CRC_TestCase *c = &kCases[i];
 		uint32_t crc = CRC32_HAL(c->data, c->len);
 
-		printf("[%lu] %s : 0x%08lX  (期望 0x%08lX)  ... ", (unsigned long) i, c->name, (unsigned long) crc, (unsigned long) c->expect);
+		(void)printf("[%lu] %s : 0x%08lX  (期望 0x%08lX)  ... ", (uint32_t) i, c->name, (uint32_t) crc, (uint32_t) c->expect);
 
 		if (crc == c->expect) {
-			printf("PASS\r\n");
+			(void)printf("PASS\r\n");
 			++ok;
 		} else {
-			printf("失败\r\n");
+			(void)printf("失败\r\n");
 		}
 	}
 
-	printf("===== 全部 %lu/%lu 用例通过! =====\r\n", (unsigned long) ok, (unsigned long) CASE_COUNT);
+	(void)printf("===== 全部 %lu/%lu 用例通过! =====\r\n", (uint32_t) ok, (uint32_t) CASE_COUNT);
 }

@@ -25,7 +25,7 @@ static float RelayAlarmConfig_RawToFloat(uint32_t raw)
 {
     float value;
 
-    memcpy(&value, &raw, sizeof(value));
+    (void)memcpy(&value, &raw, sizeof(value));
     return value;
 }
 
@@ -42,7 +42,7 @@ static uint32_t RelayAlarmConfig_FloatToRaw(float value)
 {
     uint32_t raw;
 
-    memcpy(&raw, &value, sizeof(raw));
+    (void)memcpy(&raw, &value, sizeof(raw));
     return raw;
 }
 
@@ -67,25 +67,25 @@ static RelayAlarmPhysicalRange RelayAlarmConfig_GetPhysicalRange(
     }
 
     switch (alarm_source) {
-    case RELAY_ALARM_SOURCE_TANK_LEVEL:
+    /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL:
         range.maximum = ((float)params->tankHeight) / 10.0f;
         range.bounded = true;
         break;
-    case RELAY_ALARM_SOURCE_LIQUID_TEMP:
+    case (uint32_t)RELAY_ALARM_SOURCE_LIQUID_TEMP:
         range.minimum = -50.0f;
         range.maximum = 200.0f;
         range.bounded = true;
         break;
-    case RELAY_ALARM_SOURCE_WATER_LEVEL:
+    case (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL:
         /* 水位报警上限只取水位罐高，不借用液位罐高。 */
         range.maximum = ((float)params->water_tank_height) / 10.0f;
         range.bounded = true;
         break;
-    case RELAY_ALARM_SOURCE_DISPLACER_POS:
-    case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
+    case (uint32_t)RELAY_ALARM_SOURCE_DISPLACER_POS:
+    case (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE:
         /* 安全界位的坐标/阈值严格复核属于安全开始，不在普通写参时推定来源有效。 */
-    case RELAY_ALARM_SOURCE_NONE:
-    default:
+    case (uint32_t)RELAY_ALARM_SOURCE_NONE:
+    default: /* No action. */
         break;
     }
 
@@ -114,12 +114,12 @@ static bool RelayAlarmConfig_ThresholdValueIsValid(
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
-    if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+    if (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
         return false;
     }
 
     value = RelayAlarmConfig_RawToFloat(raw_value);
-    if (!isfinite(value)) {
+    if ((isfinite(value) == 0)) {
         return false;
     }
 
@@ -206,12 +206,12 @@ static bool RelayAlarmConfig_HysteresisIsValid(
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
-    if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+    if (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
         return false;
     }
 
     hysteresis = RelayAlarmConfig_RawToFloat(config->alarm_hysteresis);
-    if (!isfinite(hysteresis) || (hysteresis < 0.0f)) {
+    if ((isfinite(hysteresis) == 0) || (hysteresis < 0.0f)) {
         return false;
     }
 
@@ -239,14 +239,14 @@ bool RelayAlarmConfig_IsValid(const DeviceParameters *params,
         return false;
     }
 
-    if ((config->operating_mode > RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
-        (config->digital_source > RELAY_ALARM_DIGITAL_ANY) ||
-        (config->contact_type > RELAY_ALARM_CONTACT_NORMALLY_CLOSED) ||
-        (config->alarm_mode > RELAY_ALARM_MODE_LATCHING) ||
-        (config->error_value > RELAY_ALARM_ERROR_ALL_ALARMS) ||
-        (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
+    if ((config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+        (config->digital_source > (uint32_t)RELAY_ALARM_DIGITAL_ANY) ||
+        (config->contact_type > (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_CLOSED) ||
+        (config->alarm_mode > (uint32_t)RELAY_ALARM_MODE_LATCHING) ||
+        (config->error_value > (uint32_t)RELAY_ALARM_ERROR_ALL_ALARMS) ||
+        (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
         (config->damping_factor != 0U) ||
-        (config->clear_alarm > RELAY_ALARM_CLEAR_YES)) {
+        (config->clear_alarm > (uint32_t)RELAY_ALARM_CLEAR_YES)) {
         return false;
     }
 
@@ -297,84 +297,84 @@ static bool RelayAlarmConfig_TouchedFieldsAreValid(
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel)) &&
-        (config->operating_mode > RELAY_ALARM_OPERATING_OUTPUT_PASSIVE)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel)) &&
+        (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel)) &&
-        (config->digital_source > RELAY_ALARM_DIGITAL_ANY)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(channel)) &&
+        (config->digital_source > (uint32_t)RELAY_ALARM_DIGITAL_ANY)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel)) &&
-        (config->contact_type > RELAY_ALARM_CONTACT_NORMALLY_CLOSED)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(channel)) &&
+        (config->contact_type > (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_CLOSED)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel)) &&
-        (config->alarm_mode > RELAY_ALARM_MODE_LATCHING)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(channel)) &&
+        (config->alarm_mode > (uint32_t)RELAY_ALARM_MODE_LATCHING)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel)) &&
-        (config->error_value > RELAY_ALARM_ERROR_ALL_ALARMS)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(channel)) &&
+        (config->error_value > (uint32_t)RELAY_ALARM_ERROR_ALL_ALARMS)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel)) &&
-        (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel)) &&
+        (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel)) &&
         !RelayAlarmConfig_ThresholdValueIsValid(
             params, config, config->HH_alarm_value)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel)) &&
         !RelayAlarmConfig_ThresholdValueIsValid(
             params, config, config->H_alarm_value)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel)) &&
         !RelayAlarmConfig_ThresholdValueIsValid(
             params, config, config->L_alarm_value)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel)) &&
         !RelayAlarmConfig_ThresholdValueIsValid(
             params, config, config->LL_alarm_value)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel)) &&
         !RelayAlarmConfig_HysteresisIsValid(params, config)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel)) &&
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(channel)) &&
         (config->damping_factor != 0U)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel)) &&
-        (config->clear_alarm > RELAY_ALARM_CLEAR_YES)) {
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(channel)) &&
+        (config->clear_alarm > (uint32_t)RELAY_ALARM_CLEAR_YES)) {
         return false;
     }
     return true;
@@ -414,37 +414,37 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         if (!channel_touched) {
             continue;
         }
-        if (config->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+        if (config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
             if (!RelayAlarmConfig_IsValid(params, config)) {
                 return false;
             }
         } else if (!RelayAlarmConfig_TouchedFieldsAreValid(
                        params, config, channel, start, count)) {
             return false;
-        }
+        } else { /* No action. */ }
     }
 
     if (RelayAlarmConfig_FieldIsTouched(
-            start, count, HOLDREGISTER_DEVICEPARAM_TANKHEIGHT)) {
+            start, count, (uint16_t)HOLDREGISTER_DEVICEPARAM_TANKHEIGHT)) {
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
             if ((config->operating_mode ==
-                 RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
-                (config->alarm_source == RELAY_ALARM_SOURCE_TANK_LEVEL) &&
+                 (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+                (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL) &&
                 !RelayAlarmConfig_IsValid(params, config)) {
                 return false;
             }
         }
     }
     if (RelayAlarmConfig_FieldIsTouched(
-            start, count, HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT)) {
+            start, count, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT)) {
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
             if ((config->operating_mode ==
-                 RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
-                (config->alarm_source == RELAY_ALARM_SOURCE_WATER_LEVEL) &&
+                 (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+                (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL) &&
                 !RelayAlarmConfig_IsValid(params, config)) {
                 return false;
             }
@@ -484,33 +484,33 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
         bool changed = false;
         bool invalid = false;
 
-        if (config->operating_mode > RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
-            config->operating_mode = RELAY_ALARM_OPERATING_DISABLED;
+        if (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+            config->operating_mode = (uint32_t)RELAY_ALARM_OPERATING_DISABLED;
             changed = true;
             invalid = true;
         }
-        if (config->digital_source > RELAY_ALARM_DIGITAL_ANY) {
-            config->digital_source = RELAY_ALARM_DIGITAL_NONE;
+        if (config->digital_source > (uint32_t)RELAY_ALARM_DIGITAL_ANY) {
+            config->digital_source = (uint32_t)RELAY_ALARM_DIGITAL_NONE;
             changed = true;
             invalid = true;
         }
-        if (config->contact_type > RELAY_ALARM_CONTACT_NORMALLY_CLOSED) {
-            config->contact_type = RELAY_ALARM_CONTACT_NORMALLY_OPEN;
+        if (config->contact_type > (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_CLOSED) {
+            config->contact_type = (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_OPEN;
             changed = true;
             invalid = true;
         }
-        if (config->alarm_mode > RELAY_ALARM_MODE_LATCHING) {
-            config->alarm_mode = RELAY_ALARM_MODE_OFF;
+        if (config->alarm_mode > (uint32_t)RELAY_ALARM_MODE_LATCHING) {
+            config->alarm_mode = (uint32_t)RELAY_ALARM_MODE_OFF;
             changed = true;
             invalid = true;
         }
-        if (config->error_value > RELAY_ALARM_ERROR_ALL_ALARMS) {
-            config->error_value = RELAY_ALARM_ERROR_NO_ALARM;
+        if (config->error_value > (uint32_t)RELAY_ALARM_ERROR_ALL_ALARMS) {
+            config->error_value = (uint32_t)RELAY_ALARM_ERROR_NO_ALARM;
             changed = true;
             invalid = true;
         }
-        if (config->alarm_source > RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
-            config->alarm_source = RELAY_ALARM_SOURCE_NONE;
+        if (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+            config->alarm_source = (uint32_t)RELAY_ALARM_SOURCE_NONE;
             changed = true;
             invalid = true;
         }
@@ -553,19 +553,19 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
             changed = true;
             invalid = true;
         }
-        if (config->clear_alarm > RELAY_ALARM_CLEAR_YES) {
-            config->clear_alarm = RELAY_ALARM_CLEAR_NO;
+        if (config->clear_alarm > (uint32_t)RELAY_ALARM_CLEAR_YES) {
+            config->clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_NO;
             changed = true;
             invalid = true;
-        } else if (config->clear_alarm == RELAY_ALARM_CLEAR_YES) {
+        } else if (config->clear_alarm == (uint32_t)RELAY_ALARM_CLEAR_YES) {
             /* 清报警是合法运行命令，但不能跨重启保留。 */
-            config->clear_alarm = RELAY_ALARM_CLEAR_NO;
+            config->clear_alarm = (uint32_t)RELAY_ALARM_CLEAR_NO;
             changed = true;
-        }
+        } else { /* No action. */ }
 
         if (invalid) {
-            if (config->operating_mode != RELAY_ALARM_OPERATING_DISABLED) {
-                config->operating_mode = RELAY_ALARM_OPERATING_DISABLED;
+            if (config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
+                config->operating_mode = (uint32_t)RELAY_ALARM_OPERATING_DISABLED;
                 changed = true;
             }
             invalid_mask |= channel_bit;

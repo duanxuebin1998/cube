@@ -10,6 +10,7 @@
 #define AS5145_H_
 
 #include "main.h"
+#include "spi.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -21,6 +22,7 @@
 #define SSI_CSN_PORT GPIOF
 /* TIM1周期中断只发起下一次SPI5 DMA接收，不在定时器ISR解析帧。 */
 #define ENCODER_TIM_HANDLE htim1
+extern TIM_HandleTypeDef ENCODER_TIM_HANDLE;
 
 /* AS5145 18bit有效载荷的解析结果；原始帧只在PendSV中转换为本结构。 */
 typedef struct
@@ -63,8 +65,8 @@ typedef struct
     uint8_t fault_latched;
 } AS5145DiagnosticSnapshot;
 
-extern SPI_HandleTypeDef SSI;
-extern TIM_HandleTypeDef ENCODER_TIM_HANDLE;
+
+
 
 /**
  * @brief 启动新一轮采集前原子清空队列、统计和故障锁存，然后启动TIM1并立即触发首帧。

@@ -10,7 +10,7 @@
 #include "system_parameter.h"
 
 /* 本次上电探测的最终结果；与FRAM保存的历史sensorType相互独立。 */
-static uint32_t s_sensor_detection_result = SENSOR_DEVICE_COMM_TIMEOUT;
+static uint32_t s_sensor_detection_result = (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
 /*
  * 函数用途：开始新一轮传感器识别并撤销本次启动的测量授权。
@@ -20,7 +20,7 @@ static uint32_t s_sensor_detection_result = SENSOR_DEVICE_COMM_TIMEOUT;
 void SensorRuntime_BeginDetection(void)
 {
     /* 探测开始即撤销本次启动的通信授权，避免沿用FRAM中的旧身份直接测量。 */
-    s_sensor_detection_result = SENSOR_DEVICE_COMM_TIMEOUT;
+    s_sensor_detection_result = (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 }
 
 /*
@@ -32,10 +32,10 @@ uint32_t SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
 {
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     uint8_t identity_changed;
-    uint32_t save_result = NO_ERROR;
+    uint32_t save_result = (uint32_t)NO_ERROR;
 
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     identity_changed =
         ((g_deviceParams.sensorType != sensor_type) ||
@@ -44,19 +44,19 @@ uint32_t SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
     g_deviceParams.sensorType = sensor_type;
     g_deviceParams.sensorID = sensor_id;
     /* 先发布内存身份和识别成功状态，再按需持久化；编号0是合法的未初始化编号。 */
-    s_sensor_detection_result = NO_ERROR;
+    s_sensor_detection_result = (uint32_t)NO_ERROR;
     if (identity_changed != 0U) {
         save_result = DeviceParams_SaveInMutation(mutation);
     }
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-        s_sensor_detection_result = SYSTEM_CALL_CONDITION_ERROR;
-        return SYSTEM_CALL_CONDITION_ERROR;
+        s_sensor_detection_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    if (save_result != NO_ERROR) {
+    if (save_result != (uint32_t)NO_ERROR) {
         s_sensor_detection_result = save_result;
         return save_result;
     }
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /*
@@ -76,7 +76,7 @@ void SensorRuntime_SetDetectionResult(uint32_t result)
  */
 uint8_t SensorRuntime_IsDetectionValid(void)
 {
-    return (s_sensor_detection_result == NO_ERROR) ? 1U : 0U;
+    return (s_sensor_detection_result == (uint32_t)NO_ERROR) ? 1U : 0U;
 }
 
 /*

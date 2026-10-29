@@ -48,7 +48,7 @@ static void SinglePoint_PrintTargetRangeError(const char *scene,
 {
     const char *safe_scene = (scene != NULL) ? scene : "单点位置";
 
-    printf("%s\t目标位置检查失败\t原因:%s\t目标=%.1fmm\t零点=%.1fmm\t罐底盲区=%.1fmm\t当前位置=%.1fmm\t尺带=%.1fmm\t错误码=0x%08lX\r\n",
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("%s\t目标位置检查失败\t原因:%s\t目标=%.1fmm\t零点=%.1fmm\t罐底盲区=%.1fmm\t当前位置=%.1fmm\t尺带=%.1fmm\t错误码=0x%08lX\r\n",
            safe_scene,
            (reason != NULL) ? reason : "未知",
            (double)target_01mm / 10.0,
@@ -56,7 +56,7 @@ static void SinglePoint_PrintTargetRangeError(const char *scene,
            (double)bottom_limit_01mm / 10.0,
            (double)g_measurement.debug_data.sensor_position / 10.0,
            (double)g_measurement.debug_data.cable_length / 10.0,
-           (unsigned long)error_code);
+           (uint32_t)error_code);
 }
 
 /**
@@ -76,29 +76,29 @@ uint32_t SinglePoint_CheckTargetPosition(const char *scene, uint32_t target_01mm
 
     if (top_limit_01mm == 0U) {
         SinglePoint_PrintTargetRangeError(scene, "罐高未配置", target_01mm, top_limit_01mm, bottom_limit_01mm,
-                                              PARAM_CONFIG_MISSING);
-        return PARAM_CONFIG_MISSING;
+                                              (uint32_t)PARAM_CONFIG_MISSING);
+        return (uint32_t)PARAM_CONFIG_MISSING;
     }
 
     if (bottom_limit_01mm > top_limit_01mm) {
         SinglePoint_PrintTargetRangeError(scene, "罐底盲区大于罐高", target_01mm, top_limit_01mm, bottom_limit_01mm,
-                                              PARAM_COMBINATION_CONFLICT);
-        return PARAM_COMBINATION_CONFLICT;
+                                              (uint32_t)PARAM_COMBINATION_CONFLICT);
+        return (uint32_t)PARAM_COMBINATION_CONFLICT;
     }
 
     if (target_01mm > top_limit_01mm) {
         SinglePoint_PrintTargetRangeError(scene, "目标超过罐高", target_01mm, top_limit_01mm, bottom_limit_01mm,
-                                              PARAM_RANGE_ERROR);
-        return PARAM_RANGE_ERROR;
+                                              (uint32_t)PARAM_RANGE_ERROR);
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
     if (target_01mm < bottom_limit_01mm) {
         SinglePoint_PrintTargetRangeError(scene, "目标进入罐底盲区", target_01mm, top_limit_01mm, bottom_limit_01mm,
-                                              PARAM_RANGE_ERROR);
-        return PARAM_RANGE_ERROR;
+                                              (uint32_t)PARAM_RANGE_ERROR);
+        return (uint32_t)PARAM_RANGE_ERROR;
     }
 
-    return NO_ERROR;
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -138,7 +138,7 @@ static uint8_t SinglePoint_PublishStableResult(volatile DensityMeasurement *publ
     published->vcf20 = candidate->vcf20;
     published->weight_density = candidate->weight_density;
     __DMB();
-    (*generation_counter)++;
+    (*generation_counter) += 1U;
     __DMB();
 
     if (primask == 0U) {
@@ -220,12 +220,12 @@ static uint8_t SinglePointMonitoringPrototype_WriteSample(uint32_t sample_index)
     g_measurement.debug_data.motor_state = 0U;
     g_measurement.debug_data.motor_speed = 0U;
 
-    printf("固定点监测样机\t位置=%.1fmm\t温度=%.2f℃\t密度=%.2f\t标密=%.2f\tVCF20=%lu\t计重密度=%.2f\r\n",
+    (void)printf("固定点监测样机\t位置=%.1fmm\t温度=%.2f℃\t密度=%.2f\t标密=%.2f\tVCF20=%lu\t计重密度=%.2f\r\n",
            (double)position_raw / 10.0,
            RAW_TO_TEMP(temperature_raw),
            RAW_TO_DENSITY(density_raw),
            RAW_TO_DENSITY(standard_density_raw),
-           (unsigned long)vcf20_raw,
+           (uint32_t)vcf20_raw,
            RAW_TO_DENSITY(weight_density_raw));
 
     return SinglePoint_PublishStableResult(&g_measurement.single_point_monitoring,
@@ -244,9 +244,9 @@ static uint32_t SinglePointMonitoringPrototype_Run(void)
 {
     uint32_t sample_index = 0U;
 
-    printf("固定点监测样机模式已启用\t宏=ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE\t周期=%lu ms\r\n",
-           (unsigned long)SINGLE_POINT_MONITORING_PROTO_PERIOD_MS);
-    printf("固定点监测样机模式\t不切换密度模式，不读取传感器，只刷新单点监测虚拟温度/密度\r\n");
+    (void)printf("固定点监测样机模式已启用\t宏=ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE\t周期=%lu ms\r\n",
+           (uint32_t)SINGLE_POINT_MONITORING_PROTO_PERIOD_MS);
+    (void)printf("固定点监测样机模式\t不切换密度模式，不读取传感器，只刷新单点监测虚拟温度/密度\r\n");
 
     while (1) {
         uint32_t ret;
@@ -289,8 +289,8 @@ void CMD_SinglePointMeasurement(void)
 
     ret = MotorCtrl_JogMoveToPosition((float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION) / 10.0f,
                                               MotorCtrl_GetDefaultSpeedX100());
-    if (ret == STATE_SWITCH) {
-        printf("单点测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -298,15 +298,15 @@ void CMD_SinglePointMeasurement(void)
     g_measurement.device_status.device_state = STATE_SPTESTING;
 
     ret = SensorService_EnableDensityMode();
-    if (ret == STATE_SWITCH) {
-        printf("单点测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
 
     ret = SinglePoint_ReadSensor(&candidate);
-    if (ret == STATE_SWITCH) {
-        printf("单点测量\t命令切换，结束当前阶段\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -314,13 +314,13 @@ void CMD_SinglePointMeasurement(void)
     if (SinglePoint_PublishStableResult(&g_measurement.single_point_measurement,
                                         &candidate,
                                         &g_measurement.measurement_complete_counter) == 0U) {
-        printf("单点测量\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
+        (void)printf("单点测量\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
         return;
     }
     g_measurement.device_status.device_state = STATE_SINGLEPOINTOVER;
-    printf("单点测量\t完整结果已发布\t位置=%lu(0.1mm)\t密度原始值=%lu\t代次=%lu\r\n",
-        (unsigned long)candidate.temperature_position, (unsigned long)candidate.density,
-        (unsigned long)g_measurement.measurement_complete_counter);
+    (void)printf("单点测量\t完整结果已发布\t位置=%lu(0.1mm)\t密度原始值=%lu\t代次=%lu\r\n",
+        (uint32_t)candidate.temperature_position, (uint32_t)candidate.density,
+        (uint32_t)g_measurement.measurement_complete_counter);
 }
 
 /**
@@ -332,7 +332,7 @@ void CMD_SinglePointMonitoring(void)
     g_measurement.device_status.device_state = STATE_RUNTOPOINTING;
 
     if (HasEffectiveCommandSwitchRequest()) {
-        printf("检测到命令切换请求，停止固定点监测移动\r\n");
+        (void)printf("检测到命令切换请求，停止固定点监测移动\r\n");
         return;
     }
 
@@ -341,8 +341,8 @@ void CMD_SinglePointMonitoring(void)
 
     ret = MotorCtrl_JogMoveToPosition((float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f,
                                               MotorCtrl_GetDefaultSpeedX100());
-    if (ret == STATE_SWITCH) {
-        printf("固定点监测移动阶段检测到命令切换请求，退出\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("固定点监测移动阶段检测到命令切换请求，退出\r\n");
         return;
     }
     SET_ERROR(ret);
@@ -352,29 +352,29 @@ void CMD_SinglePointMonitoring(void)
 #if ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE
     ret = SinglePointMonitoringPrototype_Run();
     if (ret == STATE_SWITCH) {
-        printf("固定点监测样机模式检测到命令切换请求，退出\r\n");
+        (void)printf("固定点监测样机模式检测到命令切换请求，退出\r\n");
         return;
     }
     SET_ERROR(ret);
 #else
     ret = SensorService_EnableDensityMode();
-    if (ret == STATE_SWITCH) {
-        printf("固定点监测切换密度模式时检测到命令切换请求，退出\r\n");
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("固定点监测切换密度模式时检测到命令切换请求，退出\r\n");
         return;
     }
     SET_ERROR(ret);
 
     while (1) {
         if (HasEffectiveCommandSwitchRequest()) {
-            printf("检测到命令切换请求，停止当前操作\r\n");
+            (void)printf("检测到命令切换请求，停止当前操作\r\n");
             return;
         }
 
         DensityMeasurement candidate = {0};
 
         ret = SinglePoint_ReadSensor(&candidate);
-        if (ret == STATE_SWITCH) {
-            printf("固定点监测读数阶段检测到命令切换请求，退出\r\n");
+        if (ret == (uint32_t)STATE_SWITCH) {
+            (void)printf("固定点监测读数阶段检测到命令切换请求，退出\r\n");
             return;
         }
         SET_ERROR(ret);
@@ -382,12 +382,12 @@ void CMD_SinglePointMonitoring(void)
         if (SinglePoint_PublishStableResult(&g_measurement.single_point_monitoring,
                                             &candidate,
                                             &g_measurement.monitoring_sample_counter) == 0U) {
-            printf("固定点监测\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
+            (void)printf("固定点监测\t候选发布被命令切换或参数条件拒绝，本轮结果未提交\r\n");
             return;
         }
         /* 真实固定点六字段已原子发布，完整有效样本才可作为自动重跑成功证据。 */
         FaultRecovery_ConfirmCommandRunning(g_measurement.device_status.current_command);
-        if (g_measurement.device_status.error_code != NO_ERROR) {
+        if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {
             /* 异步保护接管时仍走固定点命令统一错误出口，完成最终报错和安全停机。 */
             SET_ERROR(g_measurement.device_status.error_code);
         }

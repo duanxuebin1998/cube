@@ -142,7 +142,7 @@ SafetyRelayOutputResult SafetyRelayOutput_SelectTarget(
                 }
                 break;
             case SAFETY_RELAY_OUTPUT_MODE_UNKNOWN:
-            default:
+            default: /* No action. */
                 break;
         }
     }

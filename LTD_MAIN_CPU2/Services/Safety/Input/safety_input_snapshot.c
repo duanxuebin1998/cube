@@ -287,13 +287,13 @@ static bool SafetySensorSource_ProfileKeysEqual(
 static bool SafetySensorSource_PayloadTailIsZero(
     const SensorSafeSnapshot *snapshot)
 {
-    size_t index;
+    size_t local_index;
     bool tail_is_zero = true;
 
-    for (index = SENSOR_SAFE_DM4_PAYLOAD_LEN;
-         index < SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN;
-         index++) {
-        if (snapshot->profile_payload[index] != 0U) {
+    for (local_index = SENSOR_SAFE_DM4_PAYLOAD_LEN;
+         local_index < SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN;
+         local_index++) {
+        if (snapshot->profile_payload[local_index] != 0U) {
             tail_is_zero = false;
         }
     }
@@ -914,7 +914,7 @@ static SafetyInputSnapshotResult SafetyInputSnapshot_ValidateAssembly(
             }
         } else if (context->post_stop.barrier_sample_counter != 0U) {
             return SAFETY_INPUT_SNAPSHOT_RESULT_POST_STOP_REJECTED;
-        }
+        } else { /* No action. */ }
     }
 
     derived->sensor_effective_age_ms = (uint32_t)sensor_age;

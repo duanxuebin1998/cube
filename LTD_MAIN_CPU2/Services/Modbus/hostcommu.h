@@ -1,6 +1,6 @@
-#ifndef __HOSTCOMMU_H
-/* __HOSTCOMMU_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
-#define __HOSTCOMMU_H
+#ifndef CUBE_CPU2_HOSTCOMMU_H
+/* CUBE_CPU2_HOSTCOMMU_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
+#define CUBE_CPU2_HOSTCOMMU_H
 #include "main.h"
 
 #define RS485_SET_RECV_MODE()  HAL_GPIO_WritePin(CPU2_485_SEL_GPIO_Port, CPU2_485_SEL_Pin, GPIO_PIN_SET) /* RS485 收发控制切换为接收模式。 */

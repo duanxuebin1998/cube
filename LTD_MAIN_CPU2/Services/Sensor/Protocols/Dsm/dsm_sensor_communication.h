@@ -72,7 +72,7 @@ typedef struct
 	uint8_t low_voltage;
 } DsmSessionContext;
 
-/* int DSMSendcommand3times(uint8_t *pCommand, uint16_t commandLen); */
+
 
 /**
  * @brief 读取 DSM CPU1/CPU0 版本并刷新 RAM 会话上下文。

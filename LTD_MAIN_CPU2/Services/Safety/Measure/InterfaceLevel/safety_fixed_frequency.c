@@ -302,7 +302,7 @@ uint8_t SafetyFixedFrequency_TransitionIsCanonical(
             (const unsigned char *)config,
             sizeof(*config),
             (const unsigned char *)transition,
-            sizeof(*transition)) != 0U) {
+            sizeof(*transition))) {
         return 0U;
     }
     if (SafetyFixedFrequency_BuildTransition(
@@ -337,19 +337,19 @@ SafetyFixedFrequencyResult SafetyFixedFrequency_Step(
               (const unsigned char *)transition,
               sizeof(*transition),
               (const unsigned char *)config,
-              sizeof(*config)) != 0U)) ||
+              sizeof(*config)))) ||
         ((input != NULL) &&
          (SafetyValue_ObjectsOverlap(
               (const unsigned char *)transition,
               sizeof(*transition),
               (const unsigned char *)input,
-              sizeof(*input)) != 0U)) ||
+              sizeof(*input)))) ||
         ((current_state != NULL) &&
          (SafetyValue_ObjectsOverlap(
               (const unsigned char *)transition,
               sizeof(*transition),
               (const unsigned char *)current_state,
-              sizeof(*current_state)) != 0U))) {
+              sizeof(*current_state))))) {
         return SAFETY_FIXED_FREQUENCY_RESULT_INVALID_ARGUMENT;
     }
 

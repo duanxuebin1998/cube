@@ -1,6 +1,6 @@
-#ifndef _DATAANALYSIS_MODBUS_H
-/* _DATAANALYSIS_MODBUS_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
-#define _DATAANALYSIS_MODBUS_H
+#ifndef CUBE_CPU2_DATAANALYSIS_MODBUS_H
+/* CUBE_CPU2_DATAANALYSIS_MODBUS_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
+#define CUBE_CPU2_DATAANALYSIS_MODBUS_H
 
 #include <stdint.h>
 #include <stdbool.h>

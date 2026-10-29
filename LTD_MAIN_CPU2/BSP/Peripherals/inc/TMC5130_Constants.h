@@ -11,7 +11,7 @@
 
 #define TMC5130_REGISTER_COUNT   128 /* TMC5130 寄存器地址表容量。 */
 #define TMC5130_MOTORS           1 /* 当前项目使用的 TMC5130 电机数量。 */
-#define TMC5130_WRITE_BIT        0x80 /* TMC5130 SPI 写操作地址位。 */
+#define TMC5130_WRITE_BIT        0x80U /* TMC5130 SPI 写操作地址位。 */
 #define TMC5130_ADDRESS_MASK     0x7F /* TMC5130 SPI 寄存器地址掩码。 */
 #define TMC5130_MAX_VELOCITY     8388096 /* TMC5130 速度寄存器允许的最大值。 */
 #define TMC5130_MAX_ACCELERATION 65535 /* TMC5130 加速度寄存器允许的最大值。 */
@@ -46,8 +46,8 @@
 #define TMC5130_RS_EV_STOP_SG     0x0040 /* TMC5130 RAMPSTAT 位掩码：stallGuard 停止事件。 */
 #define TMC5130_RS_EV_POSREACHED  0x0080 /* TMC5130 RAMPSTAT 位掩码：到达目标位置事件。 */
 #define TMC5130_RS_VELREACHED     0x0100 /* TMC5130 RAMPSTAT 位掩码：达到目标速度。 */
-#define TMC5130_RS_POSREACHED     0x0200 /* TMC5130 RAMPSTAT 位掩码：当前位置已到达目标。 */
-#define TMC5130_RS_VZERO          0x0400 /* TMC5130 RAMPSTAT 位掩码：速度为零。 */
+#define TMC5130_RS_POSREACHED     0x0200U /* TMC5130 RAMPSTAT 位掩码：当前位置已到达目标。 */
+#define TMC5130_RS_VZERO          0x0400U /* TMC5130 RAMPSTAT 位掩码：速度为零。 */
 #define TMC5130_RS_ZEROWAIT       0x0800 /* TMC5130 RAMPSTAT 位掩码：零速等待中。 */
 #define TMC5130_RS_SECONDMOVE     0x1000 /* TMC5130 RAMPSTAT 位掩码：第二段运动状态。 */
 #define TMC5130_RS_SG             0x2000 /* TMC5130 RAMPSTAT 位掩码：SG。 */

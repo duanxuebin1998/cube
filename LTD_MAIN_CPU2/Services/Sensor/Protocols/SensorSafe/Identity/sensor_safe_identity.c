@@ -81,15 +81,15 @@ static void SensorSafeIdentity_WriteU32(uint8_t *data, uint32_t value)
  */
 static uint8_t SensorSafeIdentity_IsBlank(const uint8_t *raw)
 {
-    size_t index;
+    size_t local_index;
     uint8_t all_zero = 1U;
     uint8_t all_erased = 1U;
 
-    for (index = 0U; index < (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE; index++) {
-        if (raw[index] != 0U) {
+    for (local_index = 0U; local_index < (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE; local_index++) {
+        if (raw[local_index] != 0U) {
             all_zero = 0U;
         }
-        if (raw[index] != 0xFFU) {
+        if (raw[local_index] != 0xFFU) {
             all_erased = 0U;
         }
     }
@@ -104,12 +104,12 @@ static uint8_t SensorSafeIdentity_IsBlank(const uint8_t *raw)
 static uint8_t SensorSafeIdentity_PaddingValid(const uint8_t *raw,
                                                  size_t record_size)
 {
-    size_t index;
+    size_t local_index;
 
-    for (index = record_size;
-         index < (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE;
-         index++) {
-        if (raw[index] != 0xFFU) {
+    for (local_index = record_size;
+         local_index < (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE;
+         local_index++) {
+        if (raw[local_index] != 0xFFU) {
             return 0U;
         }
     }

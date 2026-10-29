@@ -139,11 +139,11 @@ int main(void)
 	/* 业务初始化前先清 TMC5130 残留运动状态，避免运动中复位后继续跑。 */
     {
         const uint32_t stop_result = MotorCtrl_BootSafeStop();
-        printf("启动电机残留状态清理\t返回：0x%08lX\t说明：保留原启动顺序，后续仍检查驱动初始化\r\n",
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("启动电机残留状态清理\t返回：0x%08lX\t说明：保留原启动顺序，后续仍检查驱动初始化\r\n",
             (unsigned long)stop_result);
     }
     s_cpu2_init_stage = "应用初始化";
-    printf("外设初始化完成，进入应用初始化\r\n");
+    (void)printf("外设初始化完成，进入应用初始化\r\n");
 	App_Init();
     s_cpu2_init_stage = "应用主循环";
   /* USER CODE END 2 */
@@ -219,7 +219,7 @@ void Error_Handler(void)
     /* 串口已建好且线程时基可推进时，停机前尽力输出；更早启动失败不能假定串口可用。 */
     if (__get_IPSR() == 0U && __get_PRIMASK() == 0U && __get_BASEPRI() == 0U &&
         __get_FAULTMASK() == 0U && huart1.Instance == USART1 && huart1.gState != HAL_UART_STATE_RESET) {
-        printf("致命错误\t阶段：%s\t返回地址：0x%08lX\t处理：进入原错误停机循环\r\n",
+        (void)printf("致命错误\t阶段：%s\t返回地址：0x%08lX\t处理：进入原错误停机循环\r\n",
             s_cpu2_init_stage, (unsigned long)__builtin_return_address(0));
     }
 	__disable_irq();

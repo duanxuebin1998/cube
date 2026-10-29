@@ -18,7 +18,7 @@ static uint8_t SensorSafeIdentityPlatform_Read(uint32_t address,
                                                  uint8_t *data,
                                                  size_t length)
 {
-    if ((data == NULL) || (length == 0U) || (length > UINT16_MAX)) {
+    if ((data == NULL) || (length == 0U) || (length > (uint32_t)UINT16_MAX)) {
         return 0U;
     }
     return (uint8_t)((FRAM_Read(data, address, (uint32_t)length) ==
@@ -34,7 +34,7 @@ static uint8_t SensorSafeIdentityPlatform_Write(uint32_t address,
                                                   const uint8_t *data,
                                                   size_t length)
 {
-    if ((data == NULL) || (length == 0U) || (length > UINT16_MAX)) {
+    if ((data == NULL) || (length == 0U) || (length > (uint32_t)UINT16_MAX)) {
         return 0U;
     }
     return (uint8_t)((FRAM_Write(data, address, (uint32_t)length) ==
@@ -52,6 +52,6 @@ void SensorSafeIdentityPlatform_GetOps(SensorSafeIdentityOps *ops)
         return;
     }
     (void)memset(ops, 0, sizeof(*ops));
-    ops->read = SensorSafeIdentityPlatform_Read;
-    ops->write = SensorSafeIdentityPlatform_Write;
+    ops->read = &SensorSafeIdentityPlatform_Read;
+    ops->write = &SensorSafeIdentityPlatform_Write;
 }

@@ -2,8 +2,8 @@
 /* HART_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define HART_H
 #include "main.h"
-/* #include "usart3.h" */
-/* #include "sd2421.h" */
+
+
 #define MAXREVEIVECNT 128 /* HART 接收缓冲区最大字节数。 */
 
 #define HART_RTS1	PAout(1) 						/* HART模式控制引脚，0 - 发送;1 - 接收 */
@@ -167,7 +167,7 @@ void HartParameterInit(void);																	/* Hart参数初始化 */
  * @param Sendlen 用于返回 HART 响应帧有效长度的输出指针，单位字节。
  * @return 返回 HART 请求解析或命令响应结果码；响应内容和长度分别通过 SendBuff、Sendlen 输出。
  */
-u8 HartCommunicationProcess(u8* rcvbuff,u8* SendBuff,volatile u8* Sendlen);														/* HART通信上位机指令包处理函数,处理不同指令并发送响应包。 */
+u8 HartCommunicationProcess(u8* RcvBuff,u8* SendBuff,volatile u8* Sendlen);														/* HART通信上位机指令包处理函数,处理不同指令并发送响应包。 */
 
 #endif
 

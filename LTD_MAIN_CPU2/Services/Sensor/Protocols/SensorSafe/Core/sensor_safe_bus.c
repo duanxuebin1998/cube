@@ -75,12 +75,12 @@ static uint8_t SensorSafeBus_OtherEndpointsSilent(
     const SensorSafeBusContext *context,
     uint8_t target_index)
 {
-    uint8_t index;
+    uint8_t local_index;
 
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        if ((index != target_index) &&
-            (context->endpoints[index].configured != 0U) &&
-            (context->endpoints[index].silent_confirmed == 0U)) {
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        if ((local_index != target_index) &&
+            (context->endpoints[local_index].configured != 0U) &&
+            (context->endpoints[local_index].silent_confirmed == 0U)) {
             return 0U;
         }
     }
@@ -95,11 +95,11 @@ static uint8_t SensorSafeBus_OtherEndpointsSilent(
 static uint8_t SensorSafeBus_AllEndpointsSilent(
     const SensorSafeBusContext *context)
 {
-    uint8_t index;
+    uint8_t local_index;
 
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        if ((context->endpoints[index].configured != 0U) &&
-            (context->endpoints[index].silent_confirmed == 0U)) {
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        if ((context->endpoints[local_index].configured != 0U) &&
+            (context->endpoints[local_index].silent_confirmed == 0U)) {
             return 0U;
         }
     }
@@ -119,12 +119,12 @@ static uint8_t SensorSafeBus_CommandAllowed(const SensorSafeBusContext *context,
         return 0U;
     }
     if (command == SENSOR_SAFE_CMD_START_STREAM) {
-        return (uint8_t)(context->state == SENSOR_SAFE_BUS_CONTROL_READY);
+        return ((context->state == SENSOR_SAFE_BUS_CONTROL_READY) ? 1U : 0U);
     }
     if (command == SENSOR_SAFE_CMD_STOP_STREAM) {
-        return (uint8_t)((context->state == SENSOR_SAFE_BUS_EXITING_RX_ONLY) ||
+        return (((context->state == SENSOR_SAFE_BUS_EXITING_RX_ONLY) ||
                          (context->state == SENSOR_SAFE_BUS_ENDPOINT_RECOVERING) ||
-                         (context->state == SENSOR_SAFE_BUS_RECOVERING));
+                         (context->state == SENSOR_SAFE_BUS_RECOVERING)) ? 1U : 0U);
     }
     if (command == SENSOR_SAFE_CMD_HELLO) {
         return (uint8_t)(context->state != SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY);
@@ -140,14 +140,14 @@ static uint8_t SensorSafeBus_CommandAllowed(const SensorSafeBusContext *context,
  */
 void SensorSafeBus_Init(SensorSafeBusContext *context)
 {
-    uint8_t index;
+    uint8_t local_index;
 
     if (context == NULL) {
         return;
     }
     (void)memset(context, 0, sizeof(*context));
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        SensorSafeEndpoint_Init(&context->endpoints[index]);
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        SensorSafeEndpoint_Init(&context->endpoints[local_index]);
     }
     context->state = SENSOR_SAFE_BUS_OFFLINE;
     context->active_endpoint_index = SENSOR_SAFE_ENDPOINT_NONE;
@@ -180,7 +180,7 @@ SensorSafeResult SensorSafeBus_ConfigureEndpoint(
     uint8_t endpoint_index,
     const SensorSafeEndpointConfig *config)
 {
-    uint8_t index;
+    uint8_t local_index;
 
     if ((context == NULL) || (config == NULL) ||
         (endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
@@ -192,11 +192,11 @@ SensorSafeResult SensorSafeBus_ConfigureEndpoint(
         return SENSOR_SAFE_STATE_ERROR;
     }
     /* 地址或设备身份跨槽重复会破坏唯一来源判定，必须整体拒绝配置。 */
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        if ((index != endpoint_index) &&
-            (context->endpoints[index].configured != 0U) &&
-            ((context->endpoints[index].config.address == config->address) ||
-             (context->endpoints[index].config.device_id == config->device_id))) {
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        if ((local_index != endpoint_index) &&
+            (context->endpoints[local_index].configured != 0U) &&
+            ((context->endpoints[local_index].config.address == config->address) ||
+             (context->endpoints[local_index].config.device_id == config->device_id))) {
             return SENSOR_SAFE_IDENTITY_CONFLICT;
         }
     }
@@ -313,7 +313,7 @@ SensorSafeResult SensorSafeBus_ValidateResponse(
         }
     } else if (response->fields.session_id != context->pending.session_id) {
         return SENSOR_SAFE_BAD_SESSION;
-    }
+    } else { /* No action. */ }
     return SENSOR_SAFE_OK;
 }
 
@@ -591,7 +591,7 @@ SensorSafeResult SensorSafeBus_InvalidateBus(
     SensorSafeBusContext *context,
     SensorSafeResult reason)
 {
-    uint8_t index;
+    uint8_t local_index;
     SensorSafeResult invalidation_result;
 
     if (context == NULL) {
@@ -609,9 +609,9 @@ SensorSafeResult SensorSafeBus_InvalidateBus(
     (void)memset(&context->pending, 0, sizeof(context->pending));
     context->silence_pending = 0U;
     /* 总线级故障使全部旧静默证据失去可信度，恢复前必须逐端点重新确认。 */
-    for (index = 0U; index < SENSOR_SAFE_ENDPOINT_COUNT; index++) {
-        if (context->endpoints[index].configured != 0U) {
-            SensorSafeEndpoint_SetSilentConfirmed(&context->endpoints[index], 0U);
+    for (local_index = 0U; local_index < SENSOR_SAFE_ENDPOINT_COUNT; local_index++) {
+        if (context->endpoints[local_index].configured != 0U) {
+            SensorSafeEndpoint_SetSilentConfirmed(&context->endpoints[local_index], 0U);
         }
     }
     SensorSafeBus_SetState(context, SENSOR_SAFE_BUS_RECOVERING, reason);

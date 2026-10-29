@@ -43,7 +43,7 @@ void MotorCtrl_TapeFitStart(void)
 {
     MotorTapeFit_ResetState(true);
     s_motor_tape_fit_enabled = true;
-    printf("TFIT开始: 已启用自动采样, C0=%.3f mm, 尺带厚度=%.4f mm\r\n",
+    /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("TFIT开始: 已启用自动采样, C0=%.3f mm, 尺带厚度=%.4f mm\r\n",
            MotorPosition_TapeC0Mm(),
            MotorPosition_TapeThicknessMm());
     (void)MotorTapeFit_CaptureCurrentSample(true);
@@ -60,7 +60,7 @@ void MotorCtrl_TapeFitStartLocalOrigin(void)
     int32_t encoder_length_01mm;
 
     if (!s_motor_driver.initialized) {
-        printf("TFIT局部不可用: 电机未初始化\r\n");
+        (void)printf("TFIT局部不可用: 电机未初始化\r\n");
         return;
     }
 
@@ -74,8 +74,8 @@ void MotorCtrl_TapeFitStartLocalOrigin(void)
     g_measurement.debug_data.motor_step = drum.motor_step;
     g_measurement.debug_data.motor_distance = drum.motor_distance_01mm;
 
-    printf("TFIT局部开始: 原点步数=%ld, 原点长度：%.1f mm\r\n",
-           (long)s_motor_tape_fit_origin_step,
+    (void)printf("TFIT局部开始: 原点步数=%ld, 原点长度：%.1f mm\r\n",
+           (int32_t)s_motor_tape_fit_origin_step,
            (double)s_motor_tape_fit_origin_length_01mm * 0.1);
     (void)MotorTapeFit_CaptureCurrentSample(true);
 }
@@ -86,8 +86,8 @@ void MotorCtrl_TapeFitStartLocalOrigin(void)
 void MotorCtrl_TapeFitStop(void)
 {
     s_motor_tape_fit_enabled = false;
-    printf("TFIT停止: 已关闭自动采样, 采样数=%u\r\n",
-           (unsigned)s_motor_tape_fit_count);
+    (void)printf("TFIT停止: 已关闭自动采样, 采样数=%u\r\n",
+           (uint_fast32_t)s_motor_tape_fit_count);
 }
 
 /**
@@ -106,15 +106,15 @@ void MotorCtrl_TapeFitPrintStatus(void)
     double n_min = 0.0;
     double n_max = 0.0;
     MotorTapeFit_Range(&n_min, &n_max);
-    printf("TFIT状态: 使能=%u, 采样数=%u, 圈数范围=[%.3f, %.3f], 当前C0=%.3f mm, 当前尺带厚度=%.4f mm\r\n",
+    (void)printf("TFIT状态: 使能=%u, 采样数=%u, 圈数范围=[%.3f, %.3f], 当前C0=%.3f mm, 当前尺带厚度=%.4f mm\r\n",
            s_motor_tape_fit_enabled ? 1U : 0U,
-           (unsigned)s_motor_tape_fit_count,
+           (uint_fast32_t)s_motor_tape_fit_count,
            n_min,
            n_max,
            MotorPosition_TapeC0Mm(),
            MotorPosition_TapeThicknessMm());
     if (s_motor_tape_fit_result.valid) {
-        printf("TFIT结果: 偏移=%.3f mm, C0=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm\r\n",
+        (void)printf("TFIT结果: 偏移=%.3f mm, C0=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm\r\n",
                s_motor_tape_fit_result.offset_mm,
                s_motor_tape_fit_result.first_loop_circ_mm,
                s_motor_tape_fit_result.tape_thickness_mm,
@@ -139,16 +139,16 @@ uint32_t MotorCtrl_TapeFitSolve(void)
     uint16_t i;
     (void)MotorTapeFit_CaptureCurrentSample(true);
     if (s_motor_tape_fit_count < 6U) {
-        printf("TFIT求解失败: 至少需要6个采样点, 当前：%u\r\n",
-               (unsigned)s_motor_tape_fit_count);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("TFIT求解失败: 至少需要6个采样点, 当前：%u\r\n",
+               (uint_fast32_t)s_motor_tape_fit_count);
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     MotorTapeFit_Range(&n_min, &n_max);
     if (fabs(n_max - n_min) < 1.0) {
-        printf("TFIT求解失败: 电机步数跨度过小, 圈数范围=[%.3f, %.3f]\r\n",
+        (void)printf("TFIT求解失败: 电机步数跨度过小, 圈数范围=[%.3f, %.3f]\r\n",
                n_min,
                n_max);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     /* 拟合形式：
      *   y = a0 + a1*n + a2*n^2
@@ -173,26 +173,26 @@ uint32_t MotorCtrl_TapeFitSolve(void)
         normal[2][2] += x2 * x2;
         normal[2][3] += x2 * y;
     }
-    if (!MotorTapeFit_SolveLinear3x3(normal, coeff)) {
-        printf("TFIT求解失败: 矩阵奇异\r\n");
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+    if ((MotorTapeFit_SolveLinear3x3(normal, coeff) == 0)) {
+        (void)printf("TFIT求解失败: 矩阵奇异\r\n");
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     s_motor_tape_fit_result.offset_mm = coeff[0];
     s_motor_tape_fit_result.first_loop_circ_mm = coeff[1];
     s_motor_tape_fit_result.tape_thickness_mm = -coeff[2] / M_PI;
     if ((s_motor_tape_fit_result.first_loop_circ_mm <= 0.0) ||
         (s_motor_tape_fit_result.tape_thickness_mm <= 0.0)) {
-        printf("TFIT求解失败: 结果无效 偏移=%.3f, C0=%.3f, 尺带厚度=%.4f\r\n",
+        (void)printf("TFIT求解失败: 结果无效 偏移=%.3f, C0=%.3f, 尺带厚度=%.4f\r\n",
                s_motor_tape_fit_result.offset_mm,
                s_motor_tape_fit_result.first_loop_circ_mm,
                s_motor_tape_fit_result.tape_thickness_mm);
         s_motor_tape_fit_result.valid = false;
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     for (i = 0; i < s_motor_tape_fit_count; i++) {
         const double n = (double)s_motor_tape_fit_samples[i].motor_step / (double)MotorPosition_TapeTicksPerRev();
         const double y = (double)s_motor_tape_fit_samples[i].encoder_length_01mm * 0.1;
-        const double pred = coeff[0] + coeff[1] * n - M_PI * s_motor_tape_fit_result.tape_thickness_mm * n * n;
+        const double pred = coeff[0] + (coeff[1] * n) - (M_PI * s_motor_tape_fit_result.tape_thickness_mm * n * n);
         const double err = pred - y;
         const double abs_err = fabs(err);
         sum_sq += err * err;
@@ -204,14 +204,14 @@ uint32_t MotorCtrl_TapeFitSolve(void)
     s_motor_tape_fit_result.max_abs_err_mm = max_abs_err;
     s_motor_tape_fit_result.valid = true;
     s_motor_tape_fit_result_is_local = false;
-    printf("TFIT求解完成: 偏移=%.3f mm, C0=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm, 采样数=%u\r\n",
+    (void)printf("TFIT求解完成: 偏移=%.3f mm, C0=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm, 采样数=%u\r\n",
            s_motor_tape_fit_result.offset_mm,
            s_motor_tape_fit_result.first_loop_circ_mm,
            s_motor_tape_fit_result.tape_thickness_mm,
            s_motor_tape_fit_result.rmse_mm,
            s_motor_tape_fit_result.max_abs_err_mm,
-           (unsigned)s_motor_tape_fit_count);
-    return NO_ERROR;
+           (uint_fast32_t)s_motor_tape_fit_count);
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -236,23 +236,23 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
     uint16_t i;
 
     if (!s_motor_tape_fit_local_origin_valid) {
-        printf("TFIT局部求解失败: 未设置局部原点\r\n");
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("TFIT局部求解失败: 未设置局部原点\r\n");
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     (void)MotorTapeFit_CaptureCurrentSample(true);
     if (s_motor_tape_fit_count < 6U) {
-        printf("TFIT局部求解失败: 至少需要6个采样点, 当前：%u\r\n",
-               (unsigned)s_motor_tape_fit_count);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("TFIT局部求解失败: 至少需要6个采样点, 当前：%u\r\n",
+               (uint_fast32_t)s_motor_tape_fit_count);
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     MotorTapeFit_LocalRange(&q_min, &q_max);
     if (fabs(q_max - q_min) < 1.0) {
-        printf("TFIT局部求解失败: 相对圈数跨度过小, q范围=[%.3f, %.3f]\r\n",
+        (void)printf("TFIT局部求解失败: 相对圈数跨度过小, q范围=[%.3f, %.3f]\r\n",
                q_min,
                q_max);
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     for (i = 0; i < s_motor_tape_fit_count; i++) {
@@ -272,8 +272,8 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
 
     det = (m00 * m11) - (m01 * m01);
     if (fabs(det) < 1e-12) {
-        printf("TFIT局部求解失败: 矩阵奇异\r\n");
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("TFIT局部求解失败: 矩阵奇异\r\n");
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     a1 = ((b0 * m11) - (b1 * m01)) / det;
@@ -284,11 +284,11 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
     s_motor_tape_fit_result.tape_thickness_mm = -a2 / M_PI;
     if ((s_motor_tape_fit_result.first_loop_circ_mm <= 0.0) ||
         (s_motor_tape_fit_result.tape_thickness_mm <= 0.0)) {
-        printf("TFIT局部求解失败: 结果无效 局部周长=%.3f, 尺带厚度=%.4f\r\n",
+        (void)printf("TFIT局部求解失败: 结果无效 局部周长=%.3f, 尺带厚度=%.4f\r\n",
                s_motor_tape_fit_result.first_loop_circ_mm,
                s_motor_tape_fit_result.tape_thickness_mm);
         s_motor_tape_fit_result.valid = false;
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
     for (i = 0; i < s_motor_tape_fit_count; i++) {
@@ -297,7 +297,7 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
                          (double)MotorPosition_TapeTicksPerRev();
         const double y = ((double)s_motor_tape_fit_samples[i].encoder_length_01mm -
                           (double)s_motor_tape_fit_origin_length_01mm) * 0.1;
-        const double pred = a1 * q + a2 * q * q;
+        const double pred = (a1 * q) + (a2 * q * q);
         const double err = pred - y;
         const double abs_err = fabs(err);
         sum_sq += err * err;
@@ -311,13 +311,13 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
     s_motor_tape_fit_result.valid = true;
     s_motor_tape_fit_result_is_local = true;
 
-    printf("TFIT局部求解完成: 局部周长=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm, 采样数=%u\r\n",
+    (void)printf("TFIT局部求解完成: 局部周长=%.3f mm, 尺带厚度=%.4f mm, 均方根误差=%.3f mm, 最大误差=%.3f mm, 采样数=%u\r\n",
            s_motor_tape_fit_result.first_loop_circ_mm,
            s_motor_tape_fit_result.tape_thickness_mm,
            s_motor_tape_fit_result.rmse_mm,
            s_motor_tape_fit_result.max_abs_err_mm,
-           (unsigned)s_motor_tape_fit_count);
-    return NO_ERROR;
+           (uint_fast32_t)s_motor_tape_fit_count);
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -332,35 +332,35 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
     uint32_t old_c0 = g_deviceParams.first_loop_circumference_mm;
     uint32_t old_t = g_deviceParams.tape_thickness_mm;
     bool changed = false;
-    uint32_t result = NO_ERROR;
+    uint32_t result = (uint32_t)NO_ERROR;
     SafetyOutputAccessLease mutation;
     if (!s_motor_tape_fit_result.valid) {
         uint32_t ret;
         if (s_motor_tape_fit_local_origin_valid) {
             if (apply_c0) {
-                printf("TFIT应用失败: 局部原点采样不能更新全局C0\r\n");
-                return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+                (void)printf("TFIT应用失败: 局部原点采样不能更新全局C0\r\n");
+                return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
             }
             ret = MotorCtrl_TapeFitSolveLocalOrigin();
         } else {
             ret = MotorCtrl_TapeFitSolve();
         }
-        if (ret != NO_ERROR) {
+        if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
     }
     if (apply_c0 && s_motor_tape_fit_result_is_local) {
-        printf("TFIT应用失败: 局部结果不能更新全局C0\r\n");
-        return ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        (void)printf("TFIT应用失败: 局部结果不能更新全局C0\r\n");
+        return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     mutation = DeviceParams_BeginMutation();
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        return SYSTEM_CALL_CONDITION_ERROR;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (apply_c0) {
         const int32_t new_c0 = (int32_t)llround(s_motor_tape_fit_result.first_loop_circ_mm * 10.0);
         if (new_c0 <= 0) {
-            result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
             goto finish;
         }
         g_deviceParams.first_loop_circumference_mm = (uint32_t)new_c0;
@@ -369,32 +369,32 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
     if (apply_t) {
         const int32_t new_t = (int32_t)llround(s_motor_tape_fit_result.tape_thickness_mm * 1000.0);
         if (new_t <= 0) {
-            result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+            result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
             goto finish;
         }
         g_deviceParams.tape_thickness_mm = (uint32_t)new_t;
         changed = true;
     }
     if (!changed) {
-        result = ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
         goto finish;
     }
     result = DeviceParams_SaveInMutation(mutation);
 finish:
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-        if (result == NO_ERROR) {
-            result = SYSTEM_CALL_CONDITION_ERROR;
+        if (result == (uint32_t)NO_ERROR) {
+            result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
         }
     }
-    if (result != NO_ERROR) {
+    if (result != (uint32_t)NO_ERROR) {
         return result;
     }
-    printf("TFIT已应用: C0 %lu -> %lu (0.1mm), t %lu -> %lu (0.001mm)\r\n",
-           (unsigned long)old_c0,
-           (unsigned long)g_deviceParams.first_loop_circumference_mm,
-           (unsigned long)old_t,
-           (unsigned long)g_deviceParams.tape_thickness_mm);
-    return NO_ERROR;
+    (void)printf("TFIT已应用: C0 %lu -> %lu (0.1mm), t %lu -> %lu (0.001mm)\r\n",
+           (uint32_t)old_c0,
+           (uint32_t)g_deviceParams.first_loop_circumference_mm,
+           (uint32_t)old_t,
+           (uint32_t)g_deviceParams.tape_thickness_mm);
+    return (uint32_t)NO_ERROR;
 }
 
 /* ===================== 内部跨文件接口 ===================== */
@@ -458,10 +458,10 @@ static int MotorTapeFit_StoreSample(int32_t motor_step,
             return 0;
         }
     }
-    if (s_motor_tape_fit_count >= MOTOR_TAPE_FIT_MAX_SAMPLES) {
+    if (s_motor_tape_fit_count >= (uint16_t)MOTOR_TAPE_FIT_MAX_SAMPLES) {
         if (s_motor_tape_fit_enabled) {
             s_motor_tape_fit_enabled = false;
-            printf("TFIT采样缓冲已满，自动停止采样\r\n");
+            (void)printf("TFIT采样缓冲已满，自动停止采样\r\n");
         }
         return -1;
     }
@@ -484,9 +484,9 @@ static int MotorTapeFit_CaptureCurrentSample(bool force)
 {
     MotorDrumState drum;
     int32_t encoder_length_01mm;
-    int ret;
+    int_fast32_t ret;
     if (!s_motor_driver.initialized) {
-        printf("TFIT不可用: 电机未初始化\r\n");
+        (void)printf("TFIT不可用: 电机未初始化\r\n");
         return -1;
     }
     MotorCtrl_UpdateDrumStateFromXActual(&stepper, &drum);
@@ -497,9 +497,9 @@ static int MotorTapeFit_CaptureCurrentSample(bool force)
                                    encoder_length_01mm,
                                    force);
     if (ret > 0) {
-        printf("TFIT采样[%u] 步数=%ld, 编码轮=%.1f mm\r\n",
-               (unsigned)s_motor_tape_fit_count,
-               (long)drum.motor_step,
+        (void)printf("TFIT采样[%u] 步数=%ld, 编码轮=%.1f mm\r\n",
+               (uint_fast32_t)s_motor_tape_fit_count,
+               (int32_t)drum.motor_step,
                encoder_length_01mm / 10.0);
     }
     return ret;
@@ -514,10 +514,10 @@ static int MotorTapeFit_CaptureCurrentSample(bool force)
  */
 static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
 {
-    int row;
-    int col;
+    int_fast32_t row;
+    int_fast32_t col;
     for (col = 0; col < 3; col++) {
-        int pivot = col;
+        int_fast32_t pivot = col;
         double max_abs = fabs(m[col][col]);
         for (row = col + 1; row < 3; row++) {
             const double cur_abs = fabs(m[row][col]);
@@ -530,7 +530,7 @@ static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
             return 0;
         }
         if (pivot != col) {
-            int k;
+            int_fast32_t k;
             for (k = col; k < 4; k++) {
                 const double tmp = m[col][k];
                 m[col][k] = m[pivot][k];
@@ -538,7 +538,7 @@ static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
             }
         }
         for (row = col + 1; row < 3; row++) {
-            int k;
+            int_fast32_t k;
             const double factor = m[row][col] / m[col][col];
             for (k = col; k < 4; k++) {
                 m[row][k] -= factor * m[col][k];
@@ -567,19 +567,19 @@ static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
 static void MotorTapeFit_Range(double *n_min, double *n_max)
 {
     uint16_t i;
-    if (n_min) {
+    if (n_min != NULL) {
         *n_min = 0.0;
     }
-    if (n_max) {
+    if (n_max != NULL) {
         *n_max = 0.0;
     }
     if (s_motor_tape_fit_count == 0U) {
         return;
     }
-    if (n_min) {
+    if (n_min != NULL) {
         *n_min = (double)s_motor_tape_fit_samples[0].motor_step / (double)MotorPosition_TapeTicksPerRev();
     }
-    if (n_max) {
+    if (n_max != NULL) {
         *n_max = (double)s_motor_tape_fit_samples[0].motor_step / (double)MotorPosition_TapeTicksPerRev();
     }
     for (i = 1; i < s_motor_tape_fit_count; i++) {
@@ -603,10 +603,10 @@ static void MotorTapeFit_LocalRange(double *q_min, double *q_max)
 {
     uint16_t i;
 
-    if (q_min) {
+    if (q_min != NULL) {
         *q_min = 0.0;
     }
-    if (q_max) {
+    if (q_max != NULL) {
         *q_max = 0.0;
     }
     if ((!s_motor_tape_fit_local_origin_valid) ||
@@ -619,10 +619,10 @@ static void MotorTapeFit_LocalRange(double *q_min, double *q_max)
                           (double)s_motor_tape_fit_origin_step) /
                          (double)MotorPosition_TapeTicksPerRev();
         if (i == 0U) {
-            if (q_min) {
+            if (q_min != NULL) {
                 *q_min = q;
             }
-            if (q_max) {
+            if (q_max != NULL) {
                 *q_max = q;
             }
         } else {

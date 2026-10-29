@@ -26,11 +26,11 @@ SafetyFixedFrequencyConfigProjection_Build(
     uint8_t objects_overlap = 0U;
 
     if ((out_config != NULL) && (source_snapshot != NULL)) {
-        objects_overlap = SafetyValue_ObjectsOverlap(
+        objects_overlap = (SafetyValue_ObjectsOverlap(
             (const unsigned char *)source_snapshot,
             sizeof(*source_snapshot),
             (const unsigned char *)out_config,
-            sizeof(*out_config));
+            sizeof(*out_config))) ? 1U : 0U;
     }
     if ((out_config != NULL) && (objects_overlap == 0U)) {
         (void)memset(out_config, 0, sizeof(*out_config));
