@@ -186,6 +186,9 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Install(
     const AppInterfaceBoardCoordinatorConfig *config);
 /* 实际App_Init报告具体缺项；不伪造设备ID、端点摘要、输出资格或机械换算。 */
 AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void);
+/* 只读已装入的唯一Profile选择；Debug候选不等于生产或资源资格。 */
+SensorSafeResult AppInterfaceBoardCoordinator_LookupProfile(
+    const SensorSafeProfileKey *key, const SensorSafeProfileContract **profile);
 /* 仅线程读取当前已提交RAM参数作拒绝预检，无持久化/硬件操作，也不授交接或运行资格。 */
 AppInterfaceOwnerResult AppInterfaceBoardCoordinator_CheckMeasurementParameters(void);
 /* 核平台冻结快照与同一owner的已冻结身份，不再读取或构造当前参数。 */

@@ -1,7 +1,6 @@
 /* 独立Debug真实FRAM传输；格式和启动政策须显式提供。 */
 #include "app_interface_board_journal.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "Safety/Internal/Arbiter/safety_fram_internal.h"
 
@@ -697,5 +696,3 @@ AppInterfaceOwnerResult AppInterfaceBoardJournal_ReadClosedPublication(void *con
     out_receipt->captured_at_ms = now;
     return APP_INTERFACE_OWNER_OK;
 }
-
-#endif

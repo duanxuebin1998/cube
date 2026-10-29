@@ -31,8 +31,9 @@ typedef struct {
     uint32_t ambiguous_count;
     SensorSafeResult last_result;
     uint8_t initialized;
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-    const SensorSafeProfileContract *ram_candidate_contract;
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+    const SensorSafeProfileContract *candidate_contract;
 #endif
 } SensorSafeClientContext;
 
@@ -72,9 +73,10 @@ SensorSafeResult SensorSafeClient_SendStart(
     uint64_t now_ms,
     uint32_t timeout_ms);
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-/* 服务绑定的电脑RAM契约共用发送逻辑；仅供模拟目标调用。 */
-SensorSafeResult SensorSafeClient_SendRamSimulationStart(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+/* 服务绑定的候选契约共用发送逻辑；仅供电脑模拟或独立Debug通信调用。 */
+SensorSafeResult SensorSafeClient_SendCandidateStart(
     SensorSafeClientContext *context,
     uint8_t endpoint_index,
     uint32_t safety_param_crc32,

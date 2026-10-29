@@ -11,6 +11,7 @@
 /* MOTOR_CTRL_INTERNAL_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define MOTOR_CTRL_INTERNAL_H_
 
+#include "../cpu2_build_config.h"
 #include "motor_ctrl.h"
 #include "system_parameter.h"
 #include "fault_manager.h"
@@ -66,9 +67,6 @@ extern "C" {
 #define TMC5130_FCLK_HZ               (12000000.0) /* TMC5130 参考时钟频率，单位 Hz。 */
 #endif
 
-#ifndef MOTOR_LINEAR_SPEED_COMP_ENABLE
-#define MOTOR_LINEAR_SPEED_COMP_ENABLE       1 /* 电机线速度补偿开关。 */
-#endif
 #ifndef MOTOR_LINEAR_COMP_UPDATE_MS
 #define MOTOR_LINEAR_COMP_UPDATE_MS          200U /* 电机线速度补偿更新周期，单位 ms。 */
 #endif

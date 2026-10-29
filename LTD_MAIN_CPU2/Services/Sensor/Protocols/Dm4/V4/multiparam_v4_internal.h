@@ -7,6 +7,7 @@
 /* 本头文件的包含保护标记。 */
 #define MULTIPARAM_V4_INTERNAL_H_
 
+#include "../../../../cpu2_build_config.h"
 #include "multiparam_v4_communication.h"
 #include "../dm4_status.h"
 
@@ -57,8 +58,6 @@
 #define MULTIPARAM_V4_BROADCAST_ADDRESS               0x00U
 /* 尚未从有效应答锁定地址时使用的默认节点地址。 */
 #define MULTIPARAM_V4_DEFAULT_ADDRESS                 0x01U
-/* 现场调试期间强制V4请求使用广播地址的临时开关。 */
-#define MULTIPARAM_V4_TEMP_FORCE_BROADCAST_TX          1U
 /* V4运行状态寄存器R02参数号。 */
 #define MULTIPARAM_V4_PARAM_STATUS                    0x02U
 /* V4通信方式寄存器R65参数号0x41。 */

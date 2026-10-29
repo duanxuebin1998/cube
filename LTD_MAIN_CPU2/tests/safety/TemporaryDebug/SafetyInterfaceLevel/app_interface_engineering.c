@@ -6,7 +6,6 @@
 #include "app_interface_engineering.h"
 #include "app_interface_thread_context.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include <stddef.h>
 #include <string.h>
@@ -522,7 +521,7 @@ uint8_t AppInterfaceEngineering_BindCancellation(
     return 1U;
 }
 
-/* 先保留原生产Profile拒绝，再以真正配置和独立接管资格提交START。 */
+/* 按本次显式Profile配置和真实独立接管资格提交START；候选只存在于本Debug目标。 */
 AppInterfaceEngineeringStartResult AppInterfaceEngineering_RequestStart(void)
 {
     const SensorSafeProfileKey profile_key = {
@@ -550,7 +549,7 @@ AppInterfaceEngineeringStartResult AppInterfaceEngineering_RequestStart(void)
         printf("界位启动拒绝\t原因：已有安全活动或正在处理上一请求\r\n");
         return APP_INTERFACE_ENGINEERING_START_BUSY;
     }
-    if (SensorSafeProfile_Lookup(&profile_key, 1U, &contract) != SENSOR_SAFE_OK) {
+    if (AppInterfaceBoardCoordinator_LookupProfile(&profile_key, &contract) != SENSOR_SAFE_OK) {
         s_engineering.last_error = APP_INTERFACE_ENGINEERING_ERROR_PROFILE;
         printf("界位启动拒绝\t原因：传感器安全档案尚未准入\r\n");
         return APP_INTERFACE_ENGINEERING_START_NOT_ADMITTED;
@@ -1623,6 +1622,3 @@ uint8_t AppInterfaceEngineering_Readback(AppInterfaceEngineeringReadback *out_re
     out_readback->maintenance_failed = s_engineering.maintenance_failed;
     return 1U;
 }
-
-
-#endif

@@ -4,7 +4,6 @@
  */
 #include "app_interface_motion_port.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "app_interface_thread_context.h"
 
@@ -766,5 +765,3 @@ AppInterfaceEngineeringPortResult AppInterfaceMotionPort_PollAction(
     context->completed = 1U;
     return APP_INTERFACE_ENGINEERING_PORT_OK;
 }
-
-#endif

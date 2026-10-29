@@ -255,7 +255,7 @@ static SensorSafeResult AppInterfaceSimulation_QueueControl(
     if (command == (uint8_t)SENSOR_SAFE_CMD_START_STREAM) {
         /* 已提交的START即使响应未回也可能启流，清理债务不能等待ACK才登记。 */
         context->sensor_stopped = 0U;
-        return SensorSafeService_StartRamSimulation(&context->service,
+        return SensorSafeService_StartCandidate(&context->service,
             context->config.peer.safety_param_crc32, now_ms, (uint32_t)remaining);
     }
     return SensorSafeService_Stop(&context->service, now_ms, (uint32_t)remaining);
@@ -495,7 +495,7 @@ static SensorSafeResult AppInterfaceSimulation_ContainSensor(
     }
     if (context->frame_frozen != 0U) { return SENSOR_SAFE_OK; }
     if (now_ms < last) { return SENSOR_SAFE_DEADLINE_EXPIRED; }
-    if (now_ms - last < context->service.ram_candidate_contract.timing.bus_idle_guard_ms) {
+        if (now_ms - last < context->service.candidate_contract.timing.bus_idle_guard_ms) {
         return SENSOR_SAFE_OK;
     }
     result = AppInterfaceSimulation_QueueControl(context,
@@ -736,7 +736,7 @@ SensorSafeResult AppInterfaceSimulation_Init(AppInterfaceSimulation *context,
         result = AppInterfaceSimulationPeer_BindTransport(&context->peer,
             AppInterfaceSimulation_OwnerClock, context, &transport_ops);
         if (result != SENSOR_SAFE_OK) { context->initialized = 0U; return result; }
-        result = SensorSafeService_InitRamSimulation(&context->service, &transport_ops, &endpoint, &profile);
+        result = SensorSafeService_InitCandidate(&context->service, &transport_ops, &endpoint, &profile);
         if (result != SENSOR_SAFE_OK) { context->initialized = 0U; return result; }
     }
     {

@@ -38,6 +38,9 @@
 #include "Protocols/Dm4/V4/multiparam_v4_measurement.h"
 #include "../../Services/Relay/relay_output.h"
 #include "../../Services/AoOutput/ao_output.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_sensor_safe_bench.h"
+#endif
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -594,17 +597,30 @@ void TIM4_IRQHandler(void)
 		HAL_IWDG_Refresh(&hiwdg);
 	}
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+	/* 用户显式流程试跑只暂停输出服务，喂狗、串口和编码器仍按原节拍运行。 */
+	if (AppSensorSafeBench_OutputsSuspended() == 0U) {
+#endif
 	/* 通信维护只投递原普通域登记，不运行目标计算或阻尼。 */
 	AoOutput_RequestCommunicationFromTim4Isr();
 	/* 每250 ms读取实际触点并推进有界确认，不等待机械动作。 */
 	RelayOutput_PollFeedbackFromTim4Isr();
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+	}
+#endif
 
 	/* 原继电器、AO和UART恢复任务保持2 s周期，避免改变既有业务时序。 */
 	s_tim4_business_tick_count++;
 	if (s_tim4_business_tick_count >= CPU2_TIM4_BUSINESS_DIVIDER) {
 		s_tim4_business_tick_count = 0U;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+		if (AppSensorSafeBench_OutputsSuspended() == 0U) {
+#endif
 		RelayOutput_Update();
 		AoOutput_RequestTimerRefreshFromTim4Isr();
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+		}
+#endif
 		CPU2_UartRecoveryPollFromTim4Isr();
 	}
   /* USER CODE END TIM4_IRQn 1 */

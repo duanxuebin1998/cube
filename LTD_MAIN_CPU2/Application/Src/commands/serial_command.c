@@ -39,6 +39,10 @@ static uint8_t SerialCommand_IsReadOnlyTest(const uint8_t *command)
     if (text == NULL) {
         return 0U;
     }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 台架帮助只读，不取消正在等待的恢复流程。 */
+    if (strcmp(text, "SSB?") == 0 || strcmp(text, "ILFLOW?") == 0) { return 1U; }
+#endif
     if ((strcmp(text, "LF?") == 0) ||
         (strcmp(text, "V3?") == 0) ||
         (strcmp(text, "V4?") == 0) ||

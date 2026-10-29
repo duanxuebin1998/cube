@@ -72,6 +72,10 @@ SensorSafeResult App_ReadInterfaceSensor(
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 #include "app_interface_sensor_port.h"
 #include "app_interface_simulation_peer.h"
+/* 只在独立Debug显式接入候选；原UART绑定及正常/Release服务选择保持不变。 */
+SensorSafeResult App_ConfigureInterfaceCandidateUart6(
+    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    const SensorSafeEndpointConfig *endpoint, const SensorSafeProfileContract *candidate);
 /* 一次性将完整RAM对端绑定到应用原服务；仅数据源，不取得板端活动、UART或输出资格。 */
 SensorSafeResult App_ConfigureInterfaceSimulatedSensor(
     const AppInterfaceSimulationPeerConfig *config, const SensorSafeDm4Payload *sample);

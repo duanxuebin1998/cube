@@ -5,6 +5,7 @@
 #ifndef SENSOR_SAFE_UART6_H_
 #define SENSOR_SAFE_UART6_H_
 
+#include <stdbool.h>
 #include "Runtime/sensor_safe_transport.h"
 #include "Runtime/sensor_safe_service.h"
 
@@ -66,6 +67,17 @@ SensorSafeResult SensorSafeUart6_DeactivateForService(
 uint8_t SensorSafeUart6_IsActive(void);
 
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 仅在真实交接owner且接收停用时清旧标志并确认帧间空闲；不清活动会话故障。 */
+SensorSafeResult SensorSafeUart6_PrepareHandover(
+    uint32_t idle_guard_ms, uint32_t budget_ms, uint64_t *now_ms, bool (*cancelled)(void));
+
+/* 线程只读当前接收状态及原帧间保护时间；BUSY留待下轮，不消费字节、不等待、不授发送权。 */
+SensorSafeResult SensorSafeUart6_CheckControlIdle(
+    uint64_t last_frame_complete_ms, uint64_t now_ms);
+
+/* 显式台架通信接管，复用原所有权和收尾；不改变生产入口或授予测量资格。 */
+SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *profile_key);
+
 /* 仅Debug当前事实观察，不是释放回执，也不授取得/发送/恢复或清债权。 */
 typedef struct {
     uint32_t generation;

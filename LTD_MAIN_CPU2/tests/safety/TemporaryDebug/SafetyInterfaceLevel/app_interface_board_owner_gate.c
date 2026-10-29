@@ -1,7 +1,6 @@
 /* 实际最终门：先有真实日志/回读，后短临界区发布准入；不进入生产目标、不重置门。 */
 #include "app_interface_board_owner_gate.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "app_interface_thread_context.h"
 
@@ -311,5 +310,3 @@ void AppInterfaceBoardOwnerGate_CommitPublication(AppInterfaceBoardOwnerGate *co
     context->prepared = 0U;
     context->finalized = 0U;
 }
-
-#endif

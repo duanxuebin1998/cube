@@ -1,7 +1,6 @@
 /* 保留原动作绝对窗口及所有未结清义务；不借UART释放重开普通调度。 */
 #include "app_interface_restore_port.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include <string.h>
 #include "app_interface_sensor.h"
@@ -412,5 +411,3 @@ AppInterfaceEngineeringPortResult AppInterfaceRestorePort_PollAction(
     }
     return RestorePort_Fail(context, APP_INTERFACE_ENGINEERING_PORT_FAILED);
 }
-
-#endif

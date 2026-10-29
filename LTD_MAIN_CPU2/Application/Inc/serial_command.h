@@ -9,11 +9,8 @@
 #define INC_SERIAL_COMMAND_H_
 
 #include <stdint.h>
+#include "../../Services/cpu2_build_config.h"
 #include "../../Services/Safety/Public/safety_output_access.h"
-
-#ifndef CPU2_USART1_COMMAND_RX_ENABLED
-#define CPU2_USART1_COMMAND_RX_ENABLED 1U
-#endif
 
 /**
  * @brief 在 USART1 中断中记录一个调试串口接收字节。

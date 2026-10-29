@@ -1,7 +1,6 @@
 /* 已批准的独立Debug V1持久实现；实际I/O均经类型化FRAM。 */
 #include "app_interface_board_persistence.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "Safety/Internal/Arbiter/safety_fram_internal.h"
 #include "sensor_uart6_owner.h"
@@ -850,5 +849,3 @@ AppInterfaceOwnerResult AppInterfaceBoardPersistence_CloseBootMarker(AppInterfac
     marker = p->current_marker; marker.generation++; marker.open = 0U;
     return Persist_WriteMarker(p, &marker);
 }
-
-#endif

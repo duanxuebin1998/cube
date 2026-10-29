@@ -1,7 +1,6 @@
 /* 故障聚合保留全部未结义务；不释放活动、不恢复普通模式、不重起期限。 */
 #include "app_interface_trip_port.h"
 #include "app_interface_thread_context.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 #include <string.h>
 #include <stdio.h>
 #include "main.h"
@@ -95,7 +94,6 @@ static AppInterfaceEngineeringPortResult TripPort_ProgressSensor(
     SensorSafeTransportOps ops = {0};
     uint64_t now_ms = 0U;
     uint64_t remaining;
-    uint64_t elapsed;
     uint32_t tx_budget = 0U;
     uint32_t timeout;
     AppInterfaceEngineeringPortResult result = TripPort_Enter(context, activity, &now_ms);
@@ -145,10 +143,6 @@ static AppInterfaceEngineeringPortResult TripPort_ProgressSensor(
     if (now_ms < service->last_frame_attempt_complete_ms) {
         return APP_INTERFACE_ENGINEERING_PORT_FAILED;
     }
-    elapsed = now_ms - service->last_frame_attempt_complete_ms;
-    if (elapsed < service->monitor.contract->timing.bus_idle_guard_ms) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
-    }
     remaining = context->deadline_ms - now_ms;
     if ((remaining <= sensor->contract.maximum_tx_budget_ms) ||
         (SensorSafeUart6_IsActive() != 1U) ||
@@ -170,6 +164,16 @@ static AppInterfaceEngineeringPortResult TripPort_ProgressSensor(
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
     if (remaining < timeout) { timeout = (uint32_t)remaining; }
+    context->last_sensor_result = SensorSafeUart6_CheckControlIdle(
+        service->last_frame_attempt_complete_ms, now_ms);
+    if (context->last_sensor_result == SENSOR_SAFE_BUSY) { return APP_INTERFACE_ENGINEERING_PORT_PENDING; }
+    if (context->last_sensor_result != SENSOR_SAFE_OK) {
+        context->sensor_failed = 1U;
+        if (context->first_sensor_error == SENSOR_SAFE_OK) {
+            context->first_sensor_error = context->last_sensor_result;
+        }
+        return APP_INTERFACE_ENGINEERING_PORT_FAILED;
+    }
     context->sensor_attempted = 1U;
     context->last_sensor_result = SensorSafeService_Stop(service, now_ms, timeout);
     if (context->last_sensor_result != SENSOR_SAFE_OK) {
@@ -426,5 +430,3 @@ AppInterfaceEngineeringPortResult AppInterfaceTripPort_PollAction(
         (unsigned long)context->first_motor_error, (unsigned int)context->first_sensor_error);
     return APP_INTERFACE_ENGINEERING_PORT_OK;
 }
-
-#endif

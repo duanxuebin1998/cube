@@ -4,7 +4,6 @@
  */
 #include "app_interface_output_port.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include <stddef.h>
 #include <string.h>
@@ -932,5 +931,3 @@ uint8_t AppInterfaceOutputPort_Readback(AppInterfaceOutputReadback *out_readback
     *out_readback = s_output.status;
     return 1U;
 }
-
-#endif

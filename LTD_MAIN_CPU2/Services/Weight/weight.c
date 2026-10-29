@@ -8,6 +8,7 @@
 
 #include "main.h"
 #include "weight.h"
+#include "../cpu2_build_config.h"
 
 #include "stdio.h"
 #include "usart.h"
@@ -20,8 +21,6 @@
 #include "error_log.h"
 #include "system_parameter.h"
 #include "abortable_delay.h"
-/* 正常轮询的多段扭力详情默认关闭，碰撞现场由原停机消费者输出。 */
-/* #define WEIGHT_DEBUG */
 #define MAX_WEIGHT 20000 /* 最大扭力限制 */
 #define MIN_WEIGHT -2000 /* 最小扭力限制 */
 #define MAX_EMPTY_WEIGHT 20000 /* 最大扭力限制 */

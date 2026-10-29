@@ -10,6 +10,7 @@
  */
 
 #include "system_parameter.h"
+#include "../cpu2_build_config.h"
 #include "error_log.h"
 #include "app_version.h"
 #include "mb85rs2m.h"
@@ -368,10 +369,6 @@ static void device_params_register_save_request(bool queue_deferred_save)
     SafetyConfigSource_Invalidate();
     __set_PRIMASK(primask);
 }
-#ifndef DEVICE_PARAMS_BOOT_FULL_PRINT_ENABLE
-/* 上电后打印完整设备参数清单的编译开关；1 启用，仅用于启动诊断，打印不得位于中断上下文。 */
-#define DEVICE_PARAMS_BOOT_FULL_PRINT_ENABLE 1U
-#endif
 /**
  * @brief 按事件选择完整参数、保存元数据或跳过保存摘要的输出方式。
  *

@@ -8,10 +8,6 @@
 #define MOTOR_DRIVER_DRVSTATUS_CS_ACTUAL_SHIFT    16U /* DRV_STATUS 中实际线圈电流档位 CS_ACTUAL 的右移位数。 */
 #define MOTOR_DRIVER_RAMPSTAT_VZERO_MASK          0x400U /* RAMPSTAT 中速度为零状态位掩码。 */
 #define MOTOR_DRIVER_POSITION_TOLERANCE_TICKS     1024L /* 电机驱动位置校验允许误差，单位 tick。 */
-#ifndef MOTOR_INIT_POSITION_DETAIL_PRINT_ENABLE
-/* 电机初始化位置详情打印编译开关；0 关闭逐项调试输出，避免启动阶段日志影响电机和 SPI 时序。 */
-#define MOTOR_INIT_POSITION_DETAIL_PRINT_ENABLE      0U
-#endif
 
 /**
  * @file motor_ctrl_driver_param.c

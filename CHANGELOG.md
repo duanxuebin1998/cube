@@ -4041,3 +4041,28 @@ CPU3通信和界面：
 - 主机动态库clean-first构建、隐藏GUI及新DLL加载通过，串口打开调用数0；CPU2普通Debug/Release和独立工程Debug的clean-first构建通过，均0警告/0错误。
 - 售后工作簿历史内容和格式保留、编号及两页预览检查通过。证据位于本机tmp/01a18524-simulator-commit和tmp/01a18524-simulator-verify，不纳入Git。
 - 未重新打包EXE，未烧写、未做真实RS485/目标板/电机/现场或SIL验证；提交不包含推送。
+
+## 2026-10-29 - CPU2编译开关集中与独立Debug SensorSafe台架收口
+
+版本：
+- CPU2：V1.50.2.0 -> V1.50.2.1；CPU3：V1.46.0.0，保持不变。
+
+协议版本/兼容性：
+- CPU2/CPU3共享协议40、CPU2参数存储版本3及`DeviceParameters` 682字节布局保持；不调整寄存器地址、参数默认值、存储迁移、外部协议字段或CPU3行为，升级不因本次改动恢复出厂参数。
+- 普通Debug继续开启USART1调试命令接收，Release关闭接收；新增`SSB`、`SSB?`、`ILFLOW`、`ILFLOW?`和`ILFLOWOFF`仅在独立Debug工程编译和分发，不进入普通产品命令面。
+- SensorSafe候选Profile始终要求`production_admitted=0`，只允许独立Debug通信和测量流程试跑；正式生产准入、安全资格、AO/继电器动作资格及SIL结论均未改变。
+
+本次修改：
+- 1. 新增CPU2公共构建配置头，集中USART1接收策略、4项产品选项和8项诊断日志开关；保留原名称、默认值及数值宏/存在性宏语义，模块不再各自维护重复默认值。
+- 2. CMake以`DEBUG`统一普通Debug和Release身份，独立Debug目标显式选入SensorSafe台架源；14个纯台架实现文件移除冗余的整文件工程宏包裹，仍由目标源清单隔离，不进入普通固件。
+- 3. 补齐候选Profile在端点、客户端、监视器、服务和UART6平台层的独立Debug调用链；候选合同按值保存，开始、首帧和帧间时限包含候选接收预算，普通生产Profile入口和失败关闭规则保持。
+- 4. 新增`SSB`通信台架：检查持久身份、UART6占用、控制应答、运行报告、STOP、静默和归还；空白身份不自动初始化，通信试跑不动作电机、AO或继电器。
+- 5. 新增`ILFLOW`测量流程试跑：复用真实UART6、编码器、电机和安全运行核，首次结果或故障后有界停机；试跑期间暂停后台AO/继电器刷新，`ILFLOWOFF`只在清场完成后恢复，结果和恢复记录只保存在RAM。
+- 6. 同步独立Debug命令解析、只读状态查询、板端协调器候选Profile查找、QAC接入说明、编译开关维护方案、版本测试方案和售后升级记录；程序流程导航在本机同步但不纳入Git。
+
+验证：
+- SensorSafe合同检查通过：7个控制帧、2个运行报告和20个错误向量一致；QAC prepare回归10/10通过。
+- CPU2普通Debug、独立Debug工程和普通Release均完成clean-first编译链接，0警告、0错误；预处理确认Release接收开关为`0U`、Debug为`1U`，Release命令行无`DEBUG`及旧接收开关覆盖。
+- 主机回归`test_safety_sensor_safe_transaction_sequence.exe`构建并运行通过；`git diff --cached --check`通过。
+- `check_sensor_service_architecture.py`仍要求当前`HEAD`已经不存在的`SensorRuntime_CommitIdentity(DM4_SENSOR, sensor_id)`硬编码基线，失败与本次暂存差异无关，未修改检查器或期望值绕过。
+- 未执行CubeIDE Debug/Release构建、烧写、真实RS485/UART6、FRAM掉电、电机运动、AO/继电器触点、长时间台架、现场或SIL验证；上述构建和主机测试不替代目标板证据。

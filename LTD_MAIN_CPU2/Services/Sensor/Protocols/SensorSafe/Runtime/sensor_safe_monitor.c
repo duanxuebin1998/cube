@@ -20,6 +20,22 @@
 #define SENSOR_SAFE_MONITOR_MS_PER_SECOND   1000ULL
 #define SENSOR_SAFE_MONITOR_SLOT_COUNT      2U
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/*
+ * 独立Debug候选把SOF截止与整帧接收截止分开；固定线时长不由新字节续期。
+ * 普通/Release不编入此分支；准入Profile仍沿用原截止，数据年龄上限不变。
+ */
+static uint64_t SensorSafeMonitor_CandidateReceiveBudget(
+    const SensorSafeProfileContract *contract)
+{
+    const uint64_t frame_len = (uint64_t)SENSOR_SAFE_RUNTIME_REPORT_HEADER_LEN +
+                              contract->payload_len + SENSOR_SAFE_CRC_LEN;
+    if (contract->production_admitted != 0U) { return 0U; }
+    return (frame_len * SENSOR_SAFE_MONITOR_BITS_PER_BYTE * SENSOR_SAFE_MONITOR_MS_PER_SECOND +
+            SENSOR_SAFE_MONITOR_UART_BAUD - 1ULL) / SENSOR_SAFE_MONITOR_UART_BAUD;
+}
+#endif
+
 /*
  * 函数用途：饱和增加 monitor 诊断计数，避免长稳运行后回绕。
  * 调用场景：发布和撤销路径内部调用。
@@ -143,7 +159,11 @@ static SensorSafeResult SensorSafeMonitor_ArmMode(
         (source_address == 0xFFU) || (session_id == 0U) ||
         (contract->timing.first_report_timeout_ms == 0U) ||
         (start_response_complete_ms >
-         (UINT64_MAX - (uint64_t)contract->timing.first_report_timeout_ms))) {
+         (UINT64_MAX - (uint64_t)contract->timing.first_report_timeout_ms
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+          - SensorSafeMonitor_CandidateReceiveBudget(contract)
+#endif
+         ))) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
     if (context->generation > SENSOR_SAFE_MONITOR_GENERATION_MAX_NORMAL) {
@@ -185,7 +205,7 @@ static SensorSafeResult SensorSafeMonitor_ArmMode(
     return SENSOR_SAFE_OK;
 }
 
-/* 板端原入口始终要求生产准入；RAM候选入口不编入板端目标。 */
+/* 原生产入口始终要求生产准入；候选入口仅编入电脑模拟和独立Debug目标。 */
 SensorSafeResult SensorSafeMonitor_Arm(
     SensorSafeMonitorContext *context,
     uint8_t source_address,
@@ -198,9 +218,10 @@ SensorSafeResult SensorSafeMonitor_Arm(
         start_response_complete_ms, 1U);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-/* 仅电脑RAM模型复用同一身份、时序和状态处理，不授板端资格。 */
-SensorSafeResult SensorSafeMonitor_ArmRamSimulation(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+/* 非生产候选复用同一身份、时序和状态处理，不授运动或输出资格。 */
+SensorSafeResult SensorSafeMonitor_ArmCandidate(
     SensorSafeMonitorContext *context,
     uint8_t source_address,
     uint64_t session_id,
@@ -229,6 +250,7 @@ SensorSafeResult SensorSafeMonitor_Publish(
     const SensorSafeRuntimeReportFields *fields;
     SensorSafeSnapshot *target;
     uint64_t frame_interval_deadline;
+    uint64_t frame_interval_budget;
     uint64_t max_wire_time_ms;
     uint64_t data_age_budget;
     uint64_t data_age_deadline;
@@ -370,8 +392,11 @@ SensorSafeResult SensorSafeMonitor_Publish(
     if (effective_age_ms >= context->contract->timing.max_data_age_ms) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DATA_STALE);
     }
-    if (rx_sof_time_ms >
-        (UINT64_MAX - (uint64_t)context->contract->timing.max_inter_report_ms)) {
+    frame_interval_budget = (uint64_t)context->contract->timing.max_inter_report_ms;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    frame_interval_budget += SensorSafeMonitor_CandidateReceiveBudget(context->contract);
+#endif
+    if (rx_sof_time_ms > (UINT64_MAX - frame_interval_budget)) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DEADLINE_EXPIRED);
     }
     data_age_budget = (uint64_t)context->contract->timing.max_data_age_ms -
@@ -379,8 +404,7 @@ SensorSafeResult SensorSafeMonitor_Publish(
     if (rx_sof_time_ms > (UINT64_MAX - data_age_budget)) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DEADLINE_EXPIRED);
     }
-    frame_interval_deadline = rx_sof_time_ms +
-                              (uint64_t)context->contract->timing.max_inter_report_ms;
+    frame_interval_deadline = rx_sof_time_ms + frame_interval_budget;
     data_age_deadline = rx_sof_time_ms + data_age_budget;
     expire_time = (frame_interval_deadline < data_age_deadline) ?
                   frame_interval_deadline : data_age_deadline;
@@ -592,7 +616,11 @@ SensorSafeResult SensorSafeMonitor_Tick(
     /* 独立定时检查确保无新字节到达时也能在截止点立即失败关闭。 */
     if ((context->armed != 0U) &&
         (context->received_first_frame == 0U) &&
-        (now_ms >= context->first_frame_deadline_ms)) {
+        (now_ms >= context->first_frame_deadline_ms
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+         + SensorSafeMonitor_CandidateReceiveBudget(context->contract)
+#endif
+        )) {
         return SensorSafeMonitor_Invalidate(context,
                                             SENSOR_SAFE_DEADLINE_EXPIRED);
     }

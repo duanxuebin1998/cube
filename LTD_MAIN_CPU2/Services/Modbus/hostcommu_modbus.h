@@ -2,12 +2,10 @@
 /* CUBE_CPU2_HOSTCOMMU_MODBUS_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define CUBE_CPU2_HOSTCOMMU_MODBUS_H
 
+#include "../cpu2_build_config.h"
 
 #include <stdbool.h>  /* 提供布尔类型支持 */
 #include <stdint.h>   /* 提供固定宽度整数类型支持 */
-
-/* 调试模式开关：设置为1启用调试输出，0禁用 */
-#define DEBUG_HOSTCOMMU_MODBUS 0 /* Modbus 主机通信调试打印开关。 */
 
 /* 全局变量：当前Modbus从站地址 */
 extern int SlaveAddress;

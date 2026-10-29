@@ -142,9 +142,10 @@ SensorSafeResult SensorSafeService_Init(
     return SENSOR_SAFE_OK;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-/* 仅电脑RAM域持有候选副本；生产服务初始化不设置该指针。 */
-SensorSafeResult SensorSafeService_InitRamSimulation(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+/* 电脑模拟或独立Debug持有候选副本；生产服务初始化不设置该指针。 */
+SensorSafeResult SensorSafeService_InitCandidate(
     SensorSafeServiceContext *context,
     const SensorSafeTransportOps *transport_ops,
     const SensorSafeEndpointConfig *endpoint_config,
@@ -158,33 +159,33 @@ SensorSafeResult SensorSafeService_InitRamSimulation(
     if (result != SENSOR_SAFE_OK) { return result; }
     result = SensorSafeService_Init(context, transport_ops, endpoint_config, 1U);
     if (result != SENSOR_SAFE_OK) { return result; }
-    context->ram_candidate_contract = *candidate_contract;
-    context->client.ram_candidate_contract = &context->ram_candidate_contract;
+    context->candidate_contract = *candidate_contract;
+    context->client.candidate_contract = &context->candidate_contract;
     return SENSOR_SAFE_OK;
 }
 
-/* 显式RAM入口复用原client事务，正常Start仍执行生产准入。 */
-SensorSafeResult SensorSafeService_StartRamSimulation(
+/* 显式候选入口复用原client事务，正常Start仍执行生产准入。 */
+SensorSafeResult SensorSafeService_StartCandidate(
     SensorSafeServiceContext *context,
     uint32_t safety_param_crc32,
     uint64_t now_ms,
     uint32_t timeout_ms)
 {
     if ((context == NULL) || (context->initialized == 0U) ||
-        (context->client.ram_candidate_contract != &context->ram_candidate_contract)) {
+        (context->client.candidate_contract != &context->candidate_contract)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    context->last_result = SensorSafeClient_SendRamSimulationStart(&context->client,
+    context->last_result = SensorSafeClient_SendCandidateStart(&context->client,
         0U, safety_param_crc32, now_ms, timeout_ms);
     return context->last_result;
 }
 
-/* 运行帧只能匹配已由本服务RAM入口启动的契约，不能替换活动Profile。 */
-static SensorSafeResult SensorSafeService_LookupRamCandidate(
+/* 运行帧只能匹配已由本服务候选入口启动的契约，不能替换活动Profile。 */
+static SensorSafeResult SensorSafeService_LookupCandidate(
     SensorSafeServiceContext *context, const SensorSafeProfileKey *key,
     const SensorSafeProfileContract **contract)
 {
-    const SensorSafeProfileContract *candidate = &context->ram_candidate_contract;
+    const SensorSafeProfileContract *candidate = &context->candidate_contract;
     *contract = NULL;
     if ((candidate->key.sensor_type != key->sensor_type) ||
         (candidate->key.profile_id != key->profile_id) ||
@@ -351,11 +352,12 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
         context->last_result = result;
         return result;
     }
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-    if ((context->client.ram_candidate_contract == &context->ram_candidate_contract) &&
-        (context->monitor.contract == &context->ram_candidate_contract)) {
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+    if ((context->client.candidate_contract == &context->candidate_contract) &&
+        (context->monitor.contract == &context->candidate_contract)) {
         require_production_admission = 0U;
-        result = SensorSafeService_LookupRamCandidate(context,
+        result = SensorSafeService_LookupCandidate(context,
             &runtime_report.fields.profile_key, &contract);
     } else
 #endif
@@ -559,11 +561,12 @@ SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     if (snapshot.profile_key.sensor_type != SENSOR_SAFE_DM4_SENSOR_TYPE) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-    if ((context->client.ram_candidate_contract == &context->ram_candidate_contract) &&
-        (context->monitor.contract == &context->ram_candidate_contract)) {
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+    if ((context->client.candidate_contract == &context->candidate_contract) &&
+        (context->monitor.contract == &context->candidate_contract)) {
         require_production_admission = 0U;
-        result = SensorSafeService_LookupRamCandidate(context,
+        result = SensorSafeService_LookupCandidate(context,
             &snapshot.profile_key, &contract);
     } else
 #endif

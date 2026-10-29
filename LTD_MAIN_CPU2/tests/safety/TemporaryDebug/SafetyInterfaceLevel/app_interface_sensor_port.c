@@ -4,7 +4,6 @@
  */
 #include "app_interface_sensor_port.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 #include <string.h>
 #include "app_interface_board_coordinator.h"
 #include "Protocols/SensorSafe/Platform/sensor_safe_uart6.h"
@@ -24,6 +23,40 @@ static uint8_t SensorPort_SameEndpoint(
         (left->profile_catalog_crc32 == right->profile_catalog_crc32) &&
         (left->profile_config_crc32 == right->profile_config_crc32) &&
         (left->safety_param_crc32 == right->safety_param_crc32)) ? 1U : 0U;
+}
+/* 候选与生产共用原服务，START始终选择初始化时确定的合同。 */
+static SensorSafeResult SensorPort_Start(AppInterfaceSensorPortContext *context,
+    uint64_t now_ms, uint32_t timeout_ms)
+{
+    if (context->service->client.candidate_contract != NULL) {
+        return SensorSafeService_StartCandidate(context->service,
+            context->frozen_endpoint.safety_param_crc32, now_ms, timeout_ms);
+    }
+    return SensorSafeService_Start(context->service, context->endpoint_index,
+        &context->frozen_endpoint.profile_key, context->frozen_endpoint.safety_param_crc32, now_ms, timeout_ms);
+}
+
+/* 初次接收前复用通信联调的旧状态清理；预算受原动作截止约束，不续期。 */
+SensorSafeResult AppInterfaceSensorPort_Activate(AppInterfaceSensorPortContext *context)
+{
+    const SensorSafeProfileContract *profile = NULL;
+    uint64_t now_ms = 0U, remaining;
+    uint32_t budget_ms;
+    SensorSafeResult result;
+    if (context == NULL || context->initialized != 1U || context->action_present != 1U ||
+        context->clock_fn(context->clock_context, &now_ms) != 1U || now_ms >= context->deadline_ms) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = AppInterfaceBoardCoordinator_LookupProfile(&context->frozen_endpoint.profile_key, &profile);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    remaining = context->deadline_ms - now_ms;
+    budget_ms = remaining < context->contract.maximum_tx_budget_ms ?
+        (uint32_t)remaining : context->contract.maximum_tx_budget_ms;
+    result = SensorSafeUart6_PrepareHandover(profile->timing.bus_idle_guard_ms, budget_ms, &now_ms, NULL);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    return context->service->client.candidate_contract != NULL ?
+        SensorSafeUart6_ActivateCandidate(&context->frozen_endpoint.profile_key) :
+        SensorSafeUart6_Activate(&context->frozen_endpoint.profile_key);
 }
 
 /* 保留传感器原错误和待清事务，不强行复位服务。 */
@@ -100,6 +133,17 @@ static uint32_t SensorPort_ControlBudget(
     if (remaining <= context->contract.maximum_tx_budget_ms) { return 0U; }
     return (remaining < context->contract.control_timeout_ms) ?
         (uint32_t)remaining : context->contract.control_timeout_ms;
+}
+
+/* 只等待原线路的在途帧；不清半帧、不续动作期限，端口错误仍向上返回。 */
+static AppInterfaceEngineeringPortResult SensorPort_ControlIdle(
+    AppInterfaceSensorPortContext *context, uint64_t now_ms)
+{
+    context->last_result = SensorSafeUart6_CheckControlIdle(
+        context->service->last_frame_attempt_complete_ms, now_ms);
+    if (context->last_result == SENSOR_SAFE_OK) { return APP_INTERFACE_ENGINEERING_PORT_OK; }
+    return context->last_result == SENSOR_SAFE_BUSY ?
+        APP_INTERFACE_ENGINEERING_PORT_PENDING : APP_INTERFACE_ENGINEERING_PORT_FAILED;
 }
 
 /* 每次HELLO消费一个真实持久nonce；错误后不重发同端点或旧字节。 */
@@ -198,6 +242,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoverySilence(
     uint64_t now_ms = 0U, remaining;
     uint32_t tx_budget = 0U, nonce = 0U, timeout;
     uint8_t index, bit;
+    AppInterfaceEngineeringPortResult idle;
     if (!SensorPort_RecoveryEnter(context, activity, &window, &now_ms)) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
@@ -234,8 +279,10 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoverySilence(
         if ((service->monitor.contract == NULL) || (now_ms < service->last_frame_attempt_complete_ms)) {
             return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
         }
-        if (now_ms - service->last_frame_attempt_complete_ms < service->monitor.contract->timing.bus_idle_guard_ms) {
-            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        idle = SensorPort_ControlIdle(context, now_ms);
+        if (idle != APP_INTERFACE_ENGINEERING_PORT_OK) {
+            recovery->last_result = context->last_result;
+            return idle;
         }
         if (recovery->cleanup_stop_attempted != 0U) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
         remaining = window.deadline_ms - now_ms;
@@ -263,16 +310,30 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoverySilence(
         bit = (uint8_t)(1U << index);
         if ((recovery->confirmed_mask & bit) != 0U) { continue; }
         if ((recovery->sent_mask & bit) != 0U) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
-        /* 每端点/请求只分配一次持久nonce。 */
-        context->identity_result = SensorSafeIdentity_NextHostNonce(context->identity, &nonce);
-        if (context->identity_result != SENSOR_SAFE_IDENTITY_OK || nonce == 0U) {
-            /* 恢复探测也保留实际存储/冲突/耗尽原因；新人工开始不能把身份失信当作普通通信恢复。 */
-            AppInterfaceEngineering_ReportSensorFault(SENSOR_SAFE_STATE_ERROR, 0U);
-            recovery->failed = 1U; recovery->last_result = SENSOR_SAFE_STATE_ERROR;
-            return APP_INTERFACE_ENGINEERING_PORT_FAILED;
+        idle = SensorPort_ControlIdle(context, now_ms);
+        if (idle != APP_INTERFACE_ENGINEERING_PORT_OK) {
+            recovery->last_result = context->last_result;
+            return idle;
+        }
+        /* 每端点/请求只预留一次；FRAM返回时若新帧已到，保存尚未发送的nonce等待原窗口。 */
+        nonce = recovery->host_nonce[index];
+        if (nonce == 0U) {
+            context->identity_result = SensorSafeIdentity_NextHostNonce(context->identity, &nonce);
+            if (context->identity_result != SENSOR_SAFE_IDENTITY_OK || nonce == 0U) {
+                /* 恢复探测也保留实际存储/冲突/耗尽原因；新人工开始不能把身份失信当作普通通信恢复。 */
+                AppInterfaceEngineering_ReportSensorFault(SENSOR_SAFE_STATE_ERROR, 0U);
+                recovery->failed = 1U; recovery->last_result = SENSOR_SAFE_STATE_ERROR;
+                return APP_INTERFACE_ENGINEERING_PORT_FAILED;
+            }
+            recovery->host_nonce[index] = nonce;
         }
         if (!SensorPort_RecoveryEnter(context, activity, &window, &now_ms)) {
             recovery->failed = 1U; return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
+        }
+        idle = SensorPort_ControlIdle(context, now_ms);
+        if (idle != APP_INTERFACE_ENGINEERING_PORT_OK) {
+            recovery->last_result = context->last_result;
+            return idle;
         }
         remaining = window.deadline_ms - now_ms;
         if (remaining <= context->contract.maximum_tx_budget_ms) {
@@ -281,7 +342,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoverySilence(
         }
         timeout = remaining < context->contract.control_timeout_ms ?
             (uint32_t)remaining : context->contract.control_timeout_ms;
-        recovery->host_nonce[index] = nonce; recovery->sent_mask |= bit;
+        recovery->sent_mask |= bit;
         recovery->inflight_index = index;
         recovery->last_result = SensorSafeService_Hello(service, index, nonce, now_ms, timeout);
         if (recovery->last_result != SENSOR_SAFE_OK) {
@@ -317,6 +378,7 @@ static AppInterfaceEngineeringPortResult SensorPort_ProbeStop(
     AppInterfaceSensorRecovery *r = &context->recovery;
     uint64_t remaining;
     uint32_t timeout;
+    AppInterfaceEngineeringPortResult idle;
     if (SensorPort_RemoteStopped(context)) { return APP_INTERFACE_ENGINEERING_PORT_OK; }
     if (service->bus.pending.active != 0U || service->bus.silence_pending != 0U) {
         return APP_INTERFACE_ENGINEERING_PORT_PENDING;
@@ -325,8 +387,10 @@ static AppInterfaceEngineeringPortResult SensorPort_ProbeStop(
         now_ms < service->last_frame_attempt_complete_ms || now_ms >= window->deadline_ms) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
-    if (now_ms - service->last_frame_attempt_complete_ms < service->monitor.contract->timing.bus_idle_guard_ms) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+    idle = SensorPort_ControlIdle(context, now_ms);
+    if (idle != APP_INTERFACE_ENGINEERING_PORT_OK) {
+        r->last_result = context->last_result;
+        return idle;
     }
     if (r->probe_stop_attempted != 0U) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
     remaining = window->deadline_ms - now_ms;
@@ -384,7 +448,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoveryProbe(
     service = context->service; r = &context->recovery;
     if (!AppInterfaceEngineering_SameActivity(activity, &r->activity) || r->request_nonce != window.request_nonce ||
         r->boot_incarnation_id != window.boot_incarnation_id || r->failed != 0U ||
-        (SensorSafeProfile_Lookup(&context->frozen_endpoint.profile_key, 1U, &profile) != SENSOR_SAFE_OK) ||
+        (AppInterfaceBoardCoordinator_LookupProfile(&context->frozen_endpoint.profile_key, &profile) != SENSOR_SAFE_OK) ||
         !SensorPort_SameEndpoint(&context->frozen_endpoint, &service->bus.endpoints[context->endpoint_index].config)) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
@@ -398,8 +462,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollRecoveryProbe(
         r->probe_session = service->bus.endpoints[context->endpoint_index].session_id;
         r->probe_issued_ms = window.issued_at_ms; r->probe_deadline_ms = window.deadline_ms;
         r->probe_phase = APP_INTERFACE_PROBE_START;
-        r->last_result = SensorSafeService_Start(service, context->endpoint_index, &context->frozen_endpoint.profile_key,
-            context->frozen_endpoint.safety_param_crc32, now_ms, timeout);
+        r->last_result = SensorPort_Start(context, now_ms, timeout);
         if (r->last_result != SENSOR_SAFE_OK) { r->probe_phase = APP_INTERFACE_PROBE_FAILED; return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
         return APP_INTERFACE_ENGINEERING_PORT_PENDING;
     }
@@ -515,9 +578,9 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_Begin(
          (AppInterfaceEngineering_SameActivity(activity, &context->activity) == 0U))) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
-    /* 原生产拒绝保留；即便工程调用也不能用候选解码授予线路访问。 */
-    context->last_result = SensorSafeProfile_Lookup(
-        &context->frozen_endpoint.profile_key, 1U, &profile);
+    /* 同一已安装Profile不替代活动票；候选解码本身仍不授线路访问。 */
+    context->last_result = AppInterfaceBoardCoordinator_LookupProfile(
+        &context->frozen_endpoint.profile_key, &profile);
     if (context->last_result != SENSOR_SAFE_OK) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
@@ -545,7 +608,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_Begin(
         return SensorPort_Fail(context, SENSOR_SAFE_STATE_ERROR);
     }
     if (SensorSafeUart6_IsActive() == 0U) {
-        context->last_result = SensorSafeUart6_Activate(&context->frozen_endpoint.profile_key);
+        context->last_result = AppInterfaceSensorPort_Activate(context);
         if (context->last_result != SENSOR_SAFE_OK) {
             return SensorPort_Fail(context, context->last_result);
         }
@@ -603,9 +666,7 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollAction(
             if (AppInterfaceEngineering_CanSubmitMeasurementAction(activity, &context->action) != 1U) {
                 return APP_INTERFACE_ENGINEERING_PORT_PENDING;
             }
-            context->last_result = SensorSafeService_Start(context->service, context->endpoint_index,
-                &context->frozen_endpoint.profile_key, context->frozen_endpoint.safety_param_crc32,
-                now_ms, budget);
+            context->last_result = SensorPort_Start(context, now_ms, budget);
             if (context->last_result != SENSOR_SAFE_OK) {
                 return SensorPort_Fail(context, context->last_result);
             }
@@ -631,6 +692,11 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_PollAction(
             }
             if ((context->phase == APP_INTERFACE_SENSOR_PHASE_STOP_WINDOW) &&
                 (SensorSafeService_IsActive(context->service) != 0U)) {
+                result = SensorPort_ControlIdle(context, now_ms);
+                if (result == APP_INTERFACE_ENGINEERING_PORT_PENDING) { return result; }
+                if (result != APP_INTERFACE_ENGINEERING_PORT_OK) {
+                    return SensorPort_Fail(context, context->last_result);
+                }
                 budget = SensorPort_ControlBudget(context, now_ms);
                 if (budget == 0U) { return SensorPort_Fail(context, SENSOR_SAFE_DEADLINE_EXPIRED); }
                 context->last_result = SensorSafeService_Stop(context->service, now_ms, budget);
@@ -870,5 +936,3 @@ SensorSafeResult AppInterfaceDm4Simulator_Stop(AppInterfaceDm4Simulator *context
     context->enabled = 0U;
     return SENSOR_SAFE_OK;
 }
-
-#endif

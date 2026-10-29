@@ -5,7 +5,6 @@
 #include "app_interface_platform.h"
 #include "app_interface_board_coordinator.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "app_interface_thread_context.h"
 
@@ -1209,7 +1208,7 @@ AppInterfaceEngineeringPortResult AppInterfaceBinding_PollHandoverCancelSilence(
         s_sensor.issued_at_ms = window.issued_at_ms; s_sensor.deadline_ms = window.deadline_ms;
         s_sensor.last_now_ms = window.issued_at_ms; s_sensor.phase = APP_INTERFACE_SENSOR_PHASE_STOP_WINDOW;
         /* 原Activate复核Profile/owner/USART6，失败即交上层收容，不重试本次接收激活。 */
-        s_sensor.last_result = SensorSafeUart6_Activate(&s_sensor.frozen_endpoint.profile_key);
+        s_sensor.last_result = AppInterfaceSensorPort_Activate(&s_sensor);
         if (s_sensor.last_result != SENSOR_SAFE_OK) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
     } else if (!AppInterfaceEngineering_SameActivity(activity, &s_sensor.activity) ||
         s_sensor.action.action_id != action->action_id || SensorSafeUart6_IsActive() != 1U) {
@@ -1626,6 +1625,7 @@ AppInterfaceEngineeringPortResult AppInterfaceBinding_Configure(
     const AppInterfaceBindingConfig *config)
 {
     AppInterfaceEngineeringPortResult result;
+    SensorSafeResult sensor_result;
     AppInterfaceRestorePortConfig restore = {0};
     AppInterfaceTripPortConfig trip = {0};
     AppInterfacePlatformConfig platform = {0};
@@ -1649,9 +1649,16 @@ AppInterfaceEngineeringPortResult AppInterfaceBinding_Configure(
     }
     s_attempted = 1U;
     s_stage = APP_INTERFACE_BINDING_UART;
-    if (App_ConfigureInterfaceUart6(config->uart_authority,
+    if (config->sensor.use_candidate_profile == 1U) {
+        sensor_result = App_ConfigureInterfaceCandidateUart6(config->uart_authority,
             config->uart_authority_context, config->uart_tx_budget_ms,
-            config->endpoints, config->endpoint_count) != SENSOR_SAFE_OK) {
+            config->endpoints, &config->sensor.candidate_profile);
+    } else {
+        sensor_result = App_ConfigureInterfaceUart6(config->uart_authority,
+            config->uart_authority_context, config->uart_tx_budget_ms,
+            config->endpoints, config->endpoint_count);
+    }
+    if (sensor_result != SENSOR_SAFE_OK) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
     }
     s_stage = APP_INTERFACE_BINDING_SENSOR;
@@ -1723,4 +1730,3 @@ void AppInterfaceBinding_Init(void)
     config = AppInterfaceBinding_GetBootConfig();
     if (config != NULL) { (void)AppInterfaceBinding_Configure(config); }
 }
-#endif

@@ -199,7 +199,7 @@ static SensorSafeResult SensorSafeEndpoint_CheckStartReadyMode(
     return SENSOR_SAFE_OK;
 }
 
-/* 板端原入口始终要求生产准入；RAM候选入口不编入板端目标。 */
+/* 原生产入口始终要求生产准入；候选入口仅编入电脑模拟和独立Debug目标。 */
 SensorSafeResult SensorSafeEndpoint_CheckStartReady(
     const SensorSafeEndpointContext *context,
     const SensorSafeProfileContract *contract,
@@ -208,9 +208,10 @@ SensorSafeResult SensorSafeEndpoint_CheckStartReady(
     return SensorSafeEndpoint_CheckStartReadyMode(context, contract, safety_param_crc32, 1U);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-/* 仅电脑RAM模型复用同一身份、时序和状态处理，不授板端资格。 */
-SensorSafeResult SensorSafeEndpoint_CheckStartReadyRamSimulation(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+/* 非生产候选复用同一身份、时序和状态处理，不授运动或输出资格。 */
+SensorSafeResult SensorSafeEndpoint_CheckStartReadyCandidate(
     const SensorSafeEndpointContext *context,
     const SensorSafeProfileContract *contract,
     uint32_t safety_param_crc32)

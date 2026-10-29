@@ -280,10 +280,10 @@ static uint8_t App_UpdateInterfaceTime(void)
 }
 
 /* 一次 Init 尝试后不再重置上下文；无真实配置则保持未配置状态。 */
-SensorSafeResult App_ConfigureInterfaceSensor(
+static SensorSafeResult App_ConfigureInterfaceSensorContract(
     const SensorSafeTransportOps *transport_ops,
     const SensorSafeEndpointConfig *endpoint_configs,
-    size_t endpoint_count)
+    size_t endpoint_count, const SensorSafeProfileContract *candidate)
 {
     if (App_UpdateInterfaceTime() == 0U) {
         return SENSOR_SAFE_STATE_ERROR;
@@ -299,9 +299,26 @@ SensorSafeResult App_ConfigureInterfaceSensor(
         (endpoint_count > SENSOR_SAFE_ENDPOINT_COUNT)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    if (candidate != NULL) {
+        if (endpoint_count != 1U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+        s_interface_sensor_init_attempted = 1U;
+        return SensorSafeService_InitCandidate(&s_interface_sensor, transport_ops, endpoint_configs, candidate);
+    }
+#else
+    (void)candidate;
+#endif
     s_interface_sensor_init_attempted = 1U;
     return SensorSafeService_Init(&s_interface_sensor, transport_ops,
                                   endpoint_configs, endpoint_count);
+}
+
+/* 原服务入口不接收候选配置，普通固件仍走原生产服务。 */
+SensorSafeResult App_ConfigureInterfaceSensor(
+    const SensorSafeTransportOps *transport_ops,
+    const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count)
+{
+    return App_ConfigureInterfaceSensorContract(transport_ops, endpoint_configs, endpoint_count, NULL);
 }
 
 /* 真实 UART6 绑定缺少交接权威或时序预算时不配置，更不启动硬件。 */
@@ -415,10 +432,11 @@ void App_StopInterfaceDm4Simulator(void)
 #endif
 
 /* 绑定原UART6时间/发送回调，仍由原资格和串口owner核权。 */
-SensorSafeResult App_ConfigureInterfaceUart6(
+static SensorSafeResult App_ConfigureInterfaceUart6Contract(
     SensorSafeUart6AuthorityFn authority, void *authority_context,
     uint32_t tx_budget_ms,
-    const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count)
+    const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count,
+    const SensorSafeProfileContract *candidate)
 {
     SensorSafeTransportOps ops;
     SensorSafeResult result;
@@ -444,13 +462,33 @@ SensorSafeResult App_ConfigureInterfaceUart6(
         result = SensorSafeUart6_GetOps(&ops);
     }
     if (result == SENSOR_SAFE_OK) {
-        result = App_ConfigureInterfaceSensor(&ops, endpoint_configs, endpoint_count);
+        result = App_ConfigureInterfaceSensorContract(&ops, endpoint_configs, endpoint_count, candidate);
     }
     if (result == SENSOR_SAFE_OK) {
         s_interface_uart6_bound = 1U;
     }
     return result;
 }
+
+/* 原UART绑定入口保持生产服务选择，不从Debug默认配置自动放宽。 */
+SensorSafeResult App_ConfigureInterfaceUart6(
+    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count)
+{
+    return App_ConfigureInterfaceUart6Contract(authority, authority_context, tx_budget_ms,
+        endpoint_configs, endpoint_count, NULL);
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 显式候选只替换服务合同，复用原UART、时钟和一次性配置流程。 */
+SensorSafeResult App_ConfigureInterfaceCandidateUart6(
+    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    const SensorSafeEndpointConfig *endpoint, const SensorSafeProfileContract *candidate)
+{
+    if (candidate == NULL || candidate->production_admitted != 0U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    return App_ConfigureInterfaceUart6Contract(authority, authority_context, tx_budget_ms, endpoint, 1U, candidate);
+}
+#endif
 
 /* 当前时间不可核实时不能把输入时间写入后续 STOP/静默窗口。 */
 static SensorSafeResult App_CheckInterfaceSensorReceiveTime(
@@ -676,10 +714,10 @@ static void App_ProcessInterfaceSensor(void)
 /*
  * 函数用途：接收独立安全开始请求并在任何普通队列或硬件副作用前完成准入检查。
  * 调用场景：串口分发器在线程态收到精确命令 17 后调用。
- * 关键约束：只读原生产 Profile 门禁；普通活动票不授予安全调度资格，不伪造 START 成功。
+ * 关键约束：普通固件保留原生产检查，独立Debug读取显式配置；普通活动票不授予安全调度资格，不伪造 START 成功。
  */
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-/* 只读线程所有的运行/装配状态和常量Profile；短临界区可用，不调用provider，不表示接受或运行资格。 */
+/* 只读线程所有的运行/装配状态和已安装Profile配置；短临界区可用，不调用provider，不表示接受或运行资格。 */
 uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
 {
     const SensorSafeProfileKey key = {
@@ -693,7 +731,7 @@ uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
     if (s_interface_runtime.state != SAFETY_RUNTIME_STATE_IDLE || s_interface_cancel_pending != 0U) {
         *reason = APP_INTERFACE_START_BUSY; return 1U;
     }
-    if (SensorSafeProfile_Lookup(&key, 1U, &contract) != SENSOR_SAFE_OK) {
+    if (AppInterfaceBoardCoordinator_LookupProfile(&key, &contract) != SENSOR_SAFE_OK) {
         *reason = APP_INTERFACE_START_NOT_ADMITTED; return 1U;
     }
     /* 原启动/异步锁存未由来源确认恢复前不能接受新安全请求；只读，不清故障或新增禁止机制。 */

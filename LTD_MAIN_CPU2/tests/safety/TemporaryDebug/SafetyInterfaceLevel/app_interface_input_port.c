@@ -1,7 +1,6 @@
 /* 只消费SensorSafe、编码器与驱动真实观测；任何缺项均不生成SAMPLE_READY。 */
 #include "app_interface_input_port.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include <limits.h>
 #include <string.h>
@@ -372,5 +371,3 @@ AppInterfaceEngineeringPortResult AppInterfaceInputPort_ReadObserved(
     *out_observed_at_ms = observed_at_ms;
     return APP_INTERFACE_ENGINEERING_PORT_OK;
 }
-
-#endif

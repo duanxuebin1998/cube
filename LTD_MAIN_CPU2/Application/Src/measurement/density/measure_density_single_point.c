@@ -7,6 +7,7 @@
 #include "measure_density.h"
 #include "measure_density_internal.h"
 #include "../measure_commands_internal.h"
+#include "../../../../Services/cpu2_build_config.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -18,10 +19,6 @@
 #include "sensor_service.h"
 #include "system_parameter.h"
 
-/* 样机固定点监测开关：1=不读真实传感器，直接刷新虚拟温度/密度；0=恢复真实传感器流程。 */
-#ifndef ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE
-#define ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE 0U /* 单点监测原型功能开关。 */
-#endif
 
 #define SINGLE_POINT_MONITORING_PROTO_PERIOD_MS      500U /* 单点监测原型刷新周期，单位 ms。 */
 #define SINGLE_POINT_MONITORING_PROTO_BASE_TEMP_RAW  22650U  /* 26.50℃：TEMP_TO_RAW(26.50) */

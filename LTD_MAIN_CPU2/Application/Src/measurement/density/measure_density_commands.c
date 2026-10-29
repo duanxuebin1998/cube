@@ -7,6 +7,7 @@
 #include "measure_density.h"
 #include "measure_density_internal.h"
 #include "../measure_commands_internal.h"
+#include "../../../../Services/cpu2_build_config.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -159,9 +160,6 @@ void CMD_MeasureDensitySpread_Interval(void)
  *   - 本文件默认用 DensityMeasurement.standard_density 作为对应量（推荐）
  *   - 若工程尚未计算 standard_density，可临时改为 density
  */
-#ifndef GB_COMPARE_USE_STANDARD_DENSITY
-#define GB_COMPARE_USE_STANDARD_DENSITY  1 /* 国标比较时使用标准密度的开关。 */
-#endif
 
 /**
  * @brief 从国标密度点读取 20 ℃标准密度原始值。

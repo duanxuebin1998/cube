@@ -24,10 +24,6 @@
 #define CH9141_AT_PREPARE_DRAIN_TIMEOUT_MS 1000U /* CH9141K AT 指令参数：准备串口清空总超时毫秒。 */
 #define CH9141_AT_ENTER_TIMEOUT_MS      1000U /* CH9141K AT 指令参数：ENTER 超时 毫秒。 */
 
-/* 默认只打印业务摘要和失败 AT 详情；设为 1 可恢复逐条 AT 收发日志。 */
-#ifndef CH9141_AT_VERBOSE_LOG
-#define CH9141_AT_VERBOSE_LOG           0U /* CH9141K AT 指令参数：详细日志 日志。 */
-#endif
 
 /* 上电阶段已经收到孤立百分号、等待继续清理 RSSI 文本的标志。 */
 static uint8_t ch9141_boot_percent_pending = 0U;

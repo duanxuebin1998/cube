@@ -1,7 +1,6 @@
 /* 独立Debug实际输出后端；准备不操作SPI/GPIO。 */
 #include "app_interface_board_output.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include "ad5421.h"
 #include "app_interface_board_coordinator.h"
@@ -103,14 +102,14 @@ static uint8_t BoardOutput_Containment(SafetyRuntimeActionType type)
         (type == SAFETY_RUNTIME_ACTION_SENSOR_STOP));
 }
 
-/* 沿用真实Profile准入，Debug目标也不能绕过。 */
+/* 复核本次明确配置的Profile；活动、输出路径和反馈核验仍由原owner执行。 */
 static uint8_t BoardOutput_Admitted(void)
 {
     const SensorSafeProfileKey key = {SENSOR_SAFE_DM4_SENSOR_TYPE,
         SENSOR_SAFE_DM4_PROFILE_ID, SENSOR_SAFE_DM4_PROFILE_VERSION,
         SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER};
     const SensorSafeProfileContract *contract = NULL;
-    return (uint8_t)(SensorSafeProfile_Lookup(&key, 1U, &contract) == SENSOR_SAFE_OK);
+    return (uint8_t)(AppInterfaceBoardCoordinator_LookupProfile(&key, &contract) == SENSOR_SAFE_OK);
 }
 
 /* 读原单调时钟，失败或回退不创造有效采集时刻。 */
@@ -1387,5 +1386,3 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_Release(
     (void)memset(&context->authority, 0, sizeof(context->authority));
     return APP_INTERFACE_ENGINEERING_PORT_OK;
 }
-
-#endif

@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define SENSOR_TRANSPORT_CONFIG_H_
 
+#include "../cpu2_build_config.h"
+
 /*
  * 服务层恢复参数：SENSOR_COMM_MAX_RETRY用于液位无效值恢复，模式稳定等待只在服务层执行。
  * 这些参数不得下沉到驱动操作表，否则一次业务调用会出现重复重试或重复等待。
@@ -36,9 +38,5 @@
 #define DSM_CMD_TIMEOUT 1000
 /* 传感器UART6通用临时接收缓冲容量，单位字节。 */
 #define RX_BUF_LEN 128
-/* 正常收发和解析详情默认关闭；失败重试的原包与原因仍由原异常出口打印。 */
-/* #define DEBUG_DSM */
-/* UART6逐字节调试日志开关，0表示关闭。 */
-#define DEBUG_UART6 0
 
 #endif /* SENSOR_TRANSPORT_CONFIG_H_ */

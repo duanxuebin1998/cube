@@ -191,8 +191,8 @@ SensorSafeResult SensorSafeClient_SendHello(
 
 /*
  * 函数用途：复用同一 START 编码、事务和发送过程。
- * 调用场景：生产入口完成注册表准入，或电脑RAM入口绑定自有候选契约之后。
- * 关键约束：端点身份、会话、静默和摘要始终检查；生产入口不得采用RAM候选契约。
+ * 调用场景：生产入口完成注册表准入，或非生产候选入口绑定自有契约之后。
+ * 关键约束：端点身份、会话、静默和摘要始终检查；生产入口不得采用非生产候选契约。
  */
 static SensorSafeResult SensorSafeClient_BeginStart(
     SensorSafeClientContext *context,
@@ -208,9 +208,10 @@ static SensorSafeResult SensorSafeClient_BeginStart(
     uint16_t transaction_seq;
     SensorSafeResult result;
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-    if (contract == context->ram_candidate_contract) {
-        result = SensorSafeEndpoint_CheckStartReadyRamSimulation(endpoint, contract,
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+    if (contract == context->candidate_contract) {
+        result = SensorSafeEndpoint_CheckStartReadyCandidate(endpoint, contract,
             safety_param_crc32);
     } else
 #endif
@@ -273,9 +274,10 @@ SensorSafeResult SensorSafeClient_SendStart(
         safety_param_crc32, now_ms, timeout_ms);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-/* 仅使用服务自有RAM契约；不改注册表，也不把候选指针传入板端入口。 */
-SensorSafeResult SensorSafeClient_SendRamSimulationStart(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+/* 仅使用服务自有候选契约；不改注册表，也不把候选指针传入原生产入口。 */
+SensorSafeResult SensorSafeClient_SendCandidateStart(
     SensorSafeClientContext *context,
     uint8_t endpoint_index,
     uint32_t safety_param_crc32,
@@ -283,12 +285,12 @@ SensorSafeResult SensorSafeClient_SendRamSimulationStart(
     uint32_t timeout_ms)
 {
     if ((context == NULL) || (context->initialized == 0U) ||
-        (context->ram_candidate_contract == NULL) ||
+        (context->candidate_contract == NULL) ||
         (endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
     return SensorSafeClient_BeginStart(context, endpoint_index,
-        context->ram_candidate_contract, safety_param_crc32, now_ms, timeout_ms);
+        context->candidate_contract, safety_param_crc32, now_ms, timeout_ms);
 }
 #endif
 
@@ -466,9 +468,10 @@ SensorSafeResult SensorSafeClient_HandleResponse(
         }
         if (result == SENSOR_SAFE_OK) {
             SensorSafeBus_EndTransaction(context->bus);
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
-            if (context->pending_start_contract == context->ram_candidate_contract) {
-                result = SensorSafeMonitor_ArmRamSimulation(
+#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+            if (context->pending_start_contract == context->candidate_contract) {
+                result = SensorSafeMonitor_ArmCandidate(
                     context->monitor, endpoint->config.address, endpoint->session_id,
                     context->pending_start_contract,
                     context->pending_start_payload.safety_param_crc32, response_complete_ms);

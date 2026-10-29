@@ -14,6 +14,9 @@
 #include "Protocols/Dm4/V4/multiparam_v4_communication.h"
 #include "service_debug.h"
 #include "service_debug_internal.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_sensor_safe_bench.h"
+#endif
 #include "serial_command_parser.h"
 #include "service_debug_fixed_frequency.h"
 #include "measure.h"
@@ -770,6 +773,10 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
     if (TestCommand_HandleV3(command) != 0U) {
         return 1U;
     }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 独立台架入口在普通MeasureStart之前消费；ILFLOW只运行试跑测量与运动，输出保持暂停。 */
+    if (AppSensorSafeBench_ProcessCommand(command) != 0U) { return 1U; }
+#endif
     if (TestCommand_HandleV4(command) != 0U) {
         return 1U;
     }

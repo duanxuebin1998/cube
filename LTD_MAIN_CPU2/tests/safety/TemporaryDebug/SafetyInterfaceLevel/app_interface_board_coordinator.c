@@ -2,7 +2,6 @@
 #include "app_interface_board_coordinator.h"
 #include "app_interface_thread_context.h"
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 
 #include <stddef.h>
 #include <string.h>
@@ -17,6 +16,7 @@
 #include "sensor_uart6_owner.h"
 #include "Protocols/Dm4/V4/multiparam_v4_communication.h"
 #include "AoOutput/ao_output.h"
+#include "ad5421.h"
 #include "Relay/relay_output.h"
 #include "power_monitor.h"
 #include "Safety/Internal/Arbiter/safety_fram_internal.h"
@@ -1926,6 +1926,33 @@ static void Coordinator_BindNativeResult(BoardCoordinator *context)
     context->binding.output_context = context;
 }
 
+/* 同一已配置Profile供启动、测量、恢复和输出核对；默认仍要求生产准入。 */
+static SensorSafeResult Coordinator_LookupProfile(const AppInterfaceSensorContract *sensor,
+    const SensorSafeProfileKey *key, const SensorSafeProfileContract **profile)
+{
+    const SensorSafeProfileContract *candidate;
+    SensorSafeResult result;
+    if (key == NULL || profile == NULL) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    *profile = NULL;
+    if (sensor == NULL || sensor->use_candidate_profile == 0U) {
+        return SensorSafeProfile_Lookup(key, 1U, profile);
+    }
+    candidate = &sensor->candidate_profile;
+    if (sensor->use_candidate_profile != 1U || candidate->production_admitted != 0U ||
+        memcmp(&candidate->key, key, sizeof(*key)) != 0) { return SENSOR_SAFE_BAD_PROFILE; }
+    result = SensorSafeProfile_ValidateContract(candidate, 0U);
+    if (result == SENSOR_SAFE_OK) { *profile = candidate; }
+    return result;
+}
+
+/* 预判与正式动作共用已安装配置；未安装时不能借默认候选取得资格。 */
+SensorSafeResult AppInterfaceBoardCoordinator_LookupProfile(
+    const SensorSafeProfileKey *key, const SensorSafeProfileContract **profile)
+{
+    return Coordinator_LookupProfile(s_coordinator.installed == 1U ?
+        &s_coordinator.binding.sensor : NULL, key, profile);
+}
+
 /* 应用初始化装配真实配置及端口，只绑定RAM不操作硬件。 */
 AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Install(const AppInterfaceBoardCoordinatorConfig *config)
 {
@@ -1938,17 +1965,26 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Install(const AppInterfaceB
     SafetyConfigSnapshot parameter_motion = {0};
     AppInterfaceInputMotionPolicy motion_policy;
     uint32_t uart_tx_budget_ms, sensor_tx_budget_ms;
+    const SensorSafeProfileContract *profile = NULL;
     if ((config == NULL) || (context->installed != 0U) || (AppInterfaceContext_IsThread() != 1U) ||
         /* NULL显式选用本协调器适配；外部身份仍须已可靠初始化，不接管其存储。 */
         ((config->binding.identity != NULL) && (config->binding.identity->initialized != 1U)) ||
+        /* 先限定端点数量和索引，避免错误配置在拒绝前越界读取。 */
         (config->binding.endpoints == NULL) || (config->binding.endpoint_count == 0U) ||
+        (config->binding.endpoint_count > SENSOR_SAFE_ENDPOINT_COUNT) ||
         (config->binding.endpoint_index >= config->binding.endpoint_count) ||
         (config->binding.endpoints[config->binding.endpoint_index].device_id == 0U) ||
-        (config->binding.endpoint_count > SENSOR_SAFE_ENDPOINT_COUNT) ||
         ((config->binding.output_ops == NULL) && ((config->safety_config_generation == 0U) ||
          (config->safety_config_generation == UINT32_MAX) || (config->coordinate_generation == 0U) ||
          (config->coordinate_generation == UINT32_MAX))) ||
         (config->final_seal_budget_ms <= 35U)) {
+        return APP_INTERFACE_OWNER_NOT_READY;
+    }
+    /* 原候选服务只支持一个端点；先验配置，避免装配后再发现选错端点。 */
+    if (config->binding.sensor.use_candidate_profile != 0U &&
+        (config->binding.endpoint_count != 1U || config->binding.endpoint_index != 0U ||
+         Coordinator_LookupProfile(&config->binding.sensor,
+            &config->binding.endpoints[0].profile_key, &profile) != SENSOR_SAFE_OK)) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
     /* UART适配和协议发送共用一个显式预算；只给一处时接到另一处，冲突或全缺在身份I/O前拒绝。 */
@@ -2008,8 +2044,9 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Install(const AppInterfaceB
     context->binding.motion = motion;
     context->binding.input.motion_policy = motion_policy;
     context->identity_result = SENSOR_SAFE_IDENTITY_NOT_INITIALIZED;
-    if (context->binding.identity == NULL) {
-        context->native_identity_selected = 1U;
+    /* 装配失败后可换配置重试，身份来源必须随本次配置重新选择。 */
+    context->native_identity_selected = (uint8_t)(context->binding.identity == NULL);
+    if (context->native_identity_selected != 0U) {
         context->binding.identity = &context->native_identity;
     }
     context->derive_encoder_coordinate = (uint8_t)(
@@ -2086,30 +2123,116 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Install(const AppInterfaceB
 }
 
 /*
- * 函数用途：从原健康参数源装配独立Debug的原生配置已知部分。
+ * 函数用途：复用原健康参数，并接入当前电脑DM4模拟器的独立Debug端点配置。
  * 调用场景：启动Bootstrap选择默认来源，板级仍可用原强实现提供完整合同。
- * 关键约束：仅RAM读取，不把参数代次当投运身份；空端点、质量合同、时限和实物资格继续明确缺失。
+ * 关键约束：本机模拟源使用显式台架阈值和时限；不把配置修订当作输出资格或生产准入。
  */
 __attribute__((weak)) const AppInterfaceBoardCoordinatorConfig *
 AppInterfaceBoardCoordinator_GetConfiguration(void)
 {
+    /* 对齐电脑模拟器的SensorSafe默认配置；普通DM4地址1不是本安全端点地址。 */
+    static const SensorSafeEndpointConfig pc_sensor_endpoint = {
+        .address = 2U,
+        .sensor_type = SENSOR_SAFE_DM4_SENSOR_TYPE,
+        .device_id = UINT64_C(0x53494D444D340001),
+        .profile_key = {SENSOR_SAFE_DM4_SENSOR_TYPE, SENSOR_SAFE_DM4_PROFILE_ID,
+            SENSOR_SAFE_DM4_PROFILE_VERSION, SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER},
+        /* 三个0沿用模拟器示例，不能视为已冻结摘要，也不代替原Profile准入检查。 */
+        .profile_catalog_crc32 = 0U,
+        .profile_config_crc32 = 0U,
+        .safety_param_crc32 = 0U
+    };
     static AppInterfaceBoardCoordinatorConfig native_config;
     SafetyConfigSnapshot source = {0};
+    const SensorSafeProfileContract *profile = NULL;
     if (AppInterfaceContext_IsThread() != 1U ||
-        SafetyConfigSnapshot_Capture(&source) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) {
+        SafetyConfigSnapshot_Capture(&source) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK ||
+        /* 本机模拟器仅供已批准的独立Debug联调；原生产查找和注册表保持不变。 */
+        SensorSafeProfile_Lookup(&pc_sensor_endpoint.profile_key, 0U, &profile) != SENSOR_SAFE_OK) {
         return NULL;
     }
     (void)memset(&native_config, 0, sizeof(native_config));
+    native_config.binding.endpoints = &pc_sensor_endpoint;
+    native_config.binding.endpoint_count = 1U;
+    native_config.binding.endpoint_index = 0U;
+    /* 9600/8N1最长64字节控制帧约67ms；台架发送预算100ms，控制事务限时1秒。 */
+    native_config.binding.uart_tx_budget_ms = 100U;
+    native_config.binding.sensor.maximum_tx_budget_ms = native_config.binding.uart_tx_budget_ms;
+    native_config.binding.sensor.control_timeout_ms = 1000U;
+    native_config.binding.runtime_limits.action_timeout_ms = 3000U;
+    native_config.binding.runtime_limits.sample_timeout_ms = 3U * profile->timing.report_period_ms;
+    native_config.binding.runtime_limits.result_timeout_ms = source.search_timeout_ms;
+    native_config.binding.runtime_limits.maximum_sample_age_ms = profile->timing.max_data_age_ms;
+    native_config.binding.runtime_limits.maximum_sample_counter_delta = 1U;
+    native_config.binding.sensor.use_candidate_profile = 1U;
+    native_config.binding.sensor.candidate_profile = *profile;
+    native_config.binding.sensor.candidate_profile.max_sample_counter_delta =
+        native_config.binding.runtime_limits.maximum_sample_counter_delta;
+    native_config.binding.sensor.candidate_profile.whole_frame_reject_diag_mask = SENSOR_SAFE_DIAG_ALLOWED_MASK;
+
+    /* 复用MotorMotion_StartJogVelocity的负速上行、正速下行及原卷筒换算，不另建比例。 */
     native_config.binding.motion.velocity_model = APP_INTERFACE_MOTION_MODEL_NATIVE_TAPE;
+    native_config.binding.motion.raw_positive_direction = SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN;
     native_config.binding.motion.rounding = APP_INTERFACE_MOTION_ROUNDING_NEAREST;
     native_config.binding.motion.min_speed_x100 = source.motion_command_min_raw;
     native_config.binding.motion.max_speed_x100 = source.motion_command_max_raw;
+    native_config.binding.motion.stop_confirm_interval_ms = 20U;
+    /* 四个双帧SPI读取各限5ms；100ms含HAL量化和线程调度余量，不是认证响应时间。 */
+    native_config.binding.motion.max_observation_span_ms = 100U;
+    /* GSTAT非零含复位/驱动/欠压或非法高位；DRV_STATUS沿原驱动拒绝bit24..30。 */
+    native_config.binding.motion.gstat_reject_mask = UINT32_MAX;
+    native_config.binding.motion.drv_status_reject_mask = UINT32_C(0x7F000000);
+    native_config.binding.input.motion_policy.gstat_reject_mask = native_config.binding.motion.gstat_reject_mask;
+    native_config.binding.input.motion_policy.drv_status_reject_mask = native_config.binding.motion.drv_status_reject_mask;
+    native_config.binding.input.motion_policy.rampstat_reject_mask = TMC5130_RS_STOPL | TMC5130_RS_STOPR |
+        TMC5130_RS_EV_STOPL | TMC5130_RS_EV_STOPR | TMC5130_RS_EV_STOP_SG;
+    native_config.binding.input.motion_policy.up_raw_velocity_sign = -1;
     native_config.binding.input.motion_policy.maximum_speed_x100 = source.motion_command_max_raw;
     native_config.binding.input.motion_policy.minimum_moving_raw_velocity = 1U;
     native_config.binding.input.motion_policy.maximum_raw_velocity = (uint32_t)TMC5130_MAX_VELOCITY;
+    /* 本次委托采用上述既有驱动规则；这两个策略标记不签发活动票或任何输出资格。 */
+    native_config.binding.input.motion_policy.diagnostic_masks_approved = 1U;
+    native_config.binding.input.motion_policy.direction_and_speed_approved = 1U;
+    native_config.binding.input.maximum_frequency_age_ms = profile->timing.max_data_age_ms;
+    native_config.binding.input.maximum_position_age_ms = 100U;
+    native_config.binding.input.maximum_motion_age_ms = native_config.binding.motion.max_observation_span_ms;
+    /* 周期样本可被重复观察，组合偏差不能短于500ms周期而提前拒绝上一帧。 */
+    native_config.binding.input.maximum_capture_skew_ms = profile->timing.max_data_age_ms;
+    native_config.binding.input.quality_contract.contract_generation = 1U;
+    native_config.binding.input.quality_contract.reject_diag_mask = SENSOR_SAFE_DIAG_ALLOWED_MASK;
+    /* 当前电脑模拟器正常分值100；台架只接受100，厂家实际阈值仍须另行确定。 */
+    native_config.binding.input.quality_contract.minimum_signal_quality = 100U;
+
+    native_config.binding.restore.contract.maximum_motion_age_ms = native_config.binding.input.maximum_motion_age_ms;
+    native_config.binding.restore.contract.maximum_motion_span_ms = native_config.binding.motion.max_observation_span_ms;
+    native_config.binding.restore.contract.maximum_receipt_age_ms = profile->timing.max_data_age_ms;
+    native_config.binding.restore.contract.gstat_reject_mask = native_config.binding.motion.gstat_reject_mask;
+    native_config.binding.restore.contract.drv_status_reject_mask = native_config.binding.motion.drv_status_reject_mask;
+    native_config.binding.restore.contract.rampstat_reject_mask = native_config.binding.input.motion_policy.rampstat_reject_mask;
+    native_config.binding.restore.contract.diagnostic_masks_approved = 1U;
     native_config.output.relay_stable_ms = RELAY_OUTPUT_FEEDBACK_STABLE_MS;
     native_config.output.ao_maintenance_period_ms = APP_INTERFACE_BOARD_AO_COMMUNICATION_PERIOD_MS;
-    /* 其余零值是未配置，不能靠已装配业务参数自动取得安全准入；实际AO/坐标仍沿原同代冻结链读取。 */
+    native_config.output.io_budget_ms = AD5421_SafetyDiagnosticMinimumBudgetMs() + 60U;
+    native_config.output.maximum_feedback_age_ms = 2U * native_config.output.ao_maintenance_period_ms;
+    /* 修订1只标识本次Debug配置；零修正/零阻尼是本台架的完整允许范围，不能推定其它限值。 */
+    native_config.safety_config_generation = 1U;
+    native_config.coordinate_generation = 1U;
+    native_config.ao_process_limits.contract_generation = 1U;
+    native_config.final_seal_budget_ms = 100U;
+    native_config.manual_intent_lifetime_ms = 10000U;
+    /* 四路反馈、AD5421路径和维护身份没有实测/本地凭据，保持原零值；不自动初始化FRAM。 */
+    printf("界位台架配置\t目标mHz=%lu\t范围0.1mm=%lu..%lu\t速度0.01m/min=%lu..%lu\t质量下限=%u\r\n",
+        (unsigned long)source.target_frequency_hz_x1000,
+        (unsigned long)source.position_min_01mm, (unsigned long)source.position_max_01mm,
+        (unsigned long)source.motion_command_min_raw, (unsigned long)source.motion_command_max_raw,
+        (unsigned int)native_config.binding.input.quality_contract.minimum_signal_quality);
+    printf("界位台架时限\t发送=%lu\t控制=%lu\t动作=%lu\t采样超时=%lu\t最大年龄=%lu\t输出IO=%lu\t收尾=%lu ms\r\n",
+        (unsigned long)native_config.binding.uart_tx_budget_ms,
+        (unsigned long)native_config.binding.sensor.control_timeout_ms,
+        (unsigned long)native_config.binding.runtime_limits.action_timeout_ms,
+        (unsigned long)native_config.binding.runtime_limits.sample_timeout_ms,
+        (unsigned long)native_config.binding.runtime_limits.maximum_sample_age_ms,
+        (unsigned long)native_config.output.io_budget_ms, (unsigned long)native_config.final_seal_budget_ms);
     return &native_config;
 }
 
@@ -2143,10 +2266,13 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void)
     const SensorSafeProfileKey key = {SENSOR_SAFE_DM4_SENSOR_TYPE, SENSOR_SAFE_DM4_PROFILE_ID,
         SENSOR_SAFE_DM4_PROFILE_VERSION, SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER};
     uint32_t configuration_missing = APP_INTERFACE_BOARD_MISSING_CONFIGURATION;
+    const AppInterfaceSensorContract *configured_sensor = context->installed == 1U ?
+        &context->binding.sensor : NULL;
     context->missing_mask = 0U;
     if ((context->installed != 1U) && (AppInterfaceContext_IsThread() == 1U)) {
         const AppInterfaceBoardCoordinatorConfig *config = AppInterfaceBoardCoordinator_GetConfiguration();
         if (config != NULL) {
+            configured_sensor = &config->binding.sensor;
             configuration_missing = 0U;
             /* 来源存在不代表合同齐全；先报明确缺项，不能为补装配而预留身份或访问芯片。 */
             if (config->binding.endpoints == NULL || config->binding.endpoint_count == 0U ||
@@ -2195,7 +2321,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void)
     if (SensorService_IsDetectionValid() != 1U) {
         context->missing_mask |= APP_INTERFACE_BOARD_SENSOR_NOT_IDENTIFIED;
     }
-    if (SensorSafeProfile_Lookup(&key, 1U, &profile) != SENSOR_SAFE_OK) {
+    if (Coordinator_LookupProfile(configured_sensor, &key, &profile) != SENSOR_SAFE_OK) {
         context->missing_mask |= APP_INTERFACE_BOARD_PROFILE_NOT_ADMITTED;
     }
     if (AppInterfaceContext_IsThread() == 1U) {
@@ -2265,7 +2391,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_BeginHandover(uint64_t dead
         /* 安装可等待空白身份维护，但交接仍必须等可靠身份和实际端口全部就绪。 */
         (context->binding.identity == NULL) || (context->binding.identity->initialized != 1U) ||
         (context->identity_failed != 0U) || (AppInterfaceBinding_GetStage() != APP_INTERFACE_BINDING_READY) ||
-        (SensorSafeProfile_Lookup(&key, 1U, &profile) != SENSOR_SAFE_OK)) {
+        (AppInterfaceBoardCoordinator_LookupProfile(&key, &profile) != SENSOR_SAFE_OK)) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
     /* 真实异步锁存仍有效时只拒绝，不先写交接意图或干扰普通活动；恢复由原故障来源负责。 */
@@ -2891,9 +3017,9 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_ReadRecoveryChallenge(
         (AppInterfaceEngineering_CanCheckFaultRecovery(&engine.activity) != 1U)) {
         return APP_INTERFACE_OWNER_FAILED;
     }
-    /* 沿用真实Profile准入，不用合成Debug Profile替代。 */
-    if (SensorSafeProfile_Lookup(&context->endpoints[context->binding.endpoint_index].profile_key,
-            1U, &profile) != SENSOR_SAFE_OK) { return APP_INTERFACE_OWNER_NOT_READY; }
+    /* 恢复复用本次已安装的同一Profile，不改用另一份候选或省略资源核验。 */
+    if (AppInterfaceBoardCoordinator_LookupProfile(
+            &context->endpoints[context->binding.endpoint_index].profile_key, &profile) != SENSOR_SAFE_OK) { return APP_INTERFACE_OWNER_NOT_READY; }
     challenge = &context->manual_challenge[(uint32_t)source - 1U];
     if (Coordinator_ChallengeMatches(context, challenge, &engine) && (now_ms < challenge->expires_at_ms)) {
         *out = *challenge; return APP_INTERFACE_OWNER_OK;
@@ -2945,8 +3071,8 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_RequestRecoveryIntent(
         (now_ms >= UINT64_MAX - context->binding.runtime_limits.action_timeout_ms)) {
         return APP_INTERFACE_OWNER_FAILED;
     }
-    if (SensorSafeProfile_Lookup(&context->endpoints[context->binding.endpoint_index].profile_key,
-            1U, &profile) != SENSOR_SAFE_OK) { return APP_INTERFACE_OWNER_NOT_READY; }
+    if (AppInterfaceBoardCoordinator_LookupProfile(
+            &context->endpoints[context->binding.endpoint_index].profile_key, &profile) != SENSOR_SAFE_OK) { return APP_INTERFACE_OWNER_NOT_READY; }
     /* 异步检查前消费人工请求；跨来源和重复请求不能替换已接受项，启动身份绑定拒绝复位前请求，不增加持久nonce格式。 */
     context->accepted_recovery = *challenge;
     (void)memset(context->manual_challenge, 0, sizeof(context->manual_challenge));
@@ -3052,8 +3178,8 @@ static AppInterfaceOwnerResult Coordinator_ReadRecoveryWindow(
         (context->owner.phase != APP_INTERFACE_OWNER_FAULT_LOCKED) ||
         (context->owner.first_fault_code != context->accepted_recovery.fault_code) ||
         (context->persistence.write_uncertain != 0U) || (context->journal.write_outcome_unknown != 0U) ||
-        (SensorSafeProfile_Lookup(&context->endpoints[context->binding.endpoint_index].profile_key,
-            1U, &profile) != SENSOR_SAFE_OK) ||
+        (AppInterfaceBoardCoordinator_LookupProfile(
+            &context->endpoints[context->binding.endpoint_index].profile_key, &profile) != SENSOR_SAFE_OK) ||
         (Coordinator_ReadGateCustody(context) != APP_INTERFACE_OWNER_OK) ||
         (Coordinator_Time(context, &now_ms) != APP_INTERFACE_OWNER_OK) ||
         (now_ms < context->recovery_started_at_ms) || (now_ms >= context->recovery_deadline_ms)) {
@@ -3448,6 +3574,3 @@ uint8_t AppInterfaceBoardCoordinator_Readback(AppInterfaceBoardCoordinatorReadba
     out->recovery_fault_class = s_coordinator.accepted_recovery.fault_class;
     return 1U;
 }
-
-
-#endif

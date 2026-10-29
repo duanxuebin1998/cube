@@ -29,6 +29,9 @@ struct SensorSafeTransportPlatformContext {
     const SensorSafeProfileContract *contract;
     uint32_t tx_budget_ms;
     uint32_t generation;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    uint8_t candidate_communication;
+#endif
     uint64_t last_capture_ms;
     SensorSafeUart6Event event;
     SensorSafeUart6CapturedByte byte_queue[SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY];
@@ -57,6 +60,11 @@ static uint8_t SensorSafeUart6_IsThread(void)
 /* 首先检查不可变生产合同，未准入时不读取 owner 或 UART 寄存器。 */
 static SensorSafeResult SensorSafeUart6_CheckAdmission(void)
 {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    /* 候选只由显式台架接管设置；仍须原真实UART所有权及每次代次核验。 */
+    if (s_uart6.candidate_communication == 1U && s_uart6.contract != NULL &&
+        s_uart6.contract->production_admitted == 0U) { return SENSOR_SAFE_OK; }
+#endif
     if ((s_uart6.contract == NULL) ||
         (s_uart6.contract->production_admitted != 1U)) {
         return SENSOR_SAFE_PROFILE_NOT_ADMITTED;
@@ -283,16 +291,13 @@ SensorSafeResult SensorSafeUart6_GetTxBudget(uint32_t *out_budget_ms)
     return SENSOR_SAFE_OK;
 }
 
-SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_key)
+/* 原生产接管和显式台架通信共用同一所有权、HAL接收及收尾实现。 */
+static SensorSafeResult SensorSafeUart6_ActivateContract(
+    const SensorSafeProfileContract *contract, uint8_t candidate_communication)
 {
-    const SensorSafeProfileContract *contract = NULL;
     uint32_t generation = 0U;
     uint64_t now_ms = 0U;
-    SensorSafeResult result = SensorSafeProfile_Lookup(profile_key, 1U, &contract);
-
-    if (result != SENSOR_SAFE_OK) {
-        return result;
-    }
+    SensorSafeResult result;
     if ((SensorSafeUart6_IsThread() == 0U) || (s_uart6.prepared == 0U) ||
         (s_uart6.active != 0U) || (s_uart6.faulted != 0U) ||
         (s_uart6.authority == NULL) || (s_uart6.tx_budget_ms == 0U) ||
@@ -318,7 +323,7 @@ SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_ke
         return result;
     }
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-    /* 实际预留交接在深度一提升为安全owner；上方已核Profile准入和权威。 */
+    /* 实际预留交接在深度一提升为安全owner；调用入口已分别核生产或候选合同，上方已核真实权威。 */
     if (SensorUart6Owner_Transition(SENSOR_UART6_OWNER_ENGINEERING_HANDOVER,
                                   SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) {
         return SENSOR_SAFE_BUSY;
@@ -329,6 +334,11 @@ SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_ke
     }
 #endif
     s_uart6.contract = contract;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    s_uart6.candidate_communication = candidate_communication;
+#else
+    (void)candidate_communication;
+#endif
     s_uart6.wire_baud_rate = huart6.Init.BaudRate;
     s_uart6.generation = generation;
     s_uart6.active = 1U;
@@ -338,6 +348,86 @@ SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_ke
     }
     return result;
 }
+
+/* 原入口仍先查生产准入；拒绝时不访问owner或外设。 */
+SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_key)
+{
+    const SensorSafeProfileContract *contract = NULL;
+    SensorSafeResult result = SensorSafeProfile_Lookup(profile_key, 1U, &contract);
+    return (result == SENSOR_SAFE_OK) ? SensorSafeUart6_ActivateContract(contract, 0U) : result;
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 通信台架和完整测量共用同一清理；只处理旧接收状态，不重置已锁存故障。 */
+SensorSafeResult SensorSafeUart6_PrepareHandover(
+    uint32_t idle_guard_ms, uint32_t budget_ms, uint64_t *now_ms, bool (*cancelled)(void))
+{
+    const uint32_t flags = USART_SR_RXNE | USART_SR_ORE | USART_SR_NE | USART_SR_FE | USART_SR_PE | USART_SR_IDLE;
+    uint64_t started, quiet_since;
+    uint32_t generation = 0U;
+    if (now_ms == NULL || idle_guard_ms == 0U || budget_ms <= idle_guard_ms || budget_ms == UINT32_MAX ||
+        SensorSafeUart6_IsThread() != 1U || s_uart6.prepared != 1U || s_uart6.active != 0U ||
+        s_uart6.faulted != 0U || s_uart6.authority == NULL ||
+        s_uart6.authority(s_uart6.authority_context, 0U, &generation) != SENSOR_SAFE_OK || generation == 0U ||
+        SensorUart6Owner_Is(SENSOR_UART6_OWNER_ENGINEERING_HANDOVER) != 1U ||
+        huart6.Instance != USART6 || huart6.gState != HAL_UART_STATE_READY || huart6.RxState != HAL_UART_STATE_READY ||
+        (huart6.Instance->CR3 & (USART_CR3_DMAR | USART_CR3_DMAT | USART_CR3_EIE)) != 0U ||
+        (huart6.Instance->CR1 & (USART_CR1_RXNEIE | USART_CR1_PEIE | USART_CR1_IDLEIE)) != 0U ||
+        SensorSafeUart6_CaptureTime(now_ms) != 1U) { return SENSOR_SAFE_STATE_ERROR; }
+    started = *now_ms; quiet_since = started;
+    while (*now_ms - started < budget_ms) {
+        const uint32_t status = huart6.Instance->SR;
+        if ((status & flags) != 0U) {
+            /* SR后读DR清旧RXNE/ORE/NE/FE/PE/IDLE；此时没有活动RX/DMA。 */
+            const volatile uint32_t discarded_data = huart6.Instance->DR;
+            (void)discarded_data;
+            quiet_since = *now_ms;
+        }
+        if (cancelled != NULL && cancelled()) { return SENSOR_SAFE_BUSY; }
+        if (*now_ms - quiet_since >= idle_guard_ms) { return SENSOR_SAFE_OK; }
+        HAL_Delay(1U);
+        if (SensorSafeUart6_CaptureTime(now_ms) != 1U) { return SENSOR_SAFE_STATE_ERROR; }
+    }
+    return SENSOR_SAFE_TIMEOUT;
+}
+
+/*
+ * HELLO清场和STOP共用真实帧间判断：上一完整帧已结束不代表下一帧尚未开始。
+ * 只读队列、半帧和RXNE；调用方继续消费原接收事件，并遵守原动作截止及STOP窗口。
+ */
+SensorSafeResult SensorSafeUart6_CheckControlIdle(
+    uint64_t last_frame_complete_ms, uint64_t now_ms)
+{
+    SensorSafeResult result;
+    uint32_t primask;
+    if (SensorSafeUart6_IsThread() != 1U || now_ms < last_frame_complete_ms) {
+        return SENSOR_SAFE_STATE_ERROR;
+    }
+    result = SensorSafeUart6_CheckAccess();
+    if (result != SENSOR_SAFE_OK) { return result; }
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (s_uart6.faulted != 0U) {
+        result = SENSOR_SAFE_STATE_ERROR;
+    } else if (s_uart6.byte_count != 0U || s_uart6.receive.partial_length != 0U ||
+               s_uart6.event_ready != 0U || (huart6.Instance->SR & USART_SR_RXNE) != 0U ||
+               now_ms - last_frame_complete_ms < s_uart6.contract->timing.bus_idle_guard_ms) {
+        result = SENSOR_SAFE_BUSY;
+    }
+    __set_PRIMASK(primask);
+    return result;
+}
+
+/* 仅独立Debug显式通信入口；不改变生产Profile，不签发运动或输出资格。 */
+SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *profile_key)
+{
+    const SensorSafeProfileContract *contract = NULL;
+    SensorSafeResult result = SensorSafeProfile_Lookup(profile_key, 0U, &contract);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    if (contract->production_admitted != 0U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    return SensorSafeUart6_ActivateContract(contract, 1U);
+}
+#endif
 
 /* 函数用途：报告尚未结清的接管状态；不做 owner 或硬件访问。 */
 uint8_t SensorSafeUart6_IsActive(void)

@@ -17,6 +17,9 @@
 typedef struct {
     uint32_t control_timeout_ms;
     uint32_t maximum_tx_budget_ms;
+    /* 仅独立Debug显式配置候选；零值仍要求生产准入，副本不改注册表。 */
+    uint8_t use_candidate_profile;
+    SensorSafeProfileContract candidate_profile;
 } AppInterfaceSensorContract;
 
 typedef enum {
@@ -100,6 +103,9 @@ AppInterfaceEngineeringPortResult AppInterfaceSensorPort_Prepare(
     AppInterfaceEngineeringClockFn clock_fn,
     void *clock_context,
     const AppInterfaceSensorContract *contract);
+
+/* 已登记动作窗口内接管UART；候选与生产服务分别使用原显式入口。 */
+SensorSafeResult AppInterfaceSensorPort_Activate(AppInterfaceSensorPortContext *context);
 
 AppInterfaceEngineeringPortResult AppInterfaceSensorPort_Begin(
     void *context, const AppInterfaceEngineeringActivity *activity,

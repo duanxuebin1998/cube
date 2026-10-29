@@ -24,10 +24,8 @@ set_property(CACHE CPU2_BUILD_VARIANT PROPERTY STRINGS debug release)
 string(TOLOWER "${CPU2_BUILD_VARIANT}" CPU2_BUILD_VARIANT_LOWER)
 if(CPU2_BUILD_VARIANT_LOWER STREQUAL "debug")
     set(CPU2_VARIANT_SUFFIX "DEBUG")
-    set(CPU2_COMMAND_RX_ENABLED 1)
 elseif(CPU2_BUILD_VARIANT_LOWER STREQUAL "release")
     set(CPU2_VARIANT_SUFFIX "RELEASE")
-    set(CPU2_COMMAND_RX_ENABLED 0)
 else()
     message(FATAL_ERROR "CPU2_BUILD_VARIANT must be debug or release")
 endif()
@@ -101,6 +99,7 @@ file(GLOB BSP_PERIPHERAL_SOURCES CONFIGURE_DEPENDS
 # 旧CP936源沿用原字节，避免批量转码；本清单同时作用于默认与独立工程目标。
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set(CPU2_UTF8_STRING_SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_sensor_safe_bench.c
         ${CMAKE_CURRENT_LIST_DIR}/Core/Src/tim.c
         ${CMAKE_CURRENT_LIST_DIR}/Services/Utilities/my_crc.c
         ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c
@@ -127,7 +126,7 @@ add_executable(${TARGET}
 target_compile_definitions(${TARGET} PRIVATE
     USE_HAL_DRIVER
     STM32F429xx
-    CPU2_USART1_COMMAND_RX_ENABLED=${CPU2_COMMAND_RX_ENABLED}
+    $<$<STREQUAL:${CPU2_BUILD_VARIANT_LOWER},debug>:DEBUG>
 )
 
 target_include_directories(${TARGET} PRIVATE
@@ -195,6 +194,7 @@ add_custom_command(TARGET ${TARGET} POST_BUILD
 if(CPU2_BUILD_VARIANT_LOWER STREQUAL "debug")
     set(INTERFACE_LEVEL_ENGINEERING_TARGET LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.elf)
     add_executable(${INTERFACE_LEVEL_ENGINEERING_TARGET} EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_sensor_safe_bench.c
         ${CORE_SOURCES}
         ${APP_SOURCES}
         ${SERVICE_SOURCES}
