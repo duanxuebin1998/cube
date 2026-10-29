@@ -12,6 +12,8 @@ static SensorSafeResult AppInterfaceSimulationPeer_Fail(
     AppInterfaceSimulationPeer *context, SensorSafeResult reason)
 {
     if (context != NULL) {
+        /* 耗尽是终态，后续普通错误不能把它变成可由HELLO恢复的故障。 */
+        if (reason == SENSOR_SAFE_SEQUENCE_EXHAUSTED) { context->sequence_exhausted = 1U; }
         context->state = APP_INTERFACE_SIMULATION_PEER_FAILED;
         context->next_sof_ms = 0U;
         context->runtime_pending = 0U;
@@ -174,15 +176,21 @@ SensorSafeResult AppInterfaceSimulationPeer_HandleControl(
         (decoded.fields.dst_id != context->config.sensor_address)) {
         return AppInterfaceSimulationPeer_Fail(context, SENSOR_SAFE_WRONG_SOURCE);
     }
-    if ((decoded.fields.transaction_seq <= context->last_transaction_seq) ||
+    /* 新HELLO用持久host_nonce证明跨重启新鲜度；普通控制仍要求事务号前进。 */
+    if (((decoded.fields.command != (uint8_t)SENSOR_SAFE_CMD_HELLO) &&
+         (decoded.fields.transaction_seq <= context->last_transaction_seq)) ||
         (context->last_transaction_seq == SENSOR_SAFE_TRANSACTION_SEQ_MAX_NORMAL)) {
         return AppInterfaceSimulationPeer_ErrorResponse(context, &decoded.fields,
             (uint8_t)SENSOR_SAFE_WIRE_INVALID_STATE, SENSOR_SAFE_BAD_TRANSACTION_SEQ,
             request_complete_ms, response);
     }
-    if (context->state == APP_INTERFACE_SIMULATION_PEER_FAILED) {
+    /* 普通协议故障可由合法新HELLO停流并重建；运行序列耗尽绝不走此恢复路径。 */
+    if ((context->sequence_exhausted != 0U) ||
+        ((context->state == APP_INTERFACE_SIMULATION_PEER_FAILED) &&
+         (decoded.fields.command != (uint8_t)SENSOR_SAFE_CMD_HELLO))) {
         return AppInterfaceSimulationPeer_ErrorResponse(context, &decoded.fields,
-            (uint8_t)SENSOR_SAFE_WIRE_INTERNAL_FAULT, context->last_result,
+            (uint8_t)SENSOR_SAFE_WIRE_INTERNAL_FAULT,
+            (context->sequence_exhausted != 0U) ? SENSOR_SAFE_SEQUENCE_EXHAUSTED : context->last_result,
             request_complete_ms, response);
     }
 

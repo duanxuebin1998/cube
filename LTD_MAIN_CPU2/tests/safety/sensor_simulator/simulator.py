@@ -22,7 +22,7 @@ from dm4_protocol import COMMANDS, Dm4Peer, describe_value, pack_value
 
 
 BAUDRATE = 9600
-APP_VERSION = '1.2.0'
+APP_VERSION = '1.2.1'
 PROTOCOLS = ('自动（普通 DM4 + SensorSafe）', '普通 DM4 V4.0', '安全 SensorSafe V2')
 PAYLOAD = struct.Struct('<HBxHHIiIIhiiiHhh')
 MODES = ('正常', '暂停周期回报（超时）', '完全掉线（不应答）', '周期帧 CRC 错误', '信号质量差')
