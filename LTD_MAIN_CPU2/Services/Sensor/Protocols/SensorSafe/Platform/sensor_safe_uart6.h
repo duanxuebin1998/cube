@@ -43,7 +43,7 @@ typedef struct {
 
 /* 一次性绑定同一 ISR-safe 时钟、真实资格提供者和有限 TX 预算，不访问硬件。 */
 SensorSafeResult SensorSafeUart6_Prepare(
-    SensorSafeUart6ClockFn clock, void *clock_context,
+    SensorSafeUart6ClockFn read_clock, void *clock_context,
     SensorSafeUart6AuthorityFn authority, void *authority_context,
     uint32_t tx_budget_ms);
 

@@ -30,6 +30,7 @@ function(cpu2_add_safety_host name test_source)
         C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     target_compile_definitions(${target} PRIVATE SAFETY_RUNTIME_VALIDATION_HOOKS=1)
     target_include_directories(${target} PRIVATE
+        "${CPU2_ROOT}/Services/Utilities"
         "${SAFETY_CANDIDATE_ROOT}"
         "${SAFETY_ROOT}/Public"
         "${SAFETY_ROOT}/Internal/Core"

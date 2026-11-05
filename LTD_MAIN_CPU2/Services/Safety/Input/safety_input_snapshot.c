@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* CRC 规范化序列包含三十四个 32 位字段和十个 64 位字段。 */
 #define SAFETY_INPUT_CRC_U32_COUNT 34UL
@@ -426,13 +427,17 @@ static SafetySensorSourceResult SafetySensorSource_DecodePayload(
         snapshot->profile_payload,
         (size_t)snapshot->profile_payload_len,
         payload);
-    if ((decode_result != SENSOR_SAFE_OK) ||
-        (SensorSafeProfileDm4_CheckStatus(payload,
-            SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER) != SENSOR_SAFE_OK) ||
-        ((payload->field_valid_mask & SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK) !=
-         SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK) ||
-        (payload->level_frequency_hz_x1000 == 0U) ||
-        (payload->level_frequency_hz_x1000 == UINT32_MAX)) {
+    if (((((
+            ((
+                (decode_result != SENSOR_SAFE_OK)) ? 1 : ((
+                (SensorSafeProfileDm4_CheckStatus(payload,
+                    SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER) != SENSOR_SAFE_OK)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                ((payload->field_valid_mask & SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK) !=
+                 SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK)) ? 1 : ((((
+                ((
+                    (payload->level_frequency_hz_x1000 == 0U)) ? 1 : ((
+                    (payload->level_frequency_hz_x1000 == UINT32_MAX)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return SAFETY_SENSOR_SOURCE_RESULT_PAYLOAD_INVALID;
     }
 
@@ -458,9 +463,9 @@ SafetySensorSourceResult SafetySensorSource_Project(
     }
     if ((observation != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)observation,
+            (const uint8_t *)observation,
             sizeof(*observation),
-            (const unsigned char *)out_source,
+            (const uint8_t *)out_source,
             sizeof(*out_source))) {
         return SAFETY_SENSOR_SOURCE_RESULT_INVALID_ARGUMENT;
     }
@@ -537,9 +542,9 @@ SafetyPositionSourceResult SafetyPositionSource_Project(
     }
     if ((observation != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)observation,
+            (const uint8_t *)observation,
             sizeof(*observation),
-            (const unsigned char *)out_source,
+            (const uint8_t *)out_source,
             sizeof(*out_source))) {
         return SAFETY_POSITION_SOURCE_RESULT_INVALID_ARGUMENT;
     }
@@ -619,9 +624,9 @@ SafetyMotionSourceResult SafetyMotionSource_Project(
     }
     if ((observation != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)observation,
+            (const uint8_t *)observation,
             sizeof(*observation),
-            (const unsigned char *)out_source,
+            (const uint8_t *)out_source,
             sizeof(*out_source))) {
         return SAFETY_MOTION_SOURCE_RESULT_INVALID_ARGUMENT;
     }
@@ -1032,39 +1037,27 @@ static SafetyInputSnapshotResult SafetyInputSnapshot_RevalidateFields(
 {
     SafetyInputAssembly assembly;
     SafetyInputDerivedTimes derived;
-    SafetyFixedFrequencyDirection actual_direction =
-        SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED;
+    SafetyFixedFrequencyDirection actual_direction;
     SafetyInputSnapshotResult result;
-    uint8_t direction_is_valid = 0U;
 
     if ((snapshot->schema_version !=
          SAFETY_INPUT_SNAPSHOT_SCHEMA_VERSION) ||
         (snapshot->struct_size != SAFETY_INPUT_SNAPSHOT_STRUCT_SIZE) ||
-        (snapshot->motion_direction >
-         (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN) ||
         (snapshot->post_stop_required > 1U) ||
         (snapshot->post_stop_counter_present > 1U)) {
         return SAFETY_INPUT_SNAPSHOT_RESULT_INTEGRITY_ERROR;
     }
 
-    switch (snapshot->motion_direction) {
-    case (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED:
+    if (snapshot->motion_direction ==
+        (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED) {
         actual_direction = SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED;
-        direction_is_valid = 1U;
-        break;
-    case (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_UP:
+    } else if (snapshot->motion_direction ==
+               (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_UP) {
         actual_direction = SAFETY_FIXED_FREQUENCY_DIRECTION_UP;
-        direction_is_valid = 1U;
-        break;
-    case (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN:
+    } else if (snapshot->motion_direction ==
+               (uint32_t)SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN) {
         actual_direction = SAFETY_FIXED_FREQUENCY_DIRECTION_DOWN;
-        direction_is_valid = 1U;
-        break;
-    default:
-        direction_is_valid = 0U;
-        break;
-    }
-    if (direction_is_valid == 0U) {
+    } else {
         return SAFETY_INPUT_SNAPSHOT_RESULT_INTEGRITY_ERROR;
     }
 
@@ -1173,9 +1166,9 @@ SafetyInputSnapshotResult SafetyInputSnapshot_Build(
     }
     if ((assembly != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)assembly,
+            (const uint8_t *)assembly,
             sizeof(*assembly),
-            (const unsigned char *)out_snapshot,
+            (const uint8_t *)out_snapshot,
             sizeof(*out_snapshot))) {
         return SAFETY_INPUT_SNAPSHOT_RESULT_INVALID_ARGUMENT;
     }
@@ -1264,11 +1257,13 @@ SafetyInputSnapshotResult SafetyInputSnapshot_Build(
  */
 bool SafetyInputSnapshot_IsValid(const SafetyInputSnapshot *snapshot)
 {
-    if ((snapshot == NULL) ||
-        (snapshot->content_crc32c_inverse !=
-         (~snapshot->content_crc32c)) ||
-        (SafetyInputSnapshot_RevalidateFields(snapshot) !=
-         SAFETY_INPUT_SNAPSHOT_RESULT_OK)) {
+    if (((
+            (snapshot == NULL)) ? 1 : ((((
+            ((
+                (snapshot->content_crc32c_inverse !=
+                 (~snapshot->content_crc32c))) ? 1 : ((
+                (SafetyInputSnapshot_RevalidateFields(snapshot) !=
+                 SAFETY_INPUT_SNAPSHOT_RESULT_OK)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return false;
     }
 

@@ -3,6 +3,7 @@
  * @brief 通过水区状态翻转估算初始水位并对齐到跟随起点。
  */
 
+#include <math.h>
 #include "water_level_internal.h"
 #include "AoOutput/ao_output.h"
 #include "fault_manager.h"
@@ -34,13 +35,13 @@ static uint32_t AlignToWaterLevel_01mm(int32_t lvl_target_01mm)
     }
 
     /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("快速跟随\t对齐: 目标液位=%.1fmm 当前缆长=%.1fmm 目标缆长=%.1fmm 差值：%+.1fmm\r\n",
-           lvl_target_01mm / 10.0f,
-           cable_now_01mm / 10.0f,
-           cable_target_01mm / 10.0f,
-           delta_01mm / 10.0f);
+           (float_t)lvl_target_01mm / 10.0f,
+           (float_t)cable_now_01mm / 10.0f,
+           (float_t)cable_target_01mm / 10.0f,
+           (float_t)delta_01mm / 10.0f);
 
     uint32_t dir = (uint32_t)((delta_01mm >= 0) ? MOTOR_DIRECTION_DOWN : MOTOR_DIRECTION_UP);
-    float move_mm = (float)abs_delta_01mm / 10.0f;
+    float_t move_mm = (float_t)abs_delta_01mm / 10.0f;
 
     (void)printf("快速跟随\t对齐: 方向：%s 移动=%.1fmm\r\n",
            (dir == (uint32_t)MOTOR_DIRECTION_DOWN) ? "DOWN" : "UP",
@@ -99,7 +100,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
     AoOutput_InvalidateProcessSample(AO_PROCESS_SOURCE_WATER_LEVEL);
     have_last_flip = 0; /* 每次调用都重置，确保独立测量 */
     /* -------------------- 零点检查 -------------------- */
-    if (g_measurement.water_measurement.zero_capacitance == 0)
+    if (g_measurement.water_measurement.zero_capacitance == 0.0f)
     {
         if(g_deviceParams.zero_cap==0U){
             (void)printf("水位测量\t获取零点电容值\r\n");
@@ -108,7 +109,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
             (void)printf("水位测量\t回零点完成\r\n");
         }
         else {
-			g_measurement.water_measurement.zero_capacitance = (float)g_deviceParams.zero_cap/10.0;
+			g_measurement.water_measurement.zero_capacitance = (float_t)((float_t)g_deviceParams.zero_cap/10.0);
 		}
     }
     /* 打印零点电容值，水位电容阈值，水位滞后阈值 */
@@ -118,7 +119,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
     (void)printf("快速跟随\t开始(稳定判定：%lu.%03lus内波动<=%.1fmm退出)\r\n",
            (uint32_t)(stable_window_ms / 1000u),
            (uint32_t)(stable_window_ms % 1000u),
-           g_deviceParams.water_stable_threshold / 10.0f);
+           (float_t)g_deviceParams.water_stable_threshold / 10.0f);
 
     /* 初始状态 */
     ret = WaterLevel_CheckStatus(&water_state);
@@ -137,8 +138,8 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
                 if (g_measurement.debug_data.cable_length <= ZERO_NEAR_TH)
                 {
                     (void)printf("快速跟随\t零点附近仍在水区，停止(位置=%.1fmm)\r\n",
-                           g_measurement.debug_data.sensor_position / 10.0f);
-                    RETURN_ERROR(MEASUREMENT_WATERLEVEL_LOW);
+                           (float_t)g_measurement.debug_data.sensor_position / 10.0f);
+                    /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_WATERLEVEL_LOW, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
                 }
 
                 ret = MotorCtrl_MoveUp(MotorCtrl_GetDefaultSpeedX100());
@@ -154,7 +155,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
                 ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
                 CHECK_ERROR(ret);
 
-                CHECK_COMMAND_SWITCH(NO_ERROR);
+                /* 此处仅检查新命令；停止、日志及切换返回保持原样。 */ CHECK_COMMAND_REQUEST();
             }
         }
         /* ===================== 段 B：不在水里 -> 连续下行直到进水(WATER_LEVEL_STATE_DETECTED) ===================== */
@@ -178,7 +179,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
                 ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
                 CHECK_ERROR(ret);
 
-                CHECK_COMMAND_SWITCH(NO_ERROR);
+                CHECK_COMMAND_REQUEST();
             }
         }
 
@@ -193,9 +194,9 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
             last_flip_lvl  = lvl_flip;
             win_start_tick = HAL_GetTick(); /* 开始稳定判定计时 */
             (void)printf("快速跟随\t第1次翻转 液位=%.1fmm -> 缓存(等待第二次翻转后才开始更新/判稳)\r\n",
-                   lvl_flip / 10.0f);
+                   (float_t)lvl_flip / 10.0f);
 
-            CHECK_COMMAND_SWITCH(NO_ERROR);
+            CHECK_COMMAND_REQUEST();
             continue; /* 回到外层 while(1)，继续下一次翻转 */
         }
 
@@ -210,9 +211,9 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
         WaterLevel_SetAndLog(lvl_avg);
 
         (void)printf("快速跟随\t翻转液位1=%.1f  液位2=%.1f  平均=%.1fmm\r\n",
-               last_flip_lvl / 10.0f,
-               lvl_flip      / 10.0f,
-               lvl_avg       / 10.0f);
+               (float_t)last_flip_lvl / 10.0f,
+               (float_t)lvl_flip      / 10.0f,
+               (float_t)lvl_avg       / 10.0f);
 
         /* 更新缓存：为下一次平均做准备 */
         last_flip_lvl = lvl_flip;
@@ -229,7 +230,7 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
                 win_start_tick = HAL_GetTick();
                 min_level = lvl;
                 max_level = lvl;
-                (void)printf("快速跟随\t波动超限 -> 重置稳定窗口(最小=最大=%.1fmm)\r\n", lvl / 10.0f);
+                (void)printf("快速跟随\t波动超限 -> 重置稳定窗口(最小=最大=%.1fmm)\r\n", (float_t)lvl / 10.0f);
                 /* 如果设备状态不是水位跟随状态，设置水位跟随状态 */
 				if (g_measurement.device_status.device_state != STATE_FOLLOW_WATERING) {
 					g_measurement.device_status.device_state = STATE_FOLLOW_WATERING;
@@ -239,10 +240,12 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
             {
                 uint32_t elapsed = HAL_GetTick() - win_start_tick;
 
+                /* 先按原64位整数顺序计算波动，再转单精度打印，避免先转浮点引入舍入差。 */
+                const int64_t level_span_01mm = (int64_t)max_level - (int64_t)min_level;
                 (void)printf("快速跟随\t稳定窗口：%lus  波动=%.1fmm(阈值%.1fmm)\r\n",
                        (uint32_t)(elapsed / 1000u),
-                       ((int64_t)max_level - (int64_t)min_level) / 10.0f,
-                       g_deviceParams.water_stable_threshold / 10.0f);
+                       (float_t)level_span_01mm / 10.0f,
+                       (float_t)g_deviceParams.water_stable_threshold / 10.0f);
 
                 if (elapsed >= stable_window_ms)
                 {
@@ -259,6 +262,6 @@ uint32_t FindWaterLevel_FastByStateFlip_StableExit(uint32_t stable_win_ms)
             }
         }
 
-        CHECK_COMMAND_SWITCH(NO_ERROR);
+        CHECK_COMMAND_REQUEST();
     }
 }

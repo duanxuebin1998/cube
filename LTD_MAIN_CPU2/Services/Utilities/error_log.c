@@ -3,6 +3,7 @@
 #include "main.h"
 #include "system_parameter.h"
 #include <stdio.h>
+#include "conditional_logic.h"
 
 #define ERROR_LOG_RECENT_REPORT_WINDOW_MS 200U /* 错误日志重复上报抑制窗口，单位 ms。 */
 #define ERROR_LOG_RETRY_VERBOSE_LIMIT 3U /* 重试日志详细打印次数上限。 */
@@ -67,8 +68,9 @@ uint8_t ErrorLog_TakeRecentReport(uint32_t code)
     }
 
     /* 仅同一错误码且仍在 200 ms 抑制窗口内才视为重复；超时或换码后清除标记，允许新的最终报错输出。 */
-    if ((s_error_log_recent_report_code == code) &&
-        ((HAL_GetTick() - s_error_log_recent_report_tick) <= ERROR_LOG_RECENT_REPORT_WINDOW_MS)) {
+    if (((
+            (s_error_log_recent_report_code == code)) ? ((
+            ((HAL_GetTick() - s_error_log_recent_report_tick) <= ERROR_LOG_RECENT_REPORT_WINDOW_MS)) ? 1 : 0) : 0)) {
         return 1U;
     }
 
@@ -128,20 +130,6 @@ typedef struct {
 } ErrorLogModuleOverride;
 
 /**
- * @brief 登记不能仅按编号高位判断的主责任模块。
- *
- * @details 调用场景：最终报错需要区分无线通信、软件内部和模拟量输出时使用。
- * @note 关键约束：无线专用码仍显示滑环通信模块，其余故障按新版编号责任域归类。
- */
-static const ErrorLogModuleOverride s_error_log_module_overrides[] = {
-    {(uint32_t)SLIPRING_COMM_FAIL, ERROR_LOG_MODULE_SLIPRING_COMM},
-    {(uint32_t)SLIPRING_SIGNAL_WEAK, ERROR_LOG_MODULE_SLIPRING_COMM},
-    {(uint32_t)WIRELESS_HOST_COMM_TIMEOUT, ERROR_LOG_MODULE_SLIPRING_COMM},
-    {(uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT, ERROR_LOG_MODULE_SLIPRING_COMM},
-    {(uint32_t)WIRELESS_RESP_FORMAT_ERROR, ERROR_LOG_MODULE_SLIPRING_COMM},
-};
-
-/**
  * @brief 根据逐码责任域和编号高位返回中文模块名。
  *
  * @param code 待判断、转换或上报的状态码。该值使用整机模块-原因编码，函数按职责映射模块、原因、名称或记录最近一次报告。
@@ -149,6 +137,20 @@ static const ErrorLogModuleOverride s_error_log_module_overrides[] = {
  */
 const char *ErrorLog_GetModuleByCode(uint32_t code)
 {
+    /**
+     * @brief 登记不能仅按编号高位判断的主责任模块。
+     *
+     * @details 调用场景：最终报错需要区分无线通信、软件内部和模拟量输出时使用。
+     * @note 关键约束：无线专用码仍显示滑环通信模块，其余故障按新版编号责任域归类。
+     */
+    static const ErrorLogModuleOverride s_error_log_module_overrides[] = {
+        {(uint32_t)SLIPRING_COMM_FAIL, ERROR_LOG_MODULE_SLIPRING_COMM},
+        {(uint32_t)SLIPRING_SIGNAL_WEAK, ERROR_LOG_MODULE_SLIPRING_COMM},
+        {(uint32_t)WIRELESS_HOST_COMM_TIMEOUT, ERROR_LOG_MODULE_SLIPRING_COMM},
+        {(uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT, ERROR_LOG_MODULE_SLIPRING_COMM},
+        {(uint32_t)WIRELESS_RESP_FORMAT_ERROR, ERROR_LOG_MODULE_SLIPRING_COMM},
+    };
+
     uint32_t local_index;
 
     for (local_index = 0U;
@@ -159,30 +161,43 @@ const char *ErrorLog_GetModuleByCode(uint32_t code)
         }
     }
 
+    const char *qac_switch_result;
+
     switch (code & 0xFFFF0000UL) {
     case 0x000B0000UL:
-        return ERROR_LOG_MODULE_MOTOR;
+        qac_switch_result = ERROR_LOG_MODULE_MOTOR;
+        break;
     case 0x000C0000UL:
-        return ERROR_LOG_MODULE_ENCODER;
+        qac_switch_result = ERROR_LOG_MODULE_ENCODER;
+        break;
     case 0x000D0000UL:
-        return ERROR_LOG_MODULE_SENSOR;
+        qac_switch_result = ERROR_LOG_MODULE_SENSOR;
+        break;
     case 0x000E0000UL:
     case 0x000F0000UL:
-        return ERROR_LOG_MODULE_MEASURE;
+        qac_switch_result = ERROR_LOG_MODULE_MEASURE;
+        break;
     case 0x00110000UL:
-        return ERROR_LOG_MODULE_PARAM;
+        qac_switch_result = ERROR_LOG_MODULE_PARAM;
+        break;
     case 0x00120000UL:
-        return ERROR_LOG_MODULE_WEIGHT;
+        qac_switch_result = ERROR_LOG_MODULE_WEIGHT;
+        break;
     case 0x00140000UL:
-        return ERROR_LOG_MODULE_COMM;
+        qac_switch_result = ERROR_LOG_MODULE_COMM;
+        break;
     case 0x00150000UL:
-        return ERROR_LOG_MODULE_AO_OUTPUT;
+        qac_switch_result = ERROR_LOG_MODULE_AO_OUTPUT;
+        break;
     case 0x00160000UL:
     case 0x00170000UL:
-        return ERROR_LOG_MODULE_SYSTEM;
+        qac_switch_result = ERROR_LOG_MODULE_SYSTEM;
+        break;
     default:
-        return ERROR_LOG_MODULE_UNKNOWN;
+        qac_switch_result = ERROR_LOG_MODULE_UNKNOWN;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -194,304 +209,585 @@ const char *ErrorLog_GetModuleByCode(uint32_t code)
  */
 const char *ErrorLog_GetReasonByCode(uint32_t code)
 {
+    const char *qac_switch_result = ERROR_LOG_REASON_UNKNOWN;
+    uint8_t qac_switch_result_ready = 0U;
+
     switch (code) { /* 错误码常量按接口原有无符号类型匹配。 */
 
     case (uint32_t)MOTOR_TMC_COMM_ERROR:
-        return "TMC5130寄存器通信失败";
+        qac_switch_result = "TMC5130寄存器通信失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_DISABLED:
-        return "电机驱动输出未使能";
+        qac_switch_result = "电机驱动输出未使能";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_UNKNOWN_FEEDBACK:
-        return "电机反馈状态无法识别";
+        qac_switch_result = "电机反馈状态无法识别";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_STEP_ERROR:
     case (uint32_t)ENCODER_LOST_STEP:
     case (uint32_t)ENCODER_DIFF_EXCESS:
-        return ERROR_LOG_REASON_LOST_STEP;
+        qac_switch_result = ERROR_LOG_REASON_LOST_STEP;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
-        return ERROR_LOG_REASON_DRIVER_UV;
+        qac_switch_result = ERROR_LOG_REASON_DRIVER_UV;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_OVERTEMPERATURE:
-        return "电机驱动已过温关断";
+        qac_switch_result = "电机驱动已过温关断";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_RUN_TIMEOUT:
-        return "电机整段运行超时";
+        qac_switch_result = "电机整段运行超时";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_TMC_CONFIG_LOST:
-        return "TMC5130运行期复位或关键配置丢失";
+        qac_switch_result = "TMC5130运行期复位或关键配置丢失";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_STALL_ERROR:
-        return "电机堵转或负载阻力过大";
+        qac_switch_result = "电机堵转或负载阻力过大";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_PHASE_SHORT_ERROR:
-        return "电机相线检测到短路";
+        qac_switch_result = "电机相线检测到短路";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_PHASE_OPEN_ERROR:
-        return "电机相线断路或接触不良";
+        qac_switch_result = "电机相线断路或接触不良";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_DRIVER_OVERTEMP_WARNING:
-        return "电机驱动温度接近保护值";
+        qac_switch_result = "电机驱动温度接近保护值";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED:
-        return "电机驱动尚未完成初始化";
+        qac_switch_result = "电机驱动尚未完成初始化";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_STOP_WAIT_TIMEOUT:
-        return "停止命令后电机未在规定时间停稳";
+        qac_switch_result = "停止命令后电机未在规定时间停稳";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MOTOR_ARRIVAL_WAIT_TIMEOUT:
-        return "电机未在规定时间到达目标位置";
+        qac_switch_result = "电机未在规定时间到达目标位置";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_TIMEOUT:
-        return "编码器SPI或DMA采集接口异常";
+        qac_switch_result = "编码器SPI或DMA采集接口异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_PARITY_ERROR:
-        return "编码器校验失败";
+        qac_switch_result = "编码器校验失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_POWERON_FAIL:
-        return ERROR_LOG_REASON_INIT_FAIL;
+        qac_switch_result = ERROR_LOG_REASON_INIT_FAIL;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_POWERON_CHANGE:
-        return "编码器上电状态变化";
+        qac_switch_result = "编码器上电状态变化";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_CORDIC_OVERFLOW:
-        return "编码器内部角度运算溢出";
+        qac_switch_result = "编码器内部角度运算溢出";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_LINEARITY_WARNING:
-        return "编码器线性度报警";
+        qac_switch_result = "编码器线性度报警";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_OCF_INCOMPLETE:
-        return "编码器角度计算尚未完成";
+        qac_switch_result = "编码器角度计算尚未完成";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT:
-        return "启动后未收到首个有效位置";
+        qac_switch_result = "启动后未收到首个有效位置";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR:
-        return "编码轮周长标定结果不可信";
+        qac_switch_result = "编码轮周长标定结果不可信";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)ENCODER_POSITION_JUMP:
-        return "编码器运行位置变化超过物理上限";
+        qac_switch_result = "编码器运行位置变化超过物理上限";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_BCC_ERROR:
-        return "传感器数据校验失败";
+        qac_switch_result = "传感器数据校验失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SONIC_FREQ_ABNORMAL:
-        return ERROR_LOG_REASON_FREQ_ABNORMAL;
+        qac_switch_result = ERROR_LOG_REASON_FREQ_ABNORMAL;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT:
-        return "传感器无响应";
+        qac_switch_result = "传感器无响应";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_INTERNAL_CPU_COMM_TIMEOUT:
-        return "传感器内部处理单元通信超时";
+        qac_switch_result = "传感器内部处理单元通信超时";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_GYRO_ANGLE_ERROR:
-        return "传感器姿态角异常";
+        qac_switch_result = "传感器姿态角异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_INTERNAL_COMM_CHECK_ERROR:
-        return "传感器内部通信校验异常";
+        qac_switch_result = "传感器内部通信校验异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_NO_RESONANCE:
-        return "传感器未检测到谐振信号";
+        qac_switch_result = "传感器未检测到谐振信号";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)DENSITY_INVALID:
-        return ERROR_LOG_REASON_DENSITY_INVALID;
+        qac_switch_result = ERROR_LOG_REASON_DENSITY_INVALID;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_RESP_FORMAT_ERROR:
-        return "传感器响应内容不符合协议";
+        qac_switch_result = "传感器响应内容不符合协议";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_POWER_SUPPLY_ERROR:
-        return "传感器供电电压异常";
+        qac_switch_result = "传感器供电电压异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_GYRO_COMM_TIMEOUT:
-        return "传感器姿态模块通信超时";
+        qac_switch_result = "传感器姿态模块通信超时";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_SELF_TEST_FAILED:
-        return "传感器自检未通过";
+        qac_switch_result = "传感器自检未通过";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_IDENTITY_MISMATCH:
-        return "传感器身份信息与当前设备配置不一致";
+        qac_switch_result = "传感器身份信息与当前设备配置不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE:
-        return "传感器通信协议版本不兼容";
+        qac_switch_result = "传感器通信协议版本不兼容";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_MODE_NOT_READY:
-        return "传感器测量模式尚未准备完成";
+        qac_switch_result = "传感器测量模式尚未准备完成";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_CONFIG_EPOCH_MISMATCH:
-        return "传感器配置代次与当前会话不一致";
+        qac_switch_result = "传感器配置代次与当前会话不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_STREAM_STATE_ERROR:
-        return "传感器周期上报状态与当前记录不一致";
+        qac_switch_result = "传感器周期上报状态与当前记录不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_DATA_STALE:
-        return "传感器数据超过允许更新时间";
+        qac_switch_result = "传感器数据超过允许更新时间";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_TEMPERATURE_RANGE_ERROR:
-        return "传感器温度超出工作范围";
+        qac_switch_result = "传感器温度超出工作范围";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_REMOTE_INTERNAL_ERROR:
-        return "传感器远端内部故障";
+        qac_switch_result = "传感器远端内部故障";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_ADDRESS_MISMATCH:
-        return "传感器响应地址与目标地址不一致";
+        qac_switch_result = "传感器响应地址与目标地址不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_SESSION_INVALID:
-        return "传感器通信会话已失效";
+        qac_switch_result = "传感器通信会话已失效";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_SEQUENCE_ERROR:
-        return "传感器报文序号不连续或不符合预期";
+        qac_switch_result = "传感器报文序号不连续或不符合预期";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_HANDSHAKE_REQUIRED:
-        return "传感器要求重新建立通信会话";
+        qac_switch_result = "传感器要求重新建立通信会话";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_REPLAY_DETECTED:
-        return "检测到传感器重复或过期报文";
+        qac_switch_result = "检测到传感器重复或过期报文";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED:
-        return "传感器不支持当前设备要求的功能";
+        qac_switch_result = "传感器不支持当前设备要求的功能";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_COMMAND_UNSUPPORTED:
-        return "传感器不支持本次命令";
+        qac_switch_result = "传感器不支持本次命令";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_ARGUMENT_REJECTED:
-        return "传感器拒绝本次命令参数";
+        qac_switch_result = "传感器拒绝本次命令参数";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_MODE_MISMATCH:
-        return "传感器返回的测量模式与请求不一致";
+        qac_switch_result = "传感器返回的测量模式与请求不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_MODE_NOT_ALLOWED:
-        return "传感器当前状态不允许执行本次操作";
+        qac_switch_result = "传感器当前状态不允许执行本次操作";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_TRANSACTION_PENDING:
-        return "上一笔传感器通信事务尚未完成";
+        qac_switch_result = "上一笔传感器通信事务尚未完成";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_DEVICE_BUSY:
-        return "传感器正在处理其它任务";
+        qac_switch_result = "传感器正在处理其它任务";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_PARAM_CRC_ERROR:
-        return "传感器参数内容校验失败";
+        qac_switch_result = "传感器参数内容校验失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_SAMPLE_COUNTER_ERROR:
-        return "传感器采样计数停滞或跳变异常";
+        qac_switch_result = "传感器采样计数停滞或跳变异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_STREAM_STOPPED:
-        return "传感器周期上报意外停止";
+        qac_switch_result = "传感器周期上报意外停止";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_STREAM_NOT_ACTIVE:
-        return "传感器周期上报尚未启动";
+        qac_switch_result = "传感器周期上报尚未启动";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_STREAM_ALREADY_ACTIVE:
-        return "传感器周期上报已在运行";
+        qac_switch_result = "传感器周期上报已在运行";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SENSOR_STREAM_EXIT_FAILED:
-        return "传感器周期上报退出失败";
+        qac_switch_result = "传感器周期上报退出失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_ZERO_OUT_OF_RANGE:
-        return ERROR_LOG_REASON_ZERO_RANGE;
+        qac_switch_result = ERROR_LOG_REASON_ZERO_RANGE;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_ZERO_REPEAT_FAIL:
     case (uint32_t)MEASUREMENT_HEIGHT_DEVIATION:
-        return ERROR_LOG_REASON_VALIDATE_FAIL;
+        qac_switch_result = ERROR_LOG_REASON_VALIDATE_FAIL;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POSITION_DATA_INVALID:
-        return "当前位置数据无效";
+        qac_switch_result = "当前位置数据无效";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POSITION_TARGET_OVERRUN:
-        return "运动越过目标位置";
+        qac_switch_result = "运动越过目标位置";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POSITION_ARRIVAL_DEVIATION:
-        return "停止后实际位置与目标偏差过大";
+        qac_switch_result = "停止后实际位置与目标偏差过大";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POSITION_MOTOR_NOT_STOPPED:
-        return "提交测量结果时电机仍未停止";
+        qac_switch_result = "提交测量结果时电机仍未停止";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_HIGH:
-        return "液位测量结果超过罐高";
+        qac_switch_result = "液位测量结果超过罐高";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_OVERSPEED:
-        return ERROR_LOG_REASON_LEVEL_OVERSPEED;
+        qac_switch_result = ERROR_LOG_REASON_LEVEL_OVERSPEED;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_LOW:
-        return "下行测量未找到液位";
+        qac_switch_result = "下行测量未找到液位";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_NOTFOUND:
-        return "上行测量未找到液位";
+        qac_switch_result = "上行测量未找到液位";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL:
-        return "下行寻重失败";
+        qac_switch_result = "下行寻重失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_WEIGHT_UP_FAIL:
-        return "上行寻重失败";
+        qac_switch_result = "上行寻重失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_WATERLEVEL_LOW:
-        return "下行测量未找到水位";
+        qac_switch_result = "下行测量未找到水位";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_NO_VALID_POINT:
-        return "密度分布测量无有效测点";
+        qac_switch_result = "密度分布测量无有效测点";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_SURFACE_NOTFOUND:
-        return "密度分布测量未找到油面";
+        qac_switch_result = "密度分布测量未找到油面";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_LEVEL_TIMEOUT:
-        return "密度闭环找液位超时";
+        qac_switch_result = "密度闭环找液位超时";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT:
-        return "频率闭环找液位超时";
+        qac_switch_result = "频率闭环找液位超时";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_LEVEL_REFERENCE_REFRESH_FAILED:
-        return "液位定时矫正失败或无法恢复有效液位";
+        qac_switch_result = "液位定时矫正失败或无法恢复有效液位";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL:
-        return "粗找罐底前上行后仍处于触底状态";
+        qac_switch_result = "粗找罐底前上行后仍处于触底状态";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED:
-        return "罐高标定值未设置";
+        qac_switch_result = "罐高标定值未设置";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_WATER_CALIBRATION_NOT_CONFIGURED:
-        return "水位标定值未设置";
+        qac_switch_result = "水位标定值未设置";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID:
-        return "密度测点范围、步距或数量无法形成有效计划";
+        qac_switch_result = "密度测点范围、步距或数量无法形成有效计划";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_TANK_HEIGHT_RESULT_INVALID:
-        return "罐高测量未得到有效实高";
+        qac_switch_result = "罐高测量未得到有效实高";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)MEASUREMENT_WATER_CALC_OUT_OF_RANGE:
-        return "水位标定计算结果超出允许范围";
+        qac_switch_result = "水位标定计算结果超出允许范围";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_EEPROM_FAIL:
-        return ERROR_LOG_REASON_FRAM_ERROR;
+        qac_switch_result = ERROR_LOG_REASON_FRAM_ERROR;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_UNINITIALIZED:
-        return ERROR_LOG_REASON_PARAM_UNINIT;
+        qac_switch_result = ERROR_LOG_REASON_PARAM_UNINIT;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_RANGE_ERROR:
-        return ERROR_LOG_REASON_PARAM_RANGE;
+        qac_switch_result = ERROR_LOG_REASON_PARAM_RANGE;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_CRC_ERROR:
-        return ERROR_LOG_REASON_PARAM_CRC;
+        qac_switch_result = ERROR_LOG_REASON_PARAM_CRC;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_CONFIG_MISSING:
-        return "执行当前功能所需配置缺失";
+        qac_switch_result = "执行当前功能所需配置缺失";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_COMBINATION_CONFLICT:
-        return "多个参数组合互相冲突";
+        qac_switch_result = "多个参数组合互相冲突";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_FEATURE_UNSUPPORTED:
-        return "当前传感器、方法或模式不支持所选功能";
+        qac_switch_result = "当前传感器、方法或模式不支持所选功能";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_STORAGE_SIZE_MISMATCH:
-        return "参数存储结构大小与当前程序不一致";
+        qac_switch_result = "参数存储结构大小与当前程序不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_STORAGE_VERSION_MISMATCH:
-        return "参数存储版本与当前程序不一致";
+        qac_switch_result = "参数存储版本与当前程序不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)PARAM_STORAGE_WRITE_VERIFY_FAILED:
-        return "参数写入后读回内容不一致";
+        qac_switch_result = "参数写入后读回内容不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_INIT_ERROR:
-        return "AD5421初始化失败且未取得更具体原因";
+        qac_switch_result = "AD5421初始化失败且未取得更具体原因";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_READBACK_ERROR:
-        return "AD5421控制寄存器回读不一致";
+        qac_switch_result = "AD5421控制寄存器回读不一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_INTERNAL_COMM_ERROR:
-        return "AD5421内部通信异常";
+        qac_switch_result = "AD5421内部通信异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_LOOP_CURRENT_HIGH:
-        return "模拟输出环路电流过高";
+        qac_switch_result = "模拟输出环路电流过高";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_LOOP_CURRENT_LOW:
-        return "模拟输出环路电流过低或断环";
+        qac_switch_result = "模拟输出环路电流过低或断环";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_LOOP_VOLTAGE_LOW:
-        return "模拟输出环路供电电压不足";
+        qac_switch_result = "模拟输出环路供电电压不足";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_SPI_TRANSFER_ERROR:
-        return "AD5421与主控之间SPI传输失败";
+        qac_switch_result = "AD5421与主控之间SPI传输失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_ACCESS_BUSY:
-        return "AD5421访问冲突或前一操作未结束";
+        qac_switch_result = "AD5421访问冲突或前一操作未结束";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_OVERTEMP_SHUTDOWN:
-        return "AD5421过温并停止输出";
+        qac_switch_result = "AD5421过温并停止输出";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)AD5421_OVERTEMP_WARNING:
-        return "AD5421温度接近保护值";
+        qac_switch_result = "AD5421温度接近保护值";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR:
-        return "已启用继电器的NC/NO触点反馈未按时与命令一致";
+        qac_switch_result = "已启用继电器的NC/NO触点反馈未按时与命令一致";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)COMM_UART_TRANSFER_ERROR:
-        return "串口或DMA传输异常";
+        qac_switch_result = "串口或DMA传输异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SLIPRING_COMM_FAIL:
-        return "滑环设备应答失败";
+        qac_switch_result = "滑环设备应答失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SLIPRING_SIGNAL_WEAK:
-        return "滑环信号弱";
+        qac_switch_result = "滑环信号弱";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_HOST_COMM_TIMEOUT:
-        return "蓝牙主机无响应";
+        qac_switch_result = "蓝牙主机无响应";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT:
-        return "蓝牙从机未连接";
+        qac_switch_result = "蓝牙从机未连接";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_RESP_FORMAT_ERROR:
-        return "无线模块响应格式异常";
+        qac_switch_result = "无线模块响应格式异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_SCAN_NO_DEVICE:
-        return "无线扫描未发现任何候选设备";
+        qac_switch_result = "无线扫描未发现任何候选设备";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_NAME_NOT_UNIQUE:
-        return "扫描到两个及以上同名无线设备，无法确定连接目标";
+        qac_switch_result = "扫描到两个及以上同名无线设备，无法确定连接目标";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_NAME_NOT_FOUND:
-        return "扫描到候选无线设备，但没有找到指定名称";
+        qac_switch_result = "扫描到候选无线设备，但没有找到指定名称";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_NAME_INVALID:
-        return "无线设备名称为空、过长或格式无效";
+        qac_switch_result = "无线设备名称为空、过长或格式无效";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WIRELESS_NOT_HOST_MODE:
-        return "无线模块未处于主机模式";
+        qac_switch_result = "无线模块未处于主机模式";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WEIGHT_OUT_OF_RANGE:
     case (uint32_t)WEIGHT_UNDER_RANGE:
-        return ERROR_LOG_REASON_WEIGHT_LIMIT;
+        qac_switch_result = ERROR_LOG_REASON_WEIGHT_LIMIT;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WEIGHT_COLLISION_DETECTED:
-        return ERROR_LOG_REASON_COLLISION;
+        qac_switch_result = ERROR_LOG_REASON_COLLISION;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WEIGHT_DRIFT_ERROR:
-        return ERROR_LOG_REASON_WEIGHT_DRIFT;
+        qac_switch_result = ERROR_LOG_REASON_WEIGHT_DRIFT;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WEIGHT_SENSOR_SATURATION:
-        return ERROR_LOG_REASON_WEIGHT_SATURATION;
+        qac_switch_result = ERROR_LOG_REASON_WEIGHT_SATURATION;
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)WEIGHT_COMM_TIMEOUT:
-        return "扭力模块无响应";
+        qac_switch_result = "扭力模块无响应";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SYSTEM_BUFFER_CAPACITY_ERROR:
-        return "内部缓冲区或存储分区容量不足";
+        qac_switch_result = "内部缓冲区或存储分区容量不足";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SYSTEM_CALL_CONDITION_ERROR:
-        return "内部调用参数或前置条件异常";
+        qac_switch_result = "内部调用参数或前置条件异常";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)SYSTEM_CALCULATION_ERROR:
-        return "内部计算无法得到有效结果";
+        qac_switch_result = "内部计算无法得到有效结果";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE:
-        return "整机24V供电低于20V安全阈值";
+        qac_switch_result = "整机24V供电低于20V安全阈值";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_MONITOR_ADC_OVERRUN:
-        return "24V监控ADC数据溢出，采样时效无法确认";
+        qac_switch_result = "24V监控ADC数据溢出，采样时效无法确认";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_MONITOR_DMA_STOPPED:
-        return "24V监控DMA停止，采样值可能已经陈旧";
+        qac_switch_result = "24V监控DMA停止，采样值可能已经陈旧";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_MONITOR_INIT_FAILED:
-        return "24V电源监控启动或首次采样失败";
+        qac_switch_result = "24V电源监控启动或首次采样失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_MONITOR_RECOVERY_FAILED:
-        return "24V电源监控连续三次局部恢复失败";
+        qac_switch_result = "24V电源监控连续三次局部恢复失败";
+        qac_switch_result_ready = 1U;
+        break;
     case (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED:
-        return "低压期间编码器位置和回执未完成可靠提交";
+        qac_switch_result = "低压期间编码器位置和回执未完成可靠提交";
+        qac_switch_result_ready = 1U;
+        break;
     default: /* No action. */
         break;
+    }
+    if (qac_switch_result_ready != 0U) {
+        return qac_switch_result;
     }
 
     switch (code & 0xFFFF0000UL) {
     case 0x000B0000UL:
-        return ERROR_LOG_REASON_DRIVER_ERROR;
+        qac_switch_result = ERROR_LOG_REASON_DRIVER_ERROR;
+        break;
     case 0x000C0000UL:
     case 0x000D0000UL:
     case 0x00120000UL:
     case 0x00150000UL:
-        return ERROR_LOG_REASON_DEVICE_ERROR;
+        qac_switch_result = ERROR_LOG_REASON_DEVICE_ERROR;
+        break;
     case 0x000E0000UL:
     case 0x000F0000UL:
-        return ERROR_LOG_REASON_SEARCH_FAIL;
+        qac_switch_result = ERROR_LOG_REASON_SEARCH_FAIL;
+        break;
     case 0x00110000UL:
-        return ERROR_LOG_REASON_VALIDATE_FAIL;
+        qac_switch_result = ERROR_LOG_REASON_VALIDATE_FAIL;
+        break;
     case 0x00140000UL:
-        return ERROR_LOG_REASON_COMM_FAIL;
+        qac_switch_result = ERROR_LOG_REASON_COMM_FAIL;
+        break;
     case 0x00160000UL:
-        return ERROR_LOG_REASON_UNKNOWN_FAULT;
+        qac_switch_result = ERROR_LOG_REASON_UNKNOWN_FAULT;
+        break;
     case 0x00170000UL:
-        return "整机供电或电源监控异常";
+        qac_switch_result = "整机供电或电源监控异常";
+        break;
     default:
-        return ERROR_LOG_REASON_UNKNOWN;
+        qac_switch_result = ERROR_LOG_REASON_UNKNOWN;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -502,289 +798,432 @@ const char *ErrorLog_GetReasonByCode(uint32_t code)
  */
 const char *ErrorLog_GetCodeName(uint32_t code)
 {
+    const char *qac_switch_result;
+
     switch (code) { /* 错误码常量按接口原有无符号类型匹配。 */
 
     case (uint32_t)NO_ERROR:
-        return "正常";
+        qac_switch_result = "正常";
+        break;
     case (uint32_t)STATE_SWITCH:
-        return "状态切换";
+        qac_switch_result = "状态切换";
+        break;
     case (uint32_t)MOTOR_TMC_COMM_ERROR:
-        return "TMC5130通信异常";
+        qac_switch_result = "TMC5130通信异常";
+        break;
     case (uint32_t)MOTOR_DISABLED:
-        return "电机驱动电流未建立";
+        qac_switch_result = "电机驱动电流未建立";
+        break;
     case (uint32_t)MOTOR_UNKNOWN_FEEDBACK:
-        return "电机驱动故障类型未知";
+        qac_switch_result = "电机驱动故障类型未知";
+        break;
     case (uint32_t)MOTOR_STEP_ERROR:
-        return "电机无有效位移";
+        qac_switch_result = "电机无有效位移";
+        break;
     case (uint32_t)MOTOR_CHARGE_PUMP_UNDER_VOLTAGE:
-        return "电机驱动内部升压不足";
+        qac_switch_result = "电机驱动内部升压不足";
+        break;
     case (uint32_t)MOTOR_OVERTEMPERATURE:
-        return "电机驱动过温关断";
+        qac_switch_result = "电机驱动过温关断";
+        break;
     case (uint32_t)MOTOR_RUN_TIMEOUT:
-        return "电机运行超时";
+        qac_switch_result = "电机运行超时";
+        break;
     case (uint32_t)MOTOR_TMC_CONFIG_LOST:
-        return "电机驱动配置丢失";
+        qac_switch_result = "电机驱动配置丢失";
+        break;
     case (uint32_t)MOTOR_STALL_ERROR:
-        return "电机堵转";
+        qac_switch_result = "电机堵转";
+        break;
     case (uint32_t)MOTOR_PHASE_SHORT_ERROR:
-        return "电机相线短路";
+        qac_switch_result = "电机相线短路";
+        break;
     case (uint32_t)MOTOR_PHASE_OPEN_ERROR:
-        return "电机相线断路";
+        qac_switch_result = "电机相线断路";
+        break;
     case (uint32_t)MOTOR_DRIVER_OVERTEMP_WARNING:
-        return "电机驱动过温预警";
+        qac_switch_result = "电机驱动过温预警";
+        break;
     case (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED:
-        return "电机驱动未初始化";
+        qac_switch_result = "电机驱动未初始化";
+        break;
     case (uint32_t)MOTOR_STOP_WAIT_TIMEOUT:
-        return "电机未按时停下";
+        qac_switch_result = "电机未按时停下";
+        break;
     case (uint32_t)MOTOR_ARRIVAL_WAIT_TIMEOUT:
-        return "电机未按时到位";
+        qac_switch_result = "电机未按时到位";
+        break;
     case (uint32_t)ENCODER_TIMEOUT:
-        return "编码器没有有效位置数据";
+        qac_switch_result = "编码器没有有效位置数据";
+        break;
     case (uint32_t)ENCODER_PARITY_ERROR:
-        return "编码器数据校验失败";
+        qac_switch_result = "编码器数据校验失败";
+        break;
     case (uint32_t)ENCODER_LOST_STEP:
-        return "编码器记录位移不足";
+        qac_switch_result = "编码器记录位移不足";
+        break;
     case (uint32_t)ENCODER_POWERON_FAIL:
-        return "编码器位置记录不可用";
+        qac_switch_result = "编码器位置记录不可用";
+        break;
     case (uint32_t)ENCODER_POWERON_CHANGE:
-        return "编码器上电位置跳变";
+        qac_switch_result = "编码器上电位置跳变";
+        break;
     case (uint32_t)ENCODER_DIFF_EXCESS:
-        return "编码轮周长标定值过大";
+        qac_switch_result = "编码轮周长标定值过大";
+        break;
     case (uint32_t)ENCODER_CORDIC_OVERFLOW:
-        return "编码器角度计算超限";
+        qac_switch_result = "编码器角度计算超限";
+        break;
     case (uint32_t)ENCODER_LINEARITY_WARNING:
-        return "编码器角度线性异常";
+        qac_switch_result = "编码器角度线性异常";
+        break;
     case (uint32_t)ENCODER_OCF_INCOMPLETE:
-        return "编码器角度计算未完成";
+        qac_switch_result = "编码器角度计算未完成";
+        break;
     case (uint32_t)ENCODER_FIRST_SAMPLE_TIMEOUT:
-        return "编码器首帧超时";
+        qac_switch_result = "编码器首帧超时";
+        break;
     case (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR:
-        return "编码轮周长标定异常";
+        qac_switch_result = "编码轮周长标定异常";
+        break;
     case (uint32_t)ENCODER_POSITION_JUMP:
-        return "编码器运行位置跳变";
+        qac_switch_result = "编码器运行位置跳变";
+        break;
     case (uint32_t)SENSOR_BCC_ERROR:
-        return "传感器校验错误";
+        qac_switch_result = "传感器校验错误";
+        break;
     case (uint32_t)SONIC_FREQ_ABNORMAL:
-        return "振动管频率异常";
+        qac_switch_result = "振动管频率异常";
+        break;
     case (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT:
-        return "传感器通信超时";
+        qac_switch_result = "传感器通信超时";
+        break;
     case (uint32_t)SENSOR_INTERNAL_CPU_COMM_TIMEOUT:
-        return "传感器内部通信超时";
+        qac_switch_result = "传感器内部通信超时";
+        break;
     case (uint32_t)SENSOR_GYRO_ANGLE_ERROR:
-        return "传感器姿态角异常";
+        qac_switch_result = "传感器姿态角异常";
+        break;
     case (uint32_t)SENSOR_INTERNAL_COMM_CHECK_ERROR:
-        return "传感器内部通信校验失败";
+        qac_switch_result = "传感器内部通信校验失败";
+        break;
     case (uint32_t)SENSOR_NO_RESONANCE:
-        return "传感器无谐振";
+        qac_switch_result = "传感器无谐振";
+        break;
     case (uint32_t)DENSITY_INVALID:
-        return "密度值超出有效范围";
+        qac_switch_result = "密度值超出有效范围";
+        break;
     case (uint32_t)SENSOR_RESP_FORMAT_ERROR:
-        return "传感器响应格式异常";
+        qac_switch_result = "传感器响应格式异常";
+        break;
     case (uint32_t)SENSOR_POWER_SUPPLY_ERROR:
-        return "传感器供电异常";
+        qac_switch_result = "传感器供电异常";
+        break;
     case (uint32_t)SENSOR_GYRO_COMM_TIMEOUT:
-        return "姿态模块通信超时";
+        qac_switch_result = "姿态模块通信超时";
+        break;
     case (uint32_t)SENSOR_SELF_TEST_FAILED:
-        return "传感器自检失败";
+        qac_switch_result = "传感器自检失败";
+        break;
     case (uint32_t)SENSOR_IDENTITY_MISMATCH:
-        return "传感器身份不匹配";
+        qac_switch_result = "传感器身份不匹配";
+        break;
     case (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE:
-        return "传感器协议版本不兼容";
+        qac_switch_result = "传感器协议版本不兼容";
+        break;
     case (uint32_t)SENSOR_MODE_NOT_READY:
-        return "传感器模式未就绪";
+        qac_switch_result = "传感器模式未就绪";
+        break;
     case (uint32_t)SENSOR_CONFIG_EPOCH_MISMATCH:
-        return "传感器配置批次不一致";
+        qac_switch_result = "传感器配置批次不一致";
+        break;
     case (uint32_t)SENSOR_STREAM_STATE_ERROR:
-        return "传感器上报状态不一致";
+        qac_switch_result = "传感器上报状态不一致";
+        break;
     case (uint32_t)SENSOR_DATA_STALE:
-        return "传感器数据过期";
+        qac_switch_result = "传感器数据过期";
+        break;
     case (uint32_t)SENSOR_TEMPERATURE_RANGE_ERROR:
-        return "传感器温度超限";
+        qac_switch_result = "传感器温度超限";
+        break;
     case (uint32_t)SENSOR_REMOTE_INTERNAL_ERROR:
-        return "传感器内部故障";
+        qac_switch_result = "传感器内部故障";
+        break;
     case (uint32_t)SENSOR_ADDRESS_MISMATCH:
-        return "传感器地址不匹配";
+        qac_switch_result = "传感器地址不匹配";
+        break;
     case (uint32_t)SENSOR_SESSION_INVALID:
-        return "传感器连接状态失效";
+        qac_switch_result = "传感器连接状态失效";
+        break;
     case (uint32_t)SENSOR_SEQUENCE_ERROR:
-        return "传感器应答序号不一致";
+        qac_switch_result = "传感器应答序号不一致";
+        break;
     case (uint32_t)SENSOR_HANDSHAKE_REQUIRED:
-        return "传感器需要重新确认连接";
+        qac_switch_result = "传感器需要重新确认连接";
+        break;
     case (uint32_t)SENSOR_REPLAY_DETECTED:
-        return "收到重复的传感器数据";
+        qac_switch_result = "收到重复的传感器数据";
+        break;
     case (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED:
-        return "传感器不支持所需功能";
+        qac_switch_result = "传感器不支持所需功能";
+        break;
     case (uint32_t)SENSOR_COMMAND_UNSUPPORTED:
-        return "传感器命令不支持";
+        qac_switch_result = "传感器命令不支持";
+        break;
     case (uint32_t)SENSOR_ARGUMENT_REJECTED:
-        return "传感器不接受当前参数";
+        qac_switch_result = "传感器不接受当前参数";
+        break;
     case (uint32_t)SENSOR_MODE_MISMATCH:
-        return "传感器模式不一致";
+        qac_switch_result = "传感器模式不一致";
+        break;
     case (uint32_t)SENSOR_MODE_NOT_ALLOWED:
-        return "传感器当前模式不允许操作";
+        qac_switch_result = "传感器当前模式不允许操作";
+        break;
     case (uint32_t)SENSOR_TRANSACTION_PENDING:
-        return "上一次传感器操作尚未完成";
+        qac_switch_result = "上一次传感器操作尚未完成";
+        break;
     case (uint32_t)SENSOR_DEVICE_BUSY:
-        return "传感器设备忙";
+        qac_switch_result = "传感器设备忙";
+        break;
     case (uint32_t)SENSOR_PARAM_CRC_ERROR:
-        return "传感器参数校验失败";
+        qac_switch_result = "传感器参数校验失败";
+        break;
     case (uint32_t)SENSOR_SAMPLE_COUNTER_ERROR:
-        return "传感器采样序号异常";
+        qac_switch_result = "传感器采样序号异常";
+        break;
     case (uint32_t)SENSOR_STREAM_STOPPED:
-        return "传感器周期上报停止";
+        qac_switch_result = "传感器周期上报停止";
+        break;
     case (uint32_t)SENSOR_STREAM_NOT_ACTIVE:
-        return "传感器周期上报未启动";
+        qac_switch_result = "传感器周期上报未启动";
+        break;
     case (uint32_t)SENSOR_STREAM_ALREADY_ACTIVE:
-        return "传感器周期上报重复启动";
+        qac_switch_result = "传感器周期上报重复启动";
+        break;
     case (uint32_t)SENSOR_STREAM_EXIT_FAILED:
-        return "传感器周期上报退出失败";
+        qac_switch_result = "传感器周期上报退出失败";
+        break;
     case (uint32_t)MEASUREMENT_ZERO_OUT_OF_RANGE:
-        return "零点位置超出允许范围";
+        qac_switch_result = "零点位置超出允许范围";
+        break;
     case (uint32_t)MEASUREMENT_ZERO_REPEAT_FAIL:
-        return "陀螺仪基准不稳定";
+        qac_switch_result = "陀螺仪基准不稳定";
+        break;
     case (uint32_t)POSITION_DATA_INVALID:
-        return "位置数据无效";
+        qac_switch_result = "位置数据无效";
+        break;
     case (uint32_t)POSITION_TARGET_OVERRUN:
-        return "运动越过目标";
+        qac_switch_result = "运动越过目标";
+        break;
     case (uint32_t)POSITION_ARRIVAL_DEVIATION:
-        return "电机到位偏差过大";
+        qac_switch_result = "电机到位偏差过大";
+        break;
     case (uint32_t)POSITION_MOTOR_NOT_STOPPED:
-        return "电机未停止";
+        qac_switch_result = "电机未停止";
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_HIGH:
-        return "上行找液位到达位置上限";
+        qac_switch_result = "上行找液位到达位置上限";
+        break;
     case (uint32_t)MEASUREMENT_OVERSPEED:
-        return "液位变化过快";
+        qac_switch_result = "液位变化过快";
+        break;
     case (uint32_t)MEASUREMENT_HEIGHT_DEVIATION:
-        return "实高偏差过大";
+        qac_switch_result = "实高偏差过大";
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_LOW:
-        return "下行未找到液位";
+        qac_switch_result = "下行未找到液位";
+        break;
     case (uint32_t)MEASUREMENT_OILLEVEL_NOTFOUND:
-        return "上行未找到液位";
+        qac_switch_result = "上行未找到液位";
+        break;
     case (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL:
-        return "下行未找到罐底";
+        qac_switch_result = "下行未找到罐底";
+        break;
     case (uint32_t)MEASUREMENT_WEIGHT_UP_FAIL:
-        return "上行未找到零点";
+        qac_switch_result = "上行未找到零点";
+        break;
     case (uint32_t)MEASUREMENT_WATERLEVEL_LOW:
-        return "下行未找到水位";
+        qac_switch_result = "下行未找到水位";
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_NO_VALID_POINT:
-        return "密度测量无有效点";
+        qac_switch_result = "密度测量无有效点";
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_SURFACE_NOTFOUND:
-        return "密度测量未找到油面";
+        qac_switch_result = "密度测量未找到油面";
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_LEVEL_TIMEOUT:
-        return "密度找液位超时";
+        qac_switch_result = "密度找液位超时";
+        break;
     case (uint32_t)MEASUREMENT_FREQUENCY_LEVEL_TIMEOUT:
-        return "频率找液位超时";
+        qac_switch_result = "频率找液位超时";
+        break;
     case (uint32_t)MEASUREMENT_LEVEL_REFERENCE_REFRESH_FAILED:
-        return "液位定时矫正失败";
+        qac_switch_result = "液位定时矫正失败";
+        break;
     case (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL:
-        return "探底前未能离开罐底";
+        qac_switch_result = "探底前未能离开罐底";
+        break;
     case (uint32_t)MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED:
-        return "未设置罐高标定值";
+        qac_switch_result = "未设置罐高标定值";
+        break;
     case (uint32_t)MEASUREMENT_WATER_CALIBRATION_NOT_CONFIGURED:
-        return "未设置水位标定值";
+        qac_switch_result = "未设置水位标定值";
+        break;
     case (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID:
-        return "密度测点规划失败";
+        qac_switch_result = "密度测点规划失败";
+        break;
     case (uint32_t)MEASUREMENT_TANK_HEIGHT_RESULT_INVALID:
-        return "罐高测量结果无效";
+        qac_switch_result = "罐高测量结果无效";
+        break;
     case (uint32_t)MEASUREMENT_WATER_CALC_OUT_OF_RANGE:
-        return "水位标定计算超限";
+        qac_switch_result = "水位标定计算超限";
+        break;
     case (uint32_t)PARAM_EEPROM_FAIL:
-        return "参数存储读写失败";
+        qac_switch_result = "参数存储读写失败";
+        break;
     case (uint32_t)PARAM_UNINITIALIZED:
-        return "参数未初始化";
+        qac_switch_result = "参数未初始化";
+        break;
     case (uint32_t)PARAM_RANGE_ERROR:
-        return "参数值超出范围";
+        qac_switch_result = "参数值超出范围";
+        break;
     case (uint32_t)PARAM_CRC_ERROR:
-        return "参数完整性校验失败";
+        qac_switch_result = "参数完整性校验失败";
+        break;
     case (uint32_t)PARAM_CONFIG_MISSING:
-        return "关键参数未设置";
+        qac_switch_result = "关键参数未设置";
+        break;
     case (uint32_t)PARAM_COMBINATION_CONFLICT:
-        return "参数组合冲突";
+        qac_switch_result = "参数组合冲突";
+        break;
     case (uint32_t)PARAM_FEATURE_UNSUPPORTED:
-        return "功能不支持";
+        qac_switch_result = "功能不支持";
+        break;
     case (uint32_t)PARAM_STORAGE_SIZE_MISMATCH:
-        return "参数存储结构不匹配";
+        qac_switch_result = "参数存储结构不匹配";
+        break;
     case (uint32_t)PARAM_STORAGE_VERSION_MISMATCH:
-        return "参数存储版本不匹配";
+        qac_switch_result = "参数存储版本不匹配";
+        break;
     case (uint32_t)PARAM_STORAGE_WRITE_VERIFY_FAILED:
-        return "参数存储写入校验失败";
+        qac_switch_result = "参数存储写入校验失败";
+        break;
     case (uint32_t)AD5421_INIT_ERROR:
-        return "模拟输出初始化失败";
+        qac_switch_result = "模拟输出初始化失败";
+        break;
     case (uint32_t)AD5421_READBACK_ERROR:
-        return "模拟输出控制回读不一致";
+        qac_switch_result = "模拟输出控制回读不一致";
+        break;
     case (uint32_t)AD5421_INTERNAL_COMM_ERROR:
-        return "模拟输出内部通信异常";
+        qac_switch_result = "模拟输出内部通信异常";
+        break;
     case (uint32_t)AD5421_LOOP_CURRENT_HIGH:
-        return "模拟输出电流过高";
+        qac_switch_result = "模拟输出电流过高";
+        break;
     case (uint32_t)AD5421_LOOP_CURRENT_LOW:
-        return "模拟输出电流过低";
+        qac_switch_result = "模拟输出电流过低";
+        break;
     case (uint32_t)AD5421_LOOP_VOLTAGE_LOW:
-        return "模拟输出环路电压低";
+        qac_switch_result = "模拟输出环路电压低";
+        break;
     case (uint32_t)AD5421_SPI_TRANSFER_ERROR:
-        return "主控与模拟量输出模块通信失败";
+        qac_switch_result = "主控与模拟量输出模块通信失败";
+        break;
     case (uint32_t)AD5421_ACCESS_BUSY:
-        return "模拟输出访问冲突";
+        qac_switch_result = "模拟输出访问冲突";
+        break;
     case (uint32_t)AD5421_OVERTEMP_SHUTDOWN:
-        return "模拟输出过温关断";
+        qac_switch_result = "模拟输出过温关断";
+        break;
     case (uint32_t)AD5421_OVERTEMP_WARNING:
-        return "模拟输出过温预警";
+        qac_switch_result = "模拟输出过温预警";
+        break;
     case (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR:
-        return "继电器反馈异常";
+        qac_switch_result = "继电器反馈异常";
+        break;
     case (uint32_t)COMM_UART_TRANSFER_ERROR:
-        return "串口传输异常";
+        qac_switch_result = "串口传输异常";
+        break;
     case (uint32_t)SLIPRING_COMM_FAIL:
-        return "无线滑环通信失败";
+        qac_switch_result = "无线滑环通信失败";
+        break;
     case (uint32_t)SLIPRING_SIGNAL_WEAK:
-        return "无线配对信号不达标";
+        qac_switch_result = "无线配对信号不达标";
+        break;
     case (uint32_t)WIRELESS_HOST_COMM_TIMEOUT:
-        return "蓝牙主机通信超时";
+        qac_switch_result = "蓝牙主机通信超时";
+        break;
     case (uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT:
-        return "蓝牙从机未连接";
+        qac_switch_result = "蓝牙从机未连接";
+        break;
     case (uint32_t)WIRELESS_RESP_FORMAT_ERROR:
-        return "无线响应格式异常";
+        qac_switch_result = "无线响应格式异常";
+        break;
     case (uint32_t)WIRELESS_SCAN_NO_DEVICE:
-        return "无线扫描未发现设备";
+        qac_switch_result = "无线扫描未发现设备";
+        break;
     case (uint32_t)WIRELESS_NAME_NOT_UNIQUE:
-        return "无线名称重复";
+        qac_switch_result = "无线名称重复";
+        break;
     case (uint32_t)WIRELESS_NAME_NOT_FOUND:
-        return "无线名称未找到";
+        qac_switch_result = "无线名称未找到";
+        break;
     case (uint32_t)WIRELESS_NAME_INVALID:
-        return "无线名称无效";
+        qac_switch_result = "无线名称无效";
+        break;
     case (uint32_t)WIRELESS_NOT_HOST_MODE:
-        return "无线非主机模式";
+        qac_switch_result = "无线非主机模式";
+        break;
     case (uint32_t)WEIGHT_OUT_OF_RANGE:
-        return "满载标定扭力超过上限";
+        qac_switch_result = "满载标定扭力超过上限";
+        break;
     case (uint32_t)WEIGHT_UNDER_RANGE:
-        return "满载标定扭力低于下限";
+        qac_switch_result = "满载标定扭力低于下限";
+        break;
     case (uint32_t)WEIGHT_COLLISION_DETECTED:
-        return "扭力碰撞与限位保护";
+        qac_switch_result = "扭力碰撞与限位保护";
+        break;
     case (uint32_t)WEIGHT_DRIFT_ERROR:
-        return "空载标定扭力偏离零点";
+        qac_switch_result = "空载标定扭力偏离零点";
+        break;
     case (uint32_t)WEIGHT_SENSOR_SATURATION:
-        return "扭力传感器饱和";
+        qac_switch_result = "扭力传感器饱和";
+        break;
     case (uint32_t)WEIGHT_COMM_TIMEOUT:
-        return "扭力通信超时";
+        qac_switch_result = "扭力通信超时";
+        break;
     case (uint32_t)SYSTEM_BUFFER_CAPACITY_ERROR:
-        return "内部数据空间不足";
+        qac_switch_result = "内部数据空间不足";
+        break;
     case (uint32_t)SYSTEM_CALL_CONDITION_ERROR:
-        return "系统调用条件异常";
+        qac_switch_result = "系统调用条件异常";
+        break;
     case (uint32_t)SYSTEM_CALCULATION_ERROR:
-        return "系统计算异常";
+        qac_switch_result = "系统计算异常";
+        break;
     case (uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE:
-        return "整机24V欠压";
+        qac_switch_result = "整机24V欠压";
+        break;
     case (uint32_t)POWER_MONITOR_ADC_OVERRUN:
-        return "电源采样数据处理不及时";
+        qac_switch_result = "电源采样数据处理不及时";
+        break;
     case (uint32_t)POWER_MONITOR_DMA_STOPPED:
-        return "电源采样传输意外停止";
+        qac_switch_result = "电源采样传输意外停止";
+        break;
     case (uint32_t)POWER_MONITOR_INIT_FAILED:
-        return "电源采样启动失败";
+        qac_switch_result = "电源采样启动失败";
+        break;
     case (uint32_t)POWER_MONITOR_RECOVERY_FAILED:
-        return "电源采样连续恢复失败";
+        qac_switch_result = "电源采样连续恢复失败";
+        break;
     case (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED:
-        return "掉电位置保存失败";
+        qac_switch_result = "掉电位置保存失败";
+        break;
     default:
-        return ERROR_LOG_TEXT_UNKNOWN;
+        qac_switch_result = ERROR_LOG_TEXT_UNKNOWN;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -986,7 +1425,9 @@ void ErrorLog_ReportDetail(const char *module,
            ErrorLog_ActionText(action));
     }
     /* printf可能只接受了缓冲；本次刷新且错误位正常才登记去重，失败不重试。 */
-    if ((printed >= 0) && (fflush(stdout) == 0) && (ferror(stdout) == 0)) {
+    if (((
+            (printed >= 0)) ? ((((
+            (((fflush(stdout) == 0)) ? (((ferror(stdout) == 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         ErrorLog_MarkRecentReport(code);
     }
 }

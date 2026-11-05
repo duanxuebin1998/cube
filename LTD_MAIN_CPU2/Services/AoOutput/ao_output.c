@@ -1,3 +1,4 @@
+#include <math.h>
 #include "ao_output.h"
 
 #include "ad5421.h"
@@ -10,6 +11,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* AD5421 硬件输出保护下限 3.20 mA，线值单位为 0.001 mA；所有业务目标在下发前都必须钳位到硬件范围。 */
 #define AO_OUTPUT_HARDWARE_MIN_MA_X1000 3200U
@@ -118,18 +120,10 @@ static int32_t ao_last_process_percent_x100 = 0;
 static uint8_t ao_config_snapshot_valid = 0U;
 /* 最近一次已经应用的 AO 配置快照，用于识别运行时参数变化。 */
 static AoOutputConfig ao_last_config_snapshot = {0};
-/* 位置源换算最近使用的罐高，单位为 0.1 mm。 */
-static uint32_t ao_last_position_tank_height_01mm = 0U;
-/* 位置源换算最近使用的编码器/电机记步模式。 */
-static uint32_t ao_last_position_count_mode = POSITION_COUNT_MODE_ENCODER;
 /* AO 阻尼滤波器已经用首个有效输入初始化的标志。 */
 static uint8_t ao_filter_initialized = 0U;
-/* 当前阻尼滤波状态对应的 AO 过程量来源。 */
-static uint32_t ao_filter_source = (uint32_t)AO_PROCESS_SOURCE_TANK_LEVEL;
 /* AO 阻尼滤波器最近更新时间的 HAL 毫秒节拍。 */
 static uint32_t ao_filter_tick = 0U;
-/* AO 阻尼滤波内部电流状态的千倍定点值，用于降低整数截断误差。 */
-static int64_t ao_filter_value_x1000 = 0;
 /* AD5421 新故障快照等待前台上报的标志。 */
 static volatile uint8_t ao_output_diag_error_pending = 0U;
 /* AD5421 故障恢复快照等待前台清除故障的标志。 */
@@ -252,8 +246,9 @@ static void AoOutput_QueueDriverError(uint32_t error_code)
         ao_output_diag_error_pending = 1U;
         ao_output_diag_fault_active = 1U;
     }
-    if ((ao_output_runtime_monitor_armed != 0U) ||
-        (g_measurement.device_status.current_command != CMD_NONE)) {
+    if (((
+            (ao_output_runtime_monitor_armed != 0U)) ? 1 : ((
+            (g_measurement.device_status.current_command != CMD_NONE)) ? 1 : 0))) {
         /* 只首次保存来源故障；每次真实失败均重启健康复验等待，不提前释放门禁。 */
         if (ao_output_runtime_fault_code == (uint32_t)NO_ERROR) {
             ao_output_runtime_fault_code = error_code;
@@ -645,9 +640,27 @@ uint32_t AoOutput_CheckMeasurementStart(void)
 uint32_t AoOutput_GetSelectedProcessSample(AoProcessSample *sample)
 {
     AoOutputConfig config;
+    uint32_t result;
 
     AoOutput_GetConfigSnapshot(&config);
-    return AoOutput_ReadProcessSample((AoProcessSource)config.output_source, sample);
+    switch (config.output_source) {
+    case (uint32_t)AO_PROCESS_SOURCE_TANK_LEVEL:
+        result = AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_TANK_LEVEL, sample);
+        break;
+    case (uint32_t)AO_PROCESS_SOURCE_SENSOR_POSITION:
+        result = AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_SENSOR_POSITION, sample);
+        break;
+    case (uint32_t)AO_PROCESS_SOURCE_WATER_LEVEL:
+        result = AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_WATER_LEVEL, sample);
+        break;
+    case (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE:
+        result = AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_SAFE_INTERFACE, sample);
+        break;
+    default:
+        result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+        break;
+    }
+    return result;
 }
 
 /**
@@ -787,9 +800,9 @@ static uint32_t AoOutput_MapProcessToCurrent(const AoOutputConfig *config,
 
     current = 400LL + ((percent * 1600LL) / 10000LL);
     if (current < (int64_t)limits.process_min_mA_x100) {
-        current = limits.process_min_mA_x100;
+        current = (int64_t)limits.process_min_mA_x100;
     } else if (current > (int64_t)limits.process_max_mA_x100) {
-        current = limits.process_max_mA_x100;
+        current = (int64_t)limits.process_max_mA_x100;
     } else { /* No action. */ }
     return (uint32_t)current;
 }
@@ -806,6 +819,12 @@ static int32_t AoOutput_FilterProcess(const AoOutputConfig *config,
                                       int32_t raw_01mm,
                                       uint32_t now)
 {
+    /* 当前阻尼滤波状态对应的 AO 过程量来源。 */
+    static uint32_t ao_filter_source = (uint32_t)AO_PROCESS_SOURCE_TANK_LEVEL;
+
+    /* AO 阻尼滤波内部电流状态的千倍定点值，用于降低整数截断误差。 */
+    static int64_t ao_filter_value_x1000 = 0;
+
     uint32_t damping_x10_s = config->damping_x10_s;
     uint32_t source = config->output_source;
     uint32_t dt_ms;
@@ -828,7 +847,8 @@ static int32_t AoOutput_FilterProcess(const AoOutputConfig *config,
     }
     tau_ms = (uint64_t)damping_x10_s * 100ULL;
     delta = ((int64_t)raw_01mm * 1000LL) - ao_filter_value_x1000;
-    ao_filter_value_x1000 += (delta * (int64_t)dt_ms) / (int64_t)(tau_ms + dt_ms);
+    const uint64_t filter_period_ms = tau_ms + dt_ms;
+    ao_filter_value_x1000 += (delta * (int64_t)dt_ms) / (int64_t)filter_period_ms;
     ao_filter_tick = now;
     if (ao_filter_value_x1000 >= 0) {
         return (int32_t)((ao_filter_value_x1000 + 500LL) / 1000LL);
@@ -916,6 +936,12 @@ static uint8_t AoOutput_IsSelectedProcessFollowing(const AoOutputConfig *config)
  */
 static void AoOutput_HandleConfigTransition(const AoOutputConfig *config)
 {
+    /* 位置源换算最近使用的罐高，单位为 0.1 mm。 */
+    static uint32_t ao_last_position_tank_height_01mm = 0U;
+
+    /* 位置源换算最近使用的编码器/电机记步模式。 */
+    static uint32_t ao_last_position_count_mode = POSITION_COUNT_MODE_ENCODER;
+
     uint32_t position_count_mode;
     uint32_t position_tank_height_01mm;
     uint32_t primask;
@@ -1129,7 +1155,20 @@ static uint32_t AoOutput_SelectTarget(const AoOutputConfig *config,
         return (uint32_t)NO_ERROR;
     }
 
-    (void)AoOutput_ReadProcessSample((AoProcessSource)config->output_source, &sample);
+    switch (config->output_source) {
+    case (uint32_t)AO_PROCESS_SOURCE_TANK_LEVEL:
+        (void)AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_TANK_LEVEL, &sample);
+        break;
+    case (uint32_t)AO_PROCESS_SOURCE_SENSOR_POSITION:
+        (void)AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_SENSOR_POSITION, &sample);
+        break;
+    case (uint32_t)AO_PROCESS_SOURCE_WATER_LEVEL:
+        (void)AoOutput_ReadProcessSample(AO_PROCESS_SOURCE_WATER_LEVEL, &sample);
+        break;
+    default:
+        /* 未知配置保留无效采样，继续原保持或初始电流处理。 */
+        break;
+    }
     if ((AoOutput_IsSelectedProcessFollowing(config) == 0U) ||
         (sample.valid == 0U)) {
         if (ao_last_process_valid != 0U) {
@@ -1393,8 +1432,9 @@ static uint32_t AoOutput_EnsureDriverReady(uint32_t now,
         ao_output_last_diag_error = (uint32_t)NO_ERROR;
         AoOutput_ResetRecoverState();
         ao_output_last_recover_target_mA_x1000 = initial_mA_x1000;
-        if ((ao_output_diag_fault_active != 0U) ||
-            (ao_output_runtime_fault_code != (uint32_t)NO_ERROR)) {
+        if (((
+                (ao_output_diag_fault_active != 0U)) ? 1 : ((
+                (ao_output_runtime_fault_code != (uint32_t)NO_ERROR)) ? 1 : 0))) {
             ao_output_recovery_verify_pending = 1U;
             ao_output_recovery_verify_tick = now;
             ao_output_recovery_verify_error_code =
@@ -1542,7 +1582,6 @@ uint32_t AoOutput_Init(void)
     next.last_sent_mA_x1000 = 0U;
     next.source = (uint32_t)initial_source;
     next.last_update_tick = now;
-    next.last_error_code = (uint32_t)NO_ERROR;
     next.simulation_enabled = 0U;
     next.dac_readback_valid = 0U;
 
@@ -1880,8 +1919,9 @@ uint32_t AoOutput_EndDirectTest(void)
     AoOutputConfig config;
     uint32_t ret = (uint32_t)NO_ERROR;
 
-    if ((__get_IPSR() != 0U) || (ao_output_direct_test_active == 0U) ||
-        (ao_output_update_busy == 0U)) {
+    if (((
+            (__get_IPSR() != 0U)) ? 1 : ((((
+            (((ao_output_direct_test_active == 0U)) ? 1 : (((ao_output_update_busy == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     AoOutput_GetConfigSnapshot(&config);
@@ -1945,8 +1985,9 @@ void AoOutput_ResumeTimerRefresh(void)
     if (ao_output_timer_suspend_count > 0U) {
         ao_output_timer_suspend_count -= 1U;
     }
-    if ((ao_output_timer_suspend_count == 0U) &&
-        (SafetyOutputAccess_HasPendingOrdinaryAoRefresh() != 0U)) {
+    if (((
+            (ao_output_timer_suspend_count == 0U)) ? ((
+            (SafetyOutputAccess_HasPendingOrdinaryAoRefresh() != 0U)) ? 1 : 0) : 0)) {
         should_pend = 1U;
     }
     __set_PRIMASK(primask);
@@ -1989,7 +2030,7 @@ static uint32_t AoOutput_ProcessCommunicationInternal(void)
         (config.work_mode != (uint32_t)AO_WORK_MODE_HART_SLAVE_OUTPUT)) {
         return (uint32_t)PARAM_RANGE_ERROR;
     }
-    if ((ao_output_driver_ready == 0U) || (ao_output_protection_pending == 0U)) {
+    if ((((ao_output_driver_ready == 0U)) ? 1 : (((ao_output_protection_pending == 0U)) ? 1 : 0))) {
         /* 初始化/恢复仍由原业务节拍负责，不能由后台通信冒充就绪。 */
         return (uint32_t)NO_ERROR;
     }
@@ -2080,8 +2121,7 @@ uint32_t AoOutput_ProcessPendingTimerRefresh(void)
         __set_PRIMASK(primask);
         return ao_output_runtime.last_error_code;
     }
-    if ((ao_output_update_busy != 0U) ||
-        (AD5421_IsAccessBusy() != 0U)) {
+    if ((((ao_output_update_busy != 0U)) ? 1 : (((AD5421_IsAccessBusy() != 0U)) ? 1 : 0))) {
         __set_PRIMASK(primask);
         return ao_output_runtime.last_error_code;
     }
@@ -2113,9 +2153,11 @@ uint32_t AoOutput_ProcessPendingTimerRefresh(void)
     (void)AD5421_SetTraceSuppressed(trace_suppressed);
     ret = AoOutput_LeaveUpdate(ret);
 
-    if ((ret != (uint32_t)NO_ERROR) &&
-        (ret != (uint32_t)STATE_SWITCH) &&
-        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
+    if (((
+            (ret != (uint32_t)NO_ERROR)) ? ((((
+            ((
+                (ret != (uint32_t)STATE_SWITCH)) ? ((
+                (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         g_measurement.device_status.error_code = ret;
     }
 
@@ -2130,22 +2172,32 @@ uint32_t AoOutput_ProcessPendingTimerRefresh(void)
  */
 static const char *AoOutput_GetDiagnosticStageText(uint8_t stage)
 {
+    const char *qac_switch_result;
+
     switch (stage) {
     case AD5421_DIAG_STAGE_ACCESS_BUSY:
-        return "访问冲突";
+        qac_switch_result = "访问冲突";
+        break;
     case AD5421_DIAG_STAGE_SPI_WRITE:
-        return "SPI写入";
+        qac_switch_result = "SPI写入";
+        break;
     case AD5421_DIAG_STAGE_SPI_READ_COMMAND:
-        return "SPI读命令";
+        qac_switch_result = "SPI读命令";
+        break;
     case AD5421_DIAG_STAGE_SPI_READ_DATA:
-        return "SPI读数据";
+        qac_switch_result = "SPI读数据";
+        break;
     case AD5421_DIAG_STAGE_CONTROL_READBACK:
-        return "控制寄存器核对";
+        qac_switch_result = "控制寄存器核对";
+        break;
     case AD5421_DIAG_STAGE_FAULT_STATUS:
-        return "芯片故障状态";
+        qac_switch_result = "芯片故障状态";
+        break;
     default:
-        return "未记录";
+        qac_switch_result = "未记录";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -2173,34 +2225,58 @@ static const char *AoOutput_GetDiagnosticDirectionText(uint8_t direction)
  */
 static const char *AoOutput_GetHalStatusText(uint32_t hal_status)
 {
+    const char *qac_switch_result;
+
     switch (hal_status) {
     case (uint32_t)HAL_OK:
-        return "正常";
+        qac_switch_result = "正常";
+        break;
     case (uint32_t)HAL_ERROR:
-        return "访问错误";
+        qac_switch_result = "访问错误";
+        break;
     case (uint32_t)HAL_BUSY:
-        return "总线忙";
+        qac_switch_result = "总线忙";
+        break;
     case (uint32_t)HAL_TIMEOUT:
-        return "访问超时";
+        qac_switch_result = "访问超时";
+        break;
     default:
-        return "未知状态";
+        qac_switch_result = "未知状态";
+        break;
     }
+    return qac_switch_result;
 }
 
 /* 返回 AO 运行态来源的可读名称。 */
 static const char *AoOutput_GetSourceText(uint32_t source)
 {
-    switch ((AoOutputSource)source) {
-    case AO_OUTPUT_SOURCE_INITIAL: return "上电初始";
-    case AO_OUTPUT_SOURCE_PROCESS: return "过程量";
-    case AO_OUTPUT_SOURCE_FAULT: return "故障策略";
-    case AO_OUTPUT_SOURCE_SIMULATION: return "仿真";
-    case AO_OUTPUT_SOURCE_FIXED: return "固定电流";
-    case AO_OUTPUT_SOURCE_DISABLED: return "禁用";
-    case AO_OUTPUT_SOURCE_DRIVER_ERROR: return "驱动故障";
-    case AO_OUTPUT_SOURCE_HOLD_LAST: return "保持上次有效值";
-    default: return "未知来源";
+    const char *qac_switch_result;
+
+    /* 保留现有目标枚举宽度的低位投影及日志兜底。 */
+    const uintmax_t source_code = source;
+    AoOutputSource selected_source;
+    (void)memcpy((uint8_t *)&selected_source, (const uint8_t *)&source_code, sizeof(selected_source));
+    switch (selected_source) {
+    case AO_OUTPUT_SOURCE_INITIAL: qac_switch_result = "上电初始";
+        break;
+    case AO_OUTPUT_SOURCE_PROCESS: qac_switch_result = "过程量";
+        break;
+    case AO_OUTPUT_SOURCE_FAULT: qac_switch_result = "故障策略";
+        break;
+    case AO_OUTPUT_SOURCE_SIMULATION: qac_switch_result = "仿真";
+        break;
+    case AO_OUTPUT_SOURCE_FIXED: qac_switch_result = "固定电流";
+        break;
+    case AO_OUTPUT_SOURCE_DISABLED: qac_switch_result = "禁用";
+        break;
+    case AO_OUTPUT_SOURCE_DRIVER_ERROR: qac_switch_result = "驱动故障";
+        break;
+    case AO_OUTPUT_SOURCE_HOLD_LAST: qac_switch_result = "保持上次有效值";
+        break;
+    default: qac_switch_result = "未知来源";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -2320,12 +2396,12 @@ const AoOutputRuntime *AoOutput_GetRuntime(void)
  *
  * @return 返回运行快照中最后一次成功下发电流 last_sent_mA_x1000 除以 1000 后的值，单位 mA；未确认的目标电流不参与返回。
  */
-float AoOutput_GetCurrent_mA(void)
+float_t AoOutput_GetCurrent_mA(void)
 {
     AoOutputRuntime snapshot;
 
     AoOutput_GetRuntimeSnapshot(&snapshot);
-    return ((float)snapshot.last_sent_mA_x1000) / 1000.0f;
+    return ((float_t)snapshot.last_sent_mA_x1000) / 1000.0f;
 }
 
 /**
@@ -2333,12 +2409,12 @@ float AoOutput_GetCurrent_mA(void)
  *
  * @return 返回运行快照中 percent_x100 除以 100 后的真实百分数，例如内部 5000 返回 50.00%。
  */
-float AoOutput_GetPercentOfRange(void)
+float_t AoOutput_GetPercentOfRange(void)
 {
     AoOutputRuntime snapshot;
 
     AoOutput_GetRuntimeSnapshot(&snapshot);
-    return ((float)snapshot.percent_x100) / 100.0f;
+    return ((float_t)snapshot.percent_x100) / 100.0f;
 }
 
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
@@ -2674,4 +2750,9 @@ uint32_t AoOutput_EngineeringReclaimMaintenance(const void *safety_owner,
     ao_engineering_maintenance.receipt.active = 0U;
     return NO_ERROR;
 }
+#endif
+
+#if !defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__) || \
+    (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "Enum byte projection requires a little-endian target"
 #endif

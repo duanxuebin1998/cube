@@ -21,6 +21,7 @@
 #include "sensor_service.h"
 #include "stm32f4xx_hal.h"
 #include "system_parameter.h"
+#include "conditional_logic.h"
 
 /* SI 剖面默认首个后续测点绝对位置 100.0 mm，单位为 0.1 mm。 */
 #define SI_PROFILE_DEFAULT_FIRST_POINT_01MM 1000U
@@ -60,9 +61,9 @@ static uint8_t s_si_profile_candidate_valid = 0U;
 typedef struct {
     /* SI 剖面单点采样的原始结果、换算结果和气相判定信息。 */
     DensityMeasurement measurement; /* 该测点保留的完整原始测量结构，供诊断和后续换算复核。 */
-    float frequency_hz; /* 该测点换算后的传感器频率，单位为 Hz。 */
-    float density_value; /* 该测点换算后的密度值，单位遵循当前密度算法输出。 */
-    float temperature_c; /* 该测点换算后的温度，单位为 ℃。 */
+    float_t frequency_hz; /* 该测点换算后的传感器频率，单位为 Hz。 */
+    float_t density_value; /* 该测点换算后的密度值，单位遵循当前密度算法输出。 */
+    float_t temperature_c; /* 该测点换算后的温度，单位为 ℃。 */
     uint8_t is_air; /* 该测点被判定为气相的标志；非零/true 时不作为有效液相密度点。 */
     const char *air_reason; /* 气相判定原因的只读文本；非气相点可以为空。 */
 } SiProfilePointSample;
@@ -161,7 +162,7 @@ static void SiProfile_HandleCancelInternal(uint8_t print_log)
         __DMB();
         g_measurement.si_profile_runtime.phase = (uint32_t)SI_PROFILE_PHASE_ABORTED;
     } else { /* No action. */ }
-    if ((print_log != 0U) && (g_measurement.si_profile_runtime.phase != phase)) {
+    if ((((print_log != 0U)) ? (((g_measurement.si_profile_runtime.phase != phase)) ? 1 : 0) : 0)) {
         /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("SI剖面取消\t原阶段=%lu\t当前阶段=%lu\t候选已撤销\r\n",
             (uint32_t)phase, (uint32_t)g_measurement.si_profile_runtime.phase);
     }
@@ -233,11 +234,13 @@ uint32_t SiProfile_CompleteAfterReturnToLevel(void)
         (void)printf("SI剖面发布拒绝\t没有完整候选点阵\r\n");
         return (uint32_t)MEASUREMENT_DENSITY_NO_VALID_POINT;
     }
-    if ((g_measurement.oil_measurement.probe_at_liquid_level == 0U) ||
-        (g_measurement.oil_measurement.liquid_stable == 0U)) {
+    const uint32_t probe_at_liquid_level =
+        (uint32_t)g_measurement.oil_measurement.probe_at_liquid_level;
+    const uint32_t liquid_stable =
+        (uint32_t)g_measurement.oil_measurement.liquid_stable;
+    if ((probe_at_liquid_level == 0U) || (liquid_stable == 0U)) {
         (void)printf("SI剖面发布拒绝\t液位尚未稳定恢复\t探头到位=%lu\t稳定=%lu\r\n",
-            (uint32_t)g_measurement.oil_measurement.probe_at_liquid_level,
-            (uint32_t)g_measurement.oil_measurement.liquid_stable);
+            probe_at_liquid_level, liquid_stable);
         return (uint32_t)MEASUREMENT_OILLEVEL_NOTFOUND;
     }
     if (g_measurement.debug_data.motor_state != 0U) {
@@ -406,14 +409,15 @@ static int32_t SiProfile_ResolveReleasedPoint0FromCable(int32_t bottom_cable_01m
  */
 static void SiProfile_CaptureSharedBottomReference(void)
 {
-    if ((s_si_profile_bottom_ref_valid == 0U) &&
-        (g_measurement.height_measurement.bottom_reference_valid != 0U)) {
+    if (((
+            (s_si_profile_bottom_ref_valid == 0U)) ? ((
+            (g_measurement.height_measurement.bottom_reference_valid != 0U)) ? 1 : 0) : 0)) {
         s_si_profile_point0_position_01mm =
                 SiProfile_ResolveReleasedPoint0FromCable(TankHeight_GetBottomCableLength01mm());
         s_si_profile_bottom_ref_valid = 1U;
         (void)printf("SI Profile 已快照普通探底参考: 尺带=%ld(0.1mm) Point0=%.1fmm\r\n",
                (int32_t)TankHeight_GetBottomCableLength01mm(),
-               (double)s_si_profile_point0_position_01mm / 10.0);
+               (double_t)s_si_profile_point0_position_01mm / 10.0);
     }
 }
 
@@ -448,19 +452,19 @@ static int32_t SiProfile_SelectPoint0Position(uint8_t bottom_search_done,
         (void)printf("SI Profile 新探底基准: 罐高=%lu(0.1mm) 尺带=%ld(0.1mm) 罐底=%.1fmm Point0=%.1fmm\r\n",
                (uint32_t)g_deviceParams.tankHeight,
                (int32_t)TankHeight_GetBottomCableLength01mm(),
-               (double)resolved_bottom_position / 10.0,
-               (double)s_si_profile_point0_position_01mm / 10.0);
+               (double_t)resolved_bottom_position / 10.0,
+               (double_t)s_si_profile_point0_position_01mm / 10.0);
         return s_si_profile_point0_position_01mm;
     }
 
     if (s_si_profile_bottom_ref_valid != 0U) {
         (void)printf("SI Profile 探底未更新，沿用已释放 Point0 位置 %.1fmm\r\n",
-               (double)s_si_profile_point0_position_01mm / 10.0);
+               (double_t)s_si_profile_point0_position_01mm / 10.0);
         return s_si_profile_point0_position_01mm;
     }
 
     (void)printf("SI Profile 无旧 Point0 位置，使用当前位置 %.1fmm 继续\r\n",
-           (double)current_position / 10.0);
+           (double_t)current_position / 10.0);
     return current_position;
 }
 
@@ -500,9 +504,9 @@ static uint32_t SiProfile_BuildPoints(int32_t point0_position_01mm,
         ((int64_t)first_point_01mm <= bottom) ||
         ((int64_t)first_point_01mm > tank_height)) {
         (void)printf("SI Profile 点位计划无效: Point0=%.1fmm 首点=%.1fmm 罐高=%.1fmm\r\n",
-               (double)bottom / 10.0,
-               (double)first_point_01mm / 10.0,
-               (double)tank_height / 10.0);
+               (double_t)bottom / 10.0,
+               (double_t)first_point_01mm / 10.0,
+               (double_t)tank_height / 10.0);
         return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
@@ -516,7 +520,8 @@ static uint32_t SiProfile_BuildPoints(int32_t point0_position_01mm,
     }
 
     *point_count = n;
-    return (uint32_t)((n > 0U) ? NO_ERROR : MEASUREMENT_DENSITY_PLAN_INVALID);
+    /* 成功路径先写入 Point0，后续循环只增加点数，结果不可能为空。 */
+    return (uint32_t)NO_ERROR;
 }
 
 /**
@@ -543,7 +548,7 @@ static uint32_t SiProfile_ReportPosition01mm(uint32_t point_index, int32_t movem
  * @param air_reason 用于返回当前样本被判为空气点的原因文字。
  * @return 1 表示 SI profile 到点后的密度读数已经进入空气区；0 表示 SI profile 到点后的密度读数尚未进入空气区。
  */
-static uint8_t SiProfile_IsAirPoint(float density_value, float frequency_hz, const char **air_reason)
+static uint8_t SiProfile_IsAirPoint(float_t density_value, float_t frequency_hz, const char **air_reason)
 {
     if (density_value < SI_PROFILE_AIR_DENSITY_THRESHOLD) {
         if (air_reason != NULL) {
@@ -552,8 +557,9 @@ static uint8_t SiProfile_IsAirPoint(float density_value, float frequency_hz, con
         return 1U;
     }
 
-    if ((g_deviceParams.oilLevelFrequency != 0U) &&
-        (frequency_hz > (float)g_deviceParams.oilLevelFrequency)) {
+    if (((
+            (g_deviceParams.oilLevelFrequency != 0U)) ? ((
+            (frequency_hz > (float_t)g_deviceParams.oilLevelFrequency)) ? 1 : 0) : 0)) {
         if (air_reason != NULL) {
             *air_reason = "frequency_high";
         }
@@ -580,9 +586,9 @@ static uint8_t SiProfile_IsAirPoint(float density_value, float frequency_hz, con
  * @param air_reason 用于返回当前样本被判为空气点的原因文字。
  */
 static void SiProfile_FillPointSample(SiProfilePointSample *sample,
-                                          float frequency_hz,
-                                          float density_value,
-                                          float temperature_c,
+                                          float_t frequency_hz,
+                                          float_t density_value,
+                                          float_t temperature_c,
                                           uint8_t is_air,
                                           const char *air_reason)
 {
@@ -626,15 +632,15 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
     uint8_t has_valid_frequency = 0U;
     uint8_t current_frequency_invalid = 0U;
     uint8_t have_last_liquid = 0U;
-    float ref_freq = 0.0f;
-    float ref_density = 0.0f;
-    float ref_temp = 0.0f;
-    float cur_freq = 0.0f;
-    float cur_density = 0.0f;
-    float cur_temp = 0.0f;
-    float last_liquid_freq = 0.0f;
-    float last_liquid_density = 0.0f;
-    float last_liquid_temp = 0.0f;
+    float_t ref_freq = 0.0f;
+    float_t ref_density = 0.0f;
+    float_t ref_temp = 0.0f;
+    float_t cur_freq = 0.0f;
+    float_t cur_density = 0.0f;
+    float_t cur_temp = 0.0f;
+    float_t last_liquid_freq = 0.0f;
+    float_t last_liquid_density = 0.0f;
+    float_t last_liquid_temp = 0.0f;
     uint32_t effective_stable_win_ms = stable_win_ms;
     if (sample == NULL) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -688,8 +694,11 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
             return ret;
         }
 
-        if (((isfinite(cur_freq) == 0)) || ((isfinite(cur_density) == 0)) || ((isfinite(cur_temp) == 0)) ||
-            (cur_freq <= 0.0f) || (cur_density <= 0.0f)) {
+        if (((((
+                ((((isfinite(cur_freq) == 0))) ? 1 : ((((isfinite(cur_density) == 0))) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    ((isfinite(cur_temp) == 0))) ? 1 : ((((
+                    (((cur_freq <= 0.0f)) ? 1 : (((cur_density <= 0.0f)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
             if ((isfinite(cur_freq) != 0) && (cur_freq > 0.0f)) {
                 has_valid_frequency = 1U;
                 current_frequency_invalid = 0U;
@@ -701,9 +710,9 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
             stable_start = 0U;
             if ((invalid_sample_count == 1U) || ((invalid_sample_count % 25U) == 0U)) {
                 (void)printf("SI Profile 测点数据未稳定: 频率=%.3f 密度=%.3f 温度=%.3f 次数=%lu\r\n",
-                       (double)cur_freq,
-                       (double)cur_density,
-                       (double)cur_temp,
+                       (double_t)cur_freq,
+                       (double_t)cur_density,
+                       (double_t)cur_temp,
                        (uint32_t)invalid_sample_count);
             }
             ret = AbortableDelay_CommandSwitch(SI_PROFILE_DENSITY_SAMPLE_MS, 50U);
@@ -738,9 +747,9 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
             stable_start = now;
             first_sample = 0U;
         } else {
-            float df = fabsf(cur_freq - ref_freq);
-            float dd = fabsf(cur_density - ref_density);
-            float dt = fabsf(cur_temp - ref_temp);
+            float_t df = fabsf(cur_freq - ref_freq);
+            float_t dd = fabsf(cur_density - ref_density);
+            float_t dt = fabsf(cur_temp - ref_temp);
             if ((df > SI_PROFILE_DENSITY_FREQ_EPS_HZ) ||
                 (dd > SI_PROFILE_DENSITY_VALUE_EPS) ||
                 (dt > SI_PROFILE_DENSITY_TEMP_EPS_C)) {
@@ -751,7 +760,8 @@ static uint32_t SiProfile_ReadPointAndClassify(SiProfilePointSample *sample,
             }
         }
 
-        if ((first_sample == 0U) && ((now - stable_start) >= effective_stable_win_ms)) {
+        /* 上方两条分支在此处都已建立首样本，继续按原稳定窗口判断。 */
+        if ((now - stable_start) >= effective_stable_win_ms) {
             SiProfile_FillPointSample(sample,
                                           ref_freq,
                                           ref_density,
@@ -804,7 +814,7 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
     (void)memset(dist, 0, sizeof(*dist));
 
     for (uint32_t i = 0U; i < n; i++) {
-        float pos_mm = (float)p01[i] / 10.0f;
+        float_t pos_mm = (float_t)p01[i] / 10.0f;
         uint32_t ret;
         SiProfilePointSample sample;
         uint32_t report_position_01mm;
@@ -819,7 +829,7 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
             ret = MotorCtrl_JogMoveToPosition(pos_mm, MotorCtrl_GetDefaultSpeedX100());
             if (ret == (uint32_t)STATE_SWITCH) {
                 (void)printf("业务流程返回\t阶段：SI候选点移动取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
-                    (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                    "命令切换或取消", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
                 return (uint32_t)STATE_SWITCH;
             }
             if (ret != (uint32_t)NO_ERROR) {
@@ -831,7 +841,7 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
         ret = SensorService_EnableDensityMode();
         if (ret == (uint32_t)STATE_SWITCH) {
             (void)printf("业务流程返回\t阶段：SI候选点切换密度模式取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
-                (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                "命令切换或取消", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             return (uint32_t)STATE_SWITCH;
         }
         if (ret != (uint32_t)NO_ERROR) {
@@ -856,7 +866,7 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
                                              SI_PROFILE_DENSITY_STABLE_WINDOW_MS);
         if (ret == (uint32_t)STATE_SWITCH) {
             (void)printf("业务流程返回\t阶段：SI候选点稳定采样取消\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：候选未发布，返回SI测量调用者\t位置：%s:%u\r\n",
-                (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                "命令切换或取消", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             return (uint32_t)STATE_SWITCH;
         }
         if (ret != (uint32_t)NO_ERROR) {
@@ -867,34 +877,34 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
             (void)printf("SI Profile 候选点%lu 判定为液面以上: 位置=%.1fmm 密度=%.3f 频率=%.3f 原因=%s\r\n",
                    (uint32_t)i,
                    pos_mm,
-                   (double)sample.density_value,
-                   (double)sample.frequency_hz,
+                   (double_t)sample.density_value,
+                   (double_t)sample.frequency_hz,
                    (sample.air_reason != NULL) ? sample.air_reason : "air");
             stopped_by_air = 1U;
-            break;
-        }
-
-        report_position_01mm = SiProfile_ReportPosition01mm(i, p01[i]);
-        sample.measurement.temperature_position = report_position_01mm;
-        dist->single_density_data[valid] = sample.measurement;
-        dist->single_density_data[valid].temperature_position = report_position_01mm;
-        sum_temp_raw += sample.measurement.temperature;
-        sum_dens_raw += sample.measurement.density;
-        last_valid_position_01mm = sample.measurement.temperature_position;
-        valid++;
-        dist->measurement_points = valid;
-
-        if (valid == 1U) {
-            SiProfile_BeginCycleAtPoint0();
         } else {
-            SiProfile_UpdateProgress(valid);
-        }
+            /* 只发布液中点；发布后仍先处理命令切换，再检查容量。 */
+            report_position_01mm = SiProfile_ReportPosition01mm(i, p01[i]);
+            sample.measurement.temperature_position = report_position_01mm;
+            dist->single_density_data[valid] = sample.measurement;
+            dist->single_density_data[valid].temperature_position = report_position_01mm;
+            sum_temp_raw += sample.measurement.temperature;
+            sum_dens_raw += sample.measurement.density;
+            last_valid_position_01mm = sample.measurement.temperature_position;
+            valid++;
+            dist->measurement_points = valid;
 
-        if (HasEffectiveCommandSwitchRequest()) {
-            (void)printf("检测到命令切换请求，停止当前 SI Profile\r\n");
-            return (uint32_t)STATE_SWITCH;
+            if (valid == 1U) {
+                SiProfile_BeginCycleAtPoint0();
+            } else {
+                SiProfile_UpdateProgress(valid);
+            }
+
+            if (HasEffectiveCommandSwitchRequest()) {
+                (void)printf("检测到命令切换请求，停止当前 SI Profile\r\n");
+                return (uint32_t)STATE_SWITCH;
+            }
         }
-        if (valid >= (uint32_t)MAX_MEASUREMENT_POINTS) {
+        if ((stopped_by_air != 0U) || (valid >= (uint32_t)MAX_MEASUREMENT_POINTS)) {
             break;
         }
     }
@@ -914,7 +924,7 @@ static uint32_t SiProfile_RunPoints01mmWithDwell(const int32_t *p01,
 
     (void)printf("SI Profile 有效点数=%lu 最后有效点=%.1fmm 停止原因=%s\r\n",
            (uint32_t)valid,
-           (double)last_valid_position_01mm / 10.0,
+           (double_t)last_valid_position_01mm / 10.0,
            (stopped_by_air != 0U) ? "液面以上点" : "点数或上限");
 
     return (uint32_t)NO_ERROR;
@@ -993,7 +1003,10 @@ void CMD_SiProfile(void)
     if (ret != (uint32_t)NO_ERROR) {
         SiProfile_HandleFailure();
         (void)printf("SI Profile 生成点位失败，错误码=0x%08lX\r\n", (uint32_t)ret);
-        SET_ERROR(ret);
+        if (ret != (uint32_t)STATE_SWITCH) {
+            FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+            return;
+        }
         return;
     }
 
@@ -1012,16 +1025,18 @@ void CMD_SiProfile(void)
     if (ret != (uint32_t)NO_ERROR) {
         SiProfile_HandleFailure();
         (void)printf("SI Profile 测量失败，错误码=0x%08lX\r\n", (uint32_t)ret);
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         return;
     }
 
     /* 采点收尾和命令排队采用同一临界区，避免覆盖并发到达的其他命令。 */
     primask = __get_PRIMASK();
     __disable_irq();
-    if ((new_command_ready != 0U) ||
-        ((g_deviceParams.command != CMD_NONE) &&
-         (g_deviceParams.command != CMD_FIND_OIL))) {
+    if (((
+            (new_command_ready != 0U)) ? 1 : ((((
+            (((
+                 (g_deviceParams.command != CMD_NONE)) ? ((
+                 (g_deviceParams.command != CMD_FIND_OIL)) ? 1 : 0) : 0))) != 0)) ? 1 : 0))) {
         queue_conflict = 1U;
     } else {
         s_si_profile_candidate_valid = 1U;

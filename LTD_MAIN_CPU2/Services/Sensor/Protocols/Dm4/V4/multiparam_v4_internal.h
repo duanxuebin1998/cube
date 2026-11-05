@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define MULTIPARAM_V4_INTERNAL_H_
 
+#include <math.h>
+
 #include "../../../../cpu2_build_config.h"
 #include "multiparam_v4_communication.h"
 #include "../dm4_status.h"
@@ -132,7 +134,6 @@ extern volatile uint8_t s_receive_abort_in_progress;
 extern uint8_t s_stream_buffer[MULTIPARAM_V4_STREAM_BUFFER_SIZE];
 extern volatile uint16_t s_stream_head;
 extern volatile uint16_t s_stream_tail;
-extern uint8_t s_deferred_bytes[MULTIPARAM_V4_DEFERRED_BYTE_BUDGET];
 extern volatile uint8_t s_deferred_parse_requested;
 extern uint8_t s_parse_buffer[MULTIPARAM_V4_PARSE_BUFFER_SIZE];
 extern uint16_t s_parse_length;
@@ -156,7 +157,7 @@ extern uint32_t s_probe_trace_transaction;
 
 /* 编解码内部接口：不访问UART6，也不修改主动接收状态。 */
 uint32_t MULTIPARAM_V4_DecodeU32Le(const uint8_t *data);
-float MULTIPARAM_V4_RawToFloat(uint32_t raw);
+float_t MULTIPARAM_V4_RawToFloat(uint32_t raw);
 uint8_t MULTIPARAM_V4_IsReadableParameter(uint8_t parameter);
 uint8_t MULTIPARAM_V4_IsZeroRange(const uint8_t *data, uint16_t length);
 void MULTIPARAM_V4_DecodeOperatingState(uint32_t status_word,
@@ -202,7 +203,6 @@ void MULTIPARAM_V4_PrintTransactionFailureAttempt(uint32_t result,
  * 主动接收内部接口：调用方必须已取得V4对应UART6所有权。
  * ISR相关入口只更新定长状态并请求PendSV，不允许打印、阻塞或执行协议事务。
  */
-uint32_t MULTIPARAM_V4_StartReceiveDmaInternal(void);
 void MULTIPARAM_V4_MarkActiveFrameEnd(void);
 void MULTIPARAM_V4_WaitActiveFrameGuard(void);
 uint32_t MULTIPARAM_V4_ResumeActiveReceivePreservingSnapshot(void);

@@ -1,4 +1,7 @@
+#include <stdint.h>
+#include <math.h>
 #include "motor_ctrl_internal.h"
+#include "conditional_logic.h"
 
 /**
  * @file motor_ctrl_position_model.c
@@ -26,22 +29,22 @@ static bool s_motor_restored_base_valid = false; /* 恢复的尺带基准长度和步数通过
 static uint32_t MotorPosition_SavePositionSourceParamsInMutation(bool force,
                                                                   SafetyOutputAccessLease mutation);
 static bool MotorPosition_IsEncoderErrorCode(uint32_t error_code);
-static bool MotorPosition_TryUpdateDrumStateFromXactual(TMC5130TypeDef *tmc5130,
+static bool MotorPosition_TryUpdateDrumStateFromXactual(const TMC5130TypeDef *tmc5130,
                                                  MotorDrumState *out);
-static bool MotorPosition_FilterXactualGlitch(TMC5130TypeDef *tmc5130,
+static bool MotorPosition_FilterXactualGlitch(const TMC5130TypeDef *tmc5130,
                                               int32_t *motor_step);
-static void MotorPosition_MaybePersistRegisters(TMC5130TypeDef *tmc5130, bool force);
-static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double circumference_mm);
-static double MotorPosition_DecodeLocalCircumferenceParam(void);
-static void MotorPosition_TapeMinRadiusThreshold(double C0_mm, double t_mm,
-                                       double *n1, double *L1, double *Cmin);
-static double MotorPosition_TapeSignedLengthFromTurns(double n,
-                                                   double C0_mm,
-                                                   double t_mm);
+static void MotorPosition_MaybePersistRegisters(const TMC5130TypeDef *tmc5130, bool force);
+static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double_t circumference_mm);
+static double_t MotorPosition_DecodeLocalCircumferenceParam(void);
+static void MotorPosition_TapeMinRadiusThreshold(double_t C0_mm, double_t t_mm,
+                                       double_t *n1, double_t *L1, double_t *Cmin);
+static double_t MotorPosition_TapeSignedLengthFromTurns(double_t n,
+                                                   double_t C0_mm,
+                                                   double_t t_mm);
 static int64_t MotorPosition_PersistDeltaTicksForLength(int32_t xactual);
 static void MotorPosition_BuildDrumStateFromStep(int32_t motor_step, MotorDrumState *out);
 static uint32_t MotorPosition_PersistRecordCrc(const MotorPersistRecord *record);
-static int MotorPosition_ReadPersistFromSlot(uint32_t base_addr,
+static int_fast32_t MotorPosition_ReadPersistFromSlot(uint32_t base_addr,
                                      int32_t *xactual,
                                      int32_t *base_length_01mm,
                                      int32_t *base_step,
@@ -50,7 +53,7 @@ static bool MotorPosition_VerifyPersistSlot(uint32_t base_addr,
                                             const MotorPersistRecord *expected);static bool MotorPosition_WritePersistAB(int32_t xactual,
                                   int32_t base_length_01mm,
                                   int32_t base_step);
-static int MotorPosition_ReadPersistAB(int32_t *xactual,
+static int_fast32_t MotorPosition_ReadPersistAB(int32_t *xactual,
                                int32_t *base_length_01mm,
                                int32_t *base_step);
 static void MotorPosition_StorePersistSnapshot(int32_t xactual);
@@ -59,7 +62,7 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
                                                    uint32_t old_local_circ_param,
                                                    int32_t old_base_step,
                                                    int32_t old_base_length_01mm,
-                                                   double old_base_turns,
+                                                   double_t old_base_turns,
                                                    uint32_t old_error_code,
                                                    SafetyOutputAccessLease operation);
 
@@ -70,10 +73,10 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
  *
  * 函数会修正非法记步模式和局部周长；若当前使用电机记步，会立即刷新推算位置。
  */
-uint32_t MotorCtrl_ApplyPositionSourceParamsInMutation(SafetyOutputAccessLease mutation)
+uint32_t MotorCtrl_ApplyPosSourceWithLease(SafetyOutputAccessLease mutation)
 {
     MotorDrumState drum;
-    double local_circumference_mm;
+    double_t local_circumference_mm;
     if (!DeviceParams_IsMutationActive(mutation)) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
         if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
@@ -90,7 +93,6 @@ uint32_t MotorCtrl_ApplyPositionSourceParamsInMutation(SafetyOutputAccessLease m
     if (local_circumference_mm <= 0.0) {
         g_deviceParams.motor_count_first_loop_circumference_mm =
             g_deviceParams.first_loop_circumference_mm * 100U;
-        local_circumference_mm = MotorPosition_DecodeLocalCircumferenceParam();
     }
 
     if ((g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) &&
@@ -116,7 +118,7 @@ uint32_t MotorCtrl_ApplyPositionSourceParams(void)
         }
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    ret = MotorCtrl_ApplyPositionSourceParamsInMutation(mutation);
+    ret = MotorCtrl_ApplyPosSourceWithLease(mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
         if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
@@ -144,7 +146,7 @@ bool MotorCtrl_IsPositionSourceMotor(void)
  * @param tmc5130 TMC5130 设备对象。该实例用于读取 XACTUAL，并按当前位置模型更新卷筒圈数、角度和尺带长度。
  * @param out 输出卷筒状态。
  */
-void MotorCtrl_UpdateDrumStateFromXActual(TMC5130TypeDef *tmc5130,
+void MotorCtrl_UpdateDrumStateFromXActual(const TMC5130TypeDef *tmc5130,
                                       MotorDrumState *out)
 {
     if ((out == NULL)) { return; }
@@ -177,7 +179,7 @@ void MotorCtrl_RefreshPositionFromActiveSource(void)
     if (MotorCtrl_IsPositionSourceMotor()) {
         (void)MotorPosition_SyncDebugDrumState(&stepper);
     } else {
-        update_sensor_height_from_encoder_force();
+        Encoder_ForceSyncSensorHeight();
     }
 }
 
@@ -188,19 +190,19 @@ void MotorCtrl_RefreshPositionFromActiveSource(void)
  */
 void MotorCtrl_PrintPositionRefs(void)
 {
-    double motor_cable_mm;
-    double encoder_cable_mm;
+    double_t motor_cable_mm;
+    double_t encoder_cable_mm;
 
     MotorCtrl_RefreshDebugDrumState();
     /* 打印口径按当前记步源切换：
      * - 电机记步：打印业务实际使用的电机源长度，即“切换时编码轮尺带长度 + XACTUAL 相对变化量”。
      * - 编码轮记步：打印纯 XACTUAL 按全局卷筒模型推算的长度，用于和编码轮尺带对比。 */
     if (MotorCtrl_IsPositionSourceMotor()) {
-        motor_cable_mm = (double)g_measurement.debug_data.cable_length / 10.0;
+        motor_cable_mm = (double_t)g_measurement.debug_data.cable_length / 10.0;
     } else {
-        motor_cable_mm = (double)g_measurement.debug_data.motor_distance / 10.0;
+        motor_cable_mm = (double_t)g_measurement.debug_data.motor_distance / 10.0;
     }
-    encoder_cable_mm = (double)encoder_get_cable_length_01mm() / 10.0;
+    encoder_cable_mm = (double_t)encoder_get_cable_length_01mm() / 10.0;
 
     (void)printf("\t{编码模式}%s\t{电机尺带}\t%.1f\t{编码轮尺带}\t%.1f",
            MotorCtrl_IsPositionSourceMotor() ? "电机记步" : "编码轮记步",
@@ -223,8 +225,8 @@ void MotorCtrl_PrintPositionCompare(void)
     int32_t encoder_position_01mm;
     int32_t length_diff_01mm;
     int32_t position_diff_01mm;
-    double delta_turns;
-    double local_circumference_mm;
+    double_t delta_turns;
+    double_t local_circumference_mm;
     bool xactual_ok;
 
     encoder_length_01mm = encoder_get_cable_length_01mm();
@@ -232,37 +234,42 @@ void MotorCtrl_PrintPositionCompare(void)
     xactual_ok = MotorPosition_TryUpdateDrumStateFromXactual(&stepper, &drum);
     local_circumference_mm = MotorPosition_GetLocalCircumferenceFromParams();
 
+    const uint32_t position_count_mode =
+        (uint32_t)g_deviceParams.position_count_mode;
+    const uint32_t first_loop_circumference =
+        (uint32_t)g_deviceParams.motor_count_first_loop_circumference_mm;
+    const bool position_source_is_motor = MotorCtrl_IsPositionSourceMotor();
     (void)printf("电机/编码位置对比 | 模式=%lu(%s) | 局部周长原始值=%lu(0.001mm) | 局部周长=%.3fmm\r\n",
-           (uint32_t)g_deviceParams.position_count_mode,
-           MotorCtrl_IsPositionSourceMotor() ? "电机记步" : "编码轮记步",
-           (uint32_t)g_deviceParams.motor_count_first_loop_circumference_mm,
-           local_circumference_mm);
+           position_count_mode,
+           position_source_is_motor ? "电机记步" : "编码轮记步",
+           first_loop_circumference, local_circumference_mm);
     (void)printf("电机/编码基准 | 基准步数=%ld | 基准长度：%.1fmm | 基准圈数=%.6f\r\n",
            (int32_t)s_motor_position.count_base_step,
-           (double)s_motor_position.count_base_length_01mm * 0.1,
+           (double_t)s_motor_position.count_base_length_01mm * 0.1,
            s_motor_position.count_base_turns);
 
     if (!xactual_ok) {
         (void)printf("电机/编码位置对比 | XACTUAL读取失败，保留旧电机位置缓存 | 编码轮长度：%.1fmm | 编码轮位置=%.1fmm\r\n",
-               (double)encoder_length_01mm * 0.1,
-               (double)encoder_position_01mm * 0.1);
+               (double_t)encoder_length_01mm * 0.1,
+               (double_t)encoder_position_01mm * 0.1);
         return;
     }
 
     xactual = drum.motor_step;
-    delta_turns = (double)((int64_t)xactual - (int64_t)s_motor_position.count_base_step) /
-                  (double)MotorPosition_TapeTicksPerRev();
+    const int64_t relative_steps = (int64_t)xactual - (int64_t)s_motor_position.count_base_step;
+    delta_turns = (double_t)relative_steps /
+                  (double_t)MotorPosition_TapeTicksPerRev();
 
     /* 电机源位置按“切换时编码轮尺带长度 + XACTUAL 相对变化量”计算。
      * 有有效局部周长时沿用电机记步局部线性换算；否则回退到卷径模型。 */
     if (local_circumference_mm > 1e-6) {
-        const double motor_length_mm = ((double)s_motor_position.count_base_length_01mm * 0.1) +
+        const double_t motor_length_mm = ((double_t)s_motor_position.count_base_length_01mm * 0.1) +
                                        (delta_turns * local_circumference_mm);
         motor_source_length_01mm = (int32_t)llround(motor_length_mm * 10.0);
     } else {
-        double base_model_mm;
-        double current_model_mm;
-        const double turns = s_motor_position.count_base_turns + delta_turns;
+        double_t base_model_mm;
+        double_t current_model_mm;
+        const double_t turns = s_motor_position.count_base_turns + delta_turns;
 
         base_model_mm = MotorPosition_TapeSignedLengthFromTurns(s_motor_position.count_base_turns,
                                                       MotorPosition_TapeC0Mm(),
@@ -282,17 +289,17 @@ void MotorCtrl_PrintPositionCompare(void)
 
     (void)printf("电机寄存器 | XACTUAL=%ld | 模型长度：%.1fmm | 圈数=%.6f | 角度=%.2f度\r\n",
            (int32_t)xactual,
-           (double)drum.motor_distance_01mm * 0.1,
+           (double_t)drum.motor_distance_01mm * 0.1,
            drum.turns_total,
            drum.angle_deg);
     (void)printf("位置计算 | 电机长度：%.1fmm | 编码轮长度：%.1fmm | 差值：%.1fmm\r\n",
-           (double)motor_source_length_01mm * 0.1,
-           (double)encoder_length_01mm * 0.1,
-           (double)length_diff_01mm * 0.1);
+           (double_t)motor_source_length_01mm * 0.1,
+           (double_t)encoder_length_01mm * 0.1,
+           (double_t)length_diff_01mm * 0.1);
     (void)printf("位置计算 | 电机位置=%.1fmm | 编码轮位置=%.1fmm | 差值：%.1fmm\r\n",
-           (double)motor_source_position_01mm * 0.1,
-           (double)encoder_position_01mm * 0.1,
-           (double)position_diff_01mm * 0.1);
+           (double_t)motor_source_position_01mm * 0.1,
+           (double_t)encoder_position_01mm * 0.1,
+           (double_t)position_diff_01mm * 0.1);
 }
 
 /**
@@ -311,20 +318,23 @@ void MotorCtrl_PrintMotorCountStatus(void)
     const uint32_t display_state = MotorCtrl_GetDisplayState();
     const bool display_moving = ((display_state == 1U) || (display_state == 2U));
     const char *display_text = (display_state == 1U) ? "上行" :
-                               (display_state == 2U) ? "下行" : "静止";
+                               ((display_state == 2U) ? "下行" : "静止");
 
     MotorCtrl_PrintPositionCompare();
 
-    if (stpr_tryReadInt(&stepper, TMC5130_XTARGET, &xtarget) &&
-        stpr_tryReadInt(&stepper, TMC5130_VACTUAL, &vactual) &&
-        stpr_tryReadInt(&stepper, TMC5130_RAMPSTAT, &rampstat) &&
-        stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat)) {
+    if (((((
+            ((
+                stpr_tryReadInt(&stepper, TMC5130_XTARGET, &xtarget)) ? ((
+                stpr_tryReadInt(&stepper, TMC5130_VACTUAL, &vactual)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                stpr_tryReadInt(&stepper, TMC5130_RAMPSTAT, &rampstat)) ? ((
+                stpr_tryReadInt(&stepper, TMC5130_GSTAT, &gstat)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         (void)printf("电机记步诊断寄存器 | XTARGET=%ld | VACTUAL=%ld | RAMPSTAT=0x%08lX | GSTAT=0x%08lX | vzero=%s\r\n",
                (int32_t)xtarget,
                (int32_t)vactual,
                (uint32_t)rampstat,
                (uint32_t)gstat,
-               ((rampstat & 0x400) != 0) ? "是" : "否");
+               (((uint32_t)rampstat & 0x400U) != 0U) ? "是" : "否");
     } else {
         (void)printf("电机记步诊断寄存器 | 读取失败\r\n");
     }
@@ -416,8 +426,9 @@ uint32_t MotorCtrl_PollRuntimePosition(void)
             }
             return (uint32_t)NO_ERROR;
         }
-        if ((g_measurement.debug_data.motor_state == 1U) ||
-            (g_measurement.debug_data.motor_state == 2U)) {
+        if (((
+                (g_measurement.debug_data.motor_state == 1U)) ? 1 : ((
+                (g_measurement.debug_data.motor_state == 2U)) ? 1 : 0))) {
             s_motor_driver.motion_command_active = false;
             s_motor_driver.motion_wait_active = false;
             s_motor_driver.continuous_velocity_active = false;
@@ -431,8 +442,9 @@ uint32_t MotorCtrl_PollRuntimePosition(void)
         return (uint32_t)NO_ERROR;
     }
 
-    if ((g_measurement.debug_data.motor_state != 1U) &&
-        (g_measurement.debug_data.motor_state != 2U)) {
+    if (((
+            (g_measurement.debug_data.motor_state != 1U)) ? ((
+            (g_measurement.debug_data.motor_state != 2U)) ? 1 : 0) : 0)) {
         uint32_t inferred_state = MotorDriver_InferDisplayStateFromDriver(&stepper);
         if ((inferred_state == 1U) || (inferred_state == 2U)) {
             g_measurement.debug_data.motor_state = inferred_state;
@@ -507,13 +519,13 @@ uint32_t MotorCtrl_SwitchPositionSourceToEncoder(void)
  * @note 该接口不是纯参数切换，会驱动电机下行一圈再返回；只能在确认运动路径、罐体空间、扭力保护和编码轮均安全可用时调用。
  */
 static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease operation,
-                                                        double *completed_circumference_mm)
+                                                        double_t *completed_circumference_mm)
 {
     MotorDrumState drum;
-    double base_length_mm;
-    double measured_length_mm;
-    double measured_circumference_mm = 0.0;
-    double local_circumference_mm;
+    double_t base_length_mm;
+    double_t measured_length_mm;
+    double_t measured_circumference_mm = 0.0;
+    double_t local_circumference_mm;
     int32_t one_rev_ticks;
     int32_t return_ticks;
     int32_t base_encoder_count;
@@ -525,7 +537,7 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
     uint32_t old_local_circ_param;
     int32_t old_base_step;
     int32_t old_base_length_01mm;
-    double old_base_turns;
+    double_t old_base_turns;
     uint32_t old_error_code;
 
     if (!s_motor_driver.initialized) {
@@ -563,7 +575,7 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
     base_encoder_count = g_encoder_count;
     g_measurement.debug_data.current_encoder_value = -g_encoder_count;
     s_motor_position.count_base_length_01mm = encoder_get_cable_length_01mm();
-    base_length_mm = (double)s_motor_position.count_base_length_01mm * 0.1;
+    base_length_mm = (double_t)s_motor_position.count_base_length_01mm * 0.1;
     s_motor_position.count_base_step = drum.motor_step;
     s_motor_position.count_base_turns = MotorPosition_TapeTurnsFromSignedLength(base_length_mm,
                                                              MotorPosition_TapeC0Mm(),
@@ -572,7 +584,7 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
     local_circumference_mm = MotorPosition_GetLocalCircumferenceFromParams();
     if (local_circumference_mm <= 0.0) {
         local_circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(base_length_mm);
-        (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
+        (void)MotorPosition_SetCircumWithLease(local_circumference_mm, mutation);
     }
 
     /* 标定过程中临时切到电机源，用于屏蔽切换窗口内的编码器 SSI 错误。
@@ -604,7 +616,7 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
 
     measured_encoder_count = g_encoder_count;
     delta_encoder_count = measured_encoder_count - base_encoder_count;
-    measured_length_mm = (double)encoder_get_cable_length_01mm() * 0.1;
+    measured_length_mm = (double_t)encoder_get_cable_length_01mm() * 0.1;
     measured_circumference_mm = measured_length_mm - base_length_mm;
     if (measured_circumference_mm < 0.0) {
         measured_circumference_mm = -measured_circumference_mm;
@@ -622,7 +634,7 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
         if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
             return MotorPosition_RollbackPositionSourceSwitch((uint32_t)SYSTEM_CALL_CONDITION_ERROR, old_mode, old_local_circ_param, old_base_step, old_base_length_01mm, old_base_turns, old_error_code, operation);
         }
-        (void)MotorPosition_SetLocalCircumferenceInMutation(measured_circumference_mm, mutation);
+        (void)MotorPosition_SetCircumWithLease(measured_circumference_mm, mutation);
         if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
             /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
             if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
@@ -630,13 +642,12 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
             }
             return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
         }
-        local_circumference_mm = measured_circumference_mm;
     } else {
         calibration_ret = (uint32_t)((measured_circumference_mm < C0_MIN_MM) ? ENCODER_LOST_STEP : ENCODER_DIFF_EXCESS);
         (void)printf("当前位置周长标定失败 | 测得周长=%.3fmm | 范围=(%.1f, %.1f) | 错误码：0x%08lX\r\n",
                measured_circumference_mm,
-               (double)C0_MIN_MM,
-               (double)C0_MAX_MM,
+               (double_t)C0_MIN_MM,
+               (double_t)C0_MAX_MM,
                (uint32_t)calibration_ret);
     }
 
@@ -682,9 +693,9 @@ static uint32_t MotorPosition_SwitchToMotorInOperation(SafetyOutputAccessLease o
 
 /* 位置源切换跨运动持有独立根票，普通取消仍可使用参数写票；
  * 关闭后仅原操作可派生有限写回。根票归还确认后才报告切换完成。 */
-uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
+uint32_t MotorCtrl_SelectMotorPositionSource(void)
 {
-    double completed_circumference_mm = 0.0;
+    double_t completed_circumference_mm = 0.0;
     uint32_t ret;
     SafetyOutputAccessLease operation = DeviceParams_BeginOperation();
     if (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
@@ -700,7 +711,7 @@ uint32_t MotorCtrl_SwitchPositionSourceToMotor(void)
     }
     if (ret == (uint32_t)NO_ERROR) {
         (void)printf("编码切换到电机步进模式 | 切换时尺带长度：%.1fmm | 切换时电机步进XACTUAL=%ld | 切换时的周长=%.3fmm | 实测周长=%.3fmm | 来源=%s\r\n",
-               (double)s_motor_position.count_base_length_01mm * 0.1,
+               (double_t)s_motor_position.count_base_length_01mm * 0.1,
                (int32_t)s_motor_position.count_base_step,
                MotorPosition_GetLocalCircumferenceFromParams(),
                completed_circumference_mm,
@@ -719,10 +730,10 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void)
 {
     MotorDrumState drum;
     int64_t delta_step;
-    double delta_turns;
-    double encoder_length_mm;
-    double delta_length_mm;
-    double local_circumference_mm;
+    double_t delta_turns;
+    double_t encoder_length_mm;
+    double_t delta_length_mm;
+    double_t local_circumference_mm;
 
     if (!s_motor_driver.initialized) {
         return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
@@ -733,7 +744,7 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void)
 
     /* 校准只需要编码轮长度作为参考，电机记步模式下不能覆盖业务 sensor_position。 */
     update_sensor_height_from_encoder();
-    encoder_length_mm = (double)encoder_get_cable_length_01mm() * 0.1;
+    encoder_length_mm = (double_t)encoder_get_cable_length_01mm() * 0.1;
     MotorCtrl_UpdateDrumStateFromXActual(&stepper, &drum);
 
     delta_step = (int64_t)drum.motor_step -
@@ -743,9 +754,9 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void)
         return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
-    delta_turns = (double)delta_step / (double)MotorPosition_TapeTicksPerRev();
+    delta_turns = (double_t)delta_step / (double_t)MotorPosition_TapeTicksPerRev();
     delta_length_mm = encoder_length_mm -
-                      ((double)s_motor_position.count_base_length_01mm * 0.1);
+                      ((double_t)s_motor_position.count_base_length_01mm * 0.1);
     if (((delta_length_mm > 0.0) && (delta_turns < 0.0)) ||
         ((delta_length_mm < 0.0) && (delta_turns > 0.0))) {
         MotorPosition_UpdatePositionFromMotorSource(&drum);
@@ -768,7 +779,7 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void)
         }
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
+    (void)MotorPosition_SetCircumWithLease(local_circumference_mm, mutation);
     MotorPosition_UpdatePositionFromMotorSource(&drum);
 
     ret = MotorPosition_SavePositionSourceParamsInMutation(true, mutation);
@@ -820,7 +831,7 @@ static uint32_t MotorPosition_ResetDrumReferenceInMutation(SafetyOutputAccessLea
     s_motor_position.count_base_step = 0;
     s_motor_position.count_base_length_01mm = 0;
     s_motor_position.count_base_turns = 0.0;
-    if (!MotorPosition_SetLocalCircumferenceInMutation(MotorPosition_TapeC0Mm(), mutation)) {
+    if (!MotorPosition_SetCircumWithLease(MotorPosition_TapeC0Mm(), mutation)) {
         return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
 
@@ -877,7 +888,7 @@ uint32_t MotorCtrl_ResetDrumReferenceForZeroCalibration(void)
  *
  * @return 合法局部周长，单位 mm；未配置时返回 0。
  */
-double MotorPosition_GetLocalCircumferenceFromParams(void)
+double_t MotorPosition_GetLocalCircumferenceFromParams(void)
 {
     return MotorPosition_DecodeLocalCircumferenceParam();
 }
@@ -889,7 +900,7 @@ double MotorPosition_GetLocalCircumferenceFromParams(void)
  * @param circumference_mm 局部周长，单位 mm。
  * @return 参数及外层票据有效、RAM写入完成时返回true；参数非法或票据无效返回false。
  */
-bool MotorPosition_SetLocalCircumferenceInMutation(double circumference_mm,
+bool MotorPosition_SetCircumWithLease(double_t circumference_mm,
                                                   SafetyOutputAccessLease mutation)
 {
     if (!DeviceParams_IsMutationActive(mutation)) {
@@ -907,7 +918,7 @@ bool MotorPosition_SetLocalCircumferenceInMutation(double circumference_mm,
  * 调用场景：尚未持票的普通位置模型调用者。
  * 关键约束：已有短票的调用者使用显式InMutation接口；不新增保存，不改变原编码规则。
  */
-bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm)
+bool MotorPosition_SetLocalCircumferenceToParams(double_t circumference_mm)
 {
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     bool result;
@@ -915,7 +926,7 @@ bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm)
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         return false;
     }
-    result = MotorPosition_SetLocalCircumferenceInMutation(circumference_mm, mutation);
+    result = MotorPosition_SetCircumWithLease(circumference_mm, mutation);
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         return false;
     }
@@ -937,9 +948,9 @@ int32_t MotorPosition_TapeTicksPerRev(void)
  *
  * @return 首圈周长，单位 mm。
  */
-double MotorPosition_TapeC0Mm(void)
+double_t MotorPosition_TapeC0Mm(void)
 {
-    return (double)g_deviceParams.first_loop_circumference_mm * 0.1;
+    return (double_t)g_deviceParams.first_loop_circumference_mm * 0.1;
 }
 
 /**
@@ -947,9 +958,9 @@ double MotorPosition_TapeC0Mm(void)
  *
  * @return 尺带厚度，单位 mm。
  */
-double MotorPosition_TapeThicknessMm(void)
+double_t MotorPosition_TapeThicknessMm(void)
 {
-    return (double)g_deviceParams.tape_thickness_mm * 0.001;
+    return (double_t)g_deviceParams.tape_thickness_mm * 0.001;
 }
 
 /**
@@ -960,9 +971,9 @@ double MotorPosition_TapeThicknessMm(void)
  * @param t_mm 尺带厚度，单位 mm。
  * @return 反算得到的卷筒圈数。
  */
-double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
-                                                   double C0_mm,
-                                                   double t_mm)
+double_t MotorPosition_TapeTurnsFromSignedLength(double_t L_mm,
+                                                   double_t C0_mm,
+                                                   double_t t_mm)
 {
     if (C0_mm <= 0.0) { return 0.0; }
 
@@ -973,7 +984,7 @@ double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
 
     if (L_mm >= 0.0) {
         /* 放带：带 minR 截断 */
-        double n1, L1, Cmin;
+        double_t n1, L1, Cmin;
         MotorPosition_TapeMinRadiusThreshold(C0_mm, t_mm, &n1, &L1, &Cmin);
 
         if (L_mm <= L1) {
@@ -982,7 +993,7 @@ double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
              * disc = C0^2 - 4*pi*t*L
              * n = (C0 - sqrt(disc)) / (2*pi*t)
              */
-            const double disc = (C0_mm * C0_mm) - (4.0 * M_PI * t_mm * L_mm);
+            const double_t disc = (C0_mm * C0_mm) - (4.0 * M_PI * t_mm * L_mm);
 
             if (disc <= 0.0) {
                 return n1;
@@ -1000,12 +1011,12 @@ double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
          * m = (-C0 + sqrt(disc)) / (2*pi*t)
          * n = -m
          */
-        const double absL = -L_mm;
-        const double disc = (C0_mm * C0_mm) + (4.0 * M_PI * t_mm * absL);
+        const double_t absL = -L_mm;
+        const double_t disc = (C0_mm * C0_mm) + (4.0 * M_PI * t_mm * absL);
 
         if (disc <= 0.0) { return 0.0; }
 
-        const double m = (-C0_mm + sqrt(disc)) / (2.0 * M_PI * t_mm);
+        const double_t m = (-C0_mm + sqrt(disc)) / (2.0 * M_PI * t_mm);
         return -m;
     }
 }
@@ -1016,10 +1027,10 @@ double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
  * @param L_mm 当前尺带长度，单位 mm。
  * @return 当前卷层周长，单位 mm。
  */
-double MotorPosition_TapeInstantCircumferenceFromLength(double L_mm)
+double_t MotorPosition_TapeInstantCircumferenceFromLength(double_t L_mm)
 {
-    const double C0 = MotorPosition_TapeC0Mm();
-    const double t  = MotorPosition_TapeThicknessMm();
+    const double_t C0 = MotorPosition_TapeC0Mm();
+    const double_t t  = MotorPosition_TapeThicknessMm();
 
     if (C0 <= 0.0) {
         return 0.0;
@@ -1028,20 +1039,20 @@ double MotorPosition_TapeInstantCircumferenceFromLength(double L_mm)
         return C0;
     }
 
-    const double n = MotorPosition_TapeTurnsFromSignedLength(L_mm, C0, t);
+    const double_t n = MotorPosition_TapeTurnsFromSignedLength(L_mm, C0, t);
 
     if (n >= 0.0) {
-        double n1, L1, Cmin;
+        double_t n1, L1, Cmin;
         MotorPosition_TapeMinRadiusThreshold(C0, t, &n1, &L1, &Cmin);
         if (n <= n1) {
-            const double C = C0 - (2.0 * M_PI * t * n);
+            const double_t C = C0 - (2.0 * M_PI * t * n);
             return (C > 1e-6) ? C : 1e-6;
         }
         return (Cmin > 1e-6) ? Cmin : 1e-6;
     }
 
     /* 上行收带：每圈周长增加 */
-    const double C = C0 + (2.0 * M_PI * t * (-n));
+    const double_t C = C0 + (2.0 * M_PI * t * (-n));
     return (C > 1e-6) ? C : 1e-6;
 }
 
@@ -1052,7 +1063,7 @@ double MotorPosition_TapeInstantCircumferenceFromLength(double L_mm)
  * @param x 输入浮点数。
  * @return 四舍五入后的整数。
  */
-int64_t MotorPosition_RoundToInt64(double x)
+int64_t MotorPosition_RoundToInt64(double_t x)
 {
     return (int64_t)llround(x);
 }
@@ -1063,9 +1074,9 @@ int64_t MotorPosition_RoundToInt64(double x)
  * 位置源为电机记步时优先使用电机推算长度，否则使用编码轮长度。
  * @return 当前尺带长度，单位 mm。
  */
-double MotorPosition_GetCurrentTapeLengthMm(void)
+double_t MotorPosition_GetCurrentTapeLengthMm(void)
 {
-    return (double)g_measurement.debug_data.cable_length * 0.1;
+    return (double_t)g_measurement.debug_data.cable_length * 0.1;
 }
 
 /**
@@ -1075,14 +1086,14 @@ double MotorPosition_GetCurrentTapeLengthMm(void)
  */
 int32_t MotorPosition_ReadEncoderLengthForFit(void)
 {
-    const double encoder_value = -(double)g_encoder_count;
-    const double revolutions = encoder_value / 4096.0;
-    const double length_01mm = ((double)g_deviceParams.encoder_wheel_circumference_mm * revolutions) / 100.0;
+    const double_t encoder_value = -(double_t)g_encoder_count;
+    const double_t revolutions = encoder_value / 4096.0;
+    const double_t length_01mm = ((double_t)g_deviceParams.encoder_wheel_circumference_mm * revolutions) / 100.0;
 
-    if (length_01mm > (double)INT32_MAX) {
+    if (length_01mm > (double_t)INT32_MAX) {
         return INT32_MAX;
     }
-    if (length_01mm < (double)INT32_MIN) {
+    if (length_01mm < (double_t)INT32_MIN) {
         return INT32_MIN;
     }
     return (int32_t)llround(length_01mm);
@@ -1096,7 +1107,7 @@ int32_t MotorPosition_ReadEncoderLengthForFit(void)
  *
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-uint32_t MotorPosition_RestorePersistedRegisters(TMC5130TypeDef *tmc5130)
+uint32_t MotorPosition_RestorePersistedRegisters(const TMC5130TypeDef *tmc5130)
 {
     int32_t xactual = 0;
     int32_t base_length_01mm = 0;
@@ -1108,9 +1119,11 @@ uint32_t MotorPosition_RestorePersistedRegisters(TMC5130TypeDef *tmc5130)
         return (uint32_t)MOTOR_DRIVER_NOT_INITIALIZED;
     }
     if (MotorPosition_ReadPersistAB(&xactual, &base_length_01mm, &base_step) != 0) {
-        if ((!stpr_writeInt(tmc5130, TMC5130_RAMPMODE, TMC5130_MODE_HOLD)) ||
-            (!stpr_writeInt(tmc5130, TMC5130_XACTUAL, xactual)) ||
-            (!stpr_writeInt(tmc5130, TMC5130_XTARGET, xactual))) {
+        if (((
+                (!stpr_writeInt(tmc5130, TMC5130_RAMPMODE, TMC5130_MODE_HOLD))) ? 1 : ((((
+                ((
+                    (!stpr_writeInt(tmc5130, TMC5130_XACTUAL, xactual))) ? 1 : ((
+                    (!stpr_writeInt(tmc5130, TMC5130_XTARGET, xactual))) ? 1 : 0))) != 0)) ? 1 : 0))) {
             s_motor_restored_base_length_01mm = 0;
             s_motor_restored_base_step = 0;
             s_motor_restored_base_valid = false;
@@ -1124,7 +1137,7 @@ uint32_t MotorPosition_RestorePersistedRegisters(TMC5130TypeDef *tmc5130)
         s_motor_saved_xactual = xactual;
         (void)printf("[电机][初始化][恢复] 持久化位置已恢复 | XACTUAL=%ld | 基准长度=%.1f mm | 基准步数=%ld\r\n",
                (int32_t)xactual,
-               (double)base_length_01mm * 0.1,
+               (double_t)base_length_01mm * 0.1,
                (int32_t)base_step);
         return (uint32_t)NO_ERROR;
     }
@@ -1143,7 +1156,7 @@ uint32_t MotorPosition_RestorePersistedRegisters(TMC5130TypeDef *tmc5130)
  *
  * @return true 表示驱动已初始化，XACTUAL 已通过读取/毛刺过滤，卷筒步数、长度和业务位置已同步；false 表示设备对象为空、驱动未初始化，或无法取得可信 XACTUAL。
  */
-bool MotorPosition_SyncDebugDrumState(TMC5130TypeDef *tmc5130)
+bool MotorPosition_SyncDebugDrumState(const TMC5130TypeDef *tmc5130)
 {
     MotorDrumState drum;
 
@@ -1172,28 +1185,29 @@ bool MotorPosition_SyncDebugDrumState(TMC5130TypeDef *tmc5130)
 void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum)
 {
     int64_t delta_step;
-    double delta_turns;
-    double turns;
-    double length_mm;
-    double local_circumference_mm;
+    double_t delta_turns;
+    double_t turns;
+    double_t length_mm;
+    double_t local_circumference_mm;
     int32_t length_01mm;
 
-    if ((drum == NULL) ||
-        (g_deviceParams.position_count_mode != POSITION_COUNT_MODE_MOTOR)) {
+    if (((
+            (drum == NULL)) ? 1 : ((
+            (g_deviceParams.position_count_mode != POSITION_COUNT_MODE_MOTOR)) ? 1 : 0))) {
         return;
     }
 
     delta_step = (int64_t)drum->motor_step -
                  (int64_t)s_motor_position.count_base_step;
-    delta_turns = (double)delta_step / (double)MotorPosition_TapeTicksPerRev();
+    delta_turns = (double_t)delta_step / (double_t)MotorPosition_TapeTicksPerRev();
     local_circumference_mm = MotorPosition_GetLocalCircumferenceFromParams();
 
     if (local_circumference_mm > 1e-6) {
-        length_mm = ((double)s_motor_position.count_base_length_01mm * 0.1) +
+        length_mm = ((double_t)s_motor_position.count_base_length_01mm * 0.1) +
                     (delta_turns * local_circumference_mm);
     } else {
-        double base_model_mm;
-        double current_model_mm;
+        double_t base_model_mm;
+        double_t current_model_mm;
 
         turns = s_motor_position.count_base_turns + delta_turns;
         base_model_mm = MotorPosition_TapeSignedLengthFromTurns(s_motor_position.count_base_turns,
@@ -1202,7 +1216,7 @@ void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum)
         current_model_mm = MotorPosition_TapeSignedLengthFromTurns(turns,
                                                          MotorPosition_TapeC0Mm(),
                                                          MotorPosition_TapeThicknessMm());
-        length_mm = ((double)s_motor_position.count_base_length_01mm * 0.1) +
+        length_mm = ((double_t)s_motor_position.count_base_length_01mm * 0.1) +
                     (current_model_mm - base_model_mm);
     }
     length_01mm = (int32_t)llround(length_mm * 10.0);
@@ -1220,7 +1234,7 @@ void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum)
 static uint32_t MotorPosition_RestorePositionSourceInMutation(SafetyOutputAccessLease mutation, bool *restored)
 {
     MotorDrumState drum;
-    double local_circumference_mm;
+    double_t local_circumference_mm;
     if (!DeviceParams_IsMutationActive(mutation)) {
         /* 参数事务拒绝的具体阶段只在线程打印；原错误返回不变。 */
         if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U)) {
@@ -1243,8 +1257,8 @@ static uint32_t MotorPosition_RestorePositionSourceInMutation(SafetyOutputAccess
     local_circumference_mm = MotorPosition_GetLocalCircumferenceFromParams();
     if (local_circumference_mm <= 0.0) {
         local_circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(
-            (double)drum.motor_distance_01mm * 0.1);
-        (void)MotorPosition_SetLocalCircumferenceInMutation(local_circumference_mm, mutation);
+            (double_t)drum.motor_distance_01mm * 0.1);
+        (void)MotorPosition_SetCircumWithLease(local_circumference_mm, mutation);
     }
 
     if (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) {
@@ -1256,7 +1270,7 @@ static uint32_t MotorPosition_RestorePositionSourceInMutation(SafetyOutputAccess
             s_motor_position.count_base_length_01mm = drum.motor_distance_01mm;
         }
         s_motor_position.count_base_turns = MotorPosition_TapeTurnsFromSignedLength(
-            (double)s_motor_position.count_base_length_01mm * 0.1,
+            (double_t)s_motor_position.count_base_length_01mm * 0.1,
             MotorPosition_TapeC0Mm(),
             MotorPosition_TapeThicknessMm());
         MotorPosition_UpdatePositionFromMotorSource(&drum);
@@ -1268,7 +1282,7 @@ static uint32_t MotorPosition_RestorePositionSourceInMutation(SafetyOutputAccess
             s_motor_position.count_base_step = s_motor_restored_base_step;
             s_motor_position.count_base_length_01mm = s_motor_restored_base_length_01mm;
             s_motor_position.count_base_turns = MotorPosition_TapeTurnsFromSignedLength(
-                (double)s_motor_position.count_base_length_01mm * 0.1,
+                (double_t)s_motor_position.count_base_length_01mm * 0.1,
                 MotorPosition_TapeC0Mm(),
                 MotorPosition_TapeThicknessMm());
         } else {
@@ -1309,12 +1323,12 @@ uint32_t MotorPosition_RestorePositionSourceInOperation(SafetyOutputAccessLease 
     if ((ret == (uint32_t)NO_ERROR) && restored) {
         if (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) {
             (void)printf("[电机][初始化][位置源] 已恢复为电机记步 | 基准长度=%.1f mm | XACTUAL=%ld | 局部周长=%.3f mm\r\n",
-                   (double)s_motor_position.count_base_length_01mm * 0.1,
+                   (double_t)s_motor_position.count_base_length_01mm * 0.1,
                    (int32_t)s_motor_position.count_base_step,
                    MotorPosition_GetLocalCircumferenceFromParams());
         } else {
             (void)printf("[电机][初始化][位置源] 已恢复为编码轮 | 电机基准长度=%.1f mm | 电机基准步数=%ld\r\n",
-                   (double)s_motor_position.count_base_length_01mm * 0.1,
+                   (double_t)s_motor_position.count_base_length_01mm * 0.1,
                    (int32_t)s_motor_position.count_base_step);
         }
     }
@@ -1388,7 +1402,7 @@ static bool MotorPosition_IsEncoderErrorCode(uint32_t error_code)
  * @param out 输出卷筒状态。
  * @return 读取和换算成功返回 true，通信失败返回 false。
  */
-static bool MotorPosition_TryUpdateDrumStateFromXactual(TMC5130TypeDef *tmc5130,
+static bool MotorPosition_TryUpdateDrumStateFromXactual(const TMC5130TypeDef *tmc5130,
                                                  MotorDrumState *out)
 {
     int32_t motor_step;
@@ -1418,7 +1432,7 @@ static bool MotorPosition_TryUpdateDrumStateFromXactual(TMC5130TypeDef *tmc5130,
  * @param motor_step 输入输出待校验的 TMC5130 XACTUAL；检测到毛刺时替换为上次可信值。
  * @return true 表示首读值可信，或零值/大跳变经重读与寄存器交叉检查后已接受或修正；false 表示参数为空、疑似 SPI 全零、跳变后重读失败，或首读与重读均无法形成可信位置。
  */
-static bool MotorPosition_FilterXactualGlitch(TMC5130TypeDef *tmc5130,
+static bool MotorPosition_FilterXactualGlitch(const TMC5130TypeDef *tmc5130,
                                               int32_t *motor_step)
 {
     const int32_t cached_step = g_measurement.debug_data.motor_step;
@@ -1455,7 +1469,8 @@ static bool MotorPosition_FilterXactualGlitch(TMC5130TypeDef *tmc5130,
     }
 
     delta = (int64_t)(*motor_step) - (int64_t)cached_step;
-    if (llabs(delta) <= (int64_t)MOTOR_XACTUAL_SUSPECT_JUMP_TICKS) {
+    const int32_t suspect_jump_ticks = MOTOR_XACTUAL_SUSPECT_JUMP_TICKS;
+    if (llabs(delta) <= (int64_t)suspect_jump_ticks) {
         return true;
     }
 
@@ -1467,7 +1482,8 @@ static bool MotorPosition_FilterXactualGlitch(TMC5130TypeDef *tmc5130,
     }
 
     reread_delta = (int64_t)reread_step - (int64_t)cached_step;
-    if (llabs(reread_delta) <= (int64_t)MOTOR_XACTUAL_SUSPECT_JUMP_TICKS) {
+    const int32_t reread_suspect_jump_ticks = MOTOR_XACTUAL_SUSPECT_JUMP_TICKS;
+    if (llabs(reread_delta) <= (int64_t)reread_suspect_jump_ticks) {
         (void)printf("XACTUAL读数修正 | 缓存=%ld | 首读=%ld | 重读=%ld\r\n",
                (int32_t)cached_step,
                (int32_t)(*motor_step),
@@ -1494,7 +1510,7 @@ static bool MotorPosition_FilterXactualGlitch(TMC5130TypeDef *tmc5130,
  * @param tmc5130 TMC5130 设备对象。该实例用于取得达到保存条件时所需的当前位置寄存器，并与持久化状态关联。
  * @param force 为 true 时强制保存，不检查变化阈值。
  */
-static void MotorPosition_MaybePersistRegisters(TMC5130TypeDef *tmc5130, bool force)
+static void MotorPosition_MaybePersistRegisters(const TMC5130TypeDef *tmc5130, bool force)
 {
     MotorDrumState drum;
     int64_t delta_ticks;
@@ -1512,7 +1528,7 @@ static void MotorPosition_MaybePersistRegisters(TMC5130TypeDef *tmc5130, bool fo
 
     delta_ticks = (int64_t)drum.motor_step - (int64_t)s_motor_saved_xactual;
     delta_threshold_ticks = MotorPosition_PersistDeltaTicksForLength(drum.motor_step);
-    if ((!force) && (llabs(delta_ticks) < delta_threshold_ticks)) {
+    if ((((!force)) ? (((llabs(delta_ticks) < delta_threshold_ticks)) ? 1 : 0) : 0)) {
         return;
     }
     MotorPosition_StorePersistSnapshot(drum.motor_step);
@@ -1524,7 +1540,7 @@ static void MotorPosition_MaybePersistRegisters(TMC5130TypeDef *tmc5130, bool fo
  * @param circumference_mm 局部首圈周长，单位 mm。
  * @return 编码后的 0.001mm 参数值；非法时返回 0。
  */
-static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double circumference_mm)
+static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double_t circumference_mm)
 {
     int32_t value;
 
@@ -1532,7 +1548,8 @@ static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double circumference
         return 0U;
     }
 
-    value = (int32_t)((circumference_mm * 1000.0) + 0.5);
+    const double_t rounded_circumference = (circumference_mm * 1000.0) + 0.5;
+    value = (int32_t)rounded_circumference;
     if (value <= 0) {
         return 0U;
     }
@@ -1545,10 +1562,10 @@ static uint32_t MotorPosition_EncodeLocalCircumferenceParam(double circumference
  *
  * @return 合法周长返回 mm；未配置或越界时返回 0。
  */
-static double MotorPosition_DecodeLocalCircumferenceParam(void)
+static double_t MotorPosition_DecodeLocalCircumferenceParam(void)
 {
-    const double circumference_mm =
-        (double)g_deviceParams.motor_count_first_loop_circumference_mm * 0.001;
+    const double_t circumference_mm =
+        (double_t)g_deviceParams.motor_count_first_loop_circumference_mm * 0.001;
 
     if ((circumference_mm < C0_MIN_MM) || (circumference_mm > C0_MAX_MM)) {
         return 0.0;
@@ -1566,10 +1583,10 @@ static double MotorPosition_DecodeLocalCircumferenceParam(void)
  * @param L1 输出阈值处长度，单位 mm。
  * @param Cmin 输出最小半径对应周长，单位 mm。
  */
-static void MotorPosition_TapeMinRadiusThreshold(double C0_mm, double t_mm,
-                                       double *n1, double *L1, double *Cmin)
+static void MotorPosition_TapeMinRadiusThreshold(double_t C0_mm, double_t t_mm,
+                                       double_t *n1, double_t *L1, double_t *Cmin)
 {
-    const double Cmin_local = 2.0 * M_PI * (double)TAPE_MIN_RADIUS_MM; /* mm */
+    const double_t Cmin_local = 2.0 * M_PI * (double_t)TAPE_MIN_RADIUS_MM; /* mm */
 
     if (Cmin != NULL) { *Cmin = Cmin_local; }
     if (n1 != NULL)   { *n1   = 0.0; }
@@ -1584,7 +1601,7 @@ static void MotorPosition_TapeMinRadiusThreshold(double C0_mm, double t_mm,
     }
 
     /* 达到 minR 时：C(n)=C0-2*pi*t*n = Cmin => n1=(C0-Cmin)/(2*pi*t) */
-    const double n1_local = (C0_mm - Cmin_local) / (2.0 * M_PI * t_mm);
+    const double_t n1_local = (C0_mm - Cmin_local) / (2.0 * M_PI * t_mm);
 
     if (n1 != NULL) {
         *n1 = (n1_local > 0.0) ? n1_local : 0.0;
@@ -1592,7 +1609,7 @@ static void MotorPosition_TapeMinRadiusThreshold(double C0_mm, double t_mm,
 
     if (L1 != NULL) {
         /* L1 = C0*n1 - pi*t*n1^2 */
-        double L1_local = (C0_mm * n1_local) - (1.0 * M_PI * t_mm * n1_local * n1_local);
+        double_t L1_local = (C0_mm * n1_local) - (1.0 * M_PI * t_mm * n1_local * n1_local);
         if (L1_local < 0.0) { L1_local = 0.0; }
         *L1 = L1_local;
     }
@@ -1607,9 +1624,9 @@ static void MotorPosition_TapeMinRadiusThreshold(double C0_mm, double t_mm,
  * @param t_mm 尺带厚度，单位 mm。
  * @return 模型计算长度，单位 mm。
  */
-static double MotorPosition_TapeSignedLengthFromTurns(double n,
-                                                   double C0_mm,
-                                                   double t_mm)
+static double_t MotorPosition_TapeSignedLengthFromTurns(double_t n,
+                                                   double_t C0_mm,
+                                                   double_t t_mm)
 {
     if (C0_mm <= 0.0) { return 0.0; }
 
@@ -1620,7 +1637,7 @@ static double MotorPosition_TapeSignedLengthFromTurns(double n,
 
     if (n >= 0.0) {
         /* 放带：带 minR 截断 */
-        double n1, L1, Cmin;
+        double_t n1, L1, Cmin;
         MotorPosition_TapeMinRadiusThreshold(C0_mm, t_mm, &n1, &L1, &Cmin);
 
         if (n <= n1) {
@@ -1632,7 +1649,7 @@ static double MotorPosition_TapeSignedLengthFromTurns(double n,
         }
     } else {
         /* 缠带：|L| = C0*m + pi*t*m^2 */
-        const double m = -n; /* m >= 0 */
+        const double_t m = -n; /* m >= 0 */
         return -((C0_mm * m) + (1.0 * M_PI * t_mm * m * m));
     }
 }
@@ -1645,20 +1662,20 @@ static double MotorPosition_TapeSignedLengthFromTurns(double n,
  */
 static int64_t MotorPosition_PersistDeltaTicksForLength(int32_t xactual)
 {
-    const double turns = (double)xactual / (double)MotorPosition_TapeTicksPerRev();
-    const double length_mm = MotorPosition_TapeSignedLengthFromTurns(turns, MotorPosition_TapeC0Mm(), MotorPosition_TapeThicknessMm());
-    const double circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(length_mm);
-    double ticks;
+    const double_t turns = (double_t)xactual / (double_t)MotorPosition_TapeTicksPerRev();
+    const double_t length_mm = MotorPosition_TapeSignedLengthFromTurns(turns, MotorPosition_TapeC0Mm(), MotorPosition_TapeThicknessMm());
+    const double_t circumference_mm = MotorPosition_TapeInstantCircumferenceFromLength(length_mm);
+    double_t ticks;
 
     if (circumference_mm <= 1e-6) {
         return 1;
     }
 
-    ticks = ((double)MotorPosition_TapeTicksPerRev() * MOTOR_PERSIST_DELTA_MM) / circumference_mm;
+    ticks = ((double_t)MotorPosition_TapeTicksPerRev() * MOTOR_PERSIST_DELTA_MM) / circumference_mm;
     if (ticks < 1.0) {
         return 1;
     }
-    if (ticks > (double)INT32_MAX) {
+    if (ticks > (double_t)INT32_MAX) {
         return (int64_t)INT32_MAX;
     }
     return (int64_t)llround(ticks);
@@ -1672,24 +1689,24 @@ static int64_t MotorPosition_PersistDeltaTicksForLength(int32_t xactual)
  */
 static void MotorPosition_BuildDrumStateFromStep(int32_t motor_step, MotorDrumState *out)
 {
-    double turns;
+    double_t turns;
     int32_t turns_int;
-    double frac;
-    double angle_deg;
-    double C0;
-    double t;
-    double L_mm;
+    double_t frac;
+    double_t angle_deg;
+    double_t C0;
+    double_t t;
+    double_t L_mm;
 
     if (out == NULL) {
         return;
     }
 
     /* ticks -> 输出轴圈数（含小数） */
-    turns = (double)motor_step / (double)MotorPosition_TapeTicksPerRev();
+    turns = (double_t)motor_step / (double_t)MotorPosition_TapeTicksPerRev();
 
     /* 圈内角度归一到 [0,1)，负向位置也能得到正常角度。 */
     turns_int = (int32_t)floor(turns);
-    frac = turns - (double)turns_int;
+    frac = turns - (double_t)turns_int;
     if (frac < 0.0) { frac += 1.0; }
     if (frac >= 1.0) { frac -= floor(frac); }
     angle_deg = frac * 360.0;
@@ -1733,7 +1750,7 @@ static uint32_t MotorPosition_PersistRecordCrc(const MotorPersistRecord *record)
  * @param slot_name 槽位名称，仅用于日志。
  * @return 读取成功返回 1，失败返回 0。
  */
-static int MotorPosition_ReadPersistFromSlot(uint32_t base_addr,
+static int_fast32_t MotorPosition_ReadPersistFromSlot(uint32_t base_addr,
                                      int32_t *xactual,
                                      int32_t *base_length_01mm,
                                      int32_t *base_step,
@@ -1777,21 +1794,31 @@ static bool MotorPosition_VerifyPersistSlot(
 {
     MotorPersistRecord verify = {0};
 
-    if ((expected == NULL) ||
-        (FRAM_Read((uint8_t *)&verify,
-                   base_addr,
-                   sizeof(verify)) != FRAM_STATUS_OK)) {
+    if (((
+            (expected == NULL)) ? 1 : ((
+            (FRAM_Read((uint8_t *)&verify,
+                       base_addr,
+                       sizeof(verify)) != FRAM_STATUS_OK)) ? 1 : 0))) {
         return false;
     }
-    return (verify.magic == MOTOR_STORE_MAGIC) &&
-           (verify.version == MOTOR_STORE_VERSION) &&
-           (MotorPosition_PersistRecordCrc(&verify) == verify.crc) &&
-           (verify.magic == expected->magic) &&
-           (verify.version == expected->version) &&
-           (verify.xactual == expected->xactual) &&
-           (verify.base_length_01mm == expected->base_length_01mm) &&
-           (verify.base_step == expected->base_step) &&
-           (verify.crc == expected->crc);
+
+    return  (((((
+        ((((
+            ((
+                (verify.magic == MOTOR_STORE_MAGIC)) ? ((
+                (verify.version == MOTOR_STORE_VERSION)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (MotorPosition_PersistRecordCrc(&verify) == verify.crc)) ? ((
+                (verify.magic == expected->magic)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+        ((((
+            ((
+                (verify.version == expected->version)) ? ((
+                (verify.xactual == expected->xactual)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (verify.base_length_01mm == expected->base_length_01mm)) ? ((((
+                ((
+                    (verify.base_step == expected->base_step)) ? ((
+                    (verify.crc == expected->crc)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0;
 }
 /**
  * @brief 将电机位置记录同时写入 A/B 两个 FRAM 槽位。
@@ -1850,7 +1877,7 @@ static bool MotorPosition_WritePersistAB(int32_t xactual,
  * @param base_step 输出电机记步基准步数。
  * @return 读取成功返回 1，失败返回 0。
  */
-static int MotorPosition_ReadPersistAB(int32_t *xactual,
+static int_fast32_t MotorPosition_ReadPersistAB(int32_t *xactual,
                                int32_t *base_length_01mm,
                                int32_t *base_step)
 {
@@ -1907,7 +1934,7 @@ static uint32_t MotorPosition_RollbackPositionSourceSwitch(uint32_t ret,
                                                    uint32_t old_local_circ_param,
                                                    int32_t old_base_step,
                                                    int32_t old_base_length_01mm,
-                                                   double old_base_turns,
+                                                   double_t old_base_turns,
                                                    uint32_t old_error_code,
                                                    SafetyOutputAccessLease operation)
 {

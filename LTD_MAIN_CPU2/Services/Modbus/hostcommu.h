@@ -1,10 +1,22 @@
 #ifndef CUBE_CPU2_HOSTCOMMU_H
 /* CUBE_CPU2_HOSTCOMMU_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define CUBE_CPU2_HOSTCOMMU_H
+
+#include <stdint.h>
 #include "main.h"
 
-#define RS485_SET_RECV_MODE()  HAL_GPIO_WritePin(CPU2_485_SEL_GPIO_Port, CPU2_485_SEL_Pin, GPIO_PIN_SET) /* RS485 收发控制切换为接收模式。 */
-#define RS485_SET_SEND_MODE()  HAL_GPIO_WritePin(CPU2_485_SEL_GPIO_Port, CPU2_485_SEL_Pin, GPIO_PIN_RESET) /* RS485 收发控制切换为发送模式。 */
+/* RS485 收发控制切换为接收模式。 */
+/* 切换 RS485 为接收方向；保持原 GPIO 电平，不等待、不打印。 */
+static inline void RS485_SET_RECV_MODE(void)
+{
+    HAL_GPIO_WritePin(CPU2_485_SEL_GPIO_Port, CPU2_485_SEL_Pin, GPIO_PIN_SET);
+}
+/* RS485 收发控制切换为发送模式。 */
+/* 切换 RS485 为发送方向；保持原 GPIO 电平，不等待、不打印。 */
+static inline void RS485_SET_SEND_MODE(void)
+{
+    HAL_GPIO_WritePin(CPU2_485_SEL_GPIO_Port, CPU2_485_SEL_Pin, GPIO_PIN_RESET);
+}
 
 #define HOSTCOMMU_SENDLENGTH 1000 /* 主机通信发送缓冲区长度。 */
 
@@ -13,7 +25,7 @@
  *
  * @return 固定返回 0；当前初始化只设置内存中的默认从站地址，不执行可失败的外设访问。
  */
-int HostCommuInit(void);
+int_fast32_t HostCommuInit(void);
 /**
  * @brief 校验并处理 CPU2 UART5 收到的一帧主机 Modbus RTU 请求，生成响应或恢复 DMA 接收。
  *
@@ -23,7 +35,7 @@ int HostCommuInit(void);
  * @param rcvbuff 接收到的 Modbus 帧数据；已经由 UART5 空闲中断结束接收，有效字节范围由 rcvcount 指定。
  * @param rcvcount 接收到的数据长度，单位字节；对应 rcvbuff 中实际有效的帧范围，必须大于 3 且小于 MAXRCVLENGTH。
  */
-void HostCommuProcess(uint8_t *rcvbuff, int rcvcount);
+void HostCommuProcess(const uint8_t *rcvbuff, int_fast32_t rcvcount);
 /**
  * @brief 在主循环中输出主机通信异常日志。
  *

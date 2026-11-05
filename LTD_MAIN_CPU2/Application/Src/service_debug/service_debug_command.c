@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "Relay/relay_output.h"
 /**
  * @file service_debug_command.c
@@ -25,6 +26,8 @@
 #include <stdio.h>
 /* 维护提示尽力输出；输出返回值不参与动作或故障判断。 */
 #include <stdlib.h>
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include "system_parameter.h"
 #include "measure_tank_height.h"
@@ -43,6 +46,7 @@
 #include "encoder.h"
 #include <stddef.h>
 #include <string.h>
+#include "conditional_logic.h"
 #define TEST_AO_CURRENT_MIN_X100                 320U /* 模拟量输出测试允许的最小电流，单位 0.01mA。 */
 #define TEST_AO_CURRENT_MAX_X100                 2400U /* 模拟量输出测试允许的最大电流，单位 0.01mA。 */
 #define TEST_AO_HOLD_MS                          5000U /* 模拟量输出测试单点保持时间，单位 ms。 */
@@ -208,7 +212,7 @@ typedef struct {
  * @param value 待限制到合法范围的原始输入值。
  * @return 返回限制后的 BE 调试倍率；0 或负数回退 1，超过上限时返回允许的最大倍率。
  */
-static uint32_t TestCommand_ClampBeMultiplier(long value)
+static uint32_t TestCommand_ClampBeMultiplier(int32_t value)
 {
     if (value <= 0L) {
         return TEST_COMMAND_BE_MULTIPLIER_DEFAULT;
@@ -225,16 +229,17 @@ static uint32_t TestCommand_ClampBeMultiplier(long value)
  * @param value 待限制到合法范围的原始输入值。
  * @return 返回完成边界钳位后的数值；输入低于下限时返回下限，高于上限时返回上限，区间内保持原值。
  */
-static uint32_t TestCommand_ClampBeSpeedMMin(double value)
+static uint32_t TestCommand_ClampBeSpeedMMin(double_t value)
 {
-    double speed_x100;
+    double_t speed_x100;
 
     if (!(value > 0.0)) {
         return TEST_COMMAND_BE_SPEED_DEFAULT;
     }
 
     speed_x100 = value * 100.0;
-    return MotorCtrl_ClampSpeedX100((uint32_t)(speed_x100 + 0.5));
+    const double_t rounded_speed = speed_x100 + 0.5;
+    return MotorCtrl_ClampSpeedX100((uint32_t)rounded_speed);
 }
 
 /**
@@ -248,7 +253,7 @@ static uint32_t TestCommand_ParseJogSpeedX100(const char *arg_tail)
 {
     const char *comma;
     char *endptr;
-    double speed_m_min;
+    double_t speed_m_min;
 
     if (arg_tail == NULL) {
         return TEST_COMMAND_BE_SPEED_DEFAULT;
@@ -263,8 +268,9 @@ static uint32_t TestCommand_ParseJogSpeedX100(const char *arg_tail)
     }
 
     comma++;
+    errno = 0;
     speed_m_min = strtod(comma, &endptr);
-    if (endptr == comma) {
+    if ((errno != 0) || (endptr == comma)) {
         return TEST_COMMAND_BE_SPEED_DEFAULT;
     }
     return TestCommand_ClampBeSpeedMMin(speed_m_min);
@@ -280,7 +286,7 @@ static uint8_t TestCommand_HandleJogMotorTest(const uint8_t *command)
 {
     const char *arg;
     char *endptr;
-    double value;
+    double_t value;
     uint32_t speed_x100;
     int_fast32_t dir;
 
@@ -290,17 +296,18 @@ static uint8_t TestCommand_HandleJogMotorTest(const uint8_t *command)
 
     if (command[2] == (uint8_t)'P') {
         arg = (const char *)&command[3];
+        errno = 0;
         value = strtod(arg, &endptr);
-        if (endptr == arg) {
+        if ((errno != 0) || (endptr == arg)) {
             (void)printf("BJP点动到位测试\t目标参数无效\t命令=%s\r\n", (const char *)command);
             return 1U;
         }
         speed_x100 = TestCommand_ParseJogSpeedX100(endptr);
         (void)printf("串口BJ指令\t命令参数\t模式=BJP绝对位置\t目标=%.3fmm\t速度=%.2fm/min\t速度x100=%lu\r\n",
                value,
-               (double)speed_x100 / 100.0,
+               (double_t)speed_x100 / 100.0,
                (uint32_t)speed_x100);
-        motor_jog_to_position_text((float)value, speed_x100);
+        motor_jog_to_position_text((float_t)value, speed_x100);
         return 1U;
     }
 
@@ -311,8 +318,9 @@ static uint8_t TestCommand_HandleJogMotorTest(const uint8_t *command)
 
     dir = (command[2] == (uint8_t)'+') ? MOTOR_DIRECTION_UP : MOTOR_DIRECTION_DOWN;
     arg = (const char *)&command[3];
+    errno = 0;
     value = strtod(arg, &endptr);
-    if (endptr == arg) {
+    if ((errno != 0) || (endptr == arg)) {
         (void)printf("BJ点动测试\t距离参数无效\t命令=%s\r\n", (const char *)command);
         return 1U;
     }
@@ -328,9 +336,9 @@ static uint8_t TestCommand_HandleJogMotorTest(const uint8_t *command)
     (void)printf("串口BJ指令\t命令参数\t模式=BJ相对\t方向=%s\t距离=%.3fmm\t速度=%.2fm/min\t速度x100=%lu\r\n",
            MotorCtrl_DirectionText(dir),
            value,
-           (double)speed_x100 / 100.0,
+           (double_t)speed_x100 / 100.0,
            (uint32_t)speed_x100);
-    motor_jog_text((float)value, dir, speed_x100);
+    motor_jog_text((float_t)value, dir, speed_x100);
     return 1U;
 }
 
@@ -381,7 +389,7 @@ static uint8_t TestCommand_RunAoOutputPoint(uint32_t current_mA_x100)
             diag_ret = write_ret;
         }
         (void)printf("AO FORMAL\twrite current=%.2fmA\twrite=0x%08lX\tdiag=0x%08lX\tfault=0x%04lX\tflags=0x%08lX\telapsed=%lums\r\n",
-               (double)current_mA_x100 / 100.0,
+               (double_t)current_mA_x100 / 100.0,
                (uint32_t)write_ret,
                (uint32_t)diag_ret,
                (uint32_t)AD5421_GetFaultRegister(),
@@ -448,7 +456,7 @@ static uint8_t TestCommand_HandleAoOutputTest(const uint8_t *command)
     const uint32_t scan_points[] = {400U, 1200U, 2000U, 2200U};
     const char *arg;
     char *endptr;
-    unsigned long current_mA_x100 = 0UL;
+    uint32_t current_mA_x100 = 0UL;
     uint32_t work_mode;
     uint32_t ret;
     uint8_t is_scan;
@@ -471,8 +479,9 @@ static uint8_t TestCommand_HandleAoOutputTest(const uint8_t *command)
     is_scan = ((command[2] == (uint8_t)'S') && (command[3] == (uint8_t)'\0')) ? 1U : 0U;
     if (is_scan == 0U) {
         arg = (const char *)&command[2];
+        errno = 0;
         current_mA_x100 = strtoul(arg, &endptr, 10);
-        if ((endptr == arg) || (*endptr != '\0') ||
+        if ((errno != 0) || (endptr == arg) || (*endptr != '\0') ||
             (current_mA_x100 < TEST_AO_CURRENT_MIN_X100) ||
             (current_mA_x100 > TEST_AO_CURRENT_MAX_X100)) {
             (void)printf("AO FORMAL\tusage: AO400/AO1200/AO2000/AO2200 or AOS, unit=0.01mA\r\n");
@@ -519,14 +528,14 @@ static uint8_t TestCommand_HandleAoOutputTest(const uint8_t *command)
  * @param arg 待解析的完整命令参数文本。
  * @param options 用于接收解析后的 BE 距离、速度、倍率和通信选项。
  */
-static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *options)
+static bool TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *options)
 {
     const char *p;
-    double values[4] = {0.0, 0.0, 0.0, 0.0};
+    double_t values[4] = {0.0, 0.0, 0.0, 0.0};
     uint32_t value_count = 0U;
 
     if (options == NULL) {
-        return;
+        return false;
     }
 
     options->speed_x100 = TEST_COMMAND_BE_SPEED_DEFAULT;
@@ -534,7 +543,7 @@ static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *op
     options->enable_sensor_comm = 0U;
 
     if (arg == NULL) {
-        return;
+        return false;
     }
 
     p = arg;
@@ -546,7 +555,7 @@ static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *op
         }
         if (*p == ',') {
             char *endptr;
-            double value;
+            double_t value;
 
             p++;
             if (*p == 'S') {
@@ -554,7 +563,12 @@ static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *op
                 p++;
                 continue;
             }
+            errno = 0;
             value = strtod(p, &endptr);
+            if (errno != 0) {
+                /* 拒绝整组越界参数，避免后续字段前移到不同的选项。 */
+                return false;
+            }
             if (endptr == p) {
                 p++;
                 continue;
@@ -571,7 +585,7 @@ static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *op
 
     if ((value_count == 1U) && (values[0] == 1.0)) {
         options->enable_sensor_comm = 1U;
-        return;
+        return true;
     }
 
     if (value_count >= 1U) {
@@ -583,6 +597,7 @@ static void TestCommand_ParseBeOptions(const char *arg, TestCommandBeOptions *op
     if ((value_count >= 3U) && ((int32_t)values[2] == 1L)) {
         options->enable_sensor_comm = 1U;
     }
+    return true;
 }
 
 /**
@@ -610,7 +625,7 @@ static uint32_t Test_EnsureMotorPositionSourceBeforeFollow(const char *follow_na
     }
 
     (void)printf("%s\tswitch position source to motor count\r\n", follow_name);
-    ret = MotorCtrl_SwitchPositionSourceToMotor();
+    ret = MotorCtrl_SelectMotorPositionSource();
     if (ret != (uint32_t)NO_ERROR) {
         (void)printf("%s\tswitch motor count failed:0x%08lX\r\n", follow_name, (uint32_t)ret);
         return ret;
@@ -654,8 +669,9 @@ static void Test_RunMeasureAndFollowOilLevelOnce(void)
             (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
     }
     g_measurement.device_status.device_state = STATE_FINDOIL;
-    if ((g_measurement.device_status.zero_point_status == 1U) &&
-        (g_deviceParams.error_auto_back_zero == 1U)) {
+    if (((
+            (g_measurement.device_status.zero_point_status == 1U)) ? ((
+            (g_deviceParams.error_auto_back_zero == 1U)) ? 1 : 0) : 0)) {
         (void)printf("液位维护\t需要先回零\r\n");
         ret = (uint32_t)SearchZero();
         SET_ERROR(ret);
@@ -724,6 +740,27 @@ static uint32_t Test_CheckBusinessMeasurementStart(const uint8_t *command)
  * 处理多参数V4传感器串口调试命令，不启动电机且不修改整机全局故障状态。
  * V4P会显式重建V4通信上下文；其余交互操作保持当前模式并通过原包跟踪输出每次事务。
  */
+/*
+ * 解析运动距离前缀，保留逗号和后缀的原有处理。
+ * 拒绝超过原 atoi 有符号结果范围的距离，避免以饱和值执行运动。
+ */
+static bool TestCommand_ParseMotionDistance(const char *arg, int_fast32_t *distance)
+{
+    char *end;
+    errno = 0;
+    const intmax_t parsed = strtol(arg, &end, 10);
+    if ((errno != 0) || (end == arg)) {
+        return false;
+    }
+#if LONG_MAX > INT32_MAX
+    if ((parsed < INT32_MIN) || (parsed > INT32_MAX)) {
+        return false;
+    }
+#endif
+    *distance = (int_fast32_t)parsed;
+    return true;
+}
+
 /**
  * @brief 校验并分派 CPU2 串口维护测试命令。
  *
@@ -733,11 +770,11 @@ static uint32_t Test_CheckBusinessMeasurementStart(const uint8_t *command)
  * 支持固定频率找液位、电机步进与重复性试验、卷筒参数拟合、位置源切换和静态 SPI 等维护入口；需要 OLED 调试状态的分支会保存并恢复原显示状态。
  * 长时间循环测试会反复检查新命令切换请求，并在需要时慢停电机后退出；这些命令会真实操作传感器、电机、模拟量输出或参数，不得在中断上下文调用。
  *
- * @param command 已完成基础收帧的可修改串口测试命令缓冲区，以 NUL 结尾。
+ * @param command 已完成基础收帧的只读串口测试命令缓冲区，以 NUL 结尾。
  * @return 已识别并处理返回 1，非测试命令返回 0；空命令或没有匹配到具体测试分支时也返回 0，由上层继续处理。
  * @note 返回 1 只表示测试命令已被本函数消费，不等同于对应硬件测试成功；实际结果由打印、错误码和设备状态判断。
  */
-uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
+uint8_t ServiceDebug_ProcessSerialCommand(const uint8_t *command)
 {
     uint32_t ret = (uint32_t)NO_ERROR;
     TestCommandDebugDisplaySnapshot debug_display = { STATE_STANDBY, 0U };
@@ -818,11 +855,18 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
 
         const uint8_t use_encoder_count = (command[1] == (uint8_t)'E') ? 1U : 0U;
         const char *arg = (const char *)&command[(use_encoder_count != 0U) ? 2U : 1U];
-        int_fast32_t value = atoi(arg);
+        int_fast32_t value;
+        if (!TestCommand_ParseMotionDistance(arg, &value)) {
+            (void)printf("B/BE测试\t距离参数无效\r\n");
+            return 1U;
+        }
         uint8_t enable_sensor_comm = 0U;
         TestCommandBeOptions be_options;
 
-        TestCommand_ParseBeOptions(arg, &be_options);
+        if (!TestCommand_ParseBeOptions(arg, &be_options)) {
+            (void)printf("B/BE测试\t可选参数超出范围\r\n");
+            return 1U;
+        }
 
         /* B100: motor model distance in mm; BE100: encoder-based distance in mm. */
         for (uint32_t i = (use_encoder_count != 0U) ? 2U : 1U; command[i] != (uint8_t)'\0'; ++i) {
@@ -845,25 +889,26 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
         if (use_encoder_count != 0U) {
             (void)printf("串口B指令\t命令参数\t模式=BE编码器\t距离=%dmm\t速度=%.2fm/min\t速度x100=%lu\t加速度倍率=%lu\t运动中传感器通信=%u\r\n",
                    value,
-                   (double)be_options.speed_x100 / 100.0,
+                   (double_t)be_options.speed_x100 / 100.0,
                    (uint32_t)be_options.speed_x100,
                    (uint32_t)be_options.accel_multiplier,
                    (uint_fast32_t)be_options.enable_sensor_comm);
-            motor_text_encoder((float)value,
+            motor_text_encoder((float_t)value,
                                be_options.enable_sensor_comm,
                                be_options.speed_x100,
                                be_options.accel_multiplier);
             /* BE 正常设计为循环测试；如果返回，通常是命令切换或参数异常。 */
+            const uint32_t pending_command = (uint32_t)g_deviceParams.command;
+            const uint32_t current_command =
+                (uint32_t)g_measurement.device_status.current_command;
             (void)printf("串口B指令\tBE已返回\t距离=%dmm\t待执行命令=%lu\t当前命令=%lu\t新串口命令=%u\r\n",
-                   value,
-                   (uint32_t)g_deviceParams.command,
-                   (uint32_t)g_measurement.device_status.current_command,
+                   value, pending_command, current_command,
                    (uint_fast32_t)new_command_ready);
         } else {
             (void)printf("串口B指令\t命令参数\t模式=B电机\t距离=%dmm\t传感器通信=%u\r\n",
                    value,
                    (uint_fast32_t)enable_sensor_comm);
-            motor_text((float)value, enable_sensor_comm);
+            motor_text((float_t)value, enable_sensor_comm);
         }
         return 1U;
     }
@@ -888,13 +933,21 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
         if (command[1] == (uint8_t)'0') {
             motor_text_manual_stop();
         } else if (command[1] == (uint8_t)'+') {
-            int_fast32_t mm = atoi((char*) &command[2]);
-            (void)printf("串口上行\t距离=%dmm\\r\\n", mm);
-            motor_text_manual_once((float)mm, MOTOR_DIRECTION_UP);
+            int_fast32_t mm;
+            if (TestCommand_ParseMotionDistance((const char *)&command[2], &mm)) {
+                (void)printf("串口上行\t距离=%dmm\\r\\n", mm);
+                motor_text_manual_once((float_t)mm, MOTOR_DIRECTION_UP);
+            } else {
+                (void)printf("串口手动运动\t距离参数无效\r\n");
+            }
         } else if (command[1] == (uint8_t)'-') {
-            int_fast32_t mm = atoi((char*) &command[2]);
-            (void)printf("串口下行\t距离=%dmm\\r\\n", mm);
-            motor_text_manual_once((float)mm, MOTOR_DIRECTION_DOWN);
+            int_fast32_t mm;
+            if (TestCommand_ParseMotionDistance((const char *)&command[2], &mm)) {
+                (void)printf("串口下行\t距离=%dmm\\r\\n", mm);
+                motor_text_manual_once((float_t)mm, MOTOR_DIRECTION_DOWN);
+            } else {
+                (void)printf("串口手动运动\t距离参数无效\r\n");
+            }
         } else { /* No action. */ }
         Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
@@ -933,7 +986,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 return 1U;
             }
             ret = SearchBottom();
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 return 1U;
             }
         }
@@ -959,7 +1012,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 return 1U;
             }
             ret = SearchBottom();
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 return 1U;
             }
         }
@@ -1007,7 +1060,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 return 1U;
             }
             ret = MotorCtrl_MoveNoWait(100000.0f, MOTOR_DIRECTION_DOWN, MotorCtrl_GetDefaultSpeedX100());
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
@@ -1019,7 +1072,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 return 1U;
             }
             ret = stpr_waitMove(&stepper);
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 return 1U;
@@ -1044,7 +1097,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             }
             stpr_enableDriver(&stepper);
             ret = MotorCtrl_MoveNoWait(300.0f, MOTOR_DIRECTION_DOWN, MotorCtrl_GetDefaultSpeedX100());
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 (void)printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
@@ -1052,14 +1105,14 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             }
             if (ret != (uint32_t)NO_ERROR) {
                 (void)printf("业务流程返回\t阶段：N测试下行指令\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
-                    (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                    "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             }
             HAL_Delay(1000);
             (void)printf("电机往返测试\t下行指令已返回，继续原等待流程\r\n");
             HAL_Delay(1000);
             (void)printf("电机往返测试\t下行指令已等待\r\n");
             ret = stpr_waitMove(&stepper);
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 (void)printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
@@ -1067,7 +1120,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             }
             if (ret != (uint32_t)NO_ERROR) {
                 (void)printf("业务流程返回\t阶段：N测试下行等待\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
-                    (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                    "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             }
             /* 下行等待返回后，上行新段不得沿用下行开始时的 AO 就绪状态。 */
             ret = Test_CheckBusinessMeasurementStart(command);
@@ -1076,7 +1129,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 return 1U;
             }
             ret = MotorCtrl_MoveNoWait(300.0f, MOTOR_DIRECTION_UP, MotorCtrl_GetDefaultSpeedX100());
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 (void)printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
@@ -1084,12 +1137,12 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             }
             if (ret != (uint32_t)NO_ERROR) {
                 (void)printf("业务流程返回\t阶段：N测试上行指令\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次运动未确认完成\t位置：%s:%u\r\n",
-                    (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                    "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             }
             (void)printf("电机往返测试\t上行返回开始\r\n");
             HAL_Delay(1000);
             ret = stpr_waitMove(&stepper);
-            if ((ret == (uint32_t)STATE_SWITCH) || (Test_ProcessCommandSwitchRequested() != 0U)) {
+            if ((((ret == (uint32_t)STATE_SWITCH)) ? 1 : (((Test_ProcessCommandSwitchRequested() != 0U)) ? 1 : 0))) {
                 (void)MotorCtrl_SlowStop();
                 Test_RestoreDebugDisplayState(&debug_display);
                 (void)printf("N测试退出\t性质：命令切换或取消\t已调用慢停，显示已还原\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
@@ -1099,7 +1152,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 (void)printf("电机往返测试\t上行运动等待正常结束\r\n");
             } else {
                 (void)printf("业务流程返回\t阶段：N测试上行等待\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：当前测试继续，本次上行未确认完成\t位置：%s:%u\r\n",
-                    (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                    "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             }
             HAL_Delay(1000);
             stpr_disableDriver(&stepper);
@@ -1114,27 +1167,27 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
             /* 开始自动采样 */
             MotorCtrl_TapeFitStart();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'2':
             /* 局部 TFIT：把当前位置作为新的 0 圈起点 */
             MotorCtrl_TapeFitStartLocalOrigin();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'0':
             /* 停止自动采样 */
             MotorCtrl_TapeFitStop();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'A':
             /* 手动添加样本 */
             MotorCtrl_TapeFitAddCurrentSample();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'S':
             /* 打印拟合状态 */
             MotorCtrl_TapeFitPrintStatus();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'R':
             /* 求解拟合参数 */
             ret = MotorCtrl_TapeFitSolve();
@@ -1143,7 +1196,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 Test_ProcessCommandWarnFailure("卷筒拟合全局求解", ret);
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'V':
             /* 局部 TFIT：用当前位置起点采样求解局部厚度/周长 */
             ret = MotorCtrl_TapeFitSolveLocalOrigin();
@@ -1152,7 +1205,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 Test_ProcessCommandWarnFailure("卷筒拟合局部求解", ret);
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'P':
             /* 仅应用拟合出的厚度 t */
             ret = MotorCtrl_TapeFitApply(false, true);
@@ -1161,7 +1214,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 Test_ProcessCommandWarnFailure("卷筒拟合应用尺带厚度", ret);
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'U':
             /* 同时应用拟合出的 C0 和 t */
             ret = MotorCtrl_TapeFitApply(true, true);
@@ -1170,12 +1223,13 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 Test_ProcessCommandWarnFailure("卷筒拟合应用首圈周长和厚度", ret);
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         default:
             (void)printf("卷筒拟合命令\t用法：T1=全局开始，T2=局部开始，T0=停止，TA=采样，TS=状态，TR=全局求解，TV=局部求解，TP=应用厚度，TU=应用首圈周长和厚度\r\n");
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         }
+        return 1U;
     }
     /* Y：位置源手动切换调试命令。
      * YM：以当前编码轮尺带长度为基准，切换到电机记步；切换过程会下行一周标定局部周长再返回。
@@ -1187,7 +1241,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
         switch (command[1]) {
         case (uint8_t)'M':
             (void)printf("位置源切换\t编码轮切换到电机记步\r\n");
-            ret = MotorCtrl_SwitchPositionSourceToMotor();
+            ret = MotorCtrl_SelectMotorPositionSource();
             if (ret != (uint32_t)NO_ERROR) {
                 (void)printf("位置源切换\t切换电机记步失败\t错误码=0x%08lX\r\n", (uint32_t)ret);
                 Test_ProcessCommandWarnFailure("切换电机记步", ret);
@@ -1195,7 +1249,7 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 (void)printf("位置源切换\t电机记步切换完成\r\n");
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'E':
             (void)printf("位置源切换\t电机记步切换到编码轮\r\n");
             ret = MotorCtrl_SwitchPositionSourceToEncoder();
@@ -1206,24 +1260,25 @@ uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command)
                 (void)printf("位置源切换\t编码轮记步切换完成\r\n");
             }
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'S':
             MotorCtrl_PrintPositionCompare();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'C':
             MotorCtrl_PrintMotorCountStatus();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         case (uint8_t)'T':
             Test_TMC5130_SPI_Static();
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         default:
             (void)printf("位置源命令\t用法：YM=切换电机记步，YE=切换编码轮记步，YS=显示位置源，YC=电机记步诊断，YT=静态SPI测试\r\n");
             Test_RestoreDebugDisplayState(&debug_display);
-                return 1U;
+                break;
         }
+        return 1U;
     }
     if (command[0] == (uint8_t)'X') {
         (void)printf("串口调试\t执行单点测量展示指令\r\n");
@@ -1275,9 +1330,9 @@ static void Test_SensorCommPrintResult(const char *tag,
  */
 static void __attribute__((unused)) Sensor_CommCheckAndLog(const char *tag)
 {
-    float temp = 0.0f;
-    float frequency = 0.0f;
-    float density = 0.0f;
+    float_t temp = 0.0f;
+    float_t frequency = 0.0f;
+    float_t density = 0.0f;
     static uint32_t comm_fail_cnt = 0U;
     uint32_t ret;
 
@@ -1358,9 +1413,6 @@ void Test_SensorCommCheckAndPrintOnly(const char *tag)
 }
 
 
-#include "Protocols/MultiparamV3/multiparam_v3_communication.h"
-#include "Protocols/Dsm/dsm_sensor_communication.h"
-#include <stdio.h>
 
 /**
  * @brief  测试多参数传感器通信协议 V3.0通讯与关键参数读取
@@ -1369,21 +1421,12 @@ void Test_SensorCommCheckAndPrintOnly(const char *tag)
 void MULTIPARAM_V3_Test_AllParams(void) {
 	/* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("\r\n===== 多参数传感器通信协议 V3.0 通讯测试开始 =====\r\n");
 
-/* int ret = MULTIPARAM_V3_SwitchToLevelMode(); */
-/* if (ret == NO_ERROR) */
-/* printf("切换液位模式成功\r\n"); */
-/* else { */
-/* printf("切换液位模式失败，错误码 %d\r\n", ret); */
-/* } */
 
 	/* 2. 定义变量 */
-	float temp = 0.0f, rho = 0.0f, mu = 0.0f, nu = 0.0f;
+	float_t temp = 0.0f, rho = 0.0f, mu = 0.0f, nu = 0.0f;
 	uint32_t freq = 0, sensor_id = 0;
 
 	/* 3. 依次读取各参数 */
-/* if (MULTIPARAM_V3_Read_SoftwareVersion(&ver) == NO_ERROR) */
-/* printf("软件版本: %.3f\r\n", ver); */
-/* else printf("读取软件版本失败\r\n"); */
 
 	if (MULTIPARAM_V3_Read_Temperature(&temp) == (int32_t)NO_ERROR) {
 		(void)printf("温度值: %.3f ℃\r\n", temp);
@@ -1425,9 +1468,9 @@ void SensorWireless_CommTest(void)
     uint32_t ok_count = 0U;
     uint32_t fail_count = 0U;
     uint32_t ret;
-    float temp = 0.0f;
-    float density = 0.0f;
-    float frequency = 0.0f;
+    float_t temp = 0.0f;
+    float_t density = 0.0f;
+    float_t frequency = 0.0f;
 
     (void)printf("\r\n===== 传感器与蓝牙通信测试开始 =====\r\n");
 
@@ -1445,9 +1488,10 @@ void SensorWireless_CommTest(void)
         return;
     }
 
+    const uint32_t sensor_type = g_deviceParams.sensorType;
+    const uint32_t sensor_id = g_deviceParams.sensorID;
     (void)printf("识别结果: sensorType=%lu sensorID=%lu\r\n",
-           (uint32_t)g_deviceParams.sensorType,
-           (uint32_t)g_deviceParams.sensorID);
+           sensor_type, sensor_id);
 
     if (g_deviceParams.sensorType == (uint32_t)DSM_SENSOR) {
         ret = (uint32_t)DSM_Read_Frequency_Density_Temp(&frequency, &density, &temp);
@@ -1459,8 +1503,9 @@ void SensorWireless_CommTest(void)
         ret = SensorService_EnableDensityMode();
         if (Test_CommRecordResult("DM4切换密度模式", ret, &ok_count, &fail_count) != 0U) {
             ret = SensorService_ReadDensity(&frequency, &density, &temp);
-            if ((ret == (uint32_t)SENSOR_DATA_STALE) &&
-                (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE)) {
+            if (((
+                    (ret == (uint32_t)SENSOR_DATA_STALE)) ? ((
+                    (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE)) ? 1 : 0) : 0)) {
                 /* 空气中允许密度无效；交互查询已完成，综合通信测试不计故障。 */
                 ok_count++;
                 (void)printf("[正常]\tDM4单次读取频率/密度/温度\t交互通信正常，当前密度无有效值（空气中允许）\r\n");
@@ -1486,7 +1531,6 @@ void SensorWireless_CommTest(void)
  */
 void Test_main(void) {
 	Test_FRAM_ReadWrite(); /* 测试FRAM读写 */
-/* motor_text(300.0f, 0U); */
 	Test_Params_Storage(); /* 测试参数存储 */
 	CRC32_HAL_Test(); /* CRC校验测试 */
 }

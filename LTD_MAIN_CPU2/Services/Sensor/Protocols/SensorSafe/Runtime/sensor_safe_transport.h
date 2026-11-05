@@ -6,7 +6,7 @@
 #ifndef SENSOR_SAFE_TRANSPORT_H_
 #define SENSOR_SAFE_TRANSPORT_H_
 
-#include "Core/sensor_safe_types.h"
+#include "Core/sensor_safe_context_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,8 +23,7 @@ typedef enum {
 typedef struct SensorSafeTransportPlatformContext
     SensorSafeTransportPlatformContext;
 
-/* Transport 只持有不完整类型指针；Bus 的完整布局仍由 Core 头文件拥有。 */
-typedef struct SensorSafeBusContext SensorSafeBusContext;
+/* 上下文及发送违规回调由公共类型头统一提供。 */
 
 typedef SensorSafeResult (*SensorSafeTransportSendFn)(
     SensorSafeTransportPlatformContext *platform_context,
@@ -37,10 +36,6 @@ typedef SensorSafeResult (*SensorSafeTransportReceiveFn)(
     size_t frame_capacity,
     size_t *frame_len,
     uint32_t timeout_ms);
-
-typedef SensorSafeResult (*SensorSafeTransportViolationFn)(
-    SensorSafeBusContext *bus_context,
-    SensorSafeResult reason);
 
 typedef struct {
     SensorSafeTransportSendFn send;

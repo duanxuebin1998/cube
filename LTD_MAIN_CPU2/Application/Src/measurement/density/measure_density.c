@@ -158,7 +158,7 @@ void DensityInternal_PrintPoints01mm(const char *tag, const int32_t *p01, uint32
 {
     (void)printf("%s 取点 点数=%lu: ", tag, (uint32_t)n);
     for (uint32_t i = 0; i < n; i++) {
-        (void)printf("%ld(%.1fmm) ", (int32_t)p01[i], (double)p01[i] / 10.0);
+        (void)printf("%ld(%.1fmm) ", (int32_t)p01[i], (double_t)p01[i] / 10.0);
     }
     (void)printf("\r\n");
 }
@@ -197,7 +197,7 @@ static uint32_t Density_RunPoints01mmWithDwell(const int32_t *p01,
 
     for (uint32_t i = 0; i < n; i++) {
 
-        float pos_mm = (float)p01[i] / 10.0f;
+        float_t pos_mm = (float_t)p01[i] / 10.0f;
         (void)printf("分布测量 移动到位置 %.1f mm\r\n", pos_mm);
 
         uint32_t ret = MotorCtrl_JogMoveToPosition(pos_mm, MotorCtrl_GetDefaultSpeedX100());
@@ -336,25 +336,31 @@ static uint32_t BuildPoints_Spread_Exact(int32_t oil_level_01mm,
 
     /* 例程：依据 high_min 和 distmin 计算可允许最大点数 */
     uint32_t num_measuring;
-    if ((high_min % distmin) == 0) { num_measuring = (uint32_t)(high_min / distmin) + 1U; }
-    else                            { num_measuring = (uint32_t)(high_min / distmin) + 2U; }
+    const int32_t full_intervals = high_min / distmin;
+    if ((high_min % distmin) == 0) { num_measuring = (uint32_t)full_intervals + 1U; }
+    else                            { num_measuring = (uint32_t)full_intervals + 2U; }
     if (num_measuring > 100U) { num_measuring = 100; }
 
     NumOfPoints = N_req;
     if (NumOfPoints > num_measuring) { NumOfPoints = num_measuring; }
-    if (NumOfPoints < 2U) { NumOfPoints = 2; }
-    if (NumOfPoints > (uint32_t)MAX_MEASUREMENT_POINTS) { NumOfPoints = MAX_MEASUREMENT_POINTS; }
+    /* 退化情况已返回；N_req 和 num_measuring 的较小值已在合法点数范围。 */
 
     /* 等分有效高度 */
-    float dis = (float)high_min / (float)(NumOfPoints - 1U);
+    const uint32_t interval_count = NumOfPoints - 1U;
+    float_t dis = (float_t)high_min / (float_t)interval_count;
 
     /* 0=上->下，1=下->上 */
     uint32_t order = g_deviceParams.spreadMeasurementOrder;
 
     for (uint32_t i = 0; i < NumOfPoints; i++) {
-        float v;
-        if (order == 0U) { v = (float)(high - top) - (dis * (float)i); }
-        else            { v = (float)(high - top) - (dis * (float)(NumOfPoints - 1U - i)); }
+        float_t v;
+        const int32_t upper_position = high - top;
+        if (order == 0U) {
+            v = (float_t)upper_position - (dis * (float_t)i);
+        } else {
+            const uint32_t reverse_index = NumOfPoints - 1U - i;
+            v = (float_t)upper_position - (dis * (float_t)reverse_index);
+        }
 
         int32_t p = (int32_t)lroundf(v);
 
@@ -391,56 +397,67 @@ static void BuildPoints_GB4575_Exact(uint32_t high_01mm,
     int32_t  FadeZero = (int32_t)g_deviceParams.blindZone;
 
     if (high_01mm <= Spread_Gb_Onepiont_Posion) {
+        const uint32_t middle_position = high_01mm / 2U;
+
         NumOfPoints = 1;
-        out_p01[0] = (int32_t)(high_01mm / 2U);
+        out_p01[0] = (int32_t)middle_position;
         if (out_p01[0] < FadeZero) { out_p01[0] = FadeZero; }
     }
     else if (high_01mm <= Spread_Gb_Twopiont_Posion) {
-        if (((int32_t)(high_01mm * 5U / 6U)) < FadeZero) {
+        const uint32_t upper_position = high_01mm * 5U / 6U;
+        const uint32_t middle_position = high_01mm / 2U;
+        const uint32_t lower_position = high_01mm / 6U;
+
+        if (((int32_t)upper_position) < FadeZero) {
             NumOfPoints = 1;
             out_p01[0] = FadeZero;
         }
-        else if (((int32_t)(high_01mm / 2U)) < FadeZero) {
+        else if (((int32_t)middle_position) < FadeZero) {
             NumOfPoints = 2;
             if (g_deviceParams.spreadMeasurementOrder == 0U) {
-                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[0] = (int32_t)upper_position;
                 out_p01[1] = FadeZero;
             } else {
                 out_p01[0] = FadeZero;
-                out_p01[1] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[1] = (int32_t)upper_position;
             }
         }
-        else if (((int32_t)(high_01mm * 1U / 6U)) < FadeZero) {
+        else if (((int32_t)lower_position) < FadeZero) {
             NumOfPoints = 3;
             if (g_deviceParams.spreadMeasurementOrder == 0U) {
-                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
-                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
+                out_p01[0] = (int32_t)upper_position;
+                out_p01[1] = (int32_t)middle_position;
                 out_p01[2] = FadeZero;
             } else {
                 out_p01[0] = FadeZero;
-                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
-                out_p01[2] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[1] = (int32_t)middle_position;
+                out_p01[2] = (int32_t)upper_position;
             }
         }
         else {
             NumOfPoints = 3;
             if (g_deviceParams.spreadMeasurementOrder == 0U) {
-                out_p01[0] = (int32_t)(high_01mm * 5U / 6U);
-                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
-                out_p01[2] = (int32_t)(high_01mm * 1U / 6U);
+                out_p01[0] = (int32_t)upper_position;
+                out_p01[1] = (int32_t)middle_position;
+                out_p01[2] = (int32_t)lower_position;
             } else {
-                out_p01[0] = (int32_t)(high_01mm * 1U / 6U);
-                out_p01[1] = (int32_t)(high_01mm * 1U / 2U);
-                out_p01[2] = (int32_t)(high_01mm * 5U / 6U);
+                out_p01[0] = (int32_t)lower_position;
+                out_p01[1] = (int32_t)middle_position;
+                out_p01[2] = (int32_t)upper_position;
             }
         }
     }
     else {
-        int32_t p1 = (int32_t)(high_01mm * 1U / 6U);
-        int32_t p2 = (int32_t)(high_01mm * 2U / 6U);
-        int32_t p3 = (int32_t)(high_01mm * 3U / 6U);
-        int32_t p4 = (int32_t)(high_01mm * 4U / 6U);
-        int32_t p5 = (int32_t)(high_01mm * 5U / 6U);
+        const uint32_t p1_value = high_01mm / 6U;
+        const uint32_t p2_value = high_01mm * 2U / 6U;
+        const uint32_t p3_value = high_01mm * 3U / 6U;
+        const uint32_t p4_value = high_01mm * 4U / 6U;
+        const uint32_t p5_value = high_01mm * 5U / 6U;
+        int32_t p1 = (int32_t)p1_value;
+        int32_t p2 = (int32_t)p2_value;
+        int32_t p3 = (int32_t)p3_value;
+        int32_t p4 = (int32_t)p4_value;
+        int32_t p5 = (int32_t)p5_value;
 
         if (p5 < FadeZero) {
             NumOfPoints = 1;
@@ -548,7 +565,7 @@ static uint32_t BuildPoints_Meter_Exact(int32_t oil_level_01mm,
 
     bottom_limit = i32_max(bottom_limit, fade0);
 
-    int32_t meter = METER_STEP_01MM;
+    int32_t meter = (int32_t)METER_STEP_01MM;
     int32_t dis01 = high - top - bottom_limit;
     if (dis01 < meter) {
         return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
@@ -561,14 +578,16 @@ static uint32_t BuildPoints_Meter_Exact(int32_t oil_level_01mm,
         int32_t c_num = top / meter;
         if (top == meter) { c_num = 0; }
 
-        uint32_t dis = (uint32_t)(dis01 / meter);
+        const int32_t whole_meters = dis01 / meter;
+        uint32_t dis = (uint32_t)whole_meters;
 
         for (uint32_t i = 0; (i <= dis) && (NumMeter < (uint32_t)MAX_MEASUREMENT_POINTS); i++) {
             int32_t p = (high - ((c_num + 1) * meter)) - ((int32_t)i * meter);
             out_p01[NumMeter] = p; NumMeter += 1U;
         }
 
-        if (NumMeter > 0U) {
+        /* 循环初值满足条件且容量非零，此处至少已有一个测点。 */
+        {
             int32_t last = out_p01[NumMeter - 1U];
             if ((last < bottom_limit) || (last < 0)) {
                 NumMeter--;
@@ -673,12 +692,14 @@ static uint32_t BuildPoints_Interval_Exact(int32_t oil_level_01mm,
 
     if (g_deviceParams.spreadMeasurementOrder == 0U) {
         for (i = 0; i < c_num; i++) {
-            out_p01[i] = high_a - (int32_t)(dis * i);
+            const uint32_t offset = dis * i;
+            out_p01[i] = high_a - (int32_t)offset;
         }
         out_p01[c_num - 1U] = high_b;
     } else {
         for (i = 0; i < c_num; i++) {
-            out_p01[i] = high_b + (int32_t)(dis * i);
+            const uint32_t offset = dis * i;
+            out_p01[i] = high_b + (int32_t)offset;
         }
         out_p01[c_num - 1U] = high_a;
     }

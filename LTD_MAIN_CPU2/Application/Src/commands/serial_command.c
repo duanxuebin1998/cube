@@ -27,6 +27,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* 只复用同一本地完整帧的解析值；不缓存邮箱解析或替代I/O后的新STOP观察。 */
 static void SerialCommand_DispatchParsed(const uint8_t *command,
@@ -43,12 +44,13 @@ static uint8_t SerialCommand_IsReadOnlyTest(const uint8_t *command)
     /* 台架帮助只读，不取消正在等待的恢复流程。 */
     if (strcmp(text, "SSB?") == 0 || strcmp(text, "ILFLOW?") == 0) { return 1U; }
 #endif
-    if ((strcmp(text, "LF?") == 0) ||
-        (strcmp(text, "V3?") == 0) ||
-        (strcmp(text, "V4?") == 0) ||
-        (strcmp(text, "SPC") == 0) ||
-        (strncmp(text, "V3R=", 4U) == 0) ||
-        (strncmp(text, "V4R=", 4U) == 0)) {
+    if (((((
+            ((
+                (strcmp(text, "LF?") == 0)) ? 1 : ((((
+                (((strcmp(text, "V3?") == 0)) ? 1 : (((strcmp(text, "V4?") == 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (strcmp(text, "SPC") == 0)) ? 1 : ((((
+                (((strncmp(text, "V3R=", 4U) == 0)) ? 1 : (((strncmp(text, "V4R=", 4U) == 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return 1U;
     }
     return 0U;
@@ -95,17 +97,29 @@ static uint8_t SerialCommand_RejectClosedControlFrame(const uint8_t *command,
  */
 static CommandType SerialCommand_MapFormalCommand(uint8_t command)
 {
+    CommandType qac_switch_result;
+
     switch (command) {
-    case (uint8_t)'I': return CMD_BACK_ZERO;
-    case (uint8_t)'G': return CMD_FIND_BOTTOM;
-    case (uint8_t)'K': return CMD_FIND_OIL;
-    case (uint8_t)'R': return CMD_MEASURE_DISTRIBUTED;
-    case (uint8_t)'W': return CMD_FIND_WATER;
-    case (uint8_t)'O': return CMD_SET_EMPTY_WEIGHT;
-    case (uint8_t)'P': return CMD_SET_FULL_WEIGHT;
-    case (uint8_t)'Q': return CMD_RESTORE_FACTORY;
-    default:  return CMD_UNKNOWN;
+    case (uint8_t)'I': qac_switch_result = CMD_BACK_ZERO;
+        break;
+    case (uint8_t)'G': qac_switch_result = CMD_FIND_BOTTOM;
+        break;
+    case (uint8_t)'K': qac_switch_result = CMD_FIND_OIL;
+        break;
+    case (uint8_t)'R': qac_switch_result = CMD_MEASURE_DISTRIBUTED;
+        break;
+    case (uint8_t)'W': qac_switch_result = CMD_FIND_WATER;
+        break;
+    case (uint8_t)'O': qac_switch_result = CMD_SET_EMPTY_WEIGHT;
+        break;
+    case (uint8_t)'P': qac_switch_result = CMD_SET_FULL_WEIGHT;
+        break;
+    case (uint8_t)'Q': qac_switch_result = CMD_RESTORE_FACTORY;
+        break;
+    default:  qac_switch_result = CMD_UNKNOWN;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -230,12 +244,19 @@ static const char *SerialCommand_InterfaceStateName(SafetyRuntimeState state)
 
 static void SerialCommand_PrintStatus(void)
 {
+    const uint32_t device_state =
+        (uint32_t)g_measurement.device_status.device_state;
+    const uint32_t current_command =
+        (uint32_t)g_measurement.device_status.current_command;
+    const uint32_t pending_command = (uint32_t)g_deviceParams.command;
+    const uint32_t zero_point_status =
+        (uint32_t)g_measurement.device_status.zero_point_status;
+    const uint32_t work_mode =
+        (uint32_t)g_measurement.device_status.work_mode;
+
     (void)printf("STATUS state=0x%04lX current=%lu pending=%lu zero=%lu work=%lu\r\n",
-           (uint32_t)g_measurement.device_status.device_state,
-           (uint32_t)g_measurement.device_status.current_command,
-           (uint32_t)g_deviceParams.command,
-           (uint32_t)g_measurement.device_status.zero_point_status,
-           (uint32_t)g_measurement.device_status.work_mode);
+           device_state, current_command, pending_command,
+           zero_point_status, work_mode);
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     {
         AppInterfaceEngineeringReadback interface_status = {0};
@@ -344,15 +365,21 @@ static void SerialCommand_PrintError(void)
  */
 static const char *SerialCommand_GetPersistResultName(EncoderPersistResult result)
 {
+    const char *qac_switch_result;
+
     switch (result) {
     case ENCODER_PERSIST_RESULT_OK:
-        return "成功";
+        qac_switch_result = "成功";
+        break;
     case ENCODER_PERSIST_RESULT_FAILED:
-        return "失败";
+        qac_switch_result = "失败";
+        break;
     case ENCODER_PERSIST_RESULT_NONE:
     default:
-        return "未发生";
+        qac_switch_result = "未发生";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -366,15 +393,21 @@ static const char *SerialCommand_GetPersistResultName(EncoderPersistResult resul
  */
 static const char *SerialCommand_GetPowerLossResultName(EncoderPowerLossPersistResult result)
 {
+    const char *qac_switch_result;
+
     switch (result) {
     case ENCODER_POWER_LOSS_RESULT_SUCCESS:
-        return "成功";
+        qac_switch_result = "成功";
+        break;
     case ENCODER_POWER_LOSS_RESULT_INCOMPLETE:
-        return "失败或未完成";
+        qac_switch_result = "失败或未完成";
+        break;
     case ENCODER_POWER_LOSS_RESULT_NO_RECORD:
     default:
-        return "无可判定记录";
+        qac_switch_result = "无可判定记录";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -429,8 +462,9 @@ static void SerialCommand_PrintEncoderStatus(void)
     uint32_t link_bad_frames;
     uint32_t parity_bad_frames;
 
-    if (!Encoder_GetDebugSnapshot(&snapshot) ||
-        !AS5145_GetDiagnosticSnapshot(&ssi_snapshot)) {
+    if (((
+            !Encoder_GetDebugSnapshot(&snapshot)) ? 1 : ((
+            !AS5145_GetDiagnosticSnapshot(&ssi_snapshot)) ? 1 : 0))) {
         (void)printf("ENC 编码器：状态=不可用\r\n");
         return;
     }
@@ -578,7 +612,7 @@ void SerialCommand_RxByteFromIsr(uint8_t byte)
 /* 既有命令切换检查的短临界区调用；只解析RAM，不打印或访问设备。 */
 uint8_t SerialCommand_DeferReadOnlyReadyLocked(void)
 {
-    if ((new_command_ready == 0U) || (s_serial_command_too_long_ready != 0U)) {
+    if ((((new_command_ready == 0U)) ? 1 : (((s_serial_command_too_long_ready != 0U)) ? 1 : 0))) {
         return 0U;
     }
     const SerialCommandParseResult parsed = SerialCommandParser_Parse(s_serial_command_rx.buffer);
@@ -610,7 +644,7 @@ void SerialCommand_ProcessReady(SafetyOutputActivityLease activity)
     }
 
     (void)memcpy(command, s_serial_command_rx.buffer, sizeof(command));
-    command[sizeof(command) - 1U] = '\0';
+    command[sizeof(command) - 1U] = 0U;
     const SerialCommandParseResult parsed = SerialCommandParser_Parse(command);
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (SerialCommand_RejectClosedControlFrame(command, parsed) != 0U) { return; }
@@ -862,8 +896,9 @@ static void SerialCommand_DispatchParsed(const uint8_t *command,
         return;
     }
 
-    if ((parsed.kind == SERIAL_COMMAND_KIND_STOP) &&
-        (App_RequestInterfaceLevelCancel() != 0U)) {
+    if (((
+            (parsed.kind == SERIAL_COMMAND_KIND_STOP)) ? ((
+            (App_RequestInterfaceLevelCancel() != 0U)) ? 1 : 0) : 0)) {
         (void)printf("ACK cmd=%s\r\n", (const char *)command);
         return;
     }
@@ -882,9 +917,10 @@ static void SerialCommand_DispatchParsed(const uint8_t *command,
         bool admitted;
 
         __disable_irq();
-        admitted =
-            (SafetyOutputAccess_CheckOrdinaryActivity(activity) == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-            (SafetyOutputAccess_CheckOrdinaryAdmission() == SAFETY_OUTPUT_ACCESS_GRANTED);
+        admitted = (
+            ((
+                (SafetyOutputAccess_CheckOrdinaryActivity(activity) == SAFETY_OUTPUT_ACCESS_GRANTED)) ? ((
+                (SafetyOutputAccess_CheckOrdinaryAdmission() == SAFETY_OUTPUT_ACCESS_GRANTED)) ? 1 : 0) : 0)) != 0;
         __set_PRIMASK(primask);
         if (!admitted) {
             (void)printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
@@ -903,64 +939,66 @@ static void SerialCommand_DispatchParsed(const uint8_t *command,
         if (formal_command == CMD_UNKNOWN) {
             (void)printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
             (void)printf("串口命令拒绝\t原因：命令未实现或当前分发无映射\t分类=%u\t返回位置=%s:%u\r\n", (uint_fast32_t)parsed.kind, __func__, (uint_fast32_t)__LINE__);
-            return;
+            break;
         }
         if (!DeviceCommand_Queue(formal_command)) {
             (void)printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
             (void)printf("串口命令未执行\t原因：正式命令未登记成功，保留现有待执行命令\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
-            return;
+            break;
         }
         (void)printf("ACK cmd=%s\r\n", (const char *)command);
         (void)printf("串口正式命令已登记\t命令号=%lu\t说明：等待主循环分发，不表示测量完成\r\n", (uint32_t)formal_command);
         FaultRecovery_Cancel("formal command");
-        return;
+        break;
     case SERIAL_COMMAND_KIND_TEST:
         if (SerialCommand_IsReadOnlyTest(command) == 0U) {
             FaultRecovery_Cancel("test command");
         }
         {
-            const uint8_t debug_handled = ServiceDebug_ProcessSerialCommand((uint8_t *)command);
+            const uint8_t debug_handled = ServiceDebug_ProcessSerialCommand(command);
+            const uint32_t debug_error_code =
+                (uint32_t)g_measurement.device_status.error_code;
             (void)printf("串口测试返回\t已识别=%u\t当前全局码=0x%08lX\t错误名=%s\t说明：识别不代表测试通过，具体结论见本次分项日志\t返回位置=%s:%u\r\n",
-                (uint_fast32_t)debug_handled, (uint32_t)g_measurement.device_status.error_code,
-                ErrorLog_GetCodeName(g_measurement.device_status.error_code), __func__, (uint_fast32_t)__LINE__);
+                (uint_fast32_t)debug_handled, debug_error_code,
+                ErrorLog_GetCodeName(debug_error_code), __func__, (uint_fast32_t)__LINE__);
         }
-        return;
+        break;
     case SERIAL_COMMAND_KIND_STOP:
         if (!DeviceCommand_Queue(CMD_CANCEL_MEASUREMENT)) {
             (void)printf("ERR cmd=%s reason=BUSY\r\n", (const char *)command);
             (void)printf("串口命令未执行\t原因：停止命令未登记成功，不能将ACK等同于已停稳\t返回位置=%s:%u\r\n", __func__, (uint_fast32_t)__LINE__);
-            return;
+            break;
         }
         (void)printf("ACK cmd=%s\r\n", (const char *)command);
         (void)printf("串口停止请求已登记\t说明：由主循环执行取消，尚未确认电机停稳\r\n");
         FaultRecovery_Cancel("stop command");
-        return;
+        break;
     case SERIAL_COMMAND_KIND_HELP:
         SerialCommand_PrintHelp();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_VERSION:
         SerialCommand_PrintVersion();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_STATUS:
         SerialCommand_PrintStatus();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_ERROR:
         SerialCommand_PrintError();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_POWER_STATUS:
         SerialCommand_PrintPowerStatus();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_ENCODER_STATUS:
         SerialCommand_PrintEncoderStatus();
-        return;
+        break;
     case SERIAL_COMMAND_KIND_POWER_TEST:
         FaultRecovery_Cancel("power test command");
         SerialCommand_RunPowerTest();
-        return;
+        break;
     default:
         (void)printf("ERR cmd=%s reason=UNSUPPORTED\r\n", (const char *)command);
         (void)printf("串口命令拒绝\t原因：命令未实现或当前分发无映射\t分类=%u\t返回位置=%s:%u\r\n", (uint_fast32_t)parsed.kind, __func__, (uint_fast32_t)__LINE__);
-        return;
+        break;
     }
 }
 

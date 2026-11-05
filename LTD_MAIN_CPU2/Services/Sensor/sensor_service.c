@@ -6,6 +6,8 @@
  * 本层保留公共模式切换中的电机停稳、稳定等待、数值修正和通信超时归因；
  * 协议帧格式、UART6 DMA和主动流状态由下层驱动负责。
  */
+#include <stdint.h>
+#include <math.h>
 #include "sensor_service.h"
 
 #include "abortable_delay.h"
@@ -19,6 +21,7 @@
 #include "system_parameter.h"
 
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /* 只补服务能力、调用条件和主动快照状态；底层已打印的通信重试/最终故障不重复展开。 */
 static uint32_t SensorService_ReportCondition(uint8_t operation, const char *name, uint32_t result)
@@ -37,13 +40,31 @@ static uint32_t SensorService_ReportCondition(uint8_t operation, const char *nam
         }
         return result;
     }
-    condition_failure = (((result == (uint32_t)SYSTEM_CALL_CONDITION_ERROR) ||
-        (result == (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED) || (result == (uint32_t)PARAM_FEATURE_UNSUPPORTED) ||
-        (result == (uint32_t)SENSOR_STREAM_STATE_ERROR) || (result == (uint32_t)SENSOR_STREAM_NOT_ACTIVE) ||
-        (result == (uint32_t)SENSOR_MODE_NOT_READY) || (result == (uint32_t)SENSOR_MODE_MISMATCH) || (result == (uint32_t)SENSOR_DATA_STALE) ||
-        ((result == (uint32_t)SENSOR_RESP_FORMAT_ERROR) && (SensorRuntime_GetDriver()->kind == SENSOR_DRIVER_DM4))) ? 1U : 0U);
-    if ((condition_failure != 0U) && ((last_result[operation] != result) ||
-        ((HAL_GetTick() - last_tick[operation]) >= 5000U))) {
+    /* 只有格式错误分支才查询驱动类型，保持原条件分类和调用顺序。 */
+    condition_failure = (((((((
+                              ((((
+                                  ((
+                                      (result == (uint32_t)SYSTEM_CALL_CONDITION_ERROR)) ? 1 : ((
+                                      (result == (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED)) ? 1 : 0))) != 0)) ? 1 : ((((
+                                  ((
+                                      (result == (uint32_t)PARAM_FEATURE_UNSUPPORTED)) ? 1 : ((
+                                      (result == (uint32_t)SENSOR_STREAM_STATE_ERROR)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                              ((((
+                                  ((
+                                      (result == (uint32_t)SENSOR_STREAM_NOT_ACTIVE)) ? 1 : ((
+                                      (result == (uint32_t)SENSOR_MODE_NOT_READY)) ? 1 : 0))) != 0)) ? 1 : ((((
+                                  ((
+                                      (result == (uint32_t)SENSOR_MODE_MISMATCH)) ? 1 : ((((
+                                      ((
+                                          (result == (uint32_t)SENSOR_DATA_STALE)) ? 1 : ((((
+                                          (((
+                                               (result == (uint32_t)SENSOR_RESP_FORMAT_ERROR)) ? ((
+                                               (SensorRuntime_GetDriver()->kind == SENSOR_DRIVER_DM4)) ? 1 : 0) : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0) ? 1U : 0U);
+    if (((
+            (condition_failure != 0U)) ? ((((
+            (((
+                                                     (last_result[operation] != result)) ? 1 : ((
+                                                     ((HAL_GetTick() - last_tick[operation]) >= 5000U)) ? 1 : 0)))) != 0)) ? 1 : 0) : 0)) {
         (void)printf("传感器服务未完成：操作=%s，原因=%s，结果=0x%08lX，已识别=%u，驱动=%u\r\n",
             name, ErrorLog_GetReasonByCode(result), (uint32_t)result,
             (uint_fast32_t)SensorRuntime_IsDetectionValid(), (uint_fast32_t)SensorRuntime_GetDriver()->kind);
@@ -87,7 +108,7 @@ SensorDm4ProtocolMode SensorService_GetDm4ProtocolMode(void)
  * 调用场景：水位、回零和部件诊断开始读取水位电容之前。
  * 关键约束：本次识别无效时强制返回不支持，禁止使用FRAM旧身份放行业务。
  */
-int SensorService_SupportsWaterCapChannel(void)
+int_fast32_t SensorService_SupportsWaterCapChannel(void)
 {
     if (SensorRuntime_IsDetectionValid() == 0U) {
         return 0;
@@ -100,7 +121,7 @@ int SensorService_SupportsWaterCapChannel(void)
  * 调用场景：罐高、回零和部件诊断开始读取姿态角之前。
  * 关键约束：只查询普通业务能力位，不隐式建立独立报文格式0x02会话或发送命令。
  */
-int SensorService_SupportsGyroChannel(void)
+int_fast32_t SensorService_SupportsGyroChannel(void)
 {
     if (SensorRuntime_IsDetectionValid() == 0U) {
         return 0;
@@ -125,7 +146,7 @@ uint8_t SensorService_IsMultiparamV3(void)
  * 调用场景：部件诊断决定是否读取DM4零点霍尔电压。
  * 关键约束：只查询能力位，不触发模式切换、功能使能或UART6通信。
  */
-int SensorService_SupportsMagneticZeroChannel(void)
+int_fast32_t SensorService_SupportsMagneticZeroChannel(void)
 {
     if (SensorRuntime_IsDetectionValid() == 0U) {
         return 0;
@@ -196,14 +217,14 @@ uint32_t SensorService_ReadLevelFrequency(uint32_t *frequency_out)
  * 调用场景：任一协议驱动成功返回原始密度组合量之后。
  * 关键约束：密度小于等于200时不修正；修正只在服务层执行一次，驱动层不得重复。
  */
-static void Apply_Fixed_DensityTemp_Correction(float *density, float *temp)
+static void Apply_Fixed_DensityTemp_Correction(float_t *density, float_t *temp)
 {
     if ((density != NULL)&&(*density>200.0)) {
-        *density = (*density) + (((float)g_deviceParams.densityCorrection - (float)DENSITY_CORRECTION_BASE_RAW) / 100.0f);
+        *density = (*density) + (((float_t)g_deviceParams.densityCorrection - (float_t)DENSITY_CORRECTION_BASE_RAW) / 100.0f);
     }
 
     if (temp != NULL) {
-        *temp = (*temp) + (((float)g_deviceParams.temperatureCorrection-1000.0f)/ 10.0f);
+        *temp = (*temp) + (((float_t)g_deviceParams.temperatureCorrection-1000.0f)/ 10.0f);
     }
 }
 
@@ -212,7 +233,7 @@ static void Apply_Fixed_DensityTemp_Correction(float *density, float *temp)
  * 调用场景：密度测量、液位辅助计算和部件诊断。
  * 关键约束：三个输出均必须有效；协议成功后才更新调试快照，超时统一诊断无线链路。
  */
-uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp)
+uint32_t SensorService_ReadDensity(float_t *frequency, float_t *density, float_t *temp)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;
@@ -226,14 +247,17 @@ uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp
                  : (uint32_t)SENSOR_CAPABILITY_UNSUPPORTED;
     result = SensorComm_DiagnoseTimeout(result, "读取密度");
     if (result == (uint32_t)NO_ERROR) {
-        float density_before = *density;
-        float temp_before = *temp;
+        float_t density_before = *density;
+        float_t temp_before = *temp;
 
         Apply_Fixed_DensityTemp_Correction(density, temp);
         (void)printf("密度组合读取：原始/修正密度=%.3f/%.3f，原始/修正温度=%.3f/%.3f℃，频率=%.3fHz\r\n",
                density_before, *density, temp_before, *temp, *frequency);
         g_measurement.debug_data.temperature = TEMP_TO_RAW(*temp);
-        g_measurement.debug_data.frequency = *frequency;
+        /* 只保护调试整数镜像，异常频率记0；原始测量输出及协议返回保持。 */
+        g_measurement.debug_data.frequency =
+            ((*frequency >= 0.0f) && (*frequency < 4294967296.0f)) ?
+                (uint32_t)*frequency : 0U;
     }
     return SensorService_ReportCondition(3U, "读取密度组合量", result);
 }
@@ -243,7 +267,7 @@ uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp
  * 调用场景：水位测量、回零和部件诊断。
  * 关键约束：先核对能力；DM4由驱动保证密度模式及测水使能，读取完成后保持功能开启。
  */
-uint32_t SensorService_ReadWaterCapacitance(float *cap_out)
+uint32_t SensorService_ReadWaterCapacitance(float_t *cap_out)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;
@@ -266,7 +290,7 @@ uint32_t SensorService_ReadWaterCapacitance(float *cap_out)
  * 调用场景：罐高、回零和部件诊断。
  * 关键约束：先核对动态能力；不支持时返回功能不支持，不伪造零值。
  */
-uint32_t SensorService_ReadGyroAngle(float *angle_x_deg, float *angle_y_deg)
+uint32_t SensorService_ReadGyroAngle(float_t *angle_x_deg, float_t *angle_y_deg)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;
@@ -289,7 +313,7 @@ uint32_t SensorService_ReadGyroAngle(float *angle_x_deg, float *angle_y_deg)
  * 调用场景：部件参数维护读取中的DSM扩展诊断阶段。
  * 关键约束：能力或回调缺失时返回不支持且不访问UART6；通信超时沿用统一无线链路诊断。
  */
-uint32_t SensorService_ReadSupplyVoltage(float *voltage_v)
+uint32_t SensorService_ReadSupplyVoltage(float_t *voltage_v)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;
@@ -310,9 +334,9 @@ uint32_t SensorService_ReadSupplyVoltage(float *voltage_v)
  * 调用场景：部件参数维护读取中的DSM扩展诊断阶段。
  * 关键约束：三项输出必须同时有效；能力或回调缺失时不访问UART6，超时沿用统一诊断。
  */
-uint32_t SensorService_ReadDensityAnalysis(float *period_22_5,
-                                           float *period_45,
-                                           float *dynamic_viscosity)
+uint32_t SensorService_ReadDensityAnalysis(float_t *period_22_5,
+                                           float_t *period_45,
+                                           float_t *dynamic_viscosity)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;
@@ -333,7 +357,7 @@ uint32_t SensorService_ReadDensityAnalysis(float *period_22_5,
  * 调用场景：零点流程和部件诊断读取DM4磁零点辅助量。
  * 关键约束：DM4驱动负责使能、互斥和等待首个新鲜值；超时统一诊断无线链路。
  */
-uint32_t SensorService_ReadMagneticZeroVoltage(float *voltage_v)
+uint32_t SensorService_ReadMagneticZeroVoltage(float_t *voltage_v)
 {
     const SensorDriverOps *driver = SensorRuntime_GetDriver();
     uint32_t result;

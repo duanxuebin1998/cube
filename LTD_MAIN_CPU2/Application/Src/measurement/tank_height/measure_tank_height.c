@@ -5,6 +5,8 @@
  * 探底流程通过扭力和陀螺仪状态确认罐底，成功后保存罐底尺带参考并同步电机丢步检测基准。
  */
 
+#include <stdint.h>
+#include <math.h>
 #include "measure_tank_height.h"
 #include "weight.h"
 #include <stdio.h>
@@ -14,11 +16,12 @@
 #include "sensor_service.h"
 #include "encoder.h"
 #include "error_log.h"
+#include "conditional_logic.h"
 
 /** 探底角度判定使用的 X/Y 零位参考。 */
 typedef struct {
-    float x0_deg;  /* 建立探底基准时的陀螺仪 X 轴角度，单位度。 */
-    float y0_deg;  /* 建立探底基准时的陀螺仪 Y 轴角度，单位度。 */
+    float_t x0_deg;  /* 建立探底基准时的陀螺仪 X 轴角度，单位度。 */
+    float_t y0_deg;  /* 建立探底基准时的陀螺仪 Y 轴角度，单位度。 */
     uint8_t valid; /* 零位参考有效标志；无效时禁止执行角度探底判定。 */
 } GyroZeroRef;
 
@@ -51,8 +54,8 @@ void TankHeight_SetBottomCableLength01mm(int32_t cable_length_01mm)
 #define BOTTOM_GYRO_REF_SAMPLE_DELAY_MS 300U /* 罐底倾角基准采样间隔，单位 ms。 */
 #define BOTTOM_GYRO_REF_MAX_SPREAD_DEG  2.0f /* 罐底倾角基准允许的最大离散度，单位度。 */
 #define BOTTOM_GYRO_REF_SAFE_LIFT_MM   100.0f /* 罐底倾角基准采样前的安全抬升距离，单位 mm。 */
-#define BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM 100.0f /* 罐底粗找前每次释放距离，单位 mm。 */
-#define BOTTOM_RELEASE_BEFORE_ROUGH_MAX_MM 1000.0f /* 罐底粗找前最大释放距离，单位 mm。 */
+#define BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM 100U /* 罐底粗找前每次释放距离，单位 mm。 */
+#define BOTTOM_RELEASE_BEFORE_ROUGH_MAX_MM 1000U /* 罐底粗找前最大释放距离，单位 mm。 */
 #define BOTTOM_RELEASE_BEFORE_ROUGH_DELAY_MS 500U /* 罐底释放动作后的等待时间，单位 ms。 */
 #define BOTTOM_NEAR_SENSOR_POSITION_01MM 10000  /* 1m，单位0.1mm */
 #define BOTTOM_NEAR_SPEED_X100           50U    /* 0.50m/min */
@@ -76,8 +79,8 @@ static uint32_t s_bottom_weight_drop = 0U;
 static uint8_t s_bottom_weight_baseline_valid = 0U;
 
 /* 函数原型声明 */
-static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_position_01mm); /* 粗略搜索罐底 */
-static int SearchBottomPrecise(int32_t reference_position_01mm,
+static int_fast32_t SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_position_01mm); /* 粗略搜索罐底 */
+static int_fast32_t SearchBottomPrecise(int32_t reference_position_01mm,
                                int32_t *trigger_position_01mm,
                                int32_t *stop_position_01mm); /* 精确搜索罐底 */
 static int32_t GetRealHeightCalibrationOffset(void);
@@ -106,8 +109,10 @@ static uint32_t check_bottom_status(Weight_StateTypeDef *status);
  */
 static uint32_t Bottom_GetMaxCableLength01mm(void)
 {
-    uint64_t max_cable_length = (uint64_t)g_deviceParams.tankHeight +
-                                (uint64_t)g_deviceParams.maxDownDistance;
+    const uint32_t tank_height = g_deviceParams.tankHeight;
+    const uint32_t max_down_distance = g_deviceParams.maxDownDistance;
+    uint64_t max_cable_length =
+        (uint64_t)tank_height + (uint64_t)max_down_distance;
 
     if (max_cable_length > (uint64_t)UINT32_MAX) {
         return UINT32_MAX;
@@ -126,11 +131,13 @@ static uint32_t Bottom_CheckMaxCableLength(void)
     int32_t cable_length = g_measurement.debug_data.cable_length;
 
     if ((cable_length > 0) && ((uint32_t)cable_length > max_cable_length)) {
+        const uint32_t tank_height = g_deviceParams.tankHeight;
+        const uint32_t max_down_distance = g_deviceParams.maxDownDistance;
         /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("罐底测量\t超过最大下行位置仍未识别到罐底 | 尺带=%.1fmm | 上限=%.1fmm | 罐高=%.1fmm | 最大下行=%.1fmm\r\n",
-               (double)cable_length * 0.1,
-               (double)max_cable_length * 0.1,
-               (double)g_deviceParams.tankHeight * 0.1,
-               (double)g_deviceParams.maxDownDistance * 0.1);
+               (double_t)cable_length * 0.1,
+               (double_t)max_cable_length * 0.1,
+               (double_t)tank_height * 0.1,
+               (double_t)max_down_distance * 0.1);
         return (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL;
     }
 
@@ -148,8 +155,8 @@ static uint32_t Bottom_ApplyNearSensorSpeedLimit(uint32_t speed_x100)
     if ((g_measurement.debug_data.sensor_position < BOTTOM_NEAR_SENSOR_POSITION_01MM) &&
         (speed_x100 > BOTTOM_NEAR_SPEED_X100)) {
         (void)printf("罐底测量\t传感器位置低于1m，降速到0.50m/min | 传感器位置=%.1fmm | 原速度=%.2fm/min\r\n",
-               (double)g_measurement.debug_data.sensor_position * 0.1,
-               (double)speed_x100 / 100.0);
+               (double_t)g_measurement.debug_data.sensor_position * 0.1,
+               (double_t)speed_x100 / 100.0);
         return BOTTOM_NEAR_SPEED_X100;
     }
 
@@ -175,9 +182,7 @@ static uint32_t BuildTankHeightFromCableLength(int32_t cable_length_01mm)
         tank_height_01mm = 0;
     }
 
-    if (tank_height_01mm > (int64_t)UINT32_MAX) {
-        tank_height_01mm = (int64_t)UINT32_MAX;
-    }
+    /* 两个 int32_t 数相加最大为 UINT32_MAX - 1；负值限幅已在上方完成。 */
 
     return (uint32_t)tank_height_01mm;
 }
@@ -233,8 +238,15 @@ static uint32_t Bottom_PrepareWeightSearchWindow(void)
             (void)printf("罐底测量\t称重探底缺少预计罐底位置，拒绝全行程高灵敏检测\r\n");
             return (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL;
         }
-        expected_position_01mm =
-                (int32_t)BuildBottomCableLengthFromTankHeight(g_deviceParams.tankHeight);
+        const uint32_t candidate_position_01mm =
+            BuildBottomCableLengthFromTankHeight(g_deviceParams.tankHeight);
+        if (candidate_position_01mm > (uint32_t)INT32_MAX) {
+            /* 预期罐底位置超出有符号位置模型，沿用无效位置的失败出口。 */
+            (void)printf("罐底测量\t称重探底预计罐底位置无效 | 位置=%lu(0.1mm)\r\n",
+                         candidate_position_01mm);
+            return (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL;
+        }
+        expected_position_01mm = (int32_t)candidate_position_01mm;
     }
 
     if (expected_position_01mm <= 0) {
@@ -252,9 +264,9 @@ static uint32_t Bottom_PrepareWeightSearchWindow(void)
     s_bottom_weight_window_valid = 1U;
 
     (void)printf("罐底测量\t称重探底窗口建立 | 预计=%.1fmm | 检测起点=%.1fmm | 提前=%.1fmm\r\n",
-           (double)s_bottom_weight_expected_01mm * 0.1,
-           (double)s_bottom_weight_enable_01mm * 0.1,
-           (double)BOTTOM_WEIGHT_ENABLE_DISTANCE_01MM * 0.1);
+           (double_t)s_bottom_weight_expected_01mm * 0.1,
+           (double_t)s_bottom_weight_enable_01mm * 0.1,
+           (double_t)BOTTOM_WEIGHT_ENABLE_DISTANCE_01MM * 0.1);
     return (uint32_t)NO_ERROR;
 }
 
@@ -299,12 +311,12 @@ static uint32_t Bottom_ReleaseWeightCandidate(int32_t trigger_position_01mm)
     uint32_t ret;
     int32_t stop_position_01mm = g_measurement.debug_data.cable_length;
     int32_t release_target_01mm;
-    float lift_distance_mm;
+    float_t lift_distance_mm;
 
     if (trigger_position_01mm <= BOTTOM_WEIGHT_RELEASE_MARGIN_01MM) {
         (void)printf("罐底测量\t称重候选释放目标无效 | 触发=%.1fmm | 余量=%.1fmm\r\n",
-               (double)trigger_position_01mm * 0.1,
-               (double)BOTTOM_WEIGHT_RELEASE_MARGIN_01MM * 0.1);
+               (double_t)trigger_position_01mm * 0.1,
+               (double_t)BOTTOM_WEIGHT_RELEASE_MARGIN_01MM * 0.1);
         return (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL;
     }
 
@@ -318,12 +330,13 @@ static uint32_t Bottom_ReleaseWeightCandidate(int32_t trigger_position_01mm)
         return (uint32_t)NO_ERROR;
     }
 
-    lift_distance_mm = (float)(stop_position_01mm - release_target_01mm) / 10.0f;
+    const int32_t lift_distance_01mm = stop_position_01mm - release_target_01mm;
+    lift_distance_mm = (float_t)lift_distance_01mm / 10.0f;
     (void)printf("罐底测量\t称重候选释放 | 触发=%.1fmm | 停止=%.1fmm | 目标=%.1fmm | 上提=%.1fmm\r\n",
-           (double)trigger_position_01mm * 0.1,
-           (double)stop_position_01mm * 0.1,
-           (double)release_target_01mm * 0.1,
-           (double)lift_distance_mm);
+           (double_t)trigger_position_01mm * 0.1,
+           (double_t)stop_position_01mm * 0.1,
+           (double_t)release_target_01mm * 0.1,
+           (double_t)lift_distance_mm);
 
     ret = MotorCtrl_MoveBlockingNoDetect(lift_distance_mm,
                                          MOTOR_DIRECTION_UP,
@@ -335,8 +348,8 @@ static uint32_t Bottom_ReleaseWeightCandidate(int32_t trigger_position_01mm)
     if (g_measurement.debug_data.cable_length >
         (release_target_01mm + BOTTOM_RELEASE_POSITION_TOLERANCE_01MM)) {
         (void)printf("罐底测量\t称重候选释放未到位 | 当前=%.1fmm | 目标=%.1fmm\r\n",
-               (double)g_measurement.debug_data.cable_length * 0.1,
-               (double)release_target_01mm * 0.1);
+               (double_t)g_measurement.debug_data.cable_length * 0.1,
+               (double_t)release_target_01mm * 0.1);
         return (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL;
     }
     return (uint32_t)NO_ERROR;
@@ -399,14 +412,18 @@ static uint32_t CalcAbsU32Diff(uint32_t a, uint32_t b)
  */
 static int32_t GetRealHeightCalibrationOffset(void)
 {
-    if ((g_deviceParams.initialTankHeight == 0U) ||
-        (g_deviceParams.currentTankHeight == 0U))
+    if (((
+            (g_deviceParams.initialTankHeight == 0U)) ? 1 : ((
+            (g_deviceParams.currentTankHeight == 0U)) ? 1 : 0)))
     {
         return 0;
     }
 
-    return (int32_t)g_deviceParams.currentTankHeight -
-           (int32_t)g_deviceParams.initialTankHeight;
+    const int32_t current_tank_height =
+        (int32_t)g_deviceParams.currentTankHeight;
+    const int32_t initial_tank_height =
+        (int32_t)g_deviceParams.initialTankHeight;
+    return current_tank_height - initial_tank_height;
 }
 
 /**
@@ -456,32 +473,50 @@ static void ApplyBottomEncoderCorrection(uint32_t fallback_tank_height)
 
     measured_real_height = g_measurement.height_measurement.current_real_height;
     real_height_deviation = CalcAbsU32Diff(measured_real_height, correction_tank_height);
-    if ((g_deviceParams.maxTankHeightDeviation != 0U) &&
-        (real_height_deviation > g_deviceParams.maxTankHeightDeviation)) {
+    if (((
+            (g_deviceParams.maxTankHeightDeviation != 0U)) ? ((
+            (real_height_deviation > g_deviceParams.maxTankHeightDeviation)) ? 1 : 0) : 0)) {
         (void)printf("罐底编码器修正跳过：实高偏差超限 | 测量实高=%.1fmm | 目标罐高=%.1fmm | 偏差=%.1fmm | 最大允许=%.1fmm\r\n",
-               (double)measured_real_height * 0.1,
-               (double)correction_tank_height * 0.1,
-               (double)real_height_deviation * 0.1,
-               (double)g_deviceParams.maxTankHeightDeviation * 0.1);
+               (double_t)measured_real_height * 0.1,
+               (double_t)correction_tank_height * 0.1,
+               (double_t)real_height_deviation * 0.1,
+               (double_t)g_deviceParams.maxTankHeightDeviation * 0.1);
         return;
     }
 
     old_encoder_count = g_encoder_count;
     old_cable_length = encoder_get_cable_length_01mm();
-    target_cable_length = (int32_t)BuildBottomCableLengthFromTankHeight(correction_tank_height);
+    const uint32_t candidate_cable_length =
+        BuildBottomCableLengthFromTankHeight(correction_tank_height);
+    if (candidate_cable_length > (uint32_t)INT32_MAX) {
+        /* 超出位置表示范围时保留现有编码值，避免负值被编码器接口钳位为零。 */
+        (void)printf("罐底编码器修正跳过：目标尺带超上限 | 目标尺带=%lu(0.1mm)\r\n",
+                     candidate_cable_length);
+        return;
+    }
+    target_cable_length = (int32_t)candidate_cable_length;
 
     /* 罐底测量完成时探头位于罐底；不修改罐高，只把编码器当前尺带长度修正到罐高扣除探头距差后的值。 */
-    encoder_set_cable_length_01mm(target_cable_length);
+    const uint32_t correction_status = encoder_set_cable_length_01mm(target_cable_length);
+    if (correction_status != (uint32_t)NO_ERROR) {
+        (void)printf("罐底编码器修正未确认 | 错误=0x%08lX\r\n",
+                     correction_status);
+        return;
+    }
 
+    const int32_t new_encoder_count = g_encoder_count;
+    const uint32_t tank_height = g_deviceParams.tankHeight;
+    const uint32_t configured_correction_height =
+        g_deviceParams.bottom_encoder_correction_tank_height;
     (void)printf("罐底编码器修正完成 | 原编码=%ld | 新编码=%ld | 原尺带：%.1fmm | 目标尺带：%.1fmm | 液位罐高=%.1fmm | 修正罐高=%.1fmm | 采用罐高=%.1fmm | 实高偏差=%.1fmm\r\n",
            (int32_t)old_encoder_count,
-           (int32_t)g_encoder_count,
-           (double)old_cable_length * 0.1,
-           (double)target_cable_length * 0.1,
-           (double)g_deviceParams.tankHeight * 0.1,
-           (double)g_deviceParams.bottom_encoder_correction_tank_height * 0.1,
-           (double)correction_tank_height * 0.1,
-           (double)real_height_deviation * 0.1);
+           new_encoder_count,
+           (double_t)old_cable_length * 0.1,
+           (double_t)target_cable_length * 0.1,
+           (double_t)tank_height * 0.1,
+           (double_t)configured_correction_height * 0.1,
+           (double_t)correction_tank_height * 0.1,
+           (double_t)real_height_deviation * 0.1);
 }
 /**
  * @brief 罐底测量函数 - 执行完整的罐底搜索流程
@@ -510,7 +545,9 @@ uint32_t SearchBottom(void)
     (void)printf("罐底测量\t开始\r\n");
 
     /* -------------------- 零点检查 -------------------- */
-    if ((g_measurement.device_status.zero_point_status == 1U)&&(g_deviceParams.error_auto_back_zero==1U))
+    if (((
+            (g_measurement.device_status.zero_point_status == 1U)) ? ((
+            (g_deviceParams.error_auto_back_zero==1U)) ? 1 : 0) : 0))
     {
         (void)printf("罐底测量\t设备需要回零点\r\n");
         ret = (uint32_t)SearchZero();       /* 执行回零点测量 */
@@ -558,13 +595,13 @@ uint32_t SearchBottom(void)
             return (uint32_t)STATE_SWITCH;
         }
 
-        CHECK_COMMAND_SWITCH(ret);
+        CHECK_COMMAND_REQUEST();
 
         /* 称重只重试未找到候选，入口/释放及真实保护错误立即结束本轮。 */
         if ((g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) &&
             (ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL)) {
             (void)printf("业务流程返回\t阶段：罐底粗找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
-                (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             return ret;
         }
 
@@ -595,12 +632,17 @@ uint32_t SearchBottom(void)
 
     if (ret != (uint32_t)NO_ERROR)
     {
-        RETURN_ERROR(ret);
+        /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+        return (uint32_t)FaultManager_HandleReturnError(
+            (uint32_t)ret,
+            GetShortFilename(__FILE__),
+            (uint32_t)__LINE__,
+            __func__);
     }
 
     (void)printf("罐底测量\t粗找罐底完成 | 触发=%.1fmm | 停止=%.1fmm",
-           (double)rough_trigger_01mm * 0.1,
-           (double)rough_stop_01mm * 0.1); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
+           (double_t)rough_trigger_01mm * 0.1,
+           (double_t)rough_stop_01mm * 0.1); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
 
     /* ************** First precise bottom search retry ************** */
     try_times = 0;
@@ -625,7 +667,7 @@ uint32_t SearchBottom(void)
         if ((g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) &&
             (ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL)) {
             (void)printf("业务流程返回\t阶段：罐底第一次精找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
-                (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             return ret;
         }
         if (ret == (uint32_t)NO_ERROR)
@@ -654,7 +696,7 @@ uint32_t SearchBottom(void)
 
     if (ret != (uint32_t)NO_ERROR)
     {
-        CHECK_ERROR(ret);
+        return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 
     /* ************** Second precise bottom search retry ************** */
@@ -680,7 +722,7 @@ uint32_t SearchBottom(void)
         if ((g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) &&
             (ret != (uint32_t)NO_ERROR) && (ret != (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL)) {
             (void)printf("业务流程返回\t阶段：罐底第二次精找保护退出\t性质：%s\t返回：0x%08lX\t错误名：%s\t后续：不再重复探底，返回上层命令流程\t位置：%s:%u\r\n",
-                (ret == (uint32_t)STATE_SWITCH) ? "命令切换或取消" : "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
+                "故障", (uint32_t)ret, ErrorLog_GetCodeName(ret), __func__, (uint_fast32_t)__LINE__);
             return ret;
         }
         if (ret == (uint32_t)NO_ERROR)
@@ -709,7 +751,7 @@ uint32_t SearchBottom(void)
 
     if (ret != (uint32_t)NO_ERROR)
     {
-        CHECK_ERROR(ret);
+        return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 
     if (g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) {
@@ -720,24 +762,25 @@ uint32_t SearchBottom(void)
                                          (uint32_t)precise_trigger_2_01mm);
         if (repeat_diff_01mm > (uint32_t)BOTTOM_WEIGHT_REPEAT_TOLERANCE_01MM) {
             (void)printf("罐底测量\t两次称重触发位置不一致 | 第一次=%.1fmm | 第二次=%.1fmm | 差值=%.1fmm | 容差=%.1fmm\r\n",
-                   (double)precise_trigger_1_01mm * 0.1,
-                   (double)precise_trigger_2_01mm * 0.1,
-                   (double)repeat_diff_01mm * 0.1,
-                   (double)BOTTOM_WEIGHT_REPEAT_TOLERANCE_01MM * 0.1);
+                   (double_t)precise_trigger_1_01mm * 0.1,
+                   (double_t)precise_trigger_2_01mm * 0.1,
+                   (double_t)repeat_diff_01mm * 0.1,
+                   (double_t)BOTTOM_WEIGHT_REPEAT_TOLERANCE_01MM * 0.1);
             ret = Bottom_ReleaseWeightCandidate(precise_trigger_2_01mm);
             CHECK_ERROR(ret);
-            RETURN_ERROR(MEASUREMENT_WEIGHT_DOWN_FAIL);
+            /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         }
 
+        const uint32_t half_repeat_diff_01mm = repeat_diff_01mm / 2U;
         confirmed_bottom_01mm =
                 ((precise_trigger_1_01mm < precise_trigger_2_01mm) ?
                  precise_trigger_1_01mm : precise_trigger_2_01mm) +
-                (int32_t)(repeat_diff_01mm / 2U);
+                (int32_t)half_repeat_diff_01mm;
         TankHeight_SetBottomCableLength01mm(confirmed_bottom_01mm);
         (void)printf("罐底测量\t两次称重触发位置确认 | 第一次=%.1fmm | 第二次=%.1fmm | 罐底=%.1fmm\r\n",
-               (double)precise_trigger_1_01mm * 0.1,
-               (double)precise_trigger_2_01mm * 0.1,
-               (double)confirmed_bottom_01mm * 0.1);
+               (double_t)precise_trigger_1_01mm * 0.1,
+               (double_t)precise_trigger_2_01mm * 0.1,
+               (double_t)confirmed_bottom_01mm * 0.1);
     } else {
         /* 角度探底保持原有语义，最终位置仍取第二次精找的停稳位置。 */
         TankHeight_SetBottomCableLength01mm(precise_stop_2_01mm);
@@ -787,7 +830,7 @@ uint32_t SearchBottom(void)
                     (int64_t)g_measurement.debug_data.cable_length - before_correction_01mm;
             if ((corrected_bottom_01mm <= BOTTOM_WEIGHT_RELEASE_MARGIN_01MM) ||
                 (corrected_bottom_01mm > INT32_MAX)) {
-                RETURN_ERROR(MEASUREMENT_BOTTOM_RELEASE_FAIL);
+                /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
             }
             TankHeight_SetBottomCableLength01mm((int32_t)corrected_bottom_01mm);
         }
@@ -797,7 +840,7 @@ uint32_t SearchBottom(void)
     if (g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) {
         ret = Bottom_ReleaseWeightCandidate(TankHeight_GetBottomCableLength01mm());
     } else {
-        ret = MotorCtrl_MoveBlockingNoDetect((float)BOTTOM_GYRO_RELEASE_MARGIN_01MM / 10.0f,
+        ret = MotorCtrl_MoveBlockingNoDetect((float_t)BOTTOM_GYRO_RELEASE_MARGIN_01MM / 10.0f,
                                              MOTOR_DIRECTION_UP,
                                              MotorCtrl_GetDefaultSpeedX100());
     }
@@ -840,7 +883,7 @@ uint32_t SearchBottom(void)
  *
  * @return int 错误代码（NO_ERROR表示成功）
  */
-static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_position_01mm) {
+static int_fast32_t SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_position_01mm) {
     uint32_t ret;
     Weight_StateTypeDef bottom_status = NORMAL;
 
@@ -861,7 +904,12 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
         ret = Bottom_CheckMaxCableLength();
         if (ret != (uint32_t)NO_ERROR) {
             (void)MotorCtrl_QuickStop();
-            RETURN_ERROR_SIGNED(ret);
+            /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+            return (int32_t)FaultManager_HandleReturnError(
+                (uint32_t)ret,
+                GetShortFilename(__FILE__),
+                (uint32_t)__LINE__,
+                __func__);
         }
 
         /* 称重门控仅限制减重量候选，保留窗口外相对碰撞保护；角度流程保持原行为。 */
@@ -874,9 +922,9 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
                 if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     Weight_PrintCollisionSnapshot(&collision_snapshot);
                 }
-                return exit_ret;
+                return (int32_t)exit_ret;
             }
-            CHECK_ERROR_SIGNED(ret);
+            CHECK_RUNTIME_STATE_SIGNED();
         }
 
         uint32_t speed_x100 = Bottom_ApplyNearSensorSpeedLimit(MotorCtrl_GetDefaultSpeedX100());
@@ -887,7 +935,7 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
 
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.cable_length);
         CHECK_ERROR_SIGNED(ret); /* 检查丢步检测是否成功 */
-        (void)printf("罐底测量\t长距离寻找罐底\t{传感器位置}%.1f", (float)(g_measurement.debug_data.sensor_position)/10.0); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\t速度(0.01m/min)%lu\r\n", weight_parament.current_weight, (uint32_t)speed_x100);
+        (void)printf("罐底测量\t长距离寻找罐底\t{传感器位置}%.1f", (float_t)(g_measurement.debug_data.sensor_position)/10.0); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\t速度(0.01m/min)%lu\r\n", weight_parament.current_weight, (uint32_t)speed_x100);
     }
     /* 必须在发出快停前锁存触发位置，停稳位置只用于计算刹车过行程。 */
     *trigger_position_01mm = g_measurement.debug_data.cable_length;
@@ -907,7 +955,7 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
     }
     *stop_position_01mm = g_measurement.debug_data.cable_length;
     /* 停稳称重可能回弹，仅记录位置；候选是否可信由后续两次精找位置一致性确认。 */
-    (void)printf("罐底测量\t粗找候选已锁存\t{传感器位置}%.1f", (float)(g_measurement.debug_data.sensor_position)/10.0); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
+    (void)printf("罐底测量\t粗找候选已锁存\t{传感器位置}%.1f", (float_t)(g_measurement.debug_data.sensor_position)/10.0); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
     return (int32_t)NO_ERROR;
 }
 
@@ -922,38 +970,38 @@ static int SearchBottomRough(int32_t *trigger_position_01mm, int32_t *stop_posit
 static uint32_t EnsureBottomReleasedBeforeRoughSearch(void)
 {
     uint32_t ret;
-    float lifted_mm = 0.0f;
+    /* 上行次数用整数上限约束，最后一轮只复查触底状态。 */
+    const uint32_t max_lifts = BOTTOM_RELEASE_BEFORE_ROUGH_MAX_MM / BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM;
     Weight_StateTypeDef bottom_status = NORMAL;
 
-    while (lifted_mm <= BOTTOM_RELEASE_BEFORE_ROUGH_MAX_MM) {
+    for (uint32_t lifts = 0U; lifts <= max_lifts; lifts++) {
         ret = check_bottom_status(&bottom_status);
         if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
 
         if (bottom_status == NORMAL) {
-            if (lifted_mm > 0.0f) {
-                (void)printf("罐底测量\t粗找前离底完成，上行%.1fmm\r\n", (double)lifted_mm);
+            if (lifts > 0U) {
+                const uint32_t lifted_mm = lifts * BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM;
+                (void)printf("罐底测量\t粗找前离底完成，上行%.1fmm\r\n", (double_t)lifted_mm);
             }
             return (uint32_t)NO_ERROR;
         }
 
-        if ((lifted_mm + BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM) > BOTTOM_RELEASE_BEFORE_ROUGH_MAX_MM) {
-            break;
+        if (lifts < max_lifts) {
+            (void)printf("罐底测量\t粗找前已触底，上行%.1fmm后复查\r\n", (double_t)BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM);
+            ret = MotorCtrl_MoveBlockingNoDetect((float_t)BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM,
+                                                 MOTOR_DIRECTION_UP,
+                                                 MotorCtrl_GetDefaultSpeedX100());
+            if (ret != (uint32_t)NO_ERROR) {
+                return ret;
+            }
+            HAL_Delay(BOTTOM_RELEASE_BEFORE_ROUGH_DELAY_MS);
         }
-
-        (void)printf("罐底测量\t粗找前已触底，上行%.1fmm后复查\r\n", (double)BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM);
-        ret = MotorCtrl_MoveBlockingNoDetect(BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM,
-                                             MOTOR_DIRECTION_UP,
-                                             MotorCtrl_GetDefaultSpeedX100());
-        if (ret != (uint32_t)NO_ERROR) {
-            return ret;
-        }
-        lifted_mm += BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM;
-        HAL_Delay(BOTTOM_RELEASE_BEFORE_ROUGH_DELAY_MS);
     }
 
-    (void)printf("罐底测量\t粗找前离底失败，累计上行%.1fmm后仍触底\r\n", (double)lifted_mm);
+    const uint32_t lifted_mm = max_lifts * BOTTOM_RELEASE_BEFORE_ROUGH_STEP_MM;
+    (void)printf("罐底测量\t粗找前离底失败，累计上行%.1fmm后仍触底\r\n", (double_t)lifted_mm);
     return (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL;
 }
 /*
@@ -996,7 +1044,7 @@ static uint32_t Bottom_WaitForWeightRecovery(void)
  * @brief 精确搜索罐底，上提后确认新称重帧恢复，再变速下探。
  * @return 错误代码，NO_ERROR表示成功。
  */
-static int SearchBottomPrecise(int32_t reference_position_01mm,
+static int_fast32_t SearchBottomPrecise(int32_t reference_position_01mm,
                                int32_t *trigger_position_01mm,
                                int32_t *stop_position_01mm) {
     uint32_t ret;
@@ -1022,7 +1070,7 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
 
     (void)printf("罐底测量\t稳定扭力：%d | 精找参考=%.1fmm\r\n",
            weight_parament.stable_weight,
-           (double)reference_position_01mm * 0.1);
+           (double_t)reference_position_01mm * 0.1);
     MotorCtrl_LostStepInit(); /* 重置丢步检测计数器 */
     /* 持续监控罐底检测状态，检测失败时返回错误码，避免误判为未到罐底后继续下探。 */
     while (1) {
@@ -1037,7 +1085,12 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
         ret = Bottom_CheckMaxCableLength();
         if (ret != (uint32_t)NO_ERROR) {
             (void)MotorCtrl_QuickStop();
-            RETURN_ERROR_SIGNED(ret);
+            /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+            return (int32_t)FaultManager_HandleReturnError(
+                (uint32_t)ret,
+                GetShortFilename(__FILE__),
+                (uint32_t)__LINE__,
+                __func__);
         }
 
         /* 称重门控仅限制减重量候选，保留窗口外相对碰撞保护；角度流程保持原行为。 */
@@ -1050,9 +1103,9 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
                 if (ret == (uint32_t)WEIGHT_COLLISION_DETECTED) {
                     Weight_PrintCollisionSnapshot(&collision_snapshot);
                 }
-                return exit_ret;
+                return (int32_t)exit_ret;
             }
-            CHECK_ERROR_SIGNED(ret);
+            CHECK_RUNTIME_STATE_SIGNED();
         }
 
         distance_to_reference_01mm = reference_position_01mm -
@@ -1076,7 +1129,7 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
         /* 到达下探上限先退出，不能再下发一段向下运动后才报失败。 */
         if (distance_to_reference_01mm < -1000) {
             (void)printf("罐底测量\t精确寻找罐底未找到罐底\r\n");
-            RETURN_ERROR_SIGNED(MEASUREMENT_WEIGHT_DOWN_FAIL);
+            /* 固定故障码非零，直接执行原返回出口。 */ return (int32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         }
 
         speed_x100 = Bottom_ApplyNearSensorSpeedLimit(speed_x100);
@@ -1086,7 +1139,7 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.cable_length);
         CHECK_ERROR_SIGNED(ret); /* 检查丢步检测是否成功 */
         (void)printf("罐底测量\t精确寻找罐底\t{传感器位置}%.1f",
-               (float)(g_measurement.debug_data.sensor_position) / 10.0f);
+               (float_t)(g_measurement.debug_data.sensor_position) / 10.0f);
         MotorCtrl_PrintPositionRefs();
         (void)printf("\t速度(0.01m/min)\t%lu\r\n",
                (uint32_t)g_measurement.debug_data.motor_speed);
@@ -1108,11 +1161,11 @@ static int SearchBottomPrecise(int32_t reference_position_01mm,
 static uint32_t CaptureGyroZeroRefAverage(const char *tag, uint8_t allow_first_sample_fallback)
 {
     uint32_t ret;
-    float ax = 0.0f, ay = 0.0f;
-    float first_x = 0.0f, first_y = 0.0f;
-    float sum_x = 0.0f, sum_y = 0.0f;
-    float min_x = 0.0f, max_x = 0.0f;
-    float min_y = 0.0f, max_y = 0.0f;
+    float_t ax = 0.0f, ay = 0.0f;
+    float_t first_x = 0.0f, first_y = 0.0f;
+    float_t sum_x = 0.0f, sum_y = 0.0f;
+    float_t min_x = 0.0f, max_x = 0.0f;
+    float_t min_y = 0.0f, max_y = 0.0f;
 
     for (uint32_t i = 0; i < BOTTOM_GYRO_REF_SAMPLE_COUNT; i++) {
         ret = SensorService_ReadGyroAngle(&ax, &ay);
@@ -1126,8 +1179,10 @@ static uint32_t CaptureGyroZeroRefAverage(const char *tag, uint8_t allow_first_s
         if (i == 0U) {
             first_x = ax;
             first_y = ay;
-            min_x = max_x = ax;
-            min_y = max_y = ay;
+            max_x = ax;
+            min_x = ax;
+            max_y = ay;
+            min_y = ay;
         } else {
             if (ax < min_x) { min_x = ax; }
             if (ax > max_x) { max_x = ax; }
@@ -1174,8 +1229,8 @@ static uint32_t CaptureGyroZeroRefAverage(const char *tag, uint8_t allow_first_s
         return (uint32_t)MEASUREMENT_ZERO_REPEAT_FAIL;
     }
 
-    g_gyro_zero_ref.x0_deg = sum_x / (float)BOTTOM_GYRO_REF_SAMPLE_COUNT;
-    g_gyro_zero_ref.y0_deg = sum_y / (float)BOTTOM_GYRO_REF_SAMPLE_COUNT;
+    g_gyro_zero_ref.x0_deg = sum_x / (float_t)BOTTOM_GYRO_REF_SAMPLE_COUNT;
+    g_gyro_zero_ref.y0_deg = sum_y / (float_t)BOTTOM_GYRO_REF_SAMPLE_COUNT;
     g_gyro_zero_ref.valid  = 1;
 
     (void)printf("%s陀螺仪基准建立完成 | 基准X=%.2f | 基准Y=%.2f\r\n",
@@ -1212,7 +1267,7 @@ static uint32_t EnsureGyroZeroRefForBottomMeasurement(void)
         if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
-        (void)printf("罐底测量\t非回零基准采集前上行%.1fmm\r\n", (double)BOTTOM_GYRO_REF_SAFE_LIFT_MM);
+        (void)printf("罐底测量\t非回零基准采集前上行%.1fmm\r\n", (double_t)BOTTOM_GYRO_REF_SAFE_LIFT_MM);
     }
 
     HAL_Delay(1000);
@@ -1261,13 +1316,13 @@ static uint32_t check_bottom_status(Weight_StateTypeDef *status)
     uint32_t motor_dir = (uint32_t)g_measurement.debug_data.motor_state;
 
     /* 尺带长度/位置（debug_data: 0.1mm） */
-    float cable_mm  = (float)g_measurement.debug_data.cable_length / 10.0f;
-    float sensor_mm = (float)g_measurement.debug_data.sensor_position / 10.0f;
+    float_t cable_mm  = (float_t)g_measurement.debug_data.cable_length / 10.0f;
+    float_t sensor_mm = (float_t)g_measurement.debug_data.sensor_position / 10.0f;
 
     /* ==========================
      *  保护：零点附近不做罐底检测
      * ========================== */
-    if (cable_mm < ((float)g_deviceParams.weight_ignore_zone/10.0)) {
+    if (cable_mm < ((float_t)g_deviceParams.weight_ignore_zone/10.0)) {
         (void)printf("扭力跳过 | 原因:零点保护 | 方向：%lu 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
                 (uint32_t)motor_dir,
                 (int32_t)cur_weight,
@@ -1288,15 +1343,16 @@ static uint32_t check_bottom_status(Weight_StateTypeDef *status)
         if (comm_ret != (uint32_t)NO_ERROR) {
             return comm_ret;
         }
-        if ((s_bottom_weight_window_valid == 0U) ||
-            (g_measurement.debug_data.cable_length < s_bottom_weight_enable_01mm)) {
+        if (((
+                (s_bottom_weight_window_valid == 0U)) ? 1 : ((
+                (g_measurement.debug_data.cable_length < s_bottom_weight_enable_01mm)) ? 1 : 0))) {
             *status = NORMAL;
             return (uint32_t)NO_ERROR;
         }
         int32_t current = weight_parament.current_weight;
         if (s_bottom_weight_baseline_valid == 0U) {
             int32_t baseline = weight_parament.stable_weight;
-            int64_t candidate_limit = (int64_t)baseline - s_bottom_weight_drop;
+            int64_t candidate_limit = (int64_t)baseline - (int64_t)s_bottom_weight_drop;
             /* 使用已有低通称重作入口基准；绝对下限拦截已触底或明显卸载的入口。 */
             if (((int64_t)current <= WEIGHT_ABSOLUTE_MIN) ||
                 (candidate_limit <= WEIGHT_ABSOLUTE_MIN) ||
@@ -1339,18 +1395,18 @@ static uint32_t check_bottom_status(Weight_StateTypeDef *status)
         return (uint32_t)MEASUREMENT_ZERO_REPEAT_FAIL;
     }
 
-    float ax = 0.0f, ay = 0.0f;
+    float_t ax = 0.0f, ay = 0.0f;
     uint32_t ret = SensorService_ReadGyroAngle(&ax, &ay);
     if (ret != (uint32_t)NO_ERROR) {
         (void)printf("罐底检测(陀螺仪) | 读取失败 错误码：%lu\r\n", (uint32_t)ret);
         return ret;
     }
 
-    float dx = fabsf(ax - g_gyro_zero_ref.x0_deg);
-    float dy = fabsf(fabsf(ay) - fabsf(g_gyro_zero_ref.y0_deg));
-    float dsum = dx + dy;
+    float_t dx = fabsf(ax - g_gyro_zero_ref.x0_deg);
+    float_t dy = fabsf(fabsf(ay) - fabsf(g_gyro_zero_ref.y0_deg));
+    float_t dsum = dx + dy;
 
-    float th = (float)g_deviceParams.bottom_angle_threshold;
+    float_t th = (float_t)g_deviceParams.bottom_angle_threshold;
 
     Weight_StateTypeDef state = (dsum > th) ? BOTTOM : NORMAL;
 

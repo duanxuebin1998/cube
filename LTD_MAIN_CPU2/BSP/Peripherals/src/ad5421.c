@@ -1,3 +1,5 @@
+#include <stdint.h>
+#include <math.h>
 #include "ad5421.h"
 #include "spi.h"
 #include "stdio.h"
@@ -5,14 +7,15 @@
 #include "system_parameter.h"
 #include "../../../Services/Safety/Public/safety_dac_conversion.h"
 #include "../../../Services/Safety/Public/safety_output_access.h"
+#include "conditional_logic.h"
 
-extern uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value);
+static uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value);
 extern uint16_t AD5421_ReadReg(uint8_t reg);
-extern uint32_t AD5421_SetDacRaw(uint16_t value);
+static uint32_t AD5421_SetDacRaw(uint16_t value);
 extern void AD5421_Init(void);
 extern void AD5421_Reset(void);
 extern uint16_t AD5421_GetStatus(void);
-extern float AD5421_ReadCurrent(void);
+extern float_t AD5421_ReadCurrent(void);
 extern void ResetAD5421(void);
 
 /**
@@ -44,13 +47,15 @@ _Static_assert(AD5421_DAC_FULL_SCALE == SAFETY_DAC_FULL_SCALE,
 static volatile uint32_t ad5421_fault_flags = 0U;
 static volatile uint32_t ad5421_fault_register = 0U;
 static volatile uint8_t ad5421_trace_suppressed = 0U;
-static volatile uint8_t ad5421_access_busy = 0U;
+static volatile uint8_t s_ad5421_access_locked = 0U;
 static volatile uint8_t ad5421_sequence_busy = 0U;
 /* 每笔驱动访问保留自己的登记；只能在原有 PRIMASK 临界区内发放和归还。 */
 static SafetyOutputAccessLease ad5421_access_lease;
 static SafetyOutputAccessLease ad5421_sequence_lease;
 static uint8_t ad5421_last_rx_data[3] = {0x00u, 0x00u, 0x00u};
-static AD5421DiagnosticSnapshot ad5421_diagnostic = {0U};
+static AD5421DiagnosticSnapshot ad5421_diagnostic = {
+    .stage = AD5421_DIAG_STAGE_NONE
+};
 
 /**
  * @brief 保存最后一次有效 AD5421 故障现场。
@@ -160,7 +165,7 @@ static uint32_t AD5421_TryBeginAccess(void)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if (ad5421_access_busy == 0U) {
+    if (s_ad5421_access_locked == 0U) {
         const SafetyOutputAccessLease lease =
             SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_AO_FRAME);
 
@@ -168,7 +173,7 @@ static uint32_t AD5421_TryBeginAccess(void)
         ret = AD5421_MapAccessResult(lease.result);
         if (lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) {
             ad5421_access_lease = lease;
-            ad5421_access_busy = 1U;
+            s_ad5421_access_locked = 1U;
         }
     }
     __set_PRIMASK(primask);
@@ -193,7 +198,7 @@ static uint32_t AD5421_EndAccess(uint32_t result)
     /* 归还失败时保留 busy，不得把不确定的旧访问报告为已经结束。 */
     if (SafetyOutputAccess_EndOrdinary(ad5421_access_lease) ==
         SAFETY_OUTPUT_ACCESS_RELEASED) {
-        ad5421_access_busy = 0U;
+        s_ad5421_access_locked = 0U;
     } else {
         /* I/O 即使成功也不能掩盖登记异常；芯片故障根因仍保留在诊断快照。 */
         local_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -214,10 +219,14 @@ static uint32_t AD5421_TryBeginSequence(void)
 {
     uint32_t primask;
     uint32_t ret = (uint32_t)AD5421_ACCESS_BUSY;
+    uint8_t sequence_busy;
+    uint8_t access_busy;
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if ((ad5421_sequence_busy == 0U) && (ad5421_access_busy == 0U)) {
+    sequence_busy = ad5421_sequence_busy;
+    access_busy = s_ad5421_access_locked;
+    if ((sequence_busy == 0U) && (access_busy == 0U)) {
         const SafetyOutputAccessLease lease =
             SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_AO_SEQUENCE);
 
@@ -284,10 +293,10 @@ uint8_t AD5421_SetTraceSuppressed(uint8_t suppress)
  */
 uint8_t AD5421_IsAccessBusy(void)
 {
-    if ((ad5421_access_busy != 0U) || (ad5421_sequence_busy != 0U)) {
-        return 1U;
-    }
-    return 0U;
+    const uint8_t access_busy = s_ad5421_access_locked;
+    const uint8_t sequence_busy = ad5421_sequence_busy;
+
+    return ((access_busy != 0U) || (sequence_busy != 0U)) ? 1U : 0U;
 }
 
 /**
@@ -350,7 +359,7 @@ static uint32_t AD5421_WriteRegRaw(uint8_t reg, uint16_t value)
     uint8_t txData[3];
 
     txData[0] = reg & 0x7FU;
-    txData[1] = (uint8_t)((value >> 8) & 0xFFu);
+    txData[1] = (uint8_t)(value >> 8);
     txData[2] = (uint8_t)(value & 0xFFu);
 
     AD5421_CS_LOW();
@@ -387,8 +396,8 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
 {
     HAL_StatusTypeDef status;
     uint8_t commandData[3];
-    uint8_t dummyData[3] = {NOOPAD5421, 0x00u, 0x00u};
-    uint8_t rxData[3] = {0x00u, 0x00u, 0x00u};
+    const uint8_t dummyData[3] = {NOOPAD5421, 0x00u, 0x00u};
+    uint8_t register_rx_bytes[3] = {0x00u, 0x00u, 0x00u};
 
     if (value == NULL) {
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_SPI_READ_COMMAND,
@@ -424,7 +433,7 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
     }
 
     AD5421_CS_LOW();
-    status = HAL_SPI_TransmitReceive(&hspi3, dummyData, rxData, 3U, AD5421_SPI_TIMEOUT_MS);
+    status = HAL_SPI_TransmitReceive(&hspi3, dummyData, register_rx_bytes, 3U, AD5421_SPI_TIMEOUT_MS);
     AD5421_CS_HIGH();
     if (status != HAL_OK) {
         ad5421_fault_flags |= AD5421_FAULT_FLAG_SPI_READ;
@@ -440,10 +449,10 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
         return (uint32_t)AD5421_SPI_TRANSFER_ERROR;
     }
 
-    ad5421_last_rx_data[0] = rxData[0];
-    ad5421_last_rx_data[1] = rxData[1];
-    ad5421_last_rx_data[2] = rxData[2];
-    *value = ((uint16_t)rxData[1] << 8) | rxData[2];
+    ad5421_last_rx_data[0] = register_rx_bytes[0];
+    ad5421_last_rx_data[1] = register_rx_bytes[1];
+    ad5421_last_rx_data[2] = register_rx_bytes[2];
+    *value = ((uint16_t)register_rx_bytes[1] << 8) | register_rx_bytes[2];
     return (uint32_t)NO_ERROR;
 }
 /**
@@ -456,7 +465,7 @@ static uint32_t AD5421_ReadRegCheckedRaw(uint8_t reg, uint16_t *value)
  * @param value 写入使用的输入数值。
  * @return 返回整机错误码；NO_ERROR 表示寄存器写入成功，AD5421_ACCESS_BUSY 表示访问窗口被占用，其他值透传 SPI 或回读校验失败。
  */
-uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value)
+static uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value)
 {
     uint32_t ret;
 
@@ -556,7 +565,7 @@ uint16_t AD5421_ReadReg(uint8_t reg)
  * @param value 设置原始使用的输入数值。
  * @return 返回整机错误码；NO_ERROR 表示 DAC 原始值已写入，其他值透传 AD5421 访问或通信失败。
  */
-uint32_t AD5421_SetDacRaw(uint16_t value)
+static uint32_t AD5421_SetDacRaw(uint16_t value)
 {
     return AD5421_WriteReg(WRITEDAC, value);
 }
@@ -570,22 +579,24 @@ uint32_t AD5421_SetDacRaw(uint16_t value)
  * @param mA 目标模拟输出电流，单位 mA。
  * @return 返回整机错误码；NO_ERROR 表示目标 mA 已换算并写入 DAC，其他值表示范围或 AD5421 通信失败。
  */
-uint32_t AD5421_SetCurrent(float mA)
+uint32_t AD5421_SetCurrent(float_t mA)
 {
-    float scale;
-    uint16_t dacValue;
+    float_t clamped_mA = mA;
+    float_t scale;
+    uint16_t calibration_dac_word;
 
-    if (mA < (float)STARTFULLSCALE) {
-        mA = (float)STARTFULLSCALE;
+    if (clamped_mA < (float_t)STARTFULLSCALE) {
+        clamped_mA = (float_t)STARTFULLSCALE;
     }
-    if (mA > (float)STOPFULLSCALE) {
-        mA = (float)STOPFULLSCALE;
+    if (clamped_mA > (float_t)STOPFULLSCALE) {
+        clamped_mA = (float_t)STOPFULLSCALE;
     }
 
-    scale = (mA - (float)STARTFULLSCALE) / ((float)STOPFULLSCALE - (float)STARTFULLSCALE);
-    dacValue = (uint16_t)((scale * AD5421_DAC_FULL_SCALE) + 0.5f);
+    scale = (clamped_mA - (float_t)STARTFULLSCALE) / ((float_t)STOPFULLSCALE - (float_t)STARTFULLSCALE);
+    const float_t rounded_dac = (scale * (float_t)AD5421_DAC_FULL_SCALE) + 0.5f;
+    calibration_dac_word = (uint16_t)rounded_dac;
 
-    return AD5421_SetDacRaw(dacValue);
+    return AD5421_SetDacRaw(calibration_dac_word);
 }
 
 /**
@@ -706,9 +717,9 @@ uint32_t AD5421_PollDiagnostics(void)
                           (uint32_t)fault_reg);
     if (AD5421_CanPrint() != 0U) {
         /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("AD5421 fault diag: fault=0x%04X code=0x%08lX flags=0x%08lX\r\n",
-               (unsigned int)fault_reg,
-               (unsigned long)fault_error,
-               (unsigned long)ad5421_fault_flags);
+               (uint_fast32_t)fault_reg,
+               (uint32_t)fault_error,
+               (uint32_t)ad5421_fault_flags);
     }
     return fault_error;
 }
@@ -759,7 +770,7 @@ uint16_t AD5421_GetStatus(void)
  *
  * @return 固定返回 0.0 mA；调用前仅刷新 AD5421 诊断故障状态，当前接口不会读取或估算真实环路电流。
  */
-float AD5421_ReadCurrent(void)
+float_t AD5421_ReadCurrent(void)
 {
     (void)AD5421_PollDiagnostics();
     return 0.0f;
@@ -812,7 +823,7 @@ static uint32_t WriteControlRegister(uint16_t controldata)
         access_result = AD5421_EndAccess((uint32_t)AD5421_INIT_ERROR);
         AD5421_PromoteDiagnostic((uint32_t)AD5421_INIT_ERROR, ret);
         if (AD5421_CanPrint() != 0U) {
-            (void)printf("AD5421 control write fail: ret=0x%08lX\r\n", (unsigned long)ret);
+            (void)printf("AD5421 control write fail: ret=0x%08lX\r\n", (uint32_t)ret);
         }
         return access_result;
     }
@@ -822,7 +833,7 @@ static uint32_t WriteControlRegister(uint16_t controldata)
     if (ret != (uint32_t)NO_ERROR) {
         AD5421_PromoteDiagnostic((uint32_t)AD5421_INIT_ERROR, ret);
         if (AD5421_CanPrint() != 0U) {
-            (void)printf("AD5421 control read fail: ret=0x%08lX\r\n", (unsigned long)ret);
+            (void)printf("AD5421 control read fail: ret=0x%08lX\r\n", (uint32_t)ret);
         }
         /* 保留既有 SPI 根因；同时发生归还异常时，不能只返回可重试的驱动故障。 */
         return (access_result == (uint32_t)SYSTEM_CALL_CONDITION_ERROR) ? access_result : (uint32_t)AD5421_INIT_ERROR;
@@ -831,11 +842,11 @@ static uint32_t WriteControlRegister(uint16_t controldata)
     if (readback != controldata) {
         if (AD5421_CanPrint() != 0U) {
             (void)printf("AD5421 control readback mismatch: write=0x%04X read=0x%04X rx=%02X %02X %02X\r\n",
-                   (unsigned int)controldata,
-                   (unsigned int)readback,
-                   (unsigned int)ad5421_last_rx_data[0],
-                   (unsigned int)ad5421_last_rx_data[1],
-                   (unsigned int)ad5421_last_rx_data[2]);
+                   (uint_fast32_t)controldata,
+                   (uint_fast32_t)readback,
+                   (uint_fast32_t)ad5421_last_rx_data[0],
+                   (uint_fast32_t)ad5421_last_rx_data[1],
+                   (uint_fast32_t)ad5421_last_rx_data[2]);
         }
         ad5421_fault_flags |= AD5421_FAULT_FLAG_READBACK;
         AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_CONTROL_READBACK,
@@ -930,7 +941,7 @@ static uint32_t AD5421_RunCurrentStartupSequenceX1000(uint32_t target_mA_x1000,
  * @param initial_mA_x100 AD5421 初始化完成后准备输出的起始电流，单位 0.01 mA。
  * @return 返回整机错误码；NO_ERROR 表示 AD5421 已复位、初始化并输出目标电流，其他值标识失败阶段。
  */
-uint32_t AD5421_InitCurrentX100(uint32_t initial_mA_x100)
+static uint32_t AD5421_InitCurrentX100(uint32_t initial_mA_x100)
 {
     uint64_t scaled_mA_x1000 = (uint64_t)initial_mA_x100 * 10U;
 
@@ -1088,13 +1099,13 @@ static uint32_t AD5421_SafetyBegin(const SafetyBoardOutputIoRequest *request)
     if ((__get_IPSR() != 0U) || (primask != 0U) || (__get_BASEPRI() != 0U) ||
         (__get_FAULTMASK() != 0U)) { return SYSTEM_CALL_CONDITION_ERROR; }
     __disable_irq();
-    if ((ad5421_access_busy != 0U) || (ad5421_sequence_busy != 0U) ||
+    if ((s_ad5421_access_locked != 0U) || (ad5421_sequence_busy != 0U) ||
         (SafetyOutputAccess_GetCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT) ||
         (SafetyOutputAccess_GetOrdinaryActivityCloseStatus() != SAFETY_OUTPUT_CLOSE_QUIESCENT)) {
         __set_PRIMASK(primask);
         return AD5421_ACCESS_BUSY;
     }
-    ad5421_access_busy = 1U;
+    s_ad5421_access_locked = 1U;
     __set_PRIMASK(primask);
     return NO_ERROR;
 }
@@ -1104,7 +1115,7 @@ static void AD5421_SafetyEnd(void)
 {
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
-    ad5421_access_busy = 0U;
+    s_ad5421_access_locked = 0U;
     __set_PRIMASK(primask);
 }
 

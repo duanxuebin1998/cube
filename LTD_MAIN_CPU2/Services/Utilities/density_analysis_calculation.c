@@ -1,23 +1,12 @@
-/*************************************************************
-* 文件名: Density_analysis_calculation.c
-* 功能: 进行油品密度相关的计算, 包括:
-*       1. 修正密度 RHOT
-*       2. 15 度标准密度 RHO15
-*       3. 20 度标准密度 RHO20
-*       4. 体积修正系数 VCF
-*       5. 插值与温度修正计算
-*
-* 说明:
-*   本文件只做计算, 不涉及硬件操作。
-*   所有输入密度单位为 kg/m3。
-*   所有温度单位为 摄氏度。
-*   代码基于国际油品标准算法。
-*************************************************************/
+/* Density_analysis_calculation.c 密度算法模块。
+ * 计算修正密度 RHOT、15 度标准密度 RHO15、20 度标准密度 RHO20、体积修正系数 VCF，并执行插值与温度修正。
+ * 本文件仅执行计算，不涉及硬件操作；输入密度单位为 kg/m3，温度单位为摄氏度。
+ * 代码沿用国际油品标准算法。 */
 
 #include <math.h>
 #include "density_analysis_calculation.h"
 
-#define double_t double /* 密度计算使用的双精度类型别名。 */
+/* 双精度计算类型直接使用 <math.h> 提供的 double_t。 */
 
 static double_t truncd(double_t value, int32_t digits);
 static double_t pow1(double_t x, int32_t y);
@@ -43,7 +32,8 @@ static double_t truncd(double_t value, int32_t digits)
     double_t retvalue;
 
     multiple = pow1(10.0, digits);
-    intvalue = (int64_t)(value * multiple);
+    const double_t scaled_value = value * multiple;
+    intvalue = (int64_t)scaled_value;
     retvalue = (double_t)intvalue * pow1(0.1, digits);
 
     return retvalue;
@@ -74,7 +64,7 @@ static double_t pow1(double_t x, int32_t y)
  * @param digits 需要保留的非负小数位数。
  * @return 返回保留 digits 位小数的结果；中间值先乘 10^digits，正数加 0.5、负数减 0.5 后截为 int64_t，因此中点按远离 0 的方向舍入。
  */
-double_t roundd(double_t value, int32_t digits)
+static double_t roundd(double_t value, int32_t digits)
 {
     int64_t intvalue;
     double_t multiple;
@@ -83,9 +73,11 @@ double_t roundd(double_t value, int32_t digits)
     multiple = pow1(10.0, digits);
 
     if (value >= 0.0) {
-        intvalue = (int64_t)((value * multiple) + 0.5); }
+        const double_t rounded_value = (value * multiple) + 0.5;
+        intvalue = (int64_t)rounded_value; }
     else {
-        intvalue = (int64_t)((value * multiple) - 0.5); }
+        const double_t rounded_value = (value * multiple) - 0.5;
+        intvalue = (int64_t)rounded_value; }
 
     retvalue = (double_t)intvalue * pow1(0.1, digits);
     return retvalue;
@@ -108,21 +100,23 @@ static double_t roundd5(double_t value, int32_t digits)
 
     valueroundd = roundd(value, digits);
     multiple = pow1(10.0, digits);
-    valueint = (int32_t)(fabs(valueroundd) * multiple);
+    const double_t scaled_magnitude = fabs(valueroundd) * multiple;
+    valueint = (int32_t)scaled_magnitude;
 
     unit = valueint % 10;
 
     if (unit <= 2) {
-        valueint += (0 - unit); }
+        valueint += -unit; }
     else if (unit <= 7) {
         valueint += (5 - unit); }
     else {
         valueint += (10 - unit); }
 
     if (value < 0.0) {
-        retvalue = -valueint * pow1(0.1, digits); }
+        const int32_t signed_valueint = -valueint;
+        retvalue = (double_t)signed_valueint * pow1(0.1, digits); }
     else {
-        retvalue = valueint * pow1(0.1, digits); }
+        retvalue = (double_t)valueint * pow1(0.1, digits); }
 
     return retvalue;
 }
@@ -144,8 +138,10 @@ static double_t GetRHOT(int32_t oilcategory, double_t density, double_t temperat
     double_t TERM2;
     double_t RHO, T, DELTA20, HYC, RHOT;
 
-    densitymul = (int32_t)(density * 10.0);
-    temperaturemul = (int32_t)(temperature * 100.0);
+    const double_t scaled_density = density * 10.0;
+    densitymul = (int32_t)scaled_density;
+    const double_t scaled_temperature = temperature * 100.0;
+    temperaturemul = (int32_t)scaled_temperature;
 
     if ((densitymul < 6530) || (densitymul > 10750)) {
         return ERROR_DENSITY; }
@@ -416,8 +412,10 @@ static double_t GetRHOTOmitHydrometer(int32_t oilcategory, double_t density, dou
     int32_t temperaturemul;
     double_t RHOT;
 
-    densitymul = (int32_t)(density * 10.0);
-    temperaturemul = (int32_t)(temperature * 100.0);
+    const double_t scaled_density = density * 10.0;
+    densitymul = (int32_t)scaled_density;
+    const double_t scaled_temperature = temperature * 100.0;
+    temperaturemul = (int32_t)scaled_temperature;
 
     if ((densitymul < 6530) || (densitymul > 10750)) {
         return ERROR_DENSITY; }
@@ -593,8 +591,10 @@ double_t RHOTtoRHO(double_t density, double_t temperature)
     double_t TERM2;
     double_t RHO, T, DELTA20, HYC, RHOT;
 
-    densitymul = (int32_t)(density * 10.0);
-    temperaturemul = (int32_t)(temperature * 100.0);
+    const double_t scaled_density = density * 10.0;
+    densitymul = (int32_t)scaled_density;
+    const double_t scaled_temperature = temperature * 100.0;
+    temperaturemul = (int32_t)scaled_temperature;
 
     if ((densitymul < 6530) || (densitymul > 10750)) {
         return ERROR_DENSITY; }

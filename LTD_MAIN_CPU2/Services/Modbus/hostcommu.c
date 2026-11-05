@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "hostcommu.h"
 #include "hostcommu_modbus.h"
 #include "usart.h"
@@ -31,17 +32,14 @@ typedef struct {
 	uint32_t last_tick; /* 最近一次tick，采用 HAL 单调毫秒节拍；超时判断必须使用无符号差值。 */
 	uint32_t suppressed; /* 当前日志抑制窗口内被合并的同类错误次数。 */
 	uint32_t pending_suppressed; /* 待输出日志记录附带的已抑制同类错误次数。 */
-	int rcvcount; /* 触发该日志的 Modbus 实际接收字节数。 */
-	unsigned int addr; /* 触发该日志的 Modbus 从站地址。 */
-	int functioncode; /* 触发该日志的 Modbus 功能码。 */
-	int startaddress; /* 触发该日志的 Modbus 起始寄存器地址。 */
-	int registeramount; /* 触发该日志的 Modbus 请求寄存器数量。 */
+	int_fast32_t rcvcount; /* 触发该日志的 Modbus 实际接收字节数。 */
+	uint_fast32_t addr; /* 触发该日志的 Modbus 从站地址。 */
+	int_fast32_t functioncode; /* 触发该日志的 Modbus 功能码。 */
+	int_fast32_t startaddress; /* 触发该日志的 Modbus 起始寄存器地址。 */
+	int_fast32_t registeramount; /* 触发该日志的 Modbus 请求寄存器数量。 */
 	const char *reason; /* 延迟输出时使用的只读中文错误原因。 */
 } HostCommuDeferredLog;
 
-/* 发送缓冲区（静态分配） */
-static uint8_t  HCOM_SendBuff[HOSTCOMMU_SENDLENGTH]; /* Modbus响应帧缓冲区 */
-static int HCOM_SendCount = 0;                   /* 发送缓冲区当前数据长度 */
 static HostCommuDeferredLog s_hostcommu_deferred_logs[HOSTCOMMU_LOG_COUNT] = {0};
 
 /**
@@ -58,11 +56,11 @@ static HostCommuDeferredLog s_hostcommu_deferred_logs[HOSTCOMMU_LOG_COUNT] = {0}
  */
 static void HostCommu_RecordDeferredLog(HostCommuLogType type,
                                         const char *reason,
-                                        int rcvcount,
-                                        unsigned int addr,
-                                        int functioncode,
-                                        int startaddress,
-                                        int registeramount)
+                                        int_fast32_t rcvcount,
+                                        uint_fast32_t addr,
+                                        int_fast32_t functioncode,
+                                        int_fast32_t startaddress,
+                                        int_fast32_t registeramount)
 {
 	uint32_t now;
 	uint32_t elapsed;
@@ -107,14 +105,24 @@ static void HostCommu_RecordDeferredLog(HostCommuLogType type,
  */
 void HostCommu_ProcessDeferredLogs(void)
 {
+    /* 与原五类日志顺序一致；仅从只读枚举表取值，不改变消费或中断恢复。 */
+    static const HostCommuLogType type_order[HOSTCOMMU_LOG_COUNT] = {
+        HOSTCOMMU_LOG_LENGTH,
+        HOSTCOMMU_LOG_ADDRESS,
+        HOSTCOMMU_LOG_CRC,
+        HOSTCOMMU_LOG_FUNCTION,
+        HOSTCOMMU_LOG_REGISTER_RANGE
+    };
 	HostCommuDeferredLog deferred_log;
 	char detail[128];
 	uint32_t primask;
 
     if ((__get_IPSR() != 0U) || ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) != 0U)) { return; }
-	for (HostCommuLogType type = HOSTCOMMU_LOG_LENGTH;
-	     type < HOSTCOMMU_LOG_COUNT;
-	     type = (HostCommuLogType)(type + 1)) {
+	/* 整数索引依次访问原五类日志，避免对枚举值做算术；continue仍进入下一槽。 */
+	for (uint32_t type_index = (uint32_t)HOSTCOMMU_LOG_LENGTH;
+	     type_index < (uint32_t)HOSTCOMMU_LOG_COUNT;
+	     type_index++) {
+		const HostCommuLogType type = type_order[type_index];
 		/* 复制 pending 数据时短暂关中断，避免 UART5 中断同时改写缓存。 */
 		primask = __get_PRIMASK();
 		/* 进入临界区，保护主板通信共享状态，避免中断同时修改。 */
@@ -186,7 +194,7 @@ static void HostCommuResumeRxDMA(void) {
  *
  * @return 固定返回 0；当前初始化只设置内存中的默认从站地址，不执行可失败的外设访问。
  */
-int HostCommuInit(void) {
+int_fast32_t HostCommuInit(void) {
 	int_fast32_t ret = 0;
 
 	/* 设置从站地址（默认为01） */
@@ -207,7 +215,11 @@ int HostCommuInit(void) {
  * @param rcvbuff 接收到的 Modbus 帧数据；已经由 UART5 空闲中断结束接收，有效字节范围由 rcvcount 指定。
  * @param rcvcount 接收到的数据长度，单位字节；对应 rcvbuff 中实际有效的帧范围，必须大于 3 且小于 MAXRCVLENGTH。
  */
-void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
+void HostCommuProcess(const uint8_t *rcvbuff, int_fast32_t rcvcount) {
+	/* 发送缓冲区（静态分配） */
+	static uint8_t  HCOM_SendBuff[HOSTCOMMU_SENDLENGTH]; /* Modbus响应帧缓冲区 */
+	static int_fast32_t HCOM_SendCount = 0;                   /* 发送缓冲区当前数据长度 */
+
 	int_fast32_t functioncode;    /* Modbus功能码 */
 	int_fast32_t startaddress;    /* 寄存器起始地址 */
 	int_fast32_t registeramount;  /* 寄存器数量 */
@@ -268,13 +280,13 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 	/* 处理有效请求 */
 	else {
 		/* 解析功能码 (第2字节) */
-		functioncode = rcvbuff[1];
+		functioncode = (int_fast32_t)rcvbuff[1];
 
 		/* 解析起始地址 (第3-4字节，高位在前) */
-		startaddress = (rcvbuff[2] << 8) + rcvbuff[3];
+		startaddress = ((int_fast32_t)rcvbuff[2] * 256) + (int_fast32_t)rcvbuff[3];
 
 		/* 解析寄存器数量 (第5-6字节，高位在前) */
-		registeramount = (rcvbuff[4] << 8) + rcvbuff[5];
+		registeramount = ((int_fast32_t)rcvbuff[4] * 256) + (int_fast32_t)rcvbuff[5];
 
 		/* 更新接收参数状态（用于调试/监控） */
 		UpdateRcvPara(functioncode, startaddress, registeramount);
@@ -313,25 +325,23 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 		/* 处理支持的合法请求 */
 		else {
 			/* 根据功能码调用对应的处理函数 */
-			switch (functioncode) {
-			case (int16_t)FUNCTIONCODE_READ_HOLDREGISTER:  /* 03 - 读保持寄存器 */
+			if (functioncode == (int16_t)FUNCTIONCODE_READ_HOLDREGISTER) {
 				HCOM_SendCount = Response03Process(rcvbuff, HCOM_SendBuff);
-				break;
-
-			case (int16_t)FUNCTIONCODE_READ_INPUTREGISTER: /* 04 - 读输入寄存器 */
+			} else if (functioncode == (int16_t)FUNCTIONCODE_READ_INPUTREGISTER) {
 				HCOM_SendCount = Response04Process(rcvbuff, HCOM_SendBuff);
-				break;
-
-			case (int16_t)FUNCTIONCODE_WRITE_MULREGISTER:  /* 16 - 写多个寄存器 */
+			} else if (functioncode == (int16_t)FUNCTIONCODE_WRITE_MULREGISTER) {
 				HCOM_SendCount = Response10Process(rcvbuff, HCOM_SendBuff);
-				break;
+			} else {
+				/* 预筛之外的功能码没有响应内容，恢复接收以免发送空帧。 */
+				HostCommuResumeRxDMA();
+				return;
 			}
 		}
 
 		/* 添加CRC校验到响应帧尾部 */
-		crc = CRC16_Calculate(HCOM_SendBuff, HCOM_SendCount);
+		crc = CRC16_Calculate(HCOM_SendBuff, (uint32_t)HCOM_SendCount);
 		HCOM_SendBuff[HCOM_SendCount] = (uint8_t)(crc & 0xffU);    /* CRC低字节 */
-		HCOM_SendBuff[HCOM_SendCount + 1] = crc >> 8;   /* CRC高字节 */
+		HCOM_SendBuff[HCOM_SendCount + 1] = (uint8_t)(crc >> 8U);   /* CRC高字节 */
 		HCOM_SendCount += 2;
 #if DEBUG_HOSTCOMMU
 		(void)printf("主机通信: 发送%d字节:", HCOM_SendCount);
@@ -342,7 +352,7 @@ void HostCommuProcess(uint8_t *rcvbuff, int rcvcount) {
 #endif
 		/* 切换发送模式 */
 		RS485_SET_SEND_MODE();  /* 切换到发送模式 */
-		if (HAL_UART_Transmit_DMA(&huart5, (uint8_t*)HCOM_SendBuff, HCOM_SendCount) != HAL_OK) {  /* send response */
+		if (HAL_UART_Transmit_DMA(&huart5, (uint8_t*)HCOM_SendBuff, (uint16_t)HCOM_SendCount) != HAL_OK) {  /* send response */
 			/* If TX DMA does not start, TxCpltCallback will not run, so force the bus back to RX here. */
 			HostCommuResumeRxDMA();
 		}

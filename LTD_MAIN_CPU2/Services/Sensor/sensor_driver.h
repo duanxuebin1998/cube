@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define SENSOR_DRIVER_H_
 
+#include <math.h>
+
 #include <stdint.h>
 
 /*
@@ -24,7 +26,7 @@ typedef enum {
  * 能力位描述普通业务可用功能；静态能力来自驱动表，动态能力由get_capabilities补充。
  * 调用可选操作前必须先检查对应能力，避免把“不支持”误记为传感器通信故障。
  */
-typedef enum {
+enum {
     SENSOR_CAP_NONE = 0U, /* 驱动不提供任何业务能力。 */
     SENSOR_CAP_DENSITY = (1UL << 0), /* 支持密度频率、密度和温度读取。 */
     SENSOR_CAP_LEVEL = (1UL << 1), /* 支持液位模式及液位频率读取。 */
@@ -34,7 +36,7 @@ typedef enum {
     SENSOR_CAP_ACTIVE_REPORT = (1UL << 5), /* 支持周期主动上报数据流。 */
     SENSOR_CAP_SUPPLY_VOLTAGE = (1UL << 7), /* 支持读取传感器供电电压。 */
     SENSOR_CAP_DENSITY_ANALYSIS = (1UL << 8) /* 支持密度分析扩展参数读取。 */
-} SensorCapability;
+};
 
 /*
  * 驱动操作表只完成“统一业务动作到具体协议函数”的映射。
@@ -51,28 +53,21 @@ typedef struct {
     uint32_t (*enable_density_mode)(void); /* 请求驱动进入密度测量模式。 */
     uint32_t (*enable_level_mode)(void); /* 请求驱动进入液位测量模式。 */
     /* 读取同一次密度测量的频率、密度和温度。 */
-    uint32_t (*read_density)(float *frequency_hz, float *density_kg_m3, float *temperature_c);
+    uint32_t (*read_density)(float_t *frequency_hz, float_t *density_kg_m3, float_t *temperature_c);
     uint32_t (*read_level_frequency)(uint32_t *frequency_hz); /* 读取当前液位测量频率，单位Hz。 */
 
     /* 可选通道与功能开关：水位电容和零点霍尔在DM4密度模式下互斥。 */
-    uint32_t (*read_water_capacitance)(float *capacitance_pf); /* 读取水位电容，单位pF。 */
-    uint32_t (*read_gyro)(float *angle_x_deg, float *angle_y_deg); /* 读取X/Y双轴姿态角，单位度。 */
-    uint32_t (*read_magnetic_zero_voltage)(float *voltage_v); /* 读取零点霍尔电压，单位V。 */
+    uint32_t (*read_water_capacitance)(float_t *capacitance_pf); /* 读取水位电容，单位pF。 */
+    uint32_t (*read_gyro)(float_t *angle_x_deg, float_t *angle_y_deg); /* 读取X/Y双轴姿态角，单位度。 */
+    uint32_t (*read_magnetic_zero_voltage)(float_t *voltage_v); /* 读取零点霍尔电压，单位V。 */
 
     /* 维护诊断扩展量：不属于所有传感器共有的主测量数据。 */
-    uint32_t (*read_supply_voltage)(float *voltage_v); /* 读取传感器供电电压，单位V。 */
+    uint32_t (*read_supply_voltage)(float_t *voltage_v); /* 读取传感器供电电压，单位V。 */
     /* 读取22.5度、45度扫频周期平方均值和动力黏度。 */
-    uint32_t (*read_density_analysis)(float *period_22_5,
-                                      float *period_45,
-                                      float *dynamic_viscosity); /* 三项输出来自同一密度分析响应。 */
+    uint32_t (*read_density_analysis)(float_t *period_22_5,
+                                      float_t *period_45,
+                                      float_t *dynamic_viscosity); /* 三项输出来自同一密度分析响应。 */
 } SensorDriverOps;
-
-/*
- * 函数用途：读取驱动的静态能力与运行时能力并集。
- * 调用场景：SensorService和维护诊断在调用可选操作前统一判断。
- * 关键约束：动态能力只能由当前驱动的受控状态发布。
- */
-uint32_t SensorDriver_GetCapabilities(const SensorDriverOps *driver);
 
 /*
  * 函数用途：判断驱动是否完整声明指定能力位集合。

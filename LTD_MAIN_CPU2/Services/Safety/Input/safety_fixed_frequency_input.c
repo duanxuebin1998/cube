@@ -3,12 +3,14 @@
  * 数据边界：绑定会话、配置、时域和消费期限后，只复制频率、样本序号和实际方向。
  * 权限边界：时间和上下文均由调用方按值传入；本模块不签发 receipt、permit 或结果授权。
  */
+#include <stdint.h>
 #include "../Internal/Input/safety_fixed_frequency_input_internal.h"
 #include "../Internal/safety_value_helpers.h"
 #include "../Internal/Core/safety_deadline_internal.h"
 
 #include <stddef.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /*
  * 函数用途：从复合安全输入投影方式 5 纯算法所需的三个输入字段。
@@ -32,28 +34,29 @@ SafetyFixedFrequencyInputProjection_BuildForContext(
 
     if (out_input != NULL) {
         if ((source_input != NULL) && (expected_context != NULL)) {
-            objects_overlap |=
-                SafetyValue_ObjectsOverlap(
-                    (const unsigned char *)source_input,
+            /* 此前累计值固定为零，首次直接保存检查结果。 */
+            objects_overlap =
+                (SafetyValue_ObjectsOverlap(
+                    (const uint8_t *)source_input,
                     sizeof(*source_input),
-                    (const unsigned char *)expected_context,
-                    sizeof(*expected_context));
+                    (const uint8_t *)expected_context,
+                    sizeof(*expected_context))) ? 1U : 0U;
         }
         if (source_input != NULL) {
             objects_overlap |=
-                SafetyValue_ObjectsOverlap(
-                    (const unsigned char *)source_input,
+                (SafetyValue_ObjectsOverlap(
+                    (const uint8_t *)source_input,
                     sizeof(*source_input),
-                    (const unsigned char *)out_input,
-                    sizeof(*out_input));
+                    (const uint8_t *)out_input,
+                    sizeof(*out_input))) ? 1U : 0U;
         }
         if (expected_context != NULL) {
             objects_overlap |=
-                SafetyValue_ObjectsOverlap(
-                    (const unsigned char *)expected_context,
+                (SafetyValue_ObjectsOverlap(
+                    (const uint8_t *)expected_context,
                     sizeof(*expected_context),
-                    (const unsigned char *)out_input,
-                    sizeof(*out_input));
+                    (const uint8_t *)out_input,
+                    sizeof(*out_input))) ? 1U : 0U;
         }
         if (objects_overlap == 0U) {
             (void)memset(out_input, 0, sizeof(*out_input));
@@ -79,11 +82,12 @@ SafetyFixedFrequencyInputProjection_BuildForContext(
                     result =
                         SAFETY_FIXED_FREQUENCY_INPUT_PROJECTION_RESULT_CONTEXT_MISMATCH;
                 } else if (
-                    (now_ms < source_copy.assembled_at_ms) ||
-                    (SafetyDeadline_BothTimesAreBefore(
-                         source_copy.assembled_at_ms,
-                         now_ms,
-                         expected_copy.consume_deadline_ms) == 0U)) {
+                    ((
+                        (now_ms < source_copy.assembled_at_ms)) ? 1 : ((
+                        (SafetyDeadline_BothTimesAreBefore(
+                             source_copy.assembled_at_ms,
+                             now_ms,
+                             expected_copy.consume_deadline_ms) == 0U)) ? 1 : 0))) {
                     result =
                         SAFETY_FIXED_FREQUENCY_INPUT_PROJECTION_RESULT_TIME_INVALID;
                 } else {

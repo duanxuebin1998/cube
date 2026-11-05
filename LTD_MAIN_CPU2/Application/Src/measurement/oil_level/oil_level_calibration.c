@@ -25,9 +25,16 @@ uint32_t CorrectOilLevelProcess(void) {
     int64_t tank_height = (int64_t)g_measurement.debug_data.cable_length +
                           (int64_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL);
 
-    if ((tank_height < 0) || (tank_height > (int64_t)UINT32_MAX)) {
+    if (tank_height < 0) {
         (void)printf("液位流程\t修正后罐高非法：%ld(0.1mm)，取消修正，保留原罐高和修正参数\r\n",
                (int32_t)tank_height);
+        return (uint32_t)NO_ERROR;
+    }
+    if (tank_height > (int64_t)UINT32_MAX) {
+        /* 保留原拒绝出口，记录超出量，避免把越界罐高打印为负值。 */
+        const int64_t excess_height = tank_height - (int64_t)UINT32_MAX;
+        (void)printf("液位流程\t修正后罐高超上限：超出%lu(0.1mm)，取消修正，保留原罐高和修正参数\r\n",
+               (uint32_t)excess_height);
         return (uint32_t)NO_ERROR;
     }
     /* 有限写回前登记，搜索运动不占用参数事务。 */
@@ -37,25 +44,24 @@ uint32_t CorrectOilLevelProcess(void) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     g_deviceParams.tankHeight = (uint32_t)tank_height;
-    /* 液位罐高变化后立即归一化 AO 量程，避免旧量程阻塞后续命令。 */
+    /* 只在前一步成功时推进提交；所有已登记路径仍在下方归还一次。 */
     if (normalize_ao_params_after_write(mutation) < 0) {
         (void)printf("液位标定\t模拟量量程同步未完成，终止本次提交\r\n");
-        goto finish_mutation;
+    } else {
+        ret = DeviceCommandArguments_ClearIfUnchanged(DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL, mutation);
+        if (ret != (uint32_t)NO_ERROR) {
+            (void)printf("液位标定\t标定命令参数清理未完成\t返回=0x%08lX\r\n", (uint32_t)ret);
+            /* 保留原清理失败码；保存阶段仍沿用事务归还失败优先。 */
+            release_error = ret;
+        } else { /* 未被后续写入时清零 */
+            MotorCtrl_RefreshPositionFromActiveSource();
+            OilLevel_SyncCurrentPositionToResult("液位修正");
+            ret = DeviceParams_SaveInMutation(mutation);
+            if (ret != (uint32_t)NO_ERROR) {
+                (void)printf("液位标定\t参数保存调用未完成\t返回=0x%08lX\r\n", (uint32_t)ret);
+            }
+        }
     }
-    ret = DeviceCommandArguments_ClearIfUnchanged(DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL, mutation);
-    if (ret != (uint32_t)NO_ERROR) {
-        (void)printf("液位标定\t标定命令参数清理未完成\t返回=0x%08lX\r\n", (uint32_t)ret);
-        /* 保留原清理失败码；保存阶段仍沿用事务归还失败优先。 */
-        release_error = ret;
-        goto finish_mutation;
-    } /* 未被后续写入时清零 */
-    MotorCtrl_RefreshPositionFromActiveSource();  /* 修正罐高后按当前记步源刷新当前位置 */
-    OilLevel_SyncCurrentPositionToResult("液位修正");
-    ret = DeviceParams_SaveInMutation(mutation);
-    if (ret != (uint32_t)NO_ERROR) {
-        (void)printf("液位标定\t参数保存调用未完成\t返回=0x%08lX\r\n", (uint32_t)ret);
-    }
-finish_mutation:
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         (void)printf("液位标定\t参数事务归还未确认，不报告标定完成\r\n");
         return release_error;

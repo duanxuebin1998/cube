@@ -35,7 +35,6 @@ volatile uint8_t s_receive_abort_in_progress = 0U;
 uint8_t s_stream_buffer[MULTIPARAM_V4_STREAM_BUFFER_SIZE];
 volatile uint16_t s_stream_head = 0U;
 volatile uint16_t s_stream_tail = 0U;
-uint8_t s_deferred_bytes[MULTIPARAM_V4_DEFERRED_BYTE_BUDGET];
 volatile uint8_t s_deferred_parse_requested = 0U;
 uint8_t s_parse_buffer[MULTIPARAM_V4_PARSE_BUFFER_SIZE];
 uint16_t s_parse_length = 0U;

@@ -12,14 +12,14 @@
 #include <stdint.h>
 
 /** 设备参数 liquidLevelMeasurementMethod 使用的液位测量方式编号。 */
-typedef enum {
+enum {
     OIL_LEVEL_METHOD_RELATIVE_FREQ = 0U,            /* 传统相对频率步进找液位。 */
     OIL_LEVEL_METHOD_FIXED_FREQ = 1U,               /* 传统固定频率步进找液位。 */
     OIL_LEVEL_METHOD_DENSITY = 2U,                  /* 密度闭环找液位。 */
     OIL_LEVEL_METHOD_ULTRASONIC_RESERVED = 3U,      /* 超声波保留方式，当前不支持。 */
     OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ = 4U, /* 相对频率连续速度闭环。 */
     OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ = 5U     /* 固定频率连续速度闭环。 */
-} OilLevelMeasurementMethod;
+};
 
 /** 液位测量方式归并后的算法族。 */
 typedef enum {

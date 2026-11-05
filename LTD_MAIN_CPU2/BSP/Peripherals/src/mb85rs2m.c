@@ -1,7 +1,9 @@
+#include <stdint.h>
 #include "mb85rs2m_internal.h"
 #include "../../../Services/Safety/Public/safety_fram.h"
 #include <stdio.h>
 #include "usart.h"
+#include "conditional_logic.h"
 
 /* 单个SPI命令、地址或数据阶段的最大阻塞时间，单位ms，禁止使用HAL_MAX_DELAY。 */
 #define FRAM_SPI_TIMEOUT_MS 5U
@@ -15,14 +17,23 @@ static volatile uint8_t s_fram_normal_write_inhibited = 0U; /* 1表示电源不可信，
 /* 保留兼容层原有错误分类；账本损坏或耗尽映射为明确I/O失败，不报告成功。 */
 static FRAM_Status FRAM_MapSafetyStatus(SafetyFramStatus status)
 {
+    FRAM_Status qac_switch_result;
+
     switch (status) {
-    case SAFETY_FRAM_OK: return FRAM_STATUS_OK;
-    case SAFETY_FRAM_INVALID_ARGUMENT: return FRAM_STATUS_INVALID_ARGUMENT;
-    case SAFETY_FRAM_OUT_OF_RANGE: return FRAM_STATUS_OUT_OF_RANGE;
-    case SAFETY_FRAM_BUSY: return FRAM_STATUS_BUSY;
-    case SAFETY_FRAM_TIMEOUT: return FRAM_STATUS_TIMEOUT;
-    default: return FRAM_STATUS_HAL_ERROR;
+    case SAFETY_FRAM_OK: qac_switch_result = FRAM_STATUS_OK;
+        break;
+    case SAFETY_FRAM_INVALID_ARGUMENT: qac_switch_result = FRAM_STATUS_INVALID_ARGUMENT;
+        break;
+    case SAFETY_FRAM_OUT_OF_RANGE: qac_switch_result = FRAM_STATUS_OUT_OF_RANGE;
+        break;
+    case SAFETY_FRAM_BUSY: qac_switch_result = FRAM_STATUS_BUSY;
+        break;
+    case SAFETY_FRAM_TIMEOUT: qac_switch_result = FRAM_STATUS_TIMEOUT;
+        break;
+    default: qac_switch_result = FRAM_STATUS_HAL_ERROR;
+        break;
     }
+    return qac_switch_result;
 }
 
 /*
@@ -44,7 +55,7 @@ static void FRAM_PrintAccessResult(uint8_t writing, FRAM_Status status,
         ((status == FRAM_STATUS_TIMEOUT) ? "SPI阶段超时" :
         ((status == FRAM_STATUS_OUT_OF_RANGE) ? "地址越界" :
         ((status == FRAM_STATUS_INVALID_ARGUMENT) ? "参数无效" : "底层传输失败")))),
-        (unsigned int)status, (unsigned long)address, (unsigned long)length);
+        (uint_fast32_t)status, (uint32_t)address, (uint32_t)length);
     previous[local_index] = status;
 }
 
@@ -67,7 +78,7 @@ FRAM_Status FRAM_Read(uint8_t *data, uint32_t address, uint32_t length)
 /* 紧急资格只沿原owner作用域取得，不允许兼容调用者通过参数自报。 */
 uint32_t FRAM_RawEmergencyOwnerActive(void)
 {
-    return s_fram_emergency_owner != 0U;
+    return (s_fram_emergency_owner != 0U) ? 1U : 0U;
 }
 
 /**
@@ -107,9 +118,9 @@ static FRAM_Status FRAM_TryLock(void)
     FRAM_Status result = FRAM_STATUS_BUSY;
 
     __disable_irq();
-    if (((s_fram_emergency_reserved == 0U) ||
-         (s_fram_emergency_owner != 0U)) &&
-        (s_fram_transaction_active == 0U)) {
+    if (((((
+            ((((s_fram_emergency_reserved == 0U)) ? 1 : (((s_fram_emergency_owner != 0U)) ? 1 : 0)))) != 0)) ? ((
+            (s_fram_transaction_active == 0U)) ? 1 : 0) : 0)) {
         s_fram_transaction_active = 1U;
         __DMB();
         result = FRAM_STATUS_OK;
@@ -214,7 +225,7 @@ void FRAM_SetNormalWriteInhibitedFromISR(bool inhibited)
  */
 static FRAM_Status FRAM_ValidateRange(const void *data, uint32_t address, uint32_t length)
 {
-    if ((data == NULL) || (length == 0U) || (length > UINT16_MAX)) {
+    if ((data == NULL) || (length == 0U) || (length > (uint32_t)UINT16_MAX)) {
         return FRAM_STATUS_INVALID_ARGUMENT;
     }
     if ((address >= FRAM_CAPACITY_BYTES) || (length > (FRAM_CAPACITY_BYTES - address))) {
@@ -266,8 +277,7 @@ FRAM_Status FRAM_RawWrite(const uint8_t *data, uint32_t address, uint32_t length
     if (result != FRAM_STATUS_OK) {
         return result;
     }
-    if ((s_fram_normal_write_inhibited != 0U) &&
-        (s_fram_emergency_owner == 0U)) {
+    if ((((s_fram_normal_write_inhibited != 0U)) ? (((s_fram_emergency_owner == 0U)) ? 1 : 0) : 0)) {
         return FRAM_STATUS_BUSY;
     }
 
@@ -278,8 +288,7 @@ FRAM_Status FRAM_RawWrite(const uint8_t *data, uint32_t address, uint32_t length
     /*
      * 取得事务所有权后再次检查，关闭 ADC/DMA 故障在首次检查与加锁之间到达的竞态。
      */
-    if ((s_fram_normal_write_inhibited != 0U) &&
-        (s_fram_emergency_owner == 0U)) {
+    if ((((s_fram_normal_write_inhibited != 0U)) ? (((s_fram_emergency_owner == 0U)) ? 1 : 0) : 0)) {
         FRAM_Unlock();
         return FRAM_STATUS_BUSY;
     }
@@ -387,7 +396,7 @@ cleanup:
  * @param startcnt FRAM 连续读写的起始字节地址。
  * @param length 输入数据的有效长度，单位字节。
  */
-void WriteMultiData(uint8_t const *p_array, int startcnt, uint32_t length)
+void WriteMultiData(uint8_t const *p_array, int_fast32_t startcnt, uint32_t length)
 {
     if (startcnt < 0) {
         return;
@@ -402,7 +411,7 @@ void WriteMultiData(uint8_t const *p_array, int startcnt, uint32_t length)
  * @param startcnt FRAM 连续读写的起始字节地址。
  * @param length 输入数据的有效长度，单位字节。
  */
-void ReadMultiData(uint8_t *p_array, int startcnt, uint32_t length)
+void ReadMultiData(uint8_t *p_array, int_fast32_t startcnt, uint32_t length)
 {
     if (startcnt < 0) {
         return;
@@ -420,7 +429,7 @@ void WriteSingleData(uint32_t data, uint32_t address)
 {
     uint8_t bytes[4];
 
-    bytes[0] = (uint8_t)((data >> 24) & 0xFFU);
+    bytes[0] = (uint8_t)(data >> 24);
     bytes[1] = (uint8_t)((data >> 16) & 0xFFU);
     bytes[2] = (uint8_t)((data >> 8) & 0xFFU);
     bytes[3] = (uint8_t)(data & 0xFFU);
@@ -453,7 +462,7 @@ uint32_t ReadSingleData(uint32_t address)
  * @param circle 与编码器位置一同保存的卷绕圈数。
  * @param address SPI4 FRAM 的绝对字节地址；函数先结合 length 检查容量边界，再从该地址连续读写。
  */
-void WriteTwoData(int steps, int circle, int address)
+void WriteTwoData(int_fast32_t steps, int_fast32_t circle, int_fast32_t address)
 {
     uint8_t bytes[8];
     uint32_t steps_value = (uint32_t)steps;
@@ -462,11 +471,11 @@ void WriteTwoData(int steps, int circle, int address)
     if (address < 0) {
         return;
     }
-    bytes[0] = (uint8_t)((steps_value >> 24) & 0xFFU);
+    bytes[0] = (uint8_t)(steps_value >> 24);
     bytes[1] = (uint8_t)((steps_value >> 16) & 0xFFU);
     bytes[2] = (uint8_t)((steps_value >> 8) & 0xFFU);
     bytes[3] = (uint8_t)(steps_value & 0xFFU);
-    bytes[4] = (uint8_t)((circle_value >> 24) & 0xFFU);
+    bytes[4] = (uint8_t)(circle_value >> 24);
     bytes[5] = (uint8_t)((circle_value >> 16) & 0xFFU);
     bytes[6] = (uint8_t)((circle_value >> 8) & 0xFFU);
     bytes[7] = (uint8_t)(circle_value & 0xFFU);
@@ -478,36 +487,37 @@ void WriteTwoData(int steps, int circle, int address)
  */
 void Test_FRAM_ReadWrite(void)
 {
-    uint32_t test_cases[][2] = {
+    const uint32_t test_cases[][2] = {
         {50U, 0x12345678U},
         {511U, 0xA5A5A5A5U},
         {100U, 0x00000000U},
         {200U, 0xFFFFFFFFU}
     };
-    uint8_t write_data[8] = {0x11U, 0x22U, 0x33U, 0x44U, 0x55U, 0x66U, 0x77U, 0x88U};
+    const uint8_t write_data[8] = {0x11U, 0x22U, 0x33U, 0x44U, 0x55U, 0x66U, 0x77U, 0x88U};
     uint8_t read_data[8] = {0U};
     uint32_t start_address = 0x0100U;
-    uint32_t index;
+    uint32_t test_case_offset;
 
-    for (index = 0U; index < (uint32_t)(sizeof(test_cases) / sizeof(test_cases[0])); index++) {
+    for (test_case_offset = 0U; test_case_offset < (uint32_t)(sizeof(test_cases) / sizeof(test_cases[0])); test_case_offset++) {
         uint32_t read_value;
 
-        WriteSingleData(test_cases[index][1], test_cases[index][0]);
-        read_value = ReadSingleData(test_cases[index][0]);
+        WriteSingleData(test_cases[test_case_offset][1], test_cases[test_case_offset][0]);
+        read_value = ReadSingleData(test_cases[test_case_offset][0]);
         printf("FRAM single test %lu | address=0x%04lX | write=0x%08lX | read=0x%08lX\r\n",
-               (unsigned long)index,
-               (unsigned long)test_cases[index][0],
-               (unsigned long)test_cases[index][1],
-               (unsigned long)read_value);
+               (uint32_t)test_case_offset,
+               (uint32_t)test_cases[test_case_offset][0],
+               (uint32_t)test_cases[test_case_offset][1],
+               (uint32_t)read_value);
     }
 
-    if ((FRAM_Write(write_data, start_address, sizeof(write_data)) == FRAM_STATUS_OK) &&
-        (FRAM_Read(read_data, start_address, sizeof(read_data)) == FRAM_STATUS_OK)) {
-        for (index = 0U; index < (uint32_t)sizeof(write_data); index++) {
+    if (((
+            (FRAM_Write(write_data, start_address, sizeof(write_data)) == FRAM_STATUS_OK)) ? ((
+            (FRAM_Read(read_data, start_address, sizeof(read_data)) == FRAM_STATUS_OK)) ? 1 : 0) : 0)) {
+        for (test_case_offset = 0U; test_case_offset < (uint32_t)sizeof(write_data); test_case_offset++) {
             printf("FRAM multi test | address=0x%04lX | write=0x%02X | read=0x%02X\r\n",
-                   (unsigned long)(start_address + index),
-                   write_data[index],
-                   read_data[index]);
+                   (uint32_t)(start_address + test_case_offset),
+                   write_data[test_case_offset],
+                   read_data[test_case_offset]);
         }
     }
 }

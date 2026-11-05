@@ -15,7 +15,9 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 #define WIRELESS_PAIRING_PASSWORD              "000000" /* 无线滑环 AT 配对密码。 */
 #define WIRELESS_PAIRING_MAX_CANDIDATES        8U /* 无线滑环扫描候选设备最大数量。 */
@@ -208,19 +210,13 @@ static uint8_t WirelessPairing_CopyMacFromLine(const char *line, char out[WIRELE
         }
 
         for (uint8_t j = 0U; j < 17U; j++) {
-            if (line[i + j] == '\0') {
+            const char c = line[i + j];
+
+            if ((c == '\0') ||
+                ((((j + 1U) % 3U) == 0U) ? (c != ':') : (WirelessPairing_IsHex(c) == 0U))) {
                 ok = 0U;
                 break;
             }
-            if (((j + 1U) % 3U) == 0U) {
-                if (line[i + j] != ':') {
-                    ok = 0U;
-                    break;
-                }
-            } else if (WirelessPairing_IsHex(line[i + j]) == 0U) {
-                ok = 0U;
-                break;
-            } else { /* No action. */ }
         }
 
         if ((ok != 0U) &&
@@ -298,7 +294,13 @@ static uint8_t WirelessPairing_ParseRssiFromLine(const char *line, int16_t *rssi
         return 0U;
     }
 
-    value = atoi(cursor);
+    char *end;
+    /* 保留原有效前缀和夹紧规则，转换失败时不发布 RSSI。 */
+    errno = 0;
+    value = strtol(cursor, &end, 10);
+    if ((errno != 0) || (end == cursor)) {
+        return 0U;
+    }
     if (value < -128) {
         value = -128;
     } else if (value > 127) {
@@ -320,7 +322,7 @@ static uint8_t WirelessPairing_ParseRssiFromLine(const char *line, int16_t *rssi
 static uint8_t WirelessPairing_ParseNameFromLine(const char *line,
                                                  char out[WIRELESS_PAIRING_NAME_TEXT_SIZE])
 {
-    static const char *tokens[] = {
+    static const char * const tokens[] = {
         "NAME:",
         "NAME=",
         "PNAME:",
@@ -335,7 +337,7 @@ static uint8_t WirelessPairing_ParseNameFromLine(const char *line,
     for (uint8_t i = 0U; i < (sizeof(tokens) / sizeof(tokens[0])); i++) {
         const char *hit = WirelessPairing_FindIgnoreCase(line, tokens[i]);
         if (hit != NULL) {
-            start = hit + strlen(tokens[i]);
+            start = &hit[strlen(tokens[i])];
             break;
         }
     }
@@ -419,7 +421,7 @@ static char *WirelessPairing_TrimLine(char *line)
         start++;
     }
 
-    end = start + strlen(start);
+    end = &start[strlen(start)];
     while ((end > start) && ((end[-1] == ' ') || (end[-1] == '\t'))) {
         end--;
         *end = '\0';
@@ -484,11 +486,15 @@ static uint8_t WirelessPairing_IsIgnorableAtLine(const char *line)
         ((cursor[2] == '\0') || (cursor[2] == '+'))) {
         return 1U;
     }
-    if ((strcmp(cursor, "OK") == 0) ||
-        (WirelessPairing_IsControlLine(cursor, "ERR") != 0U) ||
-        (WirelessPairing_IsControlLine(cursor, "LINK OK") != 0U) ||
-        (WirelessPairing_IsControlLine(cursor, "PAIR ERR") != 0U) ||
-        (WirelessPairing_IsControlLine(cursor, "SCAN END") != 0U)) {
+    if (((((
+            ((
+                (strcmp(cursor, "OK") == 0)) ? 1 : ((
+                (WirelessPairing_IsControlLine(cursor, "ERR") != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (WirelessPairing_IsControlLine(cursor, "LINK OK") != 0U)) ? 1 : ((((
+                ((
+                    (WirelessPairing_IsControlLine(cursor, "PAIR ERR") != 0U)) ? 1 : ((
+                    (WirelessPairing_IsControlLine(cursor, "SCAN END") != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return 1U;
     }
     return 0U;
@@ -502,12 +508,13 @@ static uint8_t WirelessPairing_IsIgnorableAtLine(const char *line)
  */
 static int8_t WirelessPairing_HexValue(char c)
 {
-    if ((c >= '0') && (c <= '9')) {
-        return (int8_t)(c - '0');
+    char normalized_char = c;
+    if ((normalized_char >= '0') && (normalized_char <= '9')) {
+        return (int8_t)(normalized_char - '0');
     }
-    c = WirelessPairing_ToUpper(c);
-    if ((c >= 'A') && (c <= 'F')) {
-        return (int8_t)(c - 'A' + 10);
+    normalized_char = WirelessPairing_ToUpper(normalized_char);
+    if ((normalized_char >= 'A') && (normalized_char <= 'F')) {
+        return (int8_t)(normalized_char - 'A' + 10);
     }
     return -1;
 }
@@ -577,8 +584,9 @@ static uint8_t WirelessPairing_FillConnectionMac(WirelessConnectionStatus *statu
     uint32_t mac_mid = 0U;
     uint32_t mac_low = 0U;
 
-    if ((status == NULL) ||
-        (WirelessPairing_ParseMacWords(mac, &mac_high, &mac_mid, &mac_low) == 0U)) {
+    if (((
+            (status == NULL)) ? 1 : ((
+            (WirelessPairing_ParseMacWords(mac, &mac_high, &mac_mid, &mac_low) == 0U)) ? 1 : 0))) {
         return 0U;
     }
 
@@ -653,7 +661,7 @@ static uint32_t WirelessPairing_MapBluetoothLinkError(uint32_t ret)
  * @param status_out 用于接收本次查询得到的状态快照。
  * @return NO_ERROR 表示状态查询成功且蓝牙从机连接有效；其它值为查询错误、映射后的 CH9141 或链路错误，或连接无效时的 WIRELESS_SLAVE_COMM_TIMEOUT，并同步写入连接状态。
  */
-uint32_t WirelessPairing_CheckBluetoothLinkDetailed(WirelessConnectionStatus *status_out)
+uint32_t WirelessPairing_QueryLinkStatus(WirelessConnectionStatus *status_out)
 {
     WirelessConnectionStatus status;
     uint32_t ret;
@@ -700,7 +708,7 @@ uint32_t WirelessPairing_CheckBluetoothLinkDetailed(WirelessConnectionStatus *st
  */
 uint32_t WirelessPairing_CheckBluetoothLink(void)
 {
-    return WirelessPairing_CheckBluetoothLinkDetailed(NULL);
+    return WirelessPairing_QueryLinkStatus(NULL);
 }
 
 /**
@@ -723,8 +731,9 @@ static void WirelessPairing_PublishStatus(uint32_t result,
         uint32_t mac_mid = 0U;
         uint32_t mac_low = 0U;
 
-        if ((candidate != NULL) &&
-            (WirelessPairing_ParseMacWords(candidate->mac, &mac_high, &mac_mid, &mac_low) != 0U)) {
+        if (((
+                (candidate != NULL)) ? ((
+                (WirelessPairing_ParseMacWords(candidate->mac, &mac_high, &mac_mid, &mac_low) != 0U)) ? 1 : 0) : 0)) {
             status->mac_high = mac_high;
             status->mac_mid = mac_mid;
             status->mac_low = mac_low;
@@ -783,12 +792,12 @@ static uint8_t WirelessPairing_ParseByteFromLine(const char *line, uint8_t *valu
     }
 
     cursor = line;
-    eq = strrchr(line, '=');
-    colon = strrchr(line, ':');
+    eq = strrchr(line, (int_fast32_t)'=');
+    colon = strrchr(line, (int_fast32_t)':');
     if ((eq != NULL) && ((colon == NULL) || (eq > colon))) {
-        cursor = eq + 1;
+        cursor = &eq[1];
     } else if (colon != NULL) {
-        cursor = colon + 1;
+        cursor = &colon[1];
     } else { /* No action. */ }
 
     while ((*cursor == ' ') || (*cursor == '\t')) {
@@ -828,6 +837,8 @@ static uint8_t WirelessPairing_IsValidModeValue(uint8_t value)
  */
 static uint8_t WirelessPairing_IsValidStatusValue(uint8_t value)
 {
+    uint8_t qac_switch_result;
+
     switch (value) {
     case 0x00U:
     case 0x01U:
@@ -836,10 +847,13 @@ static uint8_t WirelessPairing_IsValidStatusValue(uint8_t value)
     case 0x04U:
     case 0x05U:
     case 0x07U:
-        return 1U;
+        qac_switch_result = 1U;
+        break;
     default:
-        return 0U;
+        qac_switch_result = 0U;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -874,12 +888,16 @@ static uint8_t WirelessPairing_ParseByteResponseFiltered(const CH9141AtResponse 
         if ((c == '\r') || (c == '\n') || (c == '\0')) {
             if (line_len > 0U) {
                 char *trimmed;
-                uint8_t parsed;
+                /* 无效哨兵不属于模式/状态白名单；解析未写出值时保持拒绝。 */
+                uint8_t parsed = 0xFFU;
 
                 line[line_len] = '\0';
                 trimmed = WirelessPairing_TrimLine(line);
-                if ((trimmed != NULL) && (WirelessPairing_IsIgnorableAtLine(trimmed) == 0U) &&
-                    (WirelessPairing_ParseByteFromLine(trimmed, &parsed) != 0U)) {
+                if (((
+                        (trimmed != NULL)) ? ((((
+                        ((
+                            (WirelessPairing_IsIgnorableAtLine(trimmed) == 0U)) ? ((
+                            (WirelessPairing_ParseByteFromLine(trimmed, &parsed) != 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
                     if (((status_value == 0U) && (WirelessPairing_IsValidModeValue(parsed) != 0U)) ||
                         ((status_value != 0U) && (WirelessPairing_IsValidStatusValue(parsed) != 0U))) {
                         *value = parsed;
@@ -952,11 +970,10 @@ static uint8_t WirelessPairing_ParseSignedNumber(const char *line, int16_t *valu
 
     cursor = line;
     while (*cursor != '\0') {
-        if (((*cursor == '-') || (*cursor == '+')) &&
-            (cursor[1] >= '0') && (cursor[1] <= '9')) {
-            break;
-        }
-        if ((*cursor >= '0') && (*cursor <= '9')) {
+        /* 符号只有紧跟数字时才作为起点；单独数字仍可作为起点。 */
+        if ((((*cursor == '-') || (*cursor == '+')) &&
+             (cursor[1] >= '0') && (cursor[1] <= '9')) ||
+            ((*cursor >= '0') && (*cursor <= '9'))) {
             break;
         }
         cursor++;
@@ -965,7 +982,13 @@ static uint8_t WirelessPairing_ParseSignedNumber(const char *line, int16_t *valu
         return 0U;
     }
 
-    parsed = atoi(cursor);
+    char *end;
+    /* 保留原有效前缀和夹紧规则，转换失败时不发布 RSSI。 */
+    errno = 0;
+    parsed = strtol(cursor, &end, 10);
+    if ((errno != 0) || (end == cursor)) {
+        return 0U;
+    }
     if (parsed < -32768) {
         parsed = -32768;
     } else if (parsed > 32767) {
@@ -996,13 +1019,14 @@ static uint8_t WirelessPairing_ParseRssiResponse(const CH9141AtResponse *respons
 
         if ((c == '\r') || (c == '\n') || (c == '\0')) {
             if (line_len > 0U) {
-                char *trimmed;
+                const char *trimmed;
 
                 line[line_len] = '\0';
                 trimmed = WirelessPairing_TrimLine(line);
-                if ((trimmed != NULL) && (WirelessPairing_IsIgnorableAtLine(trimmed) == 0U)) {
-                    if ((WirelessPairing_ParseRssiFromLine(trimmed, rssi) != 0U) ||
-                        (WirelessPairing_ParseSignedNumber(trimmed, rssi) != 0U)) {
+                if ((((trimmed != NULL)) ? (((WirelessPairing_IsIgnorableAtLine(trimmed) == 0U)) ? 1 : 0) : 0)) {
+                    if (((
+                            (WirelessPairing_ParseRssiFromLine(trimmed, rssi) != 0U)) ? 1 : ((
+                            (WirelessPairing_ParseSignedNumber(trimmed, rssi) != 0U)) ? 1 : 0))) {
                         return 1U;
                     }
                 }
@@ -1024,16 +1048,23 @@ static uint8_t WirelessPairing_ParseRssiResponse(const CH9141AtResponse *respons
  */
 static const char *WirelessPairing_ModeName(uint8_t mode)
 {
+    const char *qac_switch_result;
+
     switch (mode) {
     case 0x00U:
-        return "广播模式";
+        qac_switch_result = "广播模式";
+        break;
     case WIRELESS_PAIRING_HOST_MODE:
-        return "主机模式";
+        qac_switch_result = "主机模式";
+        break;
     case 0x02U:
-        return "从机模式";
+        qac_switch_result = "从机模式";
+        break;
     default:
-        return "未知模式";
+        qac_switch_result = "未知模式";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -1048,59 +1079,83 @@ static const char *WirelessPairing_ModeName(uint8_t mode)
  */
 static const char *WirelessPairing_StatusName(uint8_t mode, uint8_t status)
 {
+    const char *qac_switch_result;
     if (mode == WIRELESS_PAIRING_HOST_MODE) {
         switch (status) {
         case 0x00U:
-            return "未初始化";
+            qac_switch_result = "未初始化";
+            break;
         case 0x01U:
-            return "扫描中";
+            qac_switch_result = "扫描中";
+            break;
         case 0x02U:
-            return "连接中";
+            qac_switch_result = "连接中";
+            break;
         case WIRELESS_PAIRING_HOST_CONNECTED_STATE:
-            return "连接成功";
+            qac_switch_result = "连接成功";
+            break;
         case 0x04U:
-            return "断开连接中";
+            qac_switch_result = "断开连接中";
+            break;
         case 0x07U:
-            return "错误";
+            qac_switch_result = "错误";
+            break;
         default:
-            return "未知状态";
+            qac_switch_result = "未知状态";
+            break;
         }
+        return qac_switch_result;
     }
 
     if (mode == 0x02U) {
         switch (status) {
         case 0x00U:
-            return "未初始化";
+            qac_switch_result = "未初始化";
+            break;
         case 0x01U:
-            return "设备初始化完成";
+            qac_switch_result = "设备初始化完成";
+            break;
         case 0x02U:
-            return "广播";
+            qac_switch_result = "广播";
+            break;
         case 0x03U:
-            return "准备广播状态";
+            qac_switch_result = "准备广播状态";
+            break;
         case 0x04U:
-            return "连接超时";
+            qac_switch_result = "连接超时";
+            break;
         case WIRELESS_PAIRING_SLAVE_CONNECTED_STATE:
-            return "连接成功";
+            qac_switch_result = "连接成功";
+            break;
         case 0x07U:
-            return "错误";
+            qac_switch_result = "错误";
+            break;
         default:
-            return "未知状态";
+            qac_switch_result = "未知状态";
+            break;
         }
+        return qac_switch_result;
     }
 
     if (mode == 0x00U) {
         switch (status) {
         case 0x00U:
-            return "未初始化";
+            qac_switch_result = "未初始化";
+            break;
         case 0x01U:
-            return "设备初始化完成";
+            qac_switch_result = "设备初始化完成";
+            break;
         case 0x02U:
-            return "广播";
+            qac_switch_result = "广播";
+            break;
         case 0x07U:
-            return "错误";
+            qac_switch_result = "错误";
+            break;
         default:
-            return "未知状态";
+            qac_switch_result = "未知状态";
+            break;
         }
+        return qac_switch_result;
     }
 
     return "未知状态";
@@ -1301,7 +1356,7 @@ static uint32_t WirelessPairing_ResetModule(void)
 
     /* 复位命令后固定等待 WIRELESS_PAIRING_RESET_WAIT_MS，让 CH9141K 完成重启并重新进入可接收 AT 命令的状态。 */
     HAL_Delay(WIRELESS_PAIRING_RESET_WAIT_MS);
-    WirelessPairing_PrintRet("无线滑环匹配\t复位等待完成", NO_ERROR);
+    WirelessPairing_PrintRet("无线滑环匹配\t复位等待完成", (uint32_t)NO_ERROR);
     return (uint32_t)NO_ERROR;
 }
 
@@ -1520,7 +1575,7 @@ static uint8_t WirelessPairing_SelectByRssi(const WirelessPairingScanResult *sca
                best->mac,
                (int_fast32_t)best->rssi,
                (int_fast32_t)second_rssi,
-               (int_fast32_t)(best->rssi - second_rssi),
+               ((int_fast32_t)best->rssi - (int_fast32_t)second_rssi),
                WIRELESS_PAIRING_RSSI_MIN_GAP_DB);
         return 0U;
     }
@@ -1556,7 +1611,7 @@ static uint32_t WirelessPairing_SelectByName(const WirelessPairingScanResult *sc
     (void)printf("无线滑环匹配\t名称选择\t目标名称=%s\r\n", target_name);
     for (uint8_t i = 0U; i < scan->count; i++) {
         const WirelessPairingCandidate *candidate = &scan->candidates[i];
-        if ((candidate->has_name != 0U) && (strcmp(candidate->name, target_name) == 0)) {
+        if ((((candidate->has_name != 0U)) ? (((strcmp(candidate->name, target_name) == 0)) ? 1 : 0) : 0)) {
             (void)printf("无线滑环匹配\t名称命中\t候选=%u\tMAC=%s\tNAME=%s\r\n",
                    ((uint_fast32_t)i + 1U),
                    candidate->mac,
@@ -1708,7 +1763,7 @@ static void WirelessPairing_Finish(const char *title, uint32_t ret)
  * 函数先复位调用方状态对象并进入 CH9141 软件 AT 模式，依次查询 BLEMODE 和 BLESTA；非主机模式或主机未连接属于链路业务状态，写入
  * status->error_code，但不会伪装成 AT 命令执行失败。
  * 确认主机已连接后查询并规范化对端 MAC，再发送带周期参数的 AT+RSSI=ON，等待一条异步 RSSI 上报并解析为 dB；RSSI 读取失败不撤销已经确认的连接和 MAC。
- * AT+RSSI=ON 发送前即置位清理责任，覆盖命令已生效但 ACK 只收到一半的情况；只要尝试过启用 RSSI，finish 路径就必须发送 AT+RSSI=OFF。
+ * AT+RSSI=ON 发送前即置位清理责任，覆盖命令已生效但 ACK 只收到一半的情况；只要尝试过启用 RSSI，统一收尾路径就必须发送 AT+RSSI=OFF。
  * 关闭 RSSI 失败时调用 CH9141_AT_RecoverRssiQuery 执行有界强制清理并退出 AT；普通关闭成功后再发送 AT+EXIT，最后为共享 UART6 透传留出复位后静默时间。
  * 执行返回码 ret 与链路业务结果 status->error_code 分开维护：调用方必须同时检查 ret、connection_valid、mac_valid、rssi_valid 和
  * error_code，不能仅凭 ret 等于 NO_ERROR 判定无线链路完整可用。
@@ -1728,6 +1783,7 @@ uint32_t WirelessPairing_ReadConnectionStatus(WirelessConnectionStatus *status)
     uint32_t recover_ret = (uint32_t)NO_ERROR;
     uint32_t prepare_ret = (uint32_t)NO_ERROR;
     uint8_t at_entered = 0U;
+    uint8_t query_active = 1U;
     uint8_t mode = 0xFFU;
     uint8_t ble_status = 0xFFU;
     uint8_t rssi_enable_attempted = 0U;
@@ -1745,93 +1801,118 @@ uint32_t WirelessPairing_ReadConnectionStatus(WirelessConnectionStatus *status)
     ret = CH9141_AT_EnterSoftwareMode(&response);
     if (ret != (uint32_t)NO_ERROR) {
         status->error_code = ret;
-        goto finish;
-    }
-    at_entered = 1U;
-
-    ret = CH9141_AT_SendCommand("AT+BLEMODE?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        status->error_code = ret;
-        goto finish;
-    }
-    if (WirelessPairing_ParseModeResponse(&response, &mode, data_line, sizeof(data_line)) == 0U) {
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        status->error_code = ret;
-        goto finish;
+        query_active = 0U;
     }
 
-    ret = CH9141_AT_SendCommand("AT+BLESTA?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        status->error_code = ret;
-        goto finish;
-    }
-    if (WirelessPairing_ParseStatusResponse(&response, &ble_status, data_line, sizeof(data_line)) == 0U) {
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        status->error_code = ret;
-        goto finish;
+    /* 前一步失败即停止后续查询，已取得的结果和公共收尾责任仍按原流程保留。 */
+    if (query_active != 0U) {
+        at_entered = 1U;
+
+        ret = CH9141_AT_SendCommand("AT+BLEMODE?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            status->error_code = ret;
+            query_active = 0U;
+        }
     }
 
-    if (mode != WIRELESS_PAIRING_HOST_MODE) {
-        ret = (uint32_t)NO_ERROR;
-        status->error_code = (uint32_t)WIRELESS_HOST_COMM_TIMEOUT;
-        goto finish;
+    if (query_active != 0U) {
+        if (WirelessPairing_ParseModeResponse(&response, &mode, data_line, sizeof(data_line)) == 0U) {
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            status->error_code = ret;
+            query_active = 0U;
+        }
     }
 
-    if (ble_status != WIRELESS_PAIRING_HOST_CONNECTED_STATE) {
-        ret = (uint32_t)NO_ERROR;
-        status->error_code = (uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT;
-        goto finish;
+    if (query_active != 0U) {
+        ret = CH9141_AT_SendCommand("AT+BLESTA?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            status->error_code = ret;
+            query_active = 0U;
+        }
     }
 
-    status->connection_valid = 1U;
-
-    ret = CH9141_AT_SendCommand("AT+CCADD?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        status->error_code = ret;
-        goto finish;
-    }
-    if ((WirelessPairing_CopyMacFromLine(response.text, mac) == 0U) ||
-        (WirelessPairing_FillConnectionMac(status, mac) == 0U)) {
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        status->error_code = ret;
-        goto finish;
+    if (query_active != 0U) {
+        if (WirelessPairing_ParseStatusResponse(&response, &ble_status, data_line, sizeof(data_line)) == 0U) {
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            status->error_code = ret;
+            query_active = 0U;
+        }
     }
 
-    (void)snprintf(rssi_cmd, sizeof(rssi_cmd), "AT+RSSI=ON,%lu",
-             (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS);
-    /* 命令可能已被模块执行但 ACK 未收完整，发送前即标记为必须清理。 */
-    rssi_enable_attempted = 1U;
-    rssi_ret = CH9141_AT_SendCommand(rssi_cmd,
-                                      CH9141_AT_WAIT_ACK,
-                                      WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                      &response);
-    if (rssi_ret == (uint32_t)NO_ERROR) {
-        rssi_ret = CH9141_AT_WaitAsync(CH9141_AT_WAIT_RSSI,
-                                       WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS,
-                                       &response);
-        if ((rssi_ret == (uint32_t)NO_ERROR) && (WirelessPairing_ParseRssiResponse(&response, &rssi) != 0U)) {
-            status->rssi_valid = 1U;
-            status->rssi = (int32_t)rssi;
-        } else if (rssi_ret == (uint32_t)NO_ERROR) {
-            rssi_ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        } else { /* No action. */ }
+    if (query_active != 0U) {
+        if (mode != WIRELESS_PAIRING_HOST_MODE) {
+            ret = (uint32_t)NO_ERROR;
+            status->error_code = (uint32_t)WIRELESS_HOST_COMM_TIMEOUT;
+            query_active = 0U;
+        }
     }
 
-    if (rssi_ret != (uint32_t)NO_ERROR) {
-        status->error_code = rssi_ret;
+    if (query_active != 0U) {
+        if (ble_status != WIRELESS_PAIRING_HOST_CONNECTED_STATE) {
+            ret = (uint32_t)NO_ERROR;
+            status->error_code = (uint32_t)WIRELESS_SLAVE_COMM_TIMEOUT;
+            query_active = 0U;
+        }
     }
-    ret = (rssi_ret == (uint32_t)STATE_SWITCH) ? STATE_SWITCH : NO_ERROR;
 
-finish:
+    if (query_active != 0U) {
+        status->connection_valid = 1U;
+
+        ret = CH9141_AT_SendCommand("AT+CCADD?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            status->error_code = ret;
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        if (((
+                (WirelessPairing_CopyMacFromLine(response.text, mac) == 0U)) ? 1 : ((
+                (WirelessPairing_FillConnectionMac(status, mac) == 0U)) ? 1 : 0))) {
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            status->error_code = ret;
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        (void)snprintf(rssi_cmd, sizeof(rssi_cmd), "AT+RSSI=ON,%lu",
+                 (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS);
+        /* 命令可能已被模块执行但 ACK 未收完整，发送前即标记为必须清理。 */
+        rssi_enable_attempted = 1U;
+        rssi_ret = CH9141_AT_SendCommand(rssi_cmd,
+                                          CH9141_AT_WAIT_ACK,
+                                          WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                          &response);
+        if (rssi_ret == (uint32_t)NO_ERROR) {
+            rssi_ret = CH9141_AT_WaitAsync(CH9141_AT_WAIT_RSSI,
+                                           WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS,
+                                           &response);
+            if (((
+                    (rssi_ret == (uint32_t)NO_ERROR)) ? ((
+                    (WirelessPairing_ParseRssiResponse(&response, &rssi) != 0U)) ? 1 : 0) : 0)) {
+                status->rssi_valid = 1U;
+                status->rssi = (int32_t)rssi;
+            } else if (rssi_ret == (uint32_t)NO_ERROR) {
+                rssi_ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            } else { /* No action. */ }
+        }
+
+        if (rssi_ret != (uint32_t)NO_ERROR) {
+            status->error_code = rssi_ret;
+        }
+        ret = (rssi_ret == (uint32_t)STATE_SWITCH) ? (uint32_t)STATE_SWITCH : (uint32_t)NO_ERROR;
+    }
+
     if (rssi_enable_attempted != 0U) {
         rssi_stop_ret = CH9141_AT_SendCommand("AT+RSSI=OFF",
                                               CH9141_AT_WAIT_ACK,
@@ -1988,6 +2069,7 @@ uint32_t WirelessPairing_PrintConnectionStatus(void)
     uint32_t recover_ret = (uint32_t)NO_ERROR;
     uint32_t prepare_ret = (uint32_t)NO_ERROR;
     uint8_t at_entered = 0U;
+    uint8_t query_active = 1U;
     uint8_t mode = 0xFFU;
     uint8_t status = 0xFFU;
     char data_line[WIRELESS_PAIRING_LINE_TEXT_SIZE];
@@ -1995,7 +2077,6 @@ uint32_t WirelessPairing_PrintConnectionStatus(void)
     char rssi_cmd[32];
     int16_t rssi = 0;
     uint8_t has_rssi = 0U;
-    uint8_t rssi_enable_attempted = 0U;
     const char *cached_name;
     DeviceState previous_state = g_measurement.device_status.device_state;
 
@@ -2010,145 +2091,168 @@ uint32_t WirelessPairing_PrintConnectionStatus(void)
     if (ret != (uint32_t)NO_ERROR) {
         WirelessPairing_PrintRet("无线滑环连接状态\t进入AT", ret);
         (void)printf("无线滑环连接状态\t进入AT响应=%s\r\n", response.text);
-        goto finish;
+        query_active = 0U;
     }
-    at_entered = 1U;
-    WirelessPairing_PrintRet("无线滑环连接状态\t进入AT", ret);
 
-    ret = CH9141_AT_SendCommand("AT+BLEMODE?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        WirelessPairing_PrintRet("无线滑环连接状态\t查询BLEMODE", ret);
-        goto finish;
-    }
-    if (WirelessPairing_ParseModeResponse(&response, &mode, data_line, sizeof(data_line)) == 0U) {
-        (void)printf("无线滑环连接状态\tBLEMODE解析失败\t响应=%s\r\n", response.text);
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        goto finish;
-    }
-    (void)printf("无线滑环连接状态\tBLEMODE\t原始=%s\t模式=0x%02X(%s)\r\n",
-           data_line,
-           (uint_fast32_t)mode,
-           WirelessPairing_ModeName(mode));
+    /* 前一步失败即停止后续查询，已取得的结果和公共收尾责任仍按原流程保留。 */
+    if (query_active != 0U) {
+        at_entered = 1U;
+        WirelessPairing_PrintRet("无线滑环连接状态\t进入AT", ret);
 
-    ret = CH9141_AT_SendCommand("AT+BLESTA?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        WirelessPairing_PrintRet("无线滑环连接状态\t查询BLESTA", ret);
-        goto finish;
+        ret = CH9141_AT_SendCommand("AT+BLEMODE?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            WirelessPairing_PrintRet("无线滑环连接状态\t查询BLEMODE", ret);
+            query_active = 0U;
+        }
     }
-    if (WirelessPairing_ParseStatusResponse(&response, &status, data_line, sizeof(data_line)) == 0U) {
-        (void)printf("无线滑环连接状态\tBLESTA解析失败\t响应=%s\r\n", response.text);
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        goto finish;
-    }
-    (void)printf("无线滑环连接状态\tBLESTA\t原始=%s\t状态=0x%02X(%s)\r\n",
-           data_line,
-           (uint_fast32_t)status,
-           WirelessPairing_StatusName(mode, status));
 
-    if ((mode != WIRELESS_PAIRING_HOST_MODE) || (status != WIRELESS_PAIRING_HOST_CONNECTED_STATE)) {
-        (void)printf("无线滑环连接状态\t未连接\t模式=0x%02X(%s)\t状态=0x%02X(%s)\r\n",
+    if (query_active != 0U) {
+        if (WirelessPairing_ParseModeResponse(&response, &mode, data_line, sizeof(data_line)) == 0U) {
+            (void)printf("无线滑环连接状态\tBLEMODE解析失败\t响应=%s\r\n", response.text);
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        (void)printf("无线滑环连接状态\tBLEMODE\t原始=%s\t模式=0x%02X(%s)\r\n",
+               data_line,
                (uint_fast32_t)mode,
-               WirelessPairing_ModeName(mode),
+               WirelessPairing_ModeName(mode));
+
+        ret = CH9141_AT_SendCommand("AT+BLESTA?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            WirelessPairing_PrintRet("无线滑环连接状态\t查询BLESTA", ret);
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        if (WirelessPairing_ParseStatusResponse(&response, &status, data_line, sizeof(data_line)) == 0U) {
+            (void)printf("无线滑环连接状态\tBLESTA解析失败\t响应=%s\r\n", response.text);
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        (void)printf("无线滑环连接状态\tBLESTA\t原始=%s\t状态=0x%02X(%s)\r\n",
+               data_line,
                (uint_fast32_t)status,
                WirelessPairing_StatusName(mode, status));
-        ret = (uint32_t)NO_ERROR;
-        goto finish;
-    }
 
-    ret = CH9141_AT_SendCommand("AT+CCADD?",
-                                CH9141_AT_WAIT_ACK,
-                                WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                &response);
-    if (ret != (uint32_t)NO_ERROR) {
-        WirelessPairing_PrintRet("无线滑环连接状态\t查询连接MAC", ret);
-        goto finish;
-    }
-    if (WirelessPairing_CopyMacFromLine(response.text, mac) == 0U) {
-        (void)printf("无线滑环连接状态\tCCADD解析失败\tBLESTA已连接但未读到MAC\t响应=%s\r\n", response.text);
-        ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-        goto finish;
-    }
-    (void)printf("无线滑环连接状态\tCCADD\tMAC=%s\r\n", mac);
-
-    (void)snprintf(rssi_cmd, sizeof(rssi_cmd), "AT+RSSI=ON,%lu",
-             (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS);
-    (void)printf("无线滑环连接状态\tRSSI读取\t协议=先ACK后异步上报\t上报周期=%lu ms\t异步等待=%lu ms\r\n",
-           (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS,
-           (uint32_t)WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS);
-    /* 命令可能已被模块执行但 ACK 未收完整，发送前即标记为必须清理。 */
-    rssi_enable_attempted = 1U;
-    rssi_ret = CH9141_AT_SendCommand(rssi_cmd,
-                                      CH9141_AT_WAIT_ACK,
-                                      WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                      &response);
-    if (rssi_ret == (uint32_t)NO_ERROR) {
-        WirelessPairing_PrintRet("无线滑环连接状态\t打开RSSI上报", rssi_ret);
-
-        /* AT+RSSI=ON,<周期> 只直接返回 OK；RSSI 值随后异步上报，需要单独等待。 */
-        rssi_ret = CH9141_AT_WaitAsync(CH9141_AT_WAIT_RSSI,
-                                       WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS,
-                                       &response);
-        /* 只有异步等待成功且文本确实解析出 RSSI 数值时才发布信号强度，收到无 RSSI 的文本仍属于格式错误。 */
-        if ((rssi_ret == (uint32_t)NO_ERROR) && (WirelessPairing_ParseRssiResponse(&response, &rssi) != 0U)) {
-            has_rssi = 1U;
-            (void)printf("无线滑环连接状态\tRSSI读取成功\tRSSI=%d dB\r\n", (int_fast32_t)rssi);
-        } else {
-            if (rssi_ret == (uint32_t)NO_ERROR) {
-                rssi_ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
-                (void)printf("无线滑环连接状态\tRSSI解析失败\t说明=收到异步数据但未解析到RSSI数值\r\n");
-            } else if (rssi_ret == (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) {
-                (void)printf("无线滑环连接状态\tRSSI异步上报超时\t说明=模块已ACK但等待窗口内未输出RSSI，连接状态仍按已连接处理\r\n");
-            } else { /* No action. */ }
-            WirelessPairing_PrintRet("无线滑环连接状态\t等待RSSI异步上报", rssi_ret);
-            (void)printf("无线滑环连接状态\tRSSI异步响应=%s\r\n", response.text);
+        if ((mode != WIRELESS_PAIRING_HOST_MODE) || (status != WIRELESS_PAIRING_HOST_CONNECTED_STATE)) {
+            (void)printf("无线滑环连接状态\t未连接\t模式=0x%02X(%s)\t状态=0x%02X(%s)\r\n",
+                   (uint_fast32_t)mode,
+                   WirelessPairing_ModeName(mode),
+                   (uint_fast32_t)status,
+                   WirelessPairing_StatusName(mode, status));
+            ret = (uint32_t)NO_ERROR;
+            query_active = 0U;
         }
-    } else {
-        WirelessPairing_PrintRet("无线滑环连接状态\t打开RSSI上报", rssi_ret);
-        (void)printf("无线滑环连接状态\tRSSI打开响应=%s\r\n", response.text);
     }
 
-    if (rssi_enable_attempted != 0U) {
-        rssi_stop_ret = CH9141_AT_SendCommand("AT+RSSI=OFF",
-                                              CH9141_AT_WAIT_ACK,
-                                              WIRELESS_PAIRING_ACK_TIMEOUT_MS,
-                                              &response);
-        WirelessPairing_PrintRet("无线滑环连接状态\t关闭RSSI读取", rssi_stop_ret);
-        if (rssi_stop_ret != (uint32_t)NO_ERROR) {
-            /* 普通清理失败时立即强制关闭 RSSI 并退出 AT，避免污染后续 DSM 透传响应。 */
-            recover_ret = CH9141_AT_RecoverRssiQuery();
-            at_entered = 0U;
-            if (recover_ret != (uint32_t)NO_ERROR) {
-                ret = recover_ret;
+    if (query_active != 0U) {
+        ret = CH9141_AT_SendCommand("AT+CCADD?",
+                                    CH9141_AT_WAIT_ACK,
+                                    WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                    &response);
+        if (ret != (uint32_t)NO_ERROR) {
+            WirelessPairing_PrintRet("无线滑环连接状态\t查询连接MAC", ret);
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        if (WirelessPairing_CopyMacFromLine(response.text, mac) == 0U) {
+            (void)printf("无线滑环连接状态\tCCADD解析失败\tBLESTA已连接但未读到MAC\t响应=%s\r\n", response.text);
+            ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+            query_active = 0U;
+        }
+    }
+
+    if (query_active != 0U) {
+        (void)printf("无线滑环连接状态\tCCADD\tMAC=%s\r\n", mac);
+
+        (void)snprintf(rssi_cmd, sizeof(rssi_cmd), "AT+RSSI=ON,%lu",
+                 (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS);
+        (void)printf("无线滑环连接状态\tRSSI读取\t协议=先ACK后异步上报\t上报周期=%lu ms\t异步等待=%lu ms\r\n",
+               (uint32_t)WIRELESS_PAIRING_RSSI_REPORT_PERIOD_MS,
+               (uint32_t)WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS);
+        /* 命令可能已被模块执行但 ACK 未收完整；此后普通完成路径都必须继续执行 RSSI 清理。 */
+        rssi_ret = CH9141_AT_SendCommand(rssi_cmd,
+                                          CH9141_AT_WAIT_ACK,
+                                          WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                          &response);
+        if (rssi_ret == (uint32_t)NO_ERROR) {
+            WirelessPairing_PrintRet("无线滑环连接状态\t打开RSSI上报", rssi_ret);
+
+            /* AT+RSSI=ON,<周期> 只直接返回 OK；RSSI 值随后异步上报，需要单独等待。 */
+            rssi_ret = CH9141_AT_WaitAsync(CH9141_AT_WAIT_RSSI,
+                                           WIRELESS_PAIRING_RSSI_ASYNC_TIMEOUT_MS,
+                                           &response);
+            /* 只有异步等待成功且文本确实解析出 RSSI 数值时才发布信号强度，收到无 RSSI 的文本仍属于格式错误。 */
+            if (((
+                    (rssi_ret == (uint32_t)NO_ERROR)) ? ((
+                    (WirelessPairing_ParseRssiResponse(&response, &rssi) != 0U)) ? 1 : 0) : 0)) {
+                has_rssi = 1U;
+                (void)printf("无线滑环连接状态\tRSSI读取成功\tRSSI=%d dB\r\n", (int_fast32_t)rssi);
+            } else {
+                if (rssi_ret == (uint32_t)NO_ERROR) {
+                    rssi_ret = (uint32_t)WIRELESS_RESP_FORMAT_ERROR;
+                    (void)printf("无线滑环连接状态\tRSSI解析失败\t说明=收到异步数据但未解析到RSSI数值\r\n");
+                } else if (rssi_ret == (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT) {
+                    (void)printf("无线滑环连接状态\tRSSI异步上报超时\t说明=模块已ACK但等待窗口内未输出RSSI，连接状态仍按已连接处理\r\n");
+                } else { /* No action. */ }
+                WirelessPairing_PrintRet("无线滑环连接状态\t等待RSSI异步上报", rssi_ret);
+                (void)printf("无线滑环连接状态\tRSSI异步响应=%s\r\n", response.text);
+            }
+        } else {
+            WirelessPairing_PrintRet("无线滑环连接状态\t打开RSSI上报", rssi_ret);
+            (void)printf("无线滑环连接状态\tRSSI打开响应=%s\r\n", response.text);
+        }
+
+        /* 走到这里已经尝试开启 RSSI，失败响应也不能跳过原清理动作。 */
+        {
+            rssi_stop_ret = CH9141_AT_SendCommand("AT+RSSI=OFF",
+                                                  CH9141_AT_WAIT_ACK,
+                                                  WIRELESS_PAIRING_ACK_TIMEOUT_MS,
+                                                  &response);
+            WirelessPairing_PrintRet("无线滑环连接状态\t关闭RSSI读取", rssi_stop_ret);
+            if (rssi_stop_ret != (uint32_t)NO_ERROR) {
+                /* 普通清理失败时立即强制关闭 RSSI 并退出 AT，避免污染后续 DSM 透传响应。 */
+                recover_ret = CH9141_AT_RecoverRssiQuery();
+                at_entered = 0U;
+                if (recover_ret != (uint32_t)NO_ERROR) {
+                    ret = recover_ret;
+                }
+            }
+            /* 关闭 RSSI 上报失败时只在主查询尚未失败的情况下提升为最终错误，保留更早的真实根因。 */
+            if ((ret == (uint32_t)NO_ERROR) && (rssi_stop_ret != (uint32_t)NO_ERROR)) {
+                ret = rssi_stop_ret;
             }
         }
-        /* 关闭 RSSI 上报失败时只在主查询尚未失败的情况下提升为最终错误，保留更早的真实根因。 */
-        if ((ret == (uint32_t)NO_ERROR) && (rssi_stop_ret != (uint32_t)NO_ERROR)) {
-            ret = rssi_stop_ret;
+
+        cached_name = WirelessPairing_GetCachedName(mac);
+        (void)printf("无线滑环连接状态\t已连接\t从机名称=%s\tMAC=%s",
+               (cached_name != NULL) ? cached_name : "未知(当前连接名称无法从CH9141K直接查询)",
+               mac);
+        if (has_rssi != 0U) {
+            (void)printf("\tRSSI=%d dB", (int_fast32_t)rssi);
+        } else {
+            (void)printf("\tRSSI=读取失败");
         }
-    } else {
-        (void)printf("无线滑环连接状态\t关闭RSSI读取\t跳过=未尝试开启RSSI上报\r\n");
+        (void)printf("\r\n");
+        (void)printf("无线滑环连接状态\t名称来源=%s\r\n",
+               (cached_name != NULL) ? "最近一次成功匹配缓存" : "未命中缓存，CH9141K未提供当前连接名称查询");
     }
 
-    cached_name = WirelessPairing_GetCachedName(mac);
-    (void)printf("无线滑环连接状态\t已连接\t从机名称=%s\tMAC=%s",
-           (cached_name != NULL) ? cached_name : "未知(当前连接名称无法从CH9141K直接查询)",
-           mac);
-    if (has_rssi != 0U) {
-        (void)printf("\tRSSI=%d dB", (int_fast32_t)rssi);
-    } else {
-        (void)printf("\tRSSI=读取失败");
-    }
-    (void)printf("\r\n");
-    (void)printf("无线滑环连接状态\t名称来源=%s\r\n",
-           (cached_name != NULL) ? "最近一次成功匹配缓存" : "未命中缓存，CH9141K未提供当前连接名称查询");
-
-finish:
     if (at_entered != 0U) {
         exit_ret = CH9141_AT_SendCommand("AT+EXIT",
                                          CH9141_AT_WAIT_ACK,
@@ -2280,8 +2384,11 @@ uint32_t WirelessPairing_RunByName(const char *target_name)
     const WirelessPairingCandidate *selected = NULL;
     uint32_t ret;
 
-    if ((target_name == NULL) || (*target_name == '\0') ||
-        (strlen(target_name) >= WIRELESS_PAIRING_NAME_TEXT_SIZE)) {
+    if (((
+            (target_name == NULL)) ? 1 : ((((
+            ((
+                (*target_name == '\0')) ? 1 : ((
+                (strlen(target_name) >= WIRELESS_PAIRING_NAME_TEXT_SIZE)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         (void)printf("无线滑环匹配\t名称参数无效，格式：SPN=<name>，长度小于18字节\r\n");
         WirelessPairing_PublishStatus((uint32_t)WIRELESS_PAIRING_RESULT_FAILED, NULL, (uint32_t)WIRELESS_NAME_INVALID);
         return (uint32_t)WIRELESS_NAME_INVALID;

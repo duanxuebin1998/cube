@@ -2,6 +2,7 @@
  * @file water_level_follow.c
  * @brief 水位普通/快速闭环跟随、稳定监测和丢失恢复实现。
  */
+#include <math.h>
 #include "water_level_internal.h"
 #include "fault_manager.h"
 #include "fault_recovery.h"
@@ -22,8 +23,6 @@
 #define WATER_FOLLOW_STEP_MED_MM        (3.0f)
 /* 大偏差或饱和保护时的调整步长，单位 mm。 */
 #define WATER_FOLLOW_STEP_BIG_MM        (10.0f)
-/* 水位电容饱和保护上限，超过该值按异常大电容处理。 */
-#define WATER_CAP_SAT_LIMIT             (9999.0f)
 /* 持续调整超过该时长仍未稳定时进入稳定监测，单位 ms。 */
 #define WATER_FOLLOW_ENTER_TIMEOUT_MS   (180000U)
 /* 连续稳定采样达到该次数后进入水位变化监测。 */
@@ -77,15 +76,15 @@ static uint32_t WaterRecoverAfterLost(WaterRecoverStrategy strategy)
  * @param target_cap 目标。
  * @return NO_ERROR 表示变化监测按当前结束条件正常退出；STATE_SWITCH、传感器超时、数据失效或水位丢失恢复失败由内部检查返回。
  */
-static uint32_t MonitorWaterFollowChange(float target_cap)
+static uint32_t MonitorWaterFollowChange(float_t target_cap)
 {
     uint32_t ret;
-    float cap = 0.0f;
-    float diff;
+    float_t cap = 0.0f;
+    float_t diff;
     uint32_t last_log_tick = 0U;
     uint8_t monitor_log_started = 0U; /* 仅在本次正常监测循环内节流摘要。 */
     /* 水位滞后电容阈值：稳定监测中偏离目标超过该值后返回跟随循环。 */
-    float monitor_diff = WaterLevel_CapRawToFloat(g_deviceParams.water_lag_cap_threshold);
+    float_t monitor_diff = WaterLevel_CapRawToFloat(g_deviceParams.water_lag_cap_threshold);
 
     /* 连续稳定或超时兜底进入监测循环时，统一在这里确认跟随态。 */
     g_measurement.device_status.device_state = STATE_FOLLOW_WATERING;
@@ -93,7 +92,7 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
     /* 刚进入稳定监测时锁定一次基准水位，不把该锁定值当作实时测量值。 */
     WaterLevel_SyncFromCable();
     (void)printf("水位跟随\t稳定监测基准水位=%.1fmm\r\n",
-           g_measurement.water_measurement.water_level / 10.0f);
+           (float_t)g_measurement.water_measurement.water_level / 10.0f);
 
     while (1)
     {
@@ -128,7 +127,7 @@ static uint32_t MonitorWaterFollowChange(float target_cap)
             }
         }
         HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
-        CHECK_COMMAND_SWITCH(NO_ERROR);
+        /* 此处仅检查新命令；停止、日志及切换返回保持原样。 */ CHECK_COMMAND_REQUEST();
     }
 }
 
@@ -162,20 +161,20 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
      */
 
     /* -------------------- 电容相关变量 -------------------- */
-    float cap = 0.0f;         /* 当前读取到的水位电容值 */
-    float air_cap;            /* 空气中的基准电容（零点电容） */
-    float target_cap;         /* 水位跟随目标电容值 */
-    float follow_band;        /* 水位跟上判定的电容允许范围 */
-    float th;                 /* 水位判定上阈值（进入水区） */
-    float th_low;             /* 水位判定下阈值（离开水区，滞回） */
+    float_t cap = 0.0f;         /* 当前读取到的水位电容值 */
+    float_t air_cap;            /* 空气中的基准电容（零点电容） */
+    float_t target_cap;         /* 水位跟随目标电容值 */
+    float_t follow_band;        /* 水位跟上判定的电容允许范围 */
+    float_t th;                 /* 水位判定上阈值（进入水区） */
+    float_t th_low;             /* 水位判定下阈值（离开水区，滞回） */
 
     /* -------------------- 控制与计算变量 -------------------- */
-    float diff;               /* 当前电容偏差量（相对于阈值） */
-    float step_mm;            /* 本次运动步长（mm） */
+    float_t diff;               /* 当前电容偏差量（相对于阈值） */
+    float_t step_mm;            /* 本次运动步长（mm） */
     uint32_t dir;             /* 本次运动方向（UP / DOWN） */
 
     /* -------------------- 状态记忆与异常检测 -------------------- */
-    static float last_cap = 0.0f; /* 上一次电容值，用于判断电容是否“卡死” */
+    static float_t last_cap = 0.0f; /* 上一次电容值，用于判断电容是否“卡死” */
     uint16_t lost_count = 0;      /* 连续异常计数器 */
     uint16_t stable_count = 0; /* 连续处于稳定区的采样计数 */
     uint32_t follow_enter_tick = HAL_GetTick();
@@ -210,13 +209,13 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
         }
 
         /* 计算电容变化量（用于“是否卡死”判断） */
-        float cap_delta = fabsf(cap - last_cap);
+        float_t cap_delta = fabsf(cap - last_cap);
         last_cap = cap;
 
         /* 保存到测量结构体，供其他模块/调试使用 */
         g_measurement.water_measurement.current_capacitance = cap;
 
-        (void)printf("水位跟随\t位置=%.1fmm", g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("  电容=%.1f\r\n", cap);
+        (void)printf("水位跟随\t位置=%.1fmm", (float_t)g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("  电容=%.1f\r\n", cap);
 
 
 
@@ -256,9 +255,8 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
                    th_low, th);
 
             /* 稳定区只打印当前水位值，不在这里刷新水位。 */
-            /* WaterLevel_SyncFromCable(); */
             (void)printf("水位跟随\t稳定区 当前水位=%.1fmm\r\n",
-                   g_measurement.water_measurement.water_level / 10.0f);
+                   (float_t)g_measurement.water_measurement.water_level / 10.0f);
 
             if (stable_count >= WATER_FOLLOW_STABLE_MONITOR_COUNT)
             {
@@ -275,7 +273,7 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
                 return g_measurement.device_status.error_code;
             }
             HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
-            CHECK_COMMAND_SWITCH(NO_ERROR);
+            CHECK_COMMAND_REQUEST();
             continue;
         }
 
@@ -324,21 +322,14 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
 
         /* 运动完成后只打印当前水位值，不在这里刷新水位。 */
 
-        (void)printf("水位跟随\t完成移动 位置=%.1fmm", g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs();
-        (void)printf("  当前水位=%.1fmm\r\n", g_measurement.water_measurement.water_level / 10.0f);
+        (void)printf("水位跟随\t完成移动 位置=%.1fmm", (float_t)g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs();
+        (void)printf("  当前水位=%.1fmm\r\n", (float_t)g_measurement.water_measurement.water_level / 10.0f);
 
 
-        /* ---------- 5. 异常判定：大偏差 + 电容几乎不变 ----------
-         *
-         * 含义：
-         * - diff 很大：理论上应该迅速变化
-         * - cap_delta 很小：实际几乎没变
-         * => 可能卡死 / 饱和 / 探头异常 / 运动无效
-         */
+        /* 异常判定使用电容偏差 diff；超过阈值跨度的 60% 时累计丢失计数，否则清零。 */
         {
-            float th_span = WaterLevel_CapRawToFloat(g_deviceParams.water_cap_threshold);
+            float_t th_span = WaterLevel_CapRawToFloat(g_deviceParams.water_cap_threshold);
 
-/* if ((diff > 0.8f * th_span) && (cap_delta < 1.0f)) */
             if (diff > (0.6f * th_span))
             {
                 if (lost_count < 0xFFFFu) {
@@ -371,7 +362,7 @@ static uint32_t FollowWaterLevelCore(WaterRecoverStrategy recover_strategy)
             return g_measurement.device_status.error_code;
         }
         HAL_Delay(WATER_FOLLOW_SAMPLE_MS);
-        CHECK_COMMAND_SWITCH(NO_ERROR);
+        CHECK_COMMAND_REQUEST();
     }
 }
 

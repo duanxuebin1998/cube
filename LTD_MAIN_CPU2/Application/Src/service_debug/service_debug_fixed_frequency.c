@@ -13,6 +13,7 @@
 #include <stdio.h>
 /* 维护提示尽力输出；输出返回值不参与动作或故障判断。 */
 #include <stdlib.h>
+#include <errno.h>
 
 #define LF_DEFAULT_BAND_HZ 15U /* LF 命令未给死区且设备参数未配置时使用的默认半宽，单位 Hz。 */
 
@@ -39,13 +40,16 @@ static uint32_t FixedLevel_GetConfiguredDeadbandHz(void)
  */
 void ServiceDebug_FixedFrequencyPrintConfig(void)
 {
+    const uint32_t target_frequency = g_deviceParams.oilLevelFrequency;
+    const uint32_t hysteresis_threshold =
+        g_deviceParams.oilLevelHysteresisThreshold;
     (void)printf("LF CONFIG target=%luHz search_deadband=%luHz "
            "follow_deadband=%luHz\r\n",
-           (uint32_t)g_deviceParams.oilLevelFrequency,
+           target_frequency,
            (uint32_t)FixedLevel_GetConfiguredDeadbandHz(),
-           (uint32_t)((g_deviceParams.oilLevelHysteresisThreshold == 0U) ?
+           (uint32_t)((hysteresis_threshold == 0U) ?
                            LF_DEFAULT_BAND_HZ :
-                           ((g_deviceParams.oilLevelHysteresisThreshold +
+                           ((hysteresis_threshold +
                              (DENSITY_PARAM_MIGRATE_FACTOR / 2U)) /
                             DENSITY_PARAM_MIGRATE_FACTOR)));
 }
@@ -68,9 +72,19 @@ uint32_t ServiceDebug_FixedFrequencyRun(const uint8_t *command)
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (command[2] == (uint8_t)'=') {
-        target_hz = (uint32_t)strtoul((const char *)&command[3], &end, 10);
+        const char *target_text = (const char *)&command[3];
+        errno = 0;
+        target_hz = (uint32_t)strtoul(target_text, &end, 10);
+        if ((errno != 0) || (end == target_text)) {
+            return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+        }
         if (*end == ',') {
-            deadband_hz = (uint32_t)strtoul(end + 1, NULL, 10);
+            const char *deadband_text = &end[1];
+            errno = 0;
+            deadband_hz = (uint32_t)strtoul(deadband_text, &end, 10);
+            if ((errno != 0) || (end == deadband_text)) {
+                return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+            }
         }
     }
 
@@ -81,12 +95,14 @@ uint32_t ServiceDebug_FixedFrequencyRun(const uint8_t *command)
     (void)printf("固定频率维护\t执行结束\t结果=%s\t返回=0x%08lX\t目标=%luHz\t死区=%luHz\r\n",
         (ret == (uint32_t)NO_ERROR) ? "已找到液位" : ((ret == (uint32_t)STATE_SWITCH) ? "命令切换取消" : "未完成"),
         (uint32_t)ret, (uint32_t)target_hz, (uint32_t)deadband_hz);
+    const uint32_t oil_level = g_measurement.oil_measurement.oil_level;
+    const uint32_t current_frequency =
+        g_measurement.oil_measurement.current_frequency;
     (void)printf("LF RESULT status=%s code=0x%08lX level=%lu frequency=%lu\r\n",
            (ret == (uint32_t)NO_ERROR) ? "FOUND" :
            ((ret == (uint32_t)STATE_SWITCH) ? "ABORT" : "ERROR"),
            (uint32_t)ret,
-           (uint32_t)g_measurement.oil_measurement.oil_level,
-           (uint32_t)g_measurement.oil_measurement.current_frequency);
+           oil_level, current_frequency);
     g_measurement.device_status.device_state = STATE_DEBUG_MODE;
     return ret;
 }

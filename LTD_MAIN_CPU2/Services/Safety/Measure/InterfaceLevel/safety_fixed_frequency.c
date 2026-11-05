@@ -160,10 +160,6 @@ static SafetyFixedFrequencyResult SafetyFixedFrequency_BuildTransition(
     local_transition.input = *input;
     local_transition.next_state = *current_state;
     local_transition.control.action = SAFETY_FIXED_FREQUENCY_ACTION_NONE;
-    local_transition.control.desired_direction = input->active_direction;
-    local_transition.control.stable_sample_count =
-        current_state->stable_sample_count;
-    local_transition.control.result_valid = current_state->result_valid;
 
     if ((current_state->sample_seen != 0U) &&
         (input->sample_counter == current_state->last_sample_counter)) {
@@ -174,7 +170,7 @@ static SafetyFixedFrequencyResult SafetyFixedFrequency_BuildTransition(
     frequency_error = (int64_t)input->current_frequency_hz_x1000 -
                       (int64_t)config->target_frequency_hz_x1000;
     if (frequency_error < 0LL) {
-        absolute_error = (uint64_t)(0LL - frequency_error);
+        absolute_error = (uint64_t)(-frequency_error);
     } else {
         absolute_error = (uint64_t)frequency_error;
     }
@@ -299,9 +295,9 @@ uint8_t SafetyFixedFrequency_TransitionIsCanonical(
         return 0U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)config,
+            (const uint8_t *)config,
             sizeof(*config),
-            (const unsigned char *)transition,
+            (const uint8_t *)transition,
             sizeof(*transition))) {
         return 0U;
     }
@@ -334,21 +330,21 @@ SafetyFixedFrequencyResult SafetyFixedFrequency_Step(
 
     if (((config != NULL) &&
          (SafetyValue_ObjectsOverlap(
-              (const unsigned char *)transition,
+              (const uint8_t *)transition,
               sizeof(*transition),
-              (const unsigned char *)config,
+              (const uint8_t *)config,
               sizeof(*config)))) ||
         ((input != NULL) &&
          (SafetyValue_ObjectsOverlap(
-              (const unsigned char *)transition,
+              (const uint8_t *)transition,
               sizeof(*transition),
-              (const unsigned char *)input,
+              (const uint8_t *)input,
               sizeof(*input)))) ||
         ((current_state != NULL) &&
          (SafetyValue_ObjectsOverlap(
-              (const unsigned char *)transition,
+              (const uint8_t *)transition,
               sizeof(*transition),
-              (const unsigned char *)current_state,
+              (const uint8_t *)current_state,
               sizeof(*current_state))))) {
         return SAFETY_FIXED_FREQUENCY_RESULT_INVALID_ARGUMENT;
     }

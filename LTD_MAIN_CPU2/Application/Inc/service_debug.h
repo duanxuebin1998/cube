@@ -16,9 +16,9 @@
  * 支持固定频率找液位、电机步进与重复性试验、卷筒参数拟合、位置源切换和静态 SPI 等维护入口；需要 OLED 调试状态的分支会保存并恢复原显示状态。
  * 长时间循环测试会反复检查新命令切换请求，并在需要时慢停电机后退出；这些命令会真实操作传感器、电机、模拟量输出或参数，不得在中断上下文调用。
  *
- * @param command 已完成基础收帧的可修改串口测试命令缓冲区，以 NUL 结尾。
+ * @param command 已完成基础收帧的只读串口测试命令缓冲区，以 NUL 结尾。
  * @return 已识别并处理返回 1，非测试命令返回 0；空命令或没有匹配到具体测试分支时也返回 0，由上层继续处理。
  * @note 返回 1 只表示测试命令已被本函数消费，不等同于对应硬件测试成功；实际结果由打印、错误码和设备状态判断。
  */
-uint8_t ServiceDebug_ProcessSerialCommand(uint8_t *command);
+uint8_t ServiceDebug_ProcessSerialCommand(const uint8_t *command);
 #endif /* APPLICATION_SERVICE_DEBUG_H */

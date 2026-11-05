@@ -9,13 +9,10 @@
 /* UTILITIES_MY_CRC_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define UTILITIES_MY_CRC_H_
 
+
 #include <stdint.h>
 #include <stdbool.h>
 
-/* 选择CRC16标准（例如CRC-16-CCITT） */
-#define CRC16_POLYNOMIAL  0x1021  /* 多项式 */
-#define CRC16_INIT        0xFFFF  /* 初始值 */
-#define CRC16_XOR_OUT     0x0000  /* 输出异或值 */
 
 /**
  * @brief CRC16/MODBUS 校验计算
@@ -34,7 +31,7 @@ uint16_t CRC16_Calculate(const uint8_t *data, uint32_t length);
  * @param framelen 参与地址或 CRC 校验的完整帧长度，单位字节。
  * @return true 表示帧内 CRC16 与重新计算值一致；false 表示帧长度不足或 CRC 不一致。
  */
-bool SlaveCheckCRC(uint8_t const *revframe, int framelen) ;
+bool SlaveCheckCRC(uint8_t const *revframe, int_fast32_t framelen) ;
 /**
  * @brief 使用 STM32 硬件 CRC 单元计算 32 位 CRC，不足整字时以零补齐。
  *

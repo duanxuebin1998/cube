@@ -4,10 +4,12 @@
  * 文件职责：完成串口字节收帧和完整命令的无副作用分类解析。
  */
 
+#include <stdint.h>
 #include "serial_command_parser.h"
 
 #include <math.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* 串口移动命令允许的最小速度 0.10 m/min；低于该值的参数必须拒绝。 */
 #define SERIAL_COMMAND_SPEED_MIN_M_MIN 0.10
@@ -59,12 +61,12 @@ static uint8_t SerialCommandParser_IsFormalPrefix(uint8_t value)
  * @return 1 表示无符号十进制文本完整合法且结果已写入输出参数，0 表示格式、溢出或范围校验失败。
  */
 static uint8_t SerialCommandParser_ParseUnsigned(const char **cursor,
-                                                 unsigned long minimum,
-                                                 unsigned long maximum,
-                                                 unsigned long *value)
+                                                 uint32_t minimum,
+                                                 uint32_t maximum,
+                                                 uint32_t *value)
 {
     const char *p;
-    unsigned long parsed = 0UL;
+    uint32_t parsed = 0UL;
     uint8_t digit_seen = 0U;
 
     if ((cursor == NULL) || (*cursor == NULL)) {
@@ -73,7 +75,7 @@ static uint8_t SerialCommandParser_ParseUnsigned(const char **cursor,
 
     p = *cursor;
     while ((*p >= '0') && (*p <= '9')) {
-        unsigned long digit = ((uint32_t)(uint8_t)*p - (uint32_t)'0');
+        uint32_t digit = ((uint32_t)(uint8_t)*p - (uint32_t)'0');
         if (parsed > ((maximum - digit) / 10UL)) {
             return 0U;
         }
@@ -103,8 +105,9 @@ static uint8_t SerialCommandParser_ParseLf(const uint8_t *command)
 {
     const char *cursor;
 
-    if ((SerialCommandParser_IsExact(command, "LF") != 0U) ||
-        (SerialCommandParser_IsExact(command, "LF?") != 0U)) {
+    if (((
+            (SerialCommandParser_IsExact(command, "LF") != 0U)) ? 1 : ((
+            (SerialCommandParser_IsExact(command, "LF?") != 0U)) ? 1 : 0))) {
         return 1U;
     }
     if (command[2] != (uint8_t)'=') {
@@ -119,9 +122,10 @@ static uint8_t SerialCommandParser_ParseLf(const uint8_t *command)
     if (*cursor == '\0') {
         return 1U;
     }
-    if (*cursor++ != ',') {
+    if (*cursor != ',') {
         return 0U;
     }
+    cursor++;
     return (((SerialCommandParser_ParseUnsigned(
                               &cursor,
                               1UL,
@@ -140,14 +144,14 @@ static uint8_t SerialCommandParser_ParseLf(const uint8_t *command)
  * @return 1 表示十进制文本完整合法且有限值已写入输出参数，0 表示格式或范围校验失败。
  */
 static uint8_t SerialCommandParser_ParseDecimal(const char **cursor,
-                                                double minimum,
-                                                double maximum,
+                                                double_t minimum,
+                                                double_t maximum,
                                                 uint8_t allow_zero,
-                                                double *value)
+                                                double_t *value)
 {
     const char *p;
-    double parsed = 0.0;
-    double scale = 0.1;
+    double_t parsed = 0.0;
+    double_t scale = 0.1;
     uint8_t digit_seen = 0U;
 
     if ((cursor == NULL) || (*cursor == NULL)) {
@@ -156,23 +160,27 @@ static uint8_t SerialCommandParser_ParseDecimal(const char **cursor,
 
     p = *cursor;
     while ((*p >= '0') && (*p <= '9')) {
-        parsed = (parsed * 10.0) + (double)(*p - '0');
+        const int32_t digit = (int32_t)*p - (int32_t)'0';
+        parsed = (parsed * 10.0) + (double_t)digit;
         digit_seen = 1U;
         p++;
     }
     if (*p == '.') {
         p++;
         while ((*p >= '0') && (*p <= '9')) {
-            parsed += (double)(*p - '0') * scale;
+            const int32_t digit = (int32_t)*p - (int32_t)'0';
+            parsed += (double_t)digit * scale;
             scale *= 0.1;
             digit_seen = 1U;
             p++;
         }
     }
 
-    if ((digit_seen == 0U) || ((isfinite(parsed) == 0)) ||
-        ((allow_zero == 0U) && (!(parsed > 0.0))) ||
-        (parsed < minimum) || (parsed > maximum)) {
+    /* 调用者提供有限边界，有序比较会拒绝无穷大及 NaN。 */
+    if ((digit_seen == 0U) ||
+        ((allow_zero == 0U) && !(parsed > 0.0)) ||
+        !(parsed >= minimum) ||
+        !(parsed <= maximum)) {
         return 0U;
     }
 
@@ -191,7 +199,7 @@ static uint8_t SerialCommandParser_ParseDecimal(const char **cursor,
  */
 static uint8_t SerialCommandParser_ParseOptionalSpeed(const char **cursor)
 {
-    double speed;
+    double_t speed;
 
     if ((cursor == NULL) || (*cursor == NULL) || (**cursor == '\0')) {
         return 1U;
@@ -219,7 +227,7 @@ static uint8_t SerialCommandParser_ParseOptionalSpeed(const char **cursor)
 static uint8_t SerialCommandParser_ParseA(const uint8_t *command)
 {
     const char *cursor;
-    unsigned long distance;
+    uint32_t distance;
 
     if (SerialCommandParser_IsExact(command, "A0") != 0U) {
         return 1U;
@@ -242,7 +250,7 @@ static uint8_t SerialCommandParser_ParseA(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseAo(const uint8_t *command)
 {
     const char *cursor;
-    unsigned long current_x100;
+    uint32_t current_x100;
 
     if (SerialCommandParser_IsExact(command, "AOS") != 0U) {
         return 1U;
@@ -265,7 +273,7 @@ static uint8_t SerialCommandParser_ParseAo(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseBj(const uint8_t *command)
 {
     const char *cursor;
-    double distance;
+    double_t distance;
 
     if (command[2] == (uint8_t)'P') {
         cursor = (const char *)&command[3];
@@ -294,9 +302,9 @@ static uint8_t SerialCommandParser_ParseBj(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseBe(const uint8_t *command)
 {
     const char *cursor = (const char *)&command[2];
-    unsigned long distance;
-    unsigned long multiplier;
-    double speed;
+    uint32_t distance;
+    uint32_t multiplier;
+    double_t speed;
 
     if (SerialCommandParser_ParseUnsigned(&cursor, 1UL, 4294967295UL, &distance) == 0U) {
         return 0U;
@@ -350,7 +358,7 @@ static uint8_t SerialCommandParser_ParseBe(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseB(const uint8_t *command)
 {
     const char *cursor;
-    unsigned long distance;
+    uint32_t distance;
 
     if (command[1] == (uint8_t)'J') {
         return SerialCommandParser_ParseBj(command);
@@ -378,9 +386,11 @@ static uint8_t SerialCommandParser_ParseSp(const uint8_t *command)
 {
     size_t name_length;
 
-    if ((SerialCommandParser_IsExact(command, "SPS") != 0U) ||
-        (SerialCommandParser_IsExact(command, "SPR") != 0U) ||
-        (SerialCommandParser_IsExact(command, "SPC") != 0U)) {
+    if (((
+            (SerialCommandParser_IsExact(command, "SPS") != 0U)) ? 1 : ((((
+            ((
+                (SerialCommandParser_IsExact(command, "SPR") != 0U)) ? 1 : ((
+                (SerialCommandParser_IsExact(command, "SPC") != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return 1U;
     }
     if ((command[2] != (uint8_t)'N') || (command[3] != (uint8_t)'=')) {
@@ -400,20 +410,29 @@ static uint8_t SerialCommandParser_ParseSp(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
 {
     const char *cursor;
-    unsigned long parameter;
+    uint32_t parameter;
 
-    unsigned long raw_value;
+    uint32_t raw_value;
 
-    if ((SerialCommandParser_IsExact(command, "V4?") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4P") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4I") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4A") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4D") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4S") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4O") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4F") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4G") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V4C") != 0U)) {
+    if (((((
+            ((((
+                ((
+                    (SerialCommandParser_IsExact(command, "V4?") != 0U)) ? 1 : ((
+                    (SerialCommandParser_IsExact(command, "V4P") != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (SerialCommandParser_IsExact(command, "V4I") != 0U)) ? 1 : ((((
+                    ((
+                        (SerialCommandParser_IsExact(command, "V4A") != 0U)) ? 1 : ((
+                        (SerialCommandParser_IsExact(command, "V4D") != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((
+                ((
+                    (SerialCommandParser_IsExact(command, "V4S") != 0U)) ? 1 : ((
+                    (SerialCommandParser_IsExact(command, "V4O") != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (SerialCommandParser_IsExact(command, "V4F") != 0U)) ? 1 : ((((
+                    ((
+                        (SerialCommandParser_IsExact(command, "V4G") != 0U)) ? 1 : ((
+                        (SerialCommandParser_IsExact(command, "V4C") != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return 1U;
     }
     if (((command[2] == (uint8_t)'L') || (command[2] == (uint8_t)'M')) &&
@@ -456,24 +475,31 @@ static uint8_t SerialCommandParser_ParseV4(const uint8_t *command)
 static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
 {
     const char *cursor;
-    unsigned long parameter;
+    uint32_t parameter;
 
-    if ((SerialCommandParser_IsExact(command, "V3?") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V3P") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V3D") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V3L") != 0U) ||
-        (SerialCommandParser_IsExact(command, "V3A") != 0U)) {
+    if (((((
+            ((
+                (SerialCommandParser_IsExact(command, "V3?") != 0U)) ? 1 : ((
+                (SerialCommandParser_IsExact(command, "V3P") != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (SerialCommandParser_IsExact(command, "V3D") != 0U)) ? 1 : ((((
+                ((
+                    (SerialCommandParser_IsExact(command, "V3L") != 0U)) ? 1 : ((
+                    (SerialCommandParser_IsExact(command, "V3A") != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return 1U;
     }
     if ((command[2] == (uint8_t)'W') && (command[3] == (uint8_t)'=')) {
         uint8_t digit_seen = 0U;
-        uint8_t fraction_seen = 0U;
 
         cursor = (const char *)&command[4];
-        if ((SerialCommandParser_ParseUnsigned(&cursor, 20UL, 114UL, &parameter) == 0U) ||
-            (*cursor++ != ',')) {
+        /* 参数失败时不检查分隔符；拒绝路径不消费后续字符。 */
+        if (SerialCommandParser_ParseUnsigned(&cursor, 20UL, 114UL, &parameter) == 0U) {
             return 0U;
         }
+        if (*cursor != ',') {
+            return 0U;
+        }
+        cursor++;
         if (*cursor == '-') {
             cursor++;
         }
@@ -482,7 +508,6 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
             cursor++;
         }
         if (*cursor == '.') {
-            fraction_seen = 1U;
             cursor++;
             while ((*cursor >= '0') && (*cursor <= '9')) {
                 digit_seen = 1U;
@@ -490,7 +515,6 @@ static uint8_t SerialCommandParser_ParseV3(const uint8_t *command)
             }
         }
         return (((digit_seen != 0U) &&
-                         ((fraction_seen == 0U) || (digit_seen != 0U)) &&
                          (*cursor == '\0')) ? 1U : 0U);
     }
     if ((command[2] != (uint8_t)'R') || (command[3] != (uint8_t)'=')) {
@@ -695,7 +719,7 @@ SerialCommandRxEvent SerialCommandRx_PushByte(SerialCommandRxState *state, uint8
         if (state->length == 0U) {
             return SERIAL_COMMAND_RX_NONE;
         }
-        state->buffer[state->length] = '\0';
+        state->buffer[state->length] = 0U;
         state->length = 0U;
         return SERIAL_COMMAND_RX_READY;
     }

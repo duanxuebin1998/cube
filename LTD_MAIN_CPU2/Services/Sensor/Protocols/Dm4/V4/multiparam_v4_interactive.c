@@ -5,6 +5,7 @@
  * 停流事务中若主动帧抢占，必须先保存该帧再重试。
  * 重试边界：只有读操作和明确值写入可按幂等策略重试，L/C翻转命令不得盲目重发。
  */
+#include "../../../../Utilities/cube_register_access.h"
 #include "multiparam_v4_internal.h"
 
 #include "error_log.h"
@@ -47,9 +48,9 @@ uint8_t MULTIPARAM_V4_SetEngineeringWaitService(
 #endif
 
 /* 原有界等待间服务既有义务，避免重入且不改变协议响应判定。 */
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 static uint32_t MULTIPARAM_V4_ServiceEngineeringWait(void)
 {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (s_engineering_wait_error != NO_ERROR) { return s_engineering_wait_error; }
     if (s_engineering_handover_check != NULL) {
         const uint32_t authority = s_engineering_handover_check(s_engineering_handover_context);
@@ -75,9 +76,9 @@ static uint32_t MULTIPARAM_V4_ServiceEngineeringWait(void)
             return result;
         }
     }
-#endif
     return (uint32_t)NO_ERROR;
 }
+#endif
 
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 /* 原普通事务切换保持；真实恢复窗口内的必要收尾逐次核原恢复资格，而非借已关闭普通准入运行。 */
@@ -115,13 +116,16 @@ static uint8_t MULTIPARAM_V4_IsInterFrameGapElapsed(void)
 static uint32_t MULTIPARAM_V4_WaitInterFrameGap(uint8_t check_command_switch)
 {
     while (MULTIPARAM_V4_IsInterFrameGapElapsed() == 0U) {
-        if ((check_command_switch != 0U) &&
-            (MULTIPARAM_V4_OrdinarySwitchRequested() != 0U)) {
-            return (uint32_t)STATE_SWITCH;
+        if (check_command_switch != 0U) {
+            if (MULTIPARAM_V4_OrdinarySwitchRequested()) {
+                return (uint32_t)STATE_SWITCH;
+            }
         }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
     }
     return (uint32_t)NO_ERROR;
@@ -186,7 +190,12 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
     (void)memset(receive_buffer, 0, sizeof(receive_buffer));
     (void)memset(reply, 0, 8U);
     (void)HAL_UART_DMAStop(&huart6);
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     huart6.ErrorCode = HAL_UART_ERROR_NONE;
     start_tick = HAL_GetTick();
     MULTIPARAM_V4_BeginTransactionDiagnostic(request);
@@ -197,7 +206,7 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
             receive_buffer, 0U, start_tick, "接收DMA启动");
         return (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
-    if (HAL_UART_Transmit_DMA(&huart6, (uint8_t *)request, 8U) != HAL_OK) {
+    if (HAL_UART_Transmit_DMA(&huart6, request, 8U) != HAL_OK) {
         MULTIPARAM_V4_RecordTransactionDiagnostic(
             receive_buffer, 0U, start_tick, "发送DMA启动");
         (void)HAL_UART_DMAStop(&huart6);
@@ -214,7 +223,7 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
         received_length = (huart6.hdmarx == NULL)
                               ? 0U
                               : (uint16_t)(MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE -
-                                           __HAL_DMA_GET_COUNTER(huart6.hdmarx));
+                                           CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR)));
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (s_engineering_handover_check != NULL) {
             /* 原普通活动已经排空；每次以真实交接核验替代普通任务切换，仍受原截止及故障约束。 */
@@ -248,9 +257,11 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
                 receive_buffer, received_length, &candidate, canonical_frame,
                 &active_consumed_length, &wireless_padding_used, &result);
             if (candidate_state == MULTIPARAM_V4_ACTIVE_CANDIDATE_NEED_MORE) {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
                 if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
                 continue;
             }
@@ -298,16 +309,18 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
             }
             return result;
         }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
     }
 
     received_length = (huart6.hdmarx == NULL)
                           ? 0U
                           : (uint16_t)(MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE -
-                                       __HAL_DMA_GET_COUNTER(huart6.hdmarx));
+                                       CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR)));
     stage = (received_length == 0U) ? "零字节超时" : "响应长度不足";
     result = (uint32_t)((received_length == 0U) ? SENSOR_DEVICE_COMM_TIMEOUT
                                      : SENSOR_RESP_FORMAT_ERROR);
@@ -368,7 +381,12 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceOwned(
     }
     (void)memset(reply, 0, 8U);
     (void)HAL_UART_DMAStop(&huart6);
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     huart6.ErrorCode = HAL_UART_ERROR_NONE;
     start_tick = HAL_GetTick();
     MULTIPARAM_V4_BeginTransactionDiagnostic(request);
@@ -378,7 +396,7 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceOwned(
             reply, 0U, start_tick, "接收DMA启动");
         return (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
-    if (HAL_UART_Transmit_DMA(&huart6, (uint8_t *)request, 8U) != HAL_OK) {
+    if (HAL_UART_Transmit_DMA(&huart6, request, 8U) != HAL_OK) {
         MULTIPARAM_V4_RecordTransactionDiagnostic(
             reply, 0U, start_tick, "发送DMA启动");
         (void)HAL_UART_DMAStop(&huart6);
@@ -394,15 +412,17 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceOwned(
     while ((HAL_GetTick() - start_tick) < timeout_ms) {
         received_length = (huart6.hdmarx == NULL)
                               ? 0U
-                              : (uint16_t)(8U - __HAL_DMA_GET_COUNTER(huart6.hdmarx));
-        if ((check_command_switch != 0U) && MULTIPARAM_V4_OrdinarySwitchRequested()) {
-            MULTIPARAM_V4_RecordTransactionDiagnostic(
-                reply, received_length, start_tick, "命令切换");
-            (void)HAL_UART_DMAStop(&huart6);
-            MULTIPARAM_V4_PrintProbePacket(request, "RX", reply,
-                                           received_length, (uint32_t)STATE_SWITCH,
-                                           "命令切换");
-            return (uint32_t)STATE_SWITCH;
+                              : (uint16_t)(8U - CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR)));
+        if (check_command_switch != 0U) {
+            if (MULTIPARAM_V4_OrdinarySwitchRequested()) {
+                MULTIPARAM_V4_RecordTransactionDiagnostic(
+                    reply, received_length, start_tick, "命令切换");
+                (void)HAL_UART_DMAStop(&huart6);
+                MULTIPARAM_V4_PrintProbePacket(request, "RX", reply,
+                                               received_length, (uint32_t)STATE_SWITCH,
+                                               "命令切换");
+                return (uint32_t)STATE_SWITCH;
+            }
         }
         if (huart6.ErrorCode != HAL_UART_ERROR_NONE) {
             MULTIPARAM_V4_RecordTransactionDiagnostic(
@@ -425,15 +445,17 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceOwned(
             s_diagnostics.interactive_transactions++;
             return result;
         }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
     }
 
     received_length = (huart6.hdmarx == NULL)
                           ? 0U
-                          : (uint16_t)(8U - __HAL_DMA_GET_COUNTER(huart6.hdmarx));
+                          : (uint16_t)(8U - CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR)));
     if (received_length == 0U) {
         stage = "零字节超时";
     } else if (received_length < 8U) {
@@ -470,7 +492,9 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceInternal(
 
     /* 间隔等待或所有权申请失败时没有实际发包，先清除旧事务避免上层误打印旧包。 */
     MULTIPARAM_V4_BeginTransactionDiagnostic(NULL);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
+#endif
     result = MULTIPARAM_V4_WaitInterFrameGap(check_command_switch);
     if (result != (uint32_t)NO_ERROR) {
         return result;
@@ -531,7 +555,9 @@ static uint32_t MULTIPARAM_V4_TransceiveIdempotent(const uint8_t request[8], uin
         if ((attempt + 1U) < MULTIPARAM_V4_MAX_RETRY) {
             uint32_t wait_ms;
             for (wait_ms = 0U; wait_ms < (uint32_t)DSM_BCC_DELAY; ++wait_ms) {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
                 if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
+#endif
                 HAL_Delay(1U);
             }
         }
@@ -552,7 +578,10 @@ static uint32_t MULTIPARAM_V4_ReadParamRawInternal(uint8_t parameter,
     uint8_t reply[8];
     uint32_t result;
 
-    if ((raw_value == NULL) || (MULTIPARAM_V4_IsReadableParameter(parameter) == 0U)) {
+    if (raw_value == NULL) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (MULTIPARAM_V4_IsReadableParameter(parameter) == 0U) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     MULTIPARAM_V4_BuildRequestFrame(MULTIPARAM_V4_GetRequestAddress(),
@@ -564,7 +593,7 @@ static uint32_t MULTIPARAM_V4_ReadParamRawInternal(uint8_t parameter,
                  ? MULTIPARAM_V4_TransceiveIdempotent(request, reply)
                  : MULTIPARAM_V4_TransceiveOnce(request, reply, timeout_ms);
     if (result == (uint32_t)NO_ERROR) {
-        *raw_value = MULTIPARAM_V4_DecodeU32Le(reply + 2U);
+        *raw_value = MULTIPARAM_V4_DecodeU32Le(&reply[2U]);
     }
     return result;
 }
@@ -634,7 +663,7 @@ uint32_t MULTIPARAM_V4_ReadSensorID(uint32_t *sensor_id)
  * 调用场景：交互模式读取温度、密度、频率和扩展量。
  * 关键约束：NaN表示数据未就绪并返回STALE；无穷值返回格式异常，均不写输出。
  */
-uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float *value)
+uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float_t *value)
 {
     uint32_t raw;
     uint32_t result;
@@ -644,7 +673,7 @@ uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float *value)
     }
     result = MULTIPARAM_V4_ReadParamRaw(parameter, &raw);
     if (result == (uint32_t)NO_ERROR) {
-        float parsed = MULTIPARAM_V4_RawToFloat(raw);
+        float_t parsed = MULTIPARAM_V4_RawToFloat(raw);
         if ((isnan(parsed) != 0)) {
             /* 传感器以NaN表示当前参数尚无有效值，按数据未就绪上报而不是协议格式错误。 */
             return (uint32_t)SENSOR_DATA_STALE;
@@ -662,7 +691,7 @@ uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float *value)
  * 调用场景：交互核心测量完成后的非关键调试量刷新。
  * 关键约束：不重试，避免附加量缺失时把业务流程阻塞数秒。
  */
-uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float *value)
+uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float_t *value)
 {
     uint32_t raw;
     uint32_t result;
@@ -678,7 +707,7 @@ uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float *value)
                                                 0U,
                                                 MULTIPARAM_V4_ACTIVE_RESPONSE_TIMEOUT_MS);
     if (result == (uint32_t)NO_ERROR) {
-        float parsed = MULTIPARAM_V4_RawToFloat(raw);
+        float_t parsed = MULTIPARAM_V4_RawToFloat(raw);
         if ((isfinite(parsed) == 0)) {
             return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
@@ -728,11 +757,22 @@ uint32_t MULTIPARAM_V4_WriteParamRaw(uint8_t parameter, uint32_t raw_value)
     if (s_communication_mode != MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
         return (uint32_t)SENSOR_STREAM_STATE_ERROR;
     }
-    if ((parameter < 65U) || (parameter > MULTIPARAM_V4_PARAM_MAX) ||
-        (parameter == MULTIPARAM_V4_PARAM_COMMUNICATION_MODE) ||
-        (s_active_receive_requested != 0U) ||
-        (s_expected_address == MULTIPARAM_V4_ANY_ADDRESS) ||
-        (s_expected_address == MULTIPARAM_V4_BROADCAST_ADDRESS)) {
+    if (parameter < 65U) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (parameter > MULTIPARAM_V4_PARAM_MAX) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (parameter == MULTIPARAM_V4_PARAM_COMMUNICATION_MODE) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (s_active_receive_requested != 0U) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (s_expected_address == MULTIPARAM_V4_ANY_ADDRESS) {
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+    if (s_expected_address == MULTIPARAM_V4_BROADCAST_ADDRESS) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     /* 即使读使用广播，写仍强制使用已学习的单播地址。 */
@@ -762,13 +802,13 @@ uint32_t MULTIPARAM_V4_WriteParamRaw(uint8_t parameter, uint32_t raw_value)
  * 调用场景：自动识别在主动帧监听未命中后区分V3和V4。
  * 关键约束：仅4.0返回成功；探测允许广播请求地址与应答地址不同，普通事务仍严格校验地址。
  */
-uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float *protocol_version)
+uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float_t *protocol_version)
 {
     uint8_t request[8];
     uint8_t reply[8];
     uint32_t raw;
     uint32_t result;
-    float value;
+    float_t value;
 
     if (protocol_version == NULL) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -790,7 +830,7 @@ uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float *protocol_version)
         }
         return result;
     }
-    raw = MULTIPARAM_V4_DecodeU32Le(reply + 2U);
+    raw = MULTIPARAM_V4_DecodeU32Le(&reply[2U]);
     value = MULTIPARAM_V4_RawToFloat(raw);
     if ((isfinite(value) == 0)) {
         s_last_transaction_diagnostic.stage = "R01数值校验";
@@ -972,9 +1012,10 @@ uint32_t MULTIPARAM_V4_EnterInteractive(void)
     uint32_t restore_result;
     uint8_t active_preempted;
 
-    if ((s_communication_mode == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) &&
-        (s_active_receive_requested == 0U)) {
-        return (uint32_t)NO_ERROR;
+    if (s_communication_mode == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
+        if (s_active_receive_requested == 0U) {
+            return (uint32_t)NO_ERROR;
+        }
     }
     if (s_active_receive_requested == 0U) {
         return (uint32_t)SENSOR_STREAM_STATE_ERROR;
@@ -989,48 +1030,61 @@ uint32_t MULTIPARAM_V4_EnterInteractive(void)
             event_age = HAL_GetTick() - s_last_active_frame_end_tick;
             /* 15ms是最早发送边界；100ms是本周期最晚边界，超出后等待下一帧以免撞帧。 */
             if ((event_age >= MULTIPARAM_V4_ACTIVE_COMMAND_GUARD_MS) &&
-                (event_age <= MULTIPARAM_V4_ACTIVE_WINDOW_LATEST_MS) &&
-                (MULTIPARAM_V4_IsInterFrameGapElapsed() != 0U)) {
-                MULTIPARAM_V4_StopActiveReceive();
-                /* 停止DMA前可能刚完成另一帧解析，发送前再次执行15ms半双工门禁。 */
-                MULTIPARAM_V4_WaitActiveFrameGuard();
-                MULTIPARAM_V4_BuildRequestFrame(MULTIPARAM_V4_GetRequestAddress(),
-                                                MULTIPARAM_V4_FUNCTION_WRITE,
-                                                1U,
-                                                MULTIPARAM_V4_PARAM_COMMUNICATION_MODE,
-                                                request);
-                result = MULTIPARAM_V4_TransceiveStopActiveOnce(
-                    request, reply, MULTIPARAM_V4_ACTIVE_RESPONSE_TIMEOUT_MS,
-                    &active_preempted);
-                if (active_preempted != 0U) {
-                    if (result != (uint32_t)NO_ERROR) {
-                        return result;
+                (event_age <= MULTIPARAM_V4_ACTIVE_WINDOW_LATEST_MS)) {
+                if (MULTIPARAM_V4_IsInterFrameGapElapsed() != 0U) {
+                    MULTIPARAM_V4_StopActiveReceive();
+                    /* 停止DMA前可能刚完成另一帧解析，发送前再次执行15ms半双工门禁。 */
+                    MULTIPARAM_V4_WaitActiveFrameGuard();
+                    MULTIPARAM_V4_BuildRequestFrame(MULTIPARAM_V4_GetRequestAddress(),
+                                                    MULTIPARAM_V4_FUNCTION_WRITE,
+                                                    1U,
+                                                    MULTIPARAM_V4_PARAM_COMMUNICATION_MODE,
+                                                    request);
+                    result = MULTIPARAM_V4_TransceiveStopActiveOnce(
+                        request, reply, MULTIPARAM_V4_ACTIVE_RESPONSE_TIMEOUT_MS,
+                        &active_preempted);
+                    if (active_preempted != 0U) {
+                        if (result != (uint32_t)NO_ERROR) {
+                            return result;
+                        }
+                        /* 主动帧优先，保留该帧后等待它的15ms保护期再重试停流。 */
+                        continue;
                     }
-                    /* 主动帧优先，保留该帧后等待它的15ms保护期再重试停流。 */
-                    continue;
+                    break;
                 }
-                break;
             }
         }
         if ((HAL_GetTick() - operation_start) >=
             MULTIPARAM_V4_STOP_ACTIVE_TOTAL_TIMEOUT_MS) {
             /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
-            if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+            const uint32_t context_ipsr = __get_IPSR();
+            const uint32_t context_primask = __get_PRIMASK();
+            const uint32_t context_basepri = __get_BASEPRI();
+            const uint32_t context_faultmask = __get_FAULTMASK();
+            if ((context_ipsr | context_primask | context_basepri | context_faultmask) == 0U) {
+                const uint32_t elapsed_ms = HAL_GetTick() - operation_start;
+                const uint8_t frame_end_valid = s_last_active_frame_end_valid;
+                const uint32_t frame_end_tick = s_last_active_frame_end_tick;
+                const uint8_t receive_requested = s_active_receive_requested;
                 /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("V4切换退出分析：阶段=等待停流发送窗口超时，返回=0x%08lX，经过=%lums，主动帧结束有效=%u，最近结束时刻=%lums，主动接收请求=%u\r\n",
-                    (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT, (uint32_t)(HAL_GetTick() - operation_start),
-                    (uint_fast32_t)s_last_active_frame_end_valid, (uint32_t)s_last_active_frame_end_tick,
-                    (uint_fast32_t)s_active_receive_requested);
+                    (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT, elapsed_ms,
+                    (uint_fast32_t)frame_end_valid, frame_end_tick,
+                    (uint_fast32_t)receive_requested);
             }
             /* 异常分析打印结束。 */
             return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
         }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
     }
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
+#endif
     if (result == (uint32_t)NO_ERROR) {
         s_communication_mode = MULTIPARAM_V4_COMMUNICATION_INTERACTIVE;
         return (uint32_t)NO_ERROR;
@@ -1115,9 +1169,10 @@ uint32_t MULTIPARAM_V4_EnterActive(void)
     uint32_t start_tick;
     uint32_t previous_generation = s_latest_snapshot.generation;
 
-    if ((s_communication_mode == MULTIPARAM_V4_COMMUNICATION_ACTIVE) &&
-        (s_active_receive_requested != 0U)) {
-        return (uint32_t)NO_ERROR;
+    if (s_communication_mode == MULTIPARAM_V4_COMMUNICATION_ACTIVE) {
+        if (s_active_receive_requested != 0U) {
+            return (uint32_t)NO_ERROR;
+        }
     }
     if (s_active_receive_requested != 0U) {
         return (uint32_t)SENSOR_STREAM_STATE_ERROR;
@@ -1132,28 +1187,36 @@ uint32_t MULTIPARAM_V4_EnterActive(void)
     result = MULTIPARAM_V4_TransceiveOnceInternal(
         request, reply, MULTIPARAM_V4_TRANSACTION_TIMEOUT_MS, 0U,
         MULTIPARAM_V4_REPLY_ADDRESS_STRICT);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
+#endif
     start_result = MULTIPARAM_V4_StartActiveReceive();
     if (start_result != (uint32_t)NO_ERROR) {
         return start_result;
     }
     /* 写入已确认时，主动接收启动后即可让位给新命令；帧接收继续由中断链推进。 */
-    if ((result == (uint32_t)NO_ERROR) && MULTIPARAM_V4_OrdinarySwitchRequested()) {
-        return (uint32_t)STATE_SWITCH;
+    if (result == (uint32_t)NO_ERROR) {
+        if (MULTIPARAM_V4_OrdinarySwitchRequested()) {
+            return (uint32_t)STATE_SWITCH;
+        }
     }
     /* 应答丢失时仍等待首帧恢复事实，避免把未确认的通信方式当作主动模式。 */
     start_tick = HAL_GetTick();
     while ((HAL_GetTick() - start_tick) < MULTIPARAM_V4_ACTIVE_TIMEOUT_MS) {
-        if ((result == (uint32_t)NO_ERROR) && MULTIPARAM_V4_OrdinarySwitchRequested()) {
-            return (uint32_t)STATE_SWITCH;
+        if (result == (uint32_t)NO_ERROR) {
+            if (MULTIPARAM_V4_OrdinarySwitchRequested()) {
+                return (uint32_t)STATE_SWITCH;
+            }
         }
         MULTIPARAM_V4_Service();
         if (s_latest_snapshot.generation != previous_generation) {
             return (uint32_t)NO_ERROR;
         }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
+#endif
         HAL_Delay(1U);
     }
     /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */

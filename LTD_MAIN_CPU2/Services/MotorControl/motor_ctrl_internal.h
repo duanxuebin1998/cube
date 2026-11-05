@@ -11,6 +11,7 @@
 /* MOTOR_CTRL_INTERNAL_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define MOTOR_CTRL_INTERNAL_H_
 
+
 #include "../cpu2_build_config.h"
 #include "motor_ctrl.h"
 #include "system_parameter.h"
@@ -78,7 +79,6 @@ extern "C" {
 #define TAPE_MIN_RADIUS_MM   (40.0) /* 尺带卷绕半径最小保护值，单位 mm。 */
 #endif
 
-#define MOTOR_MOVE_RETRY_MAX 3 /* 电机运动失败最大重试次数。 */
 
 #ifndef MOTOR_STOP_WAIT_TIMEOUT_MS
 #define MOTOR_STOP_WAIT_TIMEOUT_MS          15000U /* 等待电机停止超时时间，单位 ms。 */
@@ -113,16 +113,6 @@ extern "C" {
         }                                                                         \
     } while (0)
 
-/* void 函数：检测命令切换 -> 停止电机 -> return。 */
-/* 检查命令切换请求，命中时先停电机再退出 void 流程。 */
-#define CHECK_COMMAND_SWITCH_AND_STOP_NO_RETURN()                                 \
-    do {                                                                          \
-        if (HasEffectiveCommandSwitchRequest()) {                                 \
-            (void)printf("检测到命令切换请求，停止当前操作\r\n");                       \
-            (void)MotorDriver_StopAndMarkStopped();                               \
-            return;                                                               \
-        }                                                                         \
-    } while (0)
 
 /* 电机位置持久化记录。 */
 typedef struct {
@@ -146,11 +136,11 @@ typedef struct {
 typedef struct {
     /* 尺带模型拟合结果及误差指标；valid 为真后其余几何参数才可使用。 */
     bool valid; /* 拟合样本数量和误差均满足接受条件的标志；为假时不得应用几何参数。 */
-    double offset_mm; /* 拟合得到的尺带长度零点偏移，单位为 mm；该字段直接保存浮点物理值，不使用 0.1 mm 整数缩放。 */
-    double first_loop_circ_mm; /* 拟合得到的卷筒首圈有效周长，单位为 mm。 */
-    double tape_thickness_mm; /* 拟合得到的尺带等效厚度，单位为 mm。 */
-    double rmse_mm; /* 拟合残差均方根，单位为 mm，用于判断整体拟合质量。 */
-    double max_abs_err_mm; /* 拟合样本最大绝对残差，单位为 mm，用于拒绝局部异常拟合。 */
+    double_t offset_mm; /* 拟合得到的尺带长度零点偏移，单位为 mm；该字段直接保存浮点物理值，不使用 0.1 mm 整数缩放。 */
+    double_t first_loop_circ_mm; /* 拟合得到的卷筒首圈有效周长，单位为 mm。 */
+    double_t tape_thickness_mm; /* 拟合得到的尺带等效厚度，单位为 mm。 */
+    double_t rmse_mm; /* 拟合残差均方根，单位为 mm，用于判断整体拟合质量。 */
+    double_t max_abs_err_mm; /* 拟合样本最大绝对残差，单位为 mm，用于拒绝局部异常拟合。 */
 } MotorTapeFitResult;
 
 /* ===================== 内部共享状态 ===================== */
@@ -172,7 +162,7 @@ typedef struct {
 typedef struct {
     int32_t count_base_step;        /* 切换到电机记步时的 XACTUAL。 */
     int32_t count_base_length_01mm; /* 切换瞬间采用的尺带长度，单位 0.1mm。 */
-    double count_base_turns;        /* 基准长度对应的模型圈数。 */
+    double_t count_base_turns;        /* 基准长度对应的模型圈数。 */
 } MotorPositionRuntime;
 
 extern MotorDriverRuntime s_motor_driver;
@@ -190,7 +180,7 @@ typedef enum {
  *
  * @return 当前线速度，单位 m/min。
  */
-float MotorDriver_GetSpeedSetpointMMin(void);
+float_t MotorDriver_GetSpeedSetpointMMin(void);
 
 /**
  * @brief 根据当前速度参数刷新全局 VMAX 缓存。
@@ -238,7 +228,7 @@ uint32_t MotorDriver_CheckMotionReadyForceDebug(void);
  * @param dir 业务方向，必须是 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN。
  * @return 方向合法返回 1，否则返回 0。
  */
-int MotorDriver_IsDirValid(int dir);
+int_fast32_t MotorDriver_IsDirValid(int_fast32_t dir);
 
 /**
  * @brief 下发停止命令并刷新显示状态。
@@ -267,7 +257,7 @@ uint32_t MotorDriver_StopIfCommandSwitchRequested(void);
  * @param is_moving Output moving state when return is NO_ERROR.
  * @return NO_ERROR, SYSTEM_CALL_CONDITION_ERROR or MOTOR_TMC_COMM_ERROR.
  */
-uint32_t MotorDriver_ReadMovingState(TMC5130TypeDef *tmc5130, bool *is_moving);
+uint32_t MotorDriver_ReadMovingState(const TMC5130TypeDef *tmc5130, bool *is_moving);
 
 /**
  * @brief 连续读取两次 VZERO 和 VACTUAL，判断驱动器是否仍处于减速停止过程。
@@ -276,7 +266,7 @@ uint32_t MotorDriver_ReadMovingState(TMC5130TypeDef *tmc5130, bool *is_moving);
  * @param is_moving 用于返回 TMC5130 当前是否仍在运动。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-uint32_t MotorDriver_ReadStoppingState(TMC5130TypeDef *tmc5130, bool *is_moving);
+uint32_t MotorDriver_ReadStoppingState(const TMC5130TypeDef *tmc5130, bool *is_moving);
 
 /**
  * @brief 根据驱动状态推断上层显示用运动状态。
@@ -285,7 +275,7 @@ uint32_t MotorDriver_ReadStoppingState(TMC5130TypeDef *tmc5130, bool *is_moving)
  * @param tmc5130 TMC5130 设备对象。
  * @return 0 表示停止，1 表示上行，2 表示下行。
  */
-uint32_t MotorDriver_InferDisplayStateFromDriver(TMC5130TypeDef *tmc5130);
+uint32_t MotorDriver_InferDisplayStateFromDriver(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 按指定尺带长度计算恒线速度对应的 VMAX。
@@ -294,7 +284,7 @@ uint32_t MotorDriver_InferDisplayStateFromDriver(TMC5130TypeDef *tmc5130);
  * @param L_mm 当前或目标参考尺带长度，单位 mm。
  * @return 对应 TMC5130 VMAX。
  */
-uint32_t MotorDriver_ComputeUniformVelocityFromLength(double L_mm);
+uint32_t MotorDriver_ComputeUniformVelocityFromLength(double_t L_mm);
 
 /**
  * @brief 运动过程中按卷径变化刷新 TMC5130 VMAX。
@@ -303,7 +293,7 @@ uint32_t MotorDriver_ComputeUniformVelocityFromLength(double L_mm);
  * @param tmc5130 TMC5130 设备对象。
  * @param last_refresh_tick 上次刷新 tick，函数会在成功检查后更新。
  */
-void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
+void MotorDriver_RefreshVelocityDuringRun(const TMC5130TypeDef *tmc5130,
                                                   uint32_t *last_refresh_tick);
 
 /**
@@ -363,7 +353,7 @@ uint32_t MotorDriver_ReturnAfterTemporarySpeed(uint32_t ret,
  * 用于运行期轮询和停机收尾；同步失败但健康检查未发现故障时仍返回 NO_ERROR，
  * 保持原有流程语义。该函数会访问 TMC5130，不允许在中断上下文调用。
  */
-uint32_t MotorDriver_SyncPositionOrCheckHealth(TMC5130TypeDef *tmc5130);
+uint32_t MotorDriver_SyncPositionOrCheckHealth(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 无检测运动过程中的周期性调试日志。
@@ -377,7 +367,7 @@ void MotorLostStep_NoDetectRuntimeLogUpdate(void);
  *
  * @return 合法局部周长，单位 mm；未配置时返回 0。
  */
-double MotorPosition_GetLocalCircumferenceFromParams(void);
+double_t MotorPosition_GetLocalCircumferenceFromParams(void);
 
 /**
  * @brief 将局部周长写回设备参数结构。
@@ -386,13 +376,13 @@ double MotorPosition_GetLocalCircumferenceFromParams(void);
  * @param circumference_mm 局部周长，单位 mm。
  * @return 写入成功返回 true，参数非法返回 false。
  */
-bool MotorPosition_SetLocalCircumferenceToParams(double circumference_mm);
+bool MotorPosition_SetLocalCircumferenceToParams(double_t circumference_mm);
 /*
  * 函数用途：在调用者的有效参数票内写入局部周长，不隐式重取资源。
  * 调用场景：跨运动参数操作中的有限写入阶段。
  * 关键约束：原编码范围和单位不变，拒绝或非法值返回false，不归还外层票。
  */
-bool MotorPosition_SetLocalCircumferenceInMutation(double circumference_mm,
+bool MotorPosition_SetCircumWithLease(double_t circumference_mm,
                                                   SafetyOutputAccessLease mutation);
 
 /**
@@ -407,14 +397,14 @@ int32_t MotorPosition_TapeTicksPerRev(void);
  *
  * @return 首圈周长，单位 mm。
  */
-double MotorPosition_TapeC0Mm(void);
+double_t MotorPosition_TapeC0Mm(void);
 
 /**
  * @brief 获取尺带厚度参数。
  *
  * @return 尺带厚度，单位 mm。
  */
-double MotorPosition_TapeThicknessMm(void);
+double_t MotorPosition_TapeThicknessMm(void);
 
 /**
  * @brief 根据带符号尺带长度反算卷筒圈数。
@@ -424,9 +414,9 @@ double MotorPosition_TapeThicknessMm(void);
  * @param t_mm 尺带厚度，单位 mm。
  * @return 反算得到的卷筒圈数。
  */
-double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
-                                                   double C0_mm,
-                                                   double t_mm);
+double_t MotorPosition_TapeTurnsFromSignedLength(double_t L_mm,
+                                                   double_t C0_mm,
+                                                   double_t t_mm);
 
 /**
  * @brief 根据当前位置长度估算当前卷层瞬时周长。
@@ -434,7 +424,7 @@ double MotorPosition_TapeTurnsFromSignedLength(double L_mm,
  * @param L_mm 当前尺带长度，单位 mm。
  * @return 当前卷层周长，单位 mm。
  */
-double MotorPosition_TapeInstantCircumferenceFromLength(double L_mm);
+double_t MotorPosition_TapeInstantCircumferenceFromLength(double_t L_mm);
 
 /**
  * @brief 安全地将 double 四舍五入为 int64。
@@ -443,7 +433,7 @@ double MotorPosition_TapeInstantCircumferenceFromLength(double L_mm);
  * @param x 输入浮点数。
  * @return 四舍五入后的整数。
  */
-int64_t MotorPosition_RoundToInt64(double x);
+int64_t MotorPosition_RoundToInt64(double_t x);
 
 /**
  * @brief 获取当前尺带长度用于卷筒模型换算。
@@ -451,7 +441,7 @@ int64_t MotorPosition_RoundToInt64(double x);
  * 位置源为电机记步时优先使用电机推算长度，否则使用编码轮长度。
  * @return 当前尺带长度，单位 mm。
  */
-double MotorPosition_GetCurrentTapeLengthMm(void);
+double_t MotorPosition_GetCurrentTapeLengthMm(void);
 
 /**
  * @brief 读取用于标定/拟合的编码轮长度。
@@ -466,14 +456,14 @@ int32_t MotorPosition_ReadEncoderLengthForFit(void);
  * 恢复 XACTUAL/XTARGET，并缓存电机记步基准供位置源恢复使用。
  * @param tmc5130 TMC5130 设备对象。
  */
-uint32_t MotorPosition_RestorePersistedRegisters(TMC5130TypeDef *tmc5130);
+uint32_t MotorPosition_RestorePersistedRegisters(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 同步调试区中的卷筒步数和模型长度。
  *
  * @param tmc5130 TMC5130 设备对象。
  */
-bool MotorPosition_SyncDebugDrumState(TMC5130TypeDef *tmc5130);
+bool MotorPosition_SyncDebugDrumState(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 在电机记步模式下用电机模型刷新业务位置。

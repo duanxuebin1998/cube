@@ -3,7 +3,9 @@
  * 传输边界：事务独占UART6-V3所有权；地址、功能码、参数码和累加校验均通过后才解析数据。
  * 兼容约束：V3与DSM、DM4-V4互为独立驱动，不共享帧格式或协议状态。
  */
+#include "../../../Utilities/cube_register_access.h"
 
+#include <stdint.h>
 #include "multiparam_v3_communication.h"
 #include "system_parameter.h"
 #include "sensor_transport_config.h"
@@ -11,6 +13,7 @@
 #include "error_log.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #ifndef MULTIPARAM_V3_MAX_RETRY
 #define MULTIPARAM_V3_MAX_RETRY   UART6_COMM_MAX_RETRY /* 传感器通信参数：多参数协议 V3.0 最大值 重试。 */
@@ -19,11 +22,11 @@
 #define MULTIPARAM_V3_RX_TIMEOUT  DSM_CMD_TIMEOUT /* 传感器通信参数：多参数协议 V3.0 RX 超时。 */
 #endif
 
-/* 主机方向功能码 */
-typedef enum {
-	/* 多参数传感器通信协议 V3.0的单字符功能码。 */
-	MULTIPARAM_V3_FUNC_R = 'R', /* 多参数传感器通信协议 V3.0 读取寄存器或参数功能。 */ MULTIPARAM_V3_FUNC_W = 'W', /* 多参数传感器通信协议 V3.0 写入寄存器或参数功能。 */ MULTIPARAM_V3_FUNC_L = 'T', /* 多参数传感器通信协议 V3.0 液位/跟踪相关功能，线字符为 T。 */ MULTIPARAM_V3_FUNC_D = 'D', /* 多参数传感器通信协议 V3.0 密度测量相关功能。 */ MULTIPARAM_V3_FUNC_B = 'B', /* 多参数传感器通信协议 V3.0 罐底或回零相关功能。 */
-} multiparam_v3_func_t;
+/* 本模块实际发送的主机功能码，模式字符由公共模式枚举独立定义。 */
+enum {
+    MULTIPARAM_V3_FUNC_R = 'R',
+    MULTIPARAM_V3_FUNC_W = 'W'
+};
 
 /**
  * @brief 计算 多参数传感器通信协议 V3.0 固定帧前 7 字节的低 8 位累加校验值。
@@ -50,7 +53,7 @@ static inline uint8_t MULTIPARAM_V3_CalcSum(const uint8_t f[8]) {
 static inline void MULTIPARAM_V3_MakeFrame(uint8_t out[8], uint8_t func, uint32_t data_be, uint8_t param) {
 	out[0] = 0x00;
 	out[1] = func;
-	out[2] = (uint8_t) ((data_be >> 24) & 0xFFU);
+	out[2] = (uint8_t) (data_be >> 24);
 	out[3] = (uint8_t) ((data_be >> 16) & 0xFFU);
 	out[4] = (uint8_t) ((data_be >> 8) & 0xFFU);
 	out[5] = (uint8_t) (data_be & 0xFFU);
@@ -65,7 +68,7 @@ static inline void MULTIPARAM_V3_MakeFrame(uint8_t out[8], uint8_t func, uint32_
  *
  * @param idle_ms 进入 AT 操作前要求 UART6 连续无数据的空闲时间，单位 ms。
  */
-static void UART6_DrainRX_UntilIdle(uint32_t idle_ms) {
+static void MultiparamV3_DrainRxUntilIdle(uint32_t idle_ms) {
     uint8_t dump;
     uint32_t last = HAL_GetTick();
     for (;;) {
@@ -78,7 +81,12 @@ static void UART6_DrainRX_UntilIdle(uint32_t idle_ms) {
     }
 
     /* 清理溢出等异常标志（可选，避免ORE悬挂） */
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     /* 读SR/DR清RXNE的老派做法（F4上清ORE通常需要读SR后读DR，HAL宏已封装） */
 }
 
@@ -197,7 +205,12 @@ static void MULTIPARAM_V3_LogRetry(const char *operation,
 static void MULTIPARAM_V3_StopDmaReceive(void)
 {
     (void)HAL_UART_DMAStop(&huart6);
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     huart6.ErrorCode = HAL_UART_ERROR_NONE;
 }
 
@@ -216,7 +229,7 @@ static uint16_t MULTIPARAM_V3_GetDmaReceivedLength(uint16_t rx_len)
     if (huart6.hdmarx == NULL) {
         return 0U;
     }
-    remain = (uint16_t)__HAL_DMA_GET_COUNTER(huart6.hdmarx);
+    remain = (uint16_t)CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR));
     if (remain > rx_len) {
         return 0U;
     }
@@ -347,7 +360,7 @@ static uint32_t MULTIPARAM_V3_WaitFixedReceiveDma(uint8_t rx[8], uint32_t timeou
  * @param rx 接收到的数据缓冲区。该参数指向固定 8 字节帧；函数按职责解析字段，必要时在局部调用链内复用可写缓冲区。
  * @return NO_ERROR 表示固定帧发送、接收和前 7 字节累加和校验均成功；其他值为接收启动或等待错误、UART6 发送错误或 SENSOR_BCC_ERROR。
  */
-static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
+static int_fast32_t MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
     s_multiparam_v3_last_stage = "事务开始";
     s_multiparam_v3_last_uart_error = HAL_UART_ERROR_NONE;
     s_multiparam_v3_last_received_length = 0U;
@@ -357,13 +370,13 @@ static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
 		(void)printf("%02X ", tx[i]);
 	(void)printf("\r\n");
 #endif
-	UART6_DrainRX_UntilIdle(5); /* 发前清空残留数据 */
+	MultiparamV3_DrainRxUntilIdle(5); /* 发前清空残留数据 */
 	uint32_t rx_ret = MULTIPARAM_V3_StartFixedReceiveDma(rx);
 	if (rx_ret != (uint32_t)NO_ERROR) {
 		return (int_fast32_t)rx_ret;
 	}
 
-	if (HAL_UART_Transmit_DMA(&huart6, (uint8_t*) tx, 8) != HAL_OK) {
+	if (HAL_UART_Transmit_DMA(&huart6, tx, 8) != HAL_OK) {
 #ifdef DEBUG_DSM
 #endif
 		MULTIPARAM_V3_RecordDiagnostic("发送DMA启动失败", 0U);
@@ -404,7 +417,7 @@ static int MULTIPARAM_V3_TransceiveOwned(const uint8_t tx[8], uint8_t rx[8]) {
  * @param rx 接收到的数据缓冲区。该参数指向固定 8 字节请求帧，函数按协议字段位置只读地址、功能、数据和校验字节。
  * @return NO_ERROR 表示功能码、参数码和从机状态均与请求一致；帧字段不一致返回 SENSOR_RESP_FORMAT_ERROR，从机参数字节为 0xFF 返回 SENSOR_REMOTE_INTERNAL_ERROR。
  */
-static int MULTIPARAM_V3_Transceive(const uint8_t tx[8], uint8_t rx[8])
+static int_fast32_t MULTIPARAM_V3_Transceive(const uint8_t tx[8], uint8_t rx[8])
 {
     int_fast32_t result;
 
@@ -415,7 +428,7 @@ static int MULTIPARAM_V3_Transceive(const uint8_t tx[8], uint8_t rx[8])
     (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_MULTIPARAM_V3);
     return result;
 }
-static int MULTIPARAM_V3_CheckReply(const uint8_t tx[8], const uint8_t rx[8]) {
+static int_fast32_t MULTIPARAM_V3_CheckReply(const uint8_t tx[8], const uint8_t rx[8]) {
 	uint8_t expect_func = tx[1] | 0x80U; /* 从机高位置1 */
 	uint8_t expect_param = ((tx[1] == (uint8_t)MULTIPARAM_V3_MODE_LEVEL) ||
 	                        (tx[1] == (uint8_t)MULTIPARAM_V3_MODE_DENSITY)) ? 0x00U : tx[6];
@@ -449,7 +462,9 @@ static int MULTIPARAM_V3_CheckReply(const uint8_t tx[8], const uint8_t rx[8]) {
  * @return 返回从连续 4 字节低字节在前数据还原的 32 位有符号整数。
  */
 static inline int32_t MULTIPARAM_V3_ParseInt32_LE(const uint8_t *d) {
-	return (int32_t) (((uint32_t) d[3] << 24) | ((uint32_t) d[2] << 16) | ((uint32_t) d[1] << 8) | (uint32_t) d[0]);
+	const uint32_t raw = ((uint32_t)d[3] << 24) | ((uint32_t)d[2] << 16) |
+	                     ((uint32_t)d[1] << 8) | (uint32_t)d[0];
+	return (int32_t)raw;
 }
 /**
  * @brief 按小端字节序解析 float，用于 多参数传感器通信协议 V3.0 协议浮点参数。
@@ -457,14 +472,13 @@ static inline int32_t MULTIPARAM_V3_ParseInt32_LE(const uint8_t *d) {
  * @param d 包含 多参数传感器通信协议 V3.0 小端 32 位数据的 4 字节只读缓冲区。
  * @return 返回从 4 字节小端 IEEE 754 位模式还原的单精度浮点值。
  */
-static inline float MULTIPARAM_V3_ParseFloat_LE(const uint8_t *d) {
-	union {
-		/* 无名称联合体的无符号整数与单精度浮点数位模式视图。 */
-		uint32_t u; /* 按无符号整数字项解释的同一位模式视图。 */
-		float f; /* 按 IEEE 754 单精度浮点数解释的位模式视图。 */
-	} cvt;
-	cvt.u = ((uint32_t) d[3] << 24) | ((uint32_t) d[2] << 16) | ((uint32_t) d[1] << 8) | (uint32_t) d[0];
-	return cvt.f;
+static inline float_t MULTIPARAM_V3_ParseFloat_LE(const uint8_t *d) {
+    const uint32_t raw_bits = ((uint32_t)d[3] << 24) | ((uint32_t)d[2] << 16) |
+                              ((uint32_t)d[1] << 8) | (uint32_t)d[0];
+    float_t value;
+    /* 按对象字节复制同一32位表示，不改变NaN、无穷或符号位。 */
+    (void)memcpy((uint8_t *)&value, (const uint8_t *)&raw_bits, sizeof(value));
+    return value;
 }
 
 /**
@@ -473,13 +487,13 @@ static inline float MULTIPARAM_V3_ParseFloat_LE(const uint8_t *d) {
  * @param mode 准备写入 多参数传感器通信协议 V3.0 模式切换帧的 multiparam_v3_mode_t 模式字符。
  * @return NO_ERROR 表示在重试次数内完成模式切换并确认回显；命令切换立即返回 STATE_SWITCH，全部尝试失败时返回最后一次收发、校验、格式或远端错误。
  */
-int MULTIPARAM_V3_SwitchMode(multiparam_v3_mode_t mode) {
+static int_fast32_t MULTIPARAM_V3_SwitchMode(multiparam_v3_mode_t mode) {
 	uint8_t tx[8], rx[8];
 	int_fast32_t last_err = (int32_t)SENSOR_DEVICE_COMM_TIMEOUT;
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) mode, 0x00000000u, 0x00U); /* 模式切换帧参数码固定为 0x00 */
 
-	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; (uint32_t)attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
 			return (int32_t)STATE_SWITCH;
@@ -537,14 +551,14 @@ int MULTIPARAM_V3_SwitchMode(multiparam_v3_mode_t mode) {
  * @brief 通过 多参数传感器通信协议 V3.0 命令切换传感器到液位模式。
  * @return 返回液位模式切换结果码；NO_ERROR 表示传感器已确认，其他值为条件、通信或应答校验错误。
  */
-int MULTIPARAM_V3_SwitchToLevelMode(void) {
+int_fast32_t MULTIPARAM_V3_SwitchToLevelMode(void) {
 	return MULTIPARAM_V3_SwitchMode(MULTIPARAM_V3_MODE_LEVEL);
 }
 /**
  * @brief 通过 多参数传感器通信协议 V3.0 命令切换传感器到密度模式。
  * @return NO_ERROR 表示传感器已确认切换到密度模式；STATE_SWITCH 表示被新命令正常打断，其他值为重试结束后的最后一次传输或应答校验错误。
  */
-int MULTIPARAM_V3_SwitchToDensityMode(void) {
+int_fast32_t MULTIPARAM_V3_SwitchToDensityMode(void) {
 	return MULTIPARAM_V3_SwitchMode(MULTIPARAM_V3_MODE_DENSITY);
 }
 
@@ -555,7 +569,7 @@ int MULTIPARAM_V3_SwitchToDensityMode(void) {
  * @param out_value 用于返回读取或解析得到的参数值。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
+int_fast32_t MULTIPARAM_V3_Read_FloatParam(uint8_t param, float_t *out_value) {
 	if ((out_value == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
@@ -564,7 +578,7 @@ int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) MULTIPARAM_V3_FUNC_R, 0x00000000u, param);
 
-	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; (uint32_t)attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
 			return (int32_t)STATE_SWITCH;
@@ -592,7 +606,7 @@ int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
 			return (int32_t)STATE_SWITCH;
 		}
 		if (ret == (int32_t)NO_ERROR) {
-			float v = MULTIPARAM_V3_ParseFloat_LE(rx + 2);
+			float_t v = MULTIPARAM_V3_ParseFloat_LE(&rx[2]);
 			*out_value = v;
             if (attempt > 0) {
                 ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
@@ -602,7 +616,7 @@ int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
                                  MULTIPARAM_V3_MAX_RETRY);
             }
 #ifdef DEBUG_DSM
-			(void)printf("[多参数协议V3.0] 读取浮点寄存器 R%u: %f\r\n", (uint_fast32_t) param, (double) v);
+			(void)printf("[多参数协议V3.0] 读取浮点寄存器 R%u: %f\r\n", (uint_fast32_t) param, (double_t) v);
 #endif
 			return (int32_t)NO_ERROR;
 		}
@@ -630,7 +644,7 @@ int MULTIPARAM_V3_Read_FloatParam(uint8_t param, float *out_value) {
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  * @note 不改变通信重试次数和返回码，只控制是否打印统一错误日志。
  */
-static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value, uint8_t log_retry) {
+static int_fast32_t MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value, uint8_t log_retry) {
 	if ((out_value == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 
@@ -639,7 +653,7 @@ static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value
 
 	MULTIPARAM_V3_MakeFrame(tx, (uint8_t) MULTIPARAM_V3_FUNC_R, 0x00000000u, param);
 
-	for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+	for (int_fast32_t attempt = 0; (uint32_t)attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
 		if (HasEffectiveCommandSwitchRequest()) {
 			/* 命令切换是正常打断，直接向上透传，不参与故障重试。 */
 			return (int32_t)STATE_SWITCH;
@@ -691,7 +705,7 @@ static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value
 			return (int32_t)STATE_SWITCH;
 		}
 		if (ret == (int32_t)NO_ERROR) {
-			int32_t v = MULTIPARAM_V3_ParseInt32_LE(rx + 2);
+			int32_t v = MULTIPARAM_V3_ParseInt32_LE(&rx[2]);
 			*out_value = v;
 			if ((attempt > 0) && (log_retry != 0U)) {
 				ErrorLog_Recover(ERROR_LOG_MODULE_SENSOR,
@@ -726,7 +740,7 @@ static int MULTIPARAM_V3_Read_IntParamInternal(uint8_t param, int32_t *out_value
  * @param out_value 用于返回读取或解析得到的参数值。
  * @return 返回整机错误码；NO_ERROR 表示整数参数已写入 out_value，其他值表示参数非法、命令切换、通信或应答校验失败。
  */
-int MULTIPARAM_V3_Read_IntParam(uint8_t param, int32_t *out_value) {
+int_fast32_t MULTIPARAM_V3_Read_IntParam(uint8_t param, int32_t *out_value) {
 	return MULTIPARAM_V3_Read_IntParamInternal(param, out_value, 1U);
 }
 
@@ -734,7 +748,7 @@ int MULTIPARAM_V3_Read_IntParam(uint8_t param, int32_t *out_value) {
  * Write a V3 register using the shared V3 request-frame encoding and verify the ACK.
  * The caller performs the typed readback because the V3 table mixes integers and floats.
  */
-int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
+int_fast32_t MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
 {
     uint8_t tx[8];
     uint8_t rx[8];
@@ -746,7 +760,7 @@ int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
                              raw_value,
                              param);
 
-    for (int_fast32_t attempt = 0; attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
+    for (int_fast32_t attempt = 0; (uint32_t)attempt < MULTIPARAM_V3_MAX_RETRY; ++attempt) {
         if (HasEffectiveCommandSwitchRequest()) {
             return (int32_t)STATE_SWITCH;
         }
@@ -794,7 +808,7 @@ int MULTIPARAM_V3_WriteRawParam(uint8_t param, uint32_t raw_value)
  * @param v 用于返回 多参数传感器通信协议 V3.0 应答中的软件版本浮点值。
  * @return 返回软件版本参数读取结果码；NO_ERROR 表示 v 已更新，其他值为条件、通信或应答校验错误。
  */
-int MULTIPARAM_V3_Read_SoftwareVersion(float *v) {
+int_fast32_t MULTIPARAM_V3_Read_SoftwareVersion(float_t *v) {
 	return MULTIPARAM_V3_Read_FloatParam(0x00, v);
 }
 /**
@@ -802,7 +816,7 @@ int MULTIPARAM_V3_Read_SoftwareVersion(float *v) {
  * @param t 温度输出指针。
  * @return 0 表示读取成功，非 0 表示通信失败。
  */
-int MULTIPARAM_V3_Read_Temperature(float *t) {
+int_fast32_t MULTIPARAM_V3_Read_Temperature(float_t *t) {
 	return MULTIPARAM_V3_Read_FloatParam(0x06, t);
 }
 /**
@@ -811,7 +825,7 @@ int MULTIPARAM_V3_Read_Temperature(float *t) {
  * @param rho 用于返回传感器应答中的实时密度值，工程单位按多参数传感器通信协议 V3.0定义。
  * @return NO_ERROR 表示 多参数传感器通信协议 V3.0 R07 浮点密度已写入 rho；输出指针非法、命令切换、传输失败或应答校验失败时返回对应错误码。
  */
-int MULTIPARAM_V3_Read_Density(float *rho) {
+int_fast32_t MULTIPARAM_V3_Read_Density(float_t *rho) {
 	return MULTIPARAM_V3_Read_FloatParam(0x07, rho);
 }
 /**
@@ -820,7 +834,7 @@ int MULTIPARAM_V3_Read_Density(float *rho) {
  * @param mu 用于返回传感器应答中的动力黏度值，工程单位按多参数传感器通信协议 V3.0定义。
  * @return NO_ERROR 表示 多参数传感器通信协议 V3.0 R08 动力黏度浮点值已写入 mu；输出指针非法、命令切换、传输失败或应答校验失败时返回对应错误码。
  */
-int MULTIPARAM_V3_Read_DynamicViscosity(float *mu) {
+int_fast32_t MULTIPARAM_V3_Read_DynamicViscosity(float_t *mu) {
 	return MULTIPARAM_V3_Read_FloatParam(0x08, mu);
 }
 /**
@@ -829,7 +843,7 @@ int MULTIPARAM_V3_Read_DynamicViscosity(float *mu) {
  * @param nu 用于返回传感器应答中的运动黏度值，工程单位按多参数传感器通信协议 V3.0定义。
  * @return NO_ERROR 表示 多参数传感器通信协议 V3.0 R09 运动黏度浮点值已写入 nu；输出指针非法、命令切换、传输失败或应答校验失败时返回对应错误码。
  */
-int MULTIPARAM_V3_Read_KinematicViscosity(float *nu) {
+int_fast32_t MULTIPARAM_V3_Read_KinematicViscosity(float_t *nu) {
 	return MULTIPARAM_V3_Read_FloatParam(0x09, nu);
 }
 /**
@@ -838,7 +852,7 @@ int MULTIPARAM_V3_Read_KinematicViscosity(float *nu) {
  * @param msq45 用于返回传感器 45° 振动通道的均方值。
  * @return 返回 45° 均方值读取结果码；NO_ERROR 表示 msq45 已更新，其他值为通信或应答校验错误。
  */
-int MULTIPARAM_V3_Read_MeanSquare45(float *msq45) {
+int_fast32_t MULTIPARAM_V3_Read_MeanSquare45(float_t *msq45) {
 	return MULTIPARAM_V3_Read_FloatParam(0x11, msq45);
 } /* 17 */
 /**
@@ -847,7 +861,7 @@ int MULTIPARAM_V3_Read_MeanSquare45(float *msq45) {
  * @param msq22p5 用于返回传感器 22.5° 振动通道的均方值。
  * @return 返回 22.5° 均方值读取结果码；NO_ERROR 表示 msq22p5 已更新，其他值为通信或应答校验错误。
  */
-int MULTIPARAM_V3_Read_MeanSquare22p5(float *msq22p5) {
+int_fast32_t MULTIPARAM_V3_Read_MeanSquare22p5(float_t *msq22p5) {
 	return MULTIPARAM_V3_Read_FloatParam(0x12, msq22p5);
 } /* 18 */
 /**
@@ -857,7 +871,7 @@ int MULTIPARAM_V3_Read_MeanSquare22p5(float *msq22p5) {
  * @return NO_ERROR 表示 R04 液位频率已解码并写入 freq_hz；输出指针为空返回 SYSTEM_CALL_CONDITION_ERROR，其他值为请求收发或应答检查的具体错误。
  * @note 该接口读取参数码 R04 的液位频率整数值。
  */
-int MULTIPARAM_V3_Read_LevelFrequency(uint32_t *freq_hz) {
+int_fast32_t MULTIPARAM_V3_Read_LevelFrequency(uint32_t *freq_hz) {
 	if ((freq_hz == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;
@@ -882,15 +896,15 @@ int MULTIPARAM_V3_Read_LevelFrequency(uint32_t *freq_hz) {
  * @return NO_ERROR 表示 R16 的主频率、45° 和 22.5° 三个值均已解码并写入输出；任一输出指针为空返回 SYSTEM_CALL_CONDITION_ERROR，其他值为请求收发或应答检查的具体错误。
  * @note 该接口读取参数码 R16 的密度通道频率整数值；旧注释中的“液位频率”属于复制错误。
  */
-int MULTIPARAM_V3_Read_DensityFrequency(float *freq_hz,float *freq_45,float *freq_225) {
+int_fast32_t MULTIPARAM_V3_Read_DensityFrequency(float_t *freq_hz,float_t *freq_45,float_t *freq_225) {
 	if ((freq_hz == NULL) || (freq_45 == NULL) || (freq_225 == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
-	float v = 0.0f;
+	float_t v = 0.0f;
 	int_fast32_t ret = MULTIPARAM_V3_Read_FloatParam(0x11, &v);   /* 参数码 0x11 = 45度扫频平方均值 */
 	if (ret == (int32_t)NO_ERROR) {
 		*freq_45 = v;
 		if (v > 0.0f) {
-			*freq_hz = (float)sqrt(1000000000000.0/(double) v);
+			*freq_hz = (float_t)sqrt(1000000000000.0/(double_t) v);
 		} else {
 			*freq_hz = 0.0f;
 			(void)printf("LTD频率周期平方均值为0，等待稳定/未测到\r\n");
@@ -911,7 +925,7 @@ int MULTIPARAM_V3_Read_DensityFrequency(float *freq_hz,float *freq_45,float *fre
  * @param sensor_id 用于返回探测到的传感器编号。
  * @return NO_ERROR 表示设备编号应答已通过校验并写入 sensor_id；输出指针为空返回 SYSTEM_CALL_CONDITION_ERROR，其他值为请求收发、格式、校验或远端错误。
  */
-int MULTIPARAM_V3_Read_SensorID(uint32_t *sensor_id) {
+int_fast32_t MULTIPARAM_V3_Read_SensorID(uint32_t *sensor_id) {
 	if ((sensor_id == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;
@@ -934,7 +948,7 @@ int MULTIPARAM_V3_Read_SensorID(uint32_t *sensor_id) {
  *         传输、累加和、应答格式或远端错误码。
  * @note 探测失败仅作为候选未命中返回；底层读取关闭重试错误日志，避免自动识别阶段反复刷屏。
  */
-int MULTIPARAM_V3_Probe_SensorID(uint32_t *sensor_id) {
+int_fast32_t MULTIPARAM_V3_Probe_SensorID(uint32_t *sensor_id) {
 	if ((sensor_id == NULL)) {
 		return (int32_t)SYSTEM_CALL_CONDITION_ERROR; }
 	int32_t v = 0;

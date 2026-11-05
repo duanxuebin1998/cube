@@ -8,6 +8,7 @@
  * 状态边界：调度层负责MeasureStart，命令入口只负责READPARAMETERING状态；故障恢复复用读取流程，
  * 但不得重新启动命令状态机。任一核心步骤失败时立即返回原错误码。
  */
+#include <math.h>
 #include "part_diagnostics.h"
 #include "fault_manager.h"
 #include "system_parameter.h"
@@ -22,6 +23,7 @@
 #include "Wireless/wireless_pairing.h"
 
 #include <stdio.h>
+#include "conditional_logic.h"
 
 #define SENSOR_DENSITY_MODE_SETTLE_MS 3000U /* V3 传感器切到密度模式后的稳定等待时间，单位 ms。 */
 #define READ_PART_PARAMS_REFRESH_INTERVAL_MS 1000U /* 部件参数诊断常规刷新周期，单位 ms。 */
@@ -56,8 +58,9 @@ static uint32_t PartDiagnostics_UpdateWirelessRssi(uint8_t force_update)
     static uint32_t last_update_tick = 0U;
     uint32_t now_tick = HAL_GetTick();
 
-    if ((SensorService_GetDm4ProtocolMode() == SENSOR_DM4_PROTOCOL_V4) &&
-        (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_ACTIVE)) {
+    if (((
+            (SensorService_GetDm4ProtocolMode() == SENSOR_DM4_PROTOCOL_V4)) ? ((
+            (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_ACTIVE)) ? 1 : 0) : 0)) {
         /* 主动上报期间不进入CH9141 AT模式，避免与72字节常驻接收争用UART6。 */
         return (uint32_t)NO_ERROR;
     }
@@ -100,13 +103,13 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
     uint32_t density_analysis_ret = (uint32_t)NO_ERROR;
     uint8_t is_ltd_sensor = SensorService_IsMultiparamV3();
 
-    float ax = 0.0f, ay = 0.0f;
-    float freq = 0.0f, dens = 0.0f, temp = 0.0f;
-    float cap = 0.0f;
-    float magnetic_zero_voltage = 0.0f;
-    float supply_voltage = 0.0f;
-    float period_225 = 0.0f, period_45 = 0.0f;
-    float dynamic_viscosity = 0.0f;
+    float_t ax = 0.0f, ay = 0.0f;
+    float_t freq = 0.0f, dens = 0.0f, temp = 0.0f;
+    float_t cap = 0.0f;
+    float_t magnetic_zero_voltage = 0.0f;
+    float_t supply_voltage = 0.0f;
+    float_t period_225 = 0.0f, period_45 = 0.0f;
+    float_t dynamic_viscosity = 0.0f;
 
     if (update_command_state != 0U) {
         /* 仅显式读取命令经过测量启动门禁；恢复检查沿用当前命令状态，避免重复状态迁移。 */
@@ -122,7 +125,7 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
     }
 
     MotorCtrl_RefreshDebugDrumState();
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
 
@@ -147,7 +150,7 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
     g_measurement.debug_data.current_weight = (uint32_t)weight_parament.current_weight;
 
     /* ---------- 4) 姿态角（陀螺仪） ---------- */
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
 
@@ -159,13 +162,14 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
             (void)PartDiagnostics_ReportV4Failure("读取姿态角", ret);
             (void)printf("读取部件参数\tV4姿态角当前无有效值，跳过本项且不置错误状态 | 结果=0x%08lX\r\n",
                    (uint32_t)ret);
-            ret = (uint32_t)NO_ERROR;
         } else if (ret != (uint32_t)NO_ERROR) {
             return PartDiagnostics_ReportV4Failure("读取姿态角", ret);
         } else {
             /* 统一按0.01度写入维护快照，避免不同驱动保留各自的内部单位。 */
-            g_measurement.debug_data.angle_x = (int32_t)(ax * 100.0f);
-            g_measurement.debug_data.angle_y = (int32_t)(ay * 100.0f);
+            const float_t angle_x_raw = ax * 100.0f;
+            g_measurement.debug_data.angle_x = (int32_t)angle_x_raw;
+            const float_t angle_y_raw = ay * 100.0f;
+            g_measurement.debug_data.angle_y = (int32_t)angle_y_raw;
         }
     } else {
         g_measurement.debug_data.angle_x = 0;
@@ -174,7 +178,7 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
     }
 
     /* ---------- 5) 密度/温度/频率 ---------- */
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
 
@@ -196,14 +200,12 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
             g_measurement.debug_data.frequency = 0U;
             (void)printf("读取部件参数\tLTD密度/频率暂未读到，按部分成功处理，其他部件参数保留有效。错误码=0x%08lX\r\n",
                    (uint32_t)ret);
-            ret = (uint32_t)NO_ERROR;
         } else if ((SensorService_GetDm4ProtocolMode() == SENSOR_DM4_PROTOCOL_V4) &&
                    (ret == (uint32_t)SENSOR_DATA_STALE)) {
             /* V4测量值尚未生成或当前无效时，仅跳过诊断项，避免维护读取进入全局错误态。 */
             (void)PartDiagnostics_ReportV4Failure("读取密度/温度/频率", ret);
             (void)printf("读取部件参数\tV4密度/温度/频率当前无有效值，跳过本项且不置错误状态 | 结果=0x%08lX\r\n",
                    (uint32_t)ret);
-            ret = (uint32_t)NO_ERROR;
         } else {
             return PartDiagnostics_ReportV4Failure("读取密度/温度/频率", ret);
         }
@@ -248,17 +250,16 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
             (void)PartDiagnostics_ReportV4Failure("读取零点霍尔", ret);
             (void)printf("读取部件参数\tV4零点霍尔当前无有效值，跳过本项且不置错误状态 | 结果=0x%08lX\r\n",
                    (uint32_t)ret);
-            ret = (uint32_t)NO_ERROR;
         } else if (ret != (uint32_t)NO_ERROR) {
             return PartDiagnostics_ReportV4Failure("读取零点霍尔", ret);
         } else {
             (void)printf("V4零点霍尔 | 磁零点电压=%.6f V\r\n",
-                   (double)magnetic_zero_voltage);
+                   (double_t)magnetic_zero_voltage);
         }
     }
 
     /* ---------- 8) 水位电容 ---------- */
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
 
@@ -270,13 +271,13 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
             (void)PartDiagnostics_ReportV4Failure("读取水位电容", ret);
             (void)printf("读取部件参数\tV4水位电容当前无有效值，跳过本项且不置错误状态 | 结果=0x%08lX\r\n",
                    (uint32_t)ret);
-            ret = (uint32_t)NO_ERROR;
         } else if (ret != (uint32_t)NO_ERROR) {
             return PartDiagnostics_ReportV4Failure("读取水位电容", ret);
         } else {
             /* 水位电容快照按 0.1pF 保存，避免和历史“电压”语义混淆
                若传感器返回单位变化，需要同步调整字段名和显示小数位。 */
-            g_measurement.debug_data.water_capacitance_x10 = (uint32_t)(cap * 10.0f); /* 0.1pF */
+            const float_t capacitance_raw = cap * 10.0f;
+            g_measurement.debug_data.water_capacitance_x10 = (uint32_t)capacitance_raw; /* 0.1pF */
         }
     } else {
         g_measurement.debug_data.water_capacitance_x10 = 0;
@@ -284,7 +285,7 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
     }
 
     /* ---------- 9) 蓝牙连接 RSSI ---------- */
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
     ret = PartDiagnostics_UpdateWirelessRssi(update_command_state);
@@ -296,29 +297,32 @@ static uint32_t PartDiagnostics_ReadAllInternal(uint8_t update_command_state)
                (uint32_t)ret);
         return ret;
     }
-    if (((update_command_state == 0U)) && HasEffectiveCommandSwitchRequest()) {
+    if (((((update_command_state == 0U))) ? ((HasEffectiveCommandSwitchRequest()) ? 1 : 0) : 0)) {
         return (uint32_t)STATE_SWITCH;
     }
 
 
     /* ---------- 10) 打印汇总：正常信息集中一行 ---------- */
+    const int32_t encoder_value = (int32_t)g_measurement.debug_data.current_encoder_value;
+    const int32_t sensor_position = (int32_t)g_measurement.debug_data.sensor_position;
+    const int32_t cable_length = (int32_t)g_measurement.debug_data.cable_length;
+    const int32_t motor_step = (int32_t)g_measurement.debug_data.motor_step;
+    const int32_t motor_distance = (int32_t)g_measurement.debug_data.motor_distance;
+    const uint32_t frequency = (uint32_t)g_measurement.debug_data.frequency;
+    const uint32_t temperature = (uint32_t)g_measurement.debug_data.temperature;
+    const uint32_t capacitance = (uint32_t)g_measurement.debug_data.water_capacitance_x10;
+    const uint32_t current_weight = (uint32_t)g_measurement.debug_data.current_weight;
+    const int32_t angle_x = (int32_t)g_measurement.debug_data.angle_x;
+    const int32_t angle_y = (int32_t)g_measurement.debug_data.angle_y;
+    const uint32_t motor_speed = (uint32_t)g_measurement.debug_data.motor_speed;
+    const uint32_t motor_state = (uint32_t)g_measurement.debug_data.motor_state;
+    const uint32_t rssi_valid = (uint32_t)g_measurement.wireless_pairing_status.rssi_valid;
+    const int32_t rssi = (int32_t)g_measurement.wireless_pairing_status.rssi;
     (void)printf("读取部件参数完成 | 编码值=%ld 位置=%ld 缆长=%ld 步数=%ld 距离=%ld(0.1mm) "
            "| freq=%lu temp=%lu | cap=%lu | w=%lu | ang_x=%ld ang_y=%ld(0.01deg) | mspd=%lu mstate=%lu | rssi_valid=%lu rssi=%ld\r\n",
-           (int32_t)g_measurement.debug_data.current_encoder_value,
-           (int32_t)g_measurement.debug_data.sensor_position,
-           (int32_t)g_measurement.debug_data.cable_length,
-           (int32_t)g_measurement.debug_data.motor_step,
-           (int32_t)g_measurement.debug_data.motor_distance,
-           (uint32_t)g_measurement.debug_data.frequency,
-           (uint32_t)g_measurement.debug_data.temperature,
-           (uint32_t)g_measurement.debug_data.water_capacitance_x10,
-           (uint32_t)g_measurement.debug_data.current_weight,
-           (int32_t)g_measurement.debug_data.angle_x,
-           (int32_t)g_measurement.debug_data.angle_y,
-           (uint32_t)g_measurement.debug_data.motor_speed,
-           (uint32_t)g_measurement.debug_data.motor_state,
-           (uint32_t)g_measurement.wireless_pairing_status.rssi_valid,
-           (int32_t)g_measurement.wireless_pairing_status.rssi);
+           encoder_value, sensor_position, cable_length, motor_step, motor_distance,
+           frequency, temperature, capacitance, current_weight, angle_x, angle_y,
+           motor_speed, motor_state, rssi_valid, rssi);
 
     if (update_command_state != 0U) {
         g_measurement.device_status.device_state = STATE_READPARAMETEROVER;
@@ -353,8 +357,7 @@ void PartDiagnostics_HandleCommand(void)
     while (g_measurement.device_status.device_state == STATE_READPARAMETEROVER) {
         ret = AbortableDelay_CommandSwitch(READ_PART_PARAMS_REFRESH_INTERVAL_MS, 100U);
         if (ret == (uint32_t)STATE_SWITCH) {
-            /* 命令切换不是传感器故障，记录切换结果后退出本命令，让主循环执行新命令。 */
-            SET_ERROR(ret);
+            /* 命令切换已确认，直接结束刷新循环，让主循环执行新命令。 */
             break;
         }
 
@@ -362,9 +365,15 @@ void PartDiagnostics_HandleCommand(void)
         SET_ERROR(ret);
     }
     /* 首次读取或周期等待的取消都由原出口返回，只解释中断而不置新故障。 */
-    if ((ret == (uint32_t)STATE_SWITCH) && ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+    if (((
+            (ret == (uint32_t)STATE_SWITCH)) ? ((
+            (FaultManager_CanPrintFromCurrentContext() != 0U)) ? 1 : 0) : 0)) {
+        const uint32_t current_command =
+            (uint32_t)g_measurement.device_status.current_command;
+        const uint32_t pending_command = (uint32_t)g_deviceParams.command;
+        const uint_fast32_t ordinary_admission =
+            (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission();
         (void)printf("部件参数读取中断：返回=STATE_SWITCH，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",
-            (uint32_t)g_measurement.device_status.current_command,
-            (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission());
+            current_command, pending_command, ordinary_admission);
     }
 }

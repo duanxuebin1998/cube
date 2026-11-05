@@ -20,14 +20,6 @@ enum OilCategoryofDensity20
 
 
 /**
- * @brief 根据指定位数进行四舍五入。
- *
- * @param value 待按指定小数位执行四舍五入的浮点数。
- * @param digits 需要保留的非负小数位数。
- * @return 返回保留 digits 位小数的结果；中间值先乘 10^digits，正数加 0.5、负数减 0.5 后截为 int64_t，因此中点按远离 0 的方向舍入。
- */
-double_t roundd(double_t value,int32_t  digits);
-/**
  * @brief 以两点插值方式计算 20 度标准密度。
  *
  * @param rhot 经过密度计热胀修正的测量温度视密度，单位 kg/m3。

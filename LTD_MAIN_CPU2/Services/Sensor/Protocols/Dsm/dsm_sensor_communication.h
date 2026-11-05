@@ -8,41 +8,38 @@
 /* SENSOR_DSM_SENSOR_COMMUNICATION_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define SENSOR_DSM_SENSOR_COMMUNICATION_H_
 
+#include <math.h>
+
 #include <stddef.h>
 #include <stdint.h>
 #include "sensor_transport_config.h"
 
-#define DSM_WATER_CAP "Cl"		 /* 读取测水电容数据 */
 
-#define DSM_SENSORSTART "CD"		 /* 切换密度模式 */
-#define DSM_SENSORGET "Cd"			 /* 读取传感器数据 */
 
-#define DSM_VERSIONSTART "CV"		 /* 读取传感器版本 */
-#define DSM_DENSITYPARAMETER "CM"	 /* 读取密度分析参数 */
-#define DSM_NUMBER "CN"				 /* 读取震动管编号 */
-#define DSM_POWER "CK"				 /* 读取供电电压 */
 
-#define DSM_GET_FREQUENCE_START "CB" /* 切换液位模式 */
-#define DSM_GET_FREQUENCE "Cb"		 /* 读取零点空气密度计频率 */
 
-#define DSM_CMDREPLY "%\r\n"		 /* 开启命令返回 */
 
 #define RCVBUFFLEN 32 /* 传感器通信参数：接收缓冲长度。 */
+
+/* 保留旧DSM维护接口的兼容符号，由本模块定义并统一在此声明。 */
+extern char DSMCommand[RCVBUFFLEN];
+extern char DSMRcvBuffer[RCVBUFFLEN];
+extern int_fast32_t DSMRcvLen;
 
 
 typedef struct
 {
-	float Sensor_Frequency; /* 频率 */
-	float Sensor_Temperature; /* 温度 */
-	float Density; /* 密度 */
-	float Dynamic_Viscosity; /* 动力粘度 */
-	float MeanSquareOf225DegreeSweepPeriod; /* 225度扫频均方根 */
-	float SquareMeanOf45degreeSweepPeriod; /* 45度扫频均方根 */
-	float Power_Voltage; /* 电压 */
+	float_t Sensor_Frequency; /* 频率 */
+	float_t Sensor_Temperature; /* 温度 */
+	float_t Density; /* 密度 */
+	float_t Dynamic_Viscosity; /* 动力粘度 */
+	float_t MeanSquareOf225DegreeSweepPeriod; /* 225度扫频均方根 */
+	float_t SquareMeanOf45degreeSweepPeriod; /* 45度扫频均方根 */
+	float_t Power_Voltage; /* 电压 */
 	uint8_t Density_Analysis_Valid; /* 密度分析参数有效标志 */
 	uint8_t Power_Voltage_Valid; /* 供电电压有效标志 */
-	float level_frequency; /* 液位频率 */
-	float capacitance; /* 电容 */
+	float_t level_frequency; /* 液位频率 */
+	float_t capacitance; /* 电容 */
 }DSMSENSOR_DATA;
 extern DSMSENSOR_DATA dsmsensor_data;
 
@@ -91,18 +88,18 @@ const DsmSessionContext *DSM_GetSessionContext(void);
  *
  * @return NO_ERROR 表示开启液位模式已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-int DSM_EnableLevelMode(void);
+int_fast32_t DSM_EnableLevelMode(void);
 /**
  * @brief 将 DSM 传感器切换到密度测量模式。
  * @return 0 表示成功，非 0 表示通信或模式切换失败。
  */
-int DSM_EnableDensityMode(void);
+int_fast32_t DSM_EnableDensityMode(void);
 /**
  * @brief 读取 DSM 传感器供电电压。
  * @param voltage_out 电压输出指针。
  * @return NO_ERROR 表示读取成功，其他值表示通信异常。
  */
-uint32_t Read_Sensor_Voltage(float *voltage_out);
+uint32_t Read_Sensor_Voltage(float_t *voltage_out);
 
 /**
  * @brief 读取 DSM 密度分析参数。
@@ -111,9 +108,9 @@ uint32_t Read_Sensor_Voltage(float *voltage_out);
  * @param dynamic_viscosity_out 动态黏度输出指针。
  * @return NO_ERROR 表示 CM 定长帧和三个业务字段均解析成功，其他值表示调用条件、通信或响应异常。
  */
-uint32_t DSM_ReadDensityAnalysis(float *period_225_out,
-                                 float *period_45_out,
-                                 float *dynamic_viscosity_out);
+uint32_t DSM_ReadDensityAnalysis(float_t *period_225_out,
+                                 float_t *period_45_out,
+                                 float_t *dynamic_viscosity_out);
 /**
  * @brief 读取液位跟随频率（单次）。
  *
@@ -126,7 +123,7 @@ uint32_t Read_Level_Frequency(uint32_t *frequency_out);
  *
  * @return NO_ERROR 表示开启测水探针 (CL 命令)已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-int Probe_EnableWaterSensor(void);
+int_fast32_t Probe_EnableWaterSensor(void);
 /**
  * @brief 发送 DSM Cd 命令并解析同一应答中的频率、密度和温度。
  *
@@ -136,7 +133,7 @@ int Probe_EnableWaterSensor(void);
  * @return NO_ERROR 表示三项数据均已解析；SYSTEM_CALL_CONDITION_ERROR 表示输出指针无效；SENSOR_RESP_FORMAT_ERROR
  *         表示应答字段不完整；其他值为 UART6 发送或接收错误码。
  */
-int DSM_Read_Frequency_Density_Temp(float *frequency,float *density, float *temp);
+int_fast32_t DSM_Read_Frequency_Density_Temp(float_t *frequency,float_t *density, float_t *temp);
 /**
  * @brief 读取振动管编号（CN 指令）。
  *
@@ -157,7 +154,7 @@ uint32_t Read_VibrationTube_ID(char *id_out, size_t id_out_size);
  *   [9]  '\r'
  *   [10] '\n'
  */
-uint32_t Read_Water_Capacitance(float *cap_out);
+uint32_t Read_Water_Capacitance(float_t *cap_out);
 /**
  * @brief 读取陀螺仪角度（Ch 指令）
  * @param[out] angle_x_deg  X轴角度（A）
@@ -168,5 +165,5 @@ uint32_t Read_Water_Capacitance(float *cap_out);
  *   A+0040.1B+0097.8+
  * （实际帧尾通常还带 BCC + \r\n，你的 UART6_SendWithRetry 已做 BCC 校验）
  */
-uint32_t Read_Gyro_Angle(float *angle_x_deg, float *angle_y_deg);
+uint32_t Read_Gyro_Angle(float_t *angle_x_deg, float_t *angle_y_deg);
 #endif /* SENSOR_DSM_SENSOR_COMMUNICATION_H_ */

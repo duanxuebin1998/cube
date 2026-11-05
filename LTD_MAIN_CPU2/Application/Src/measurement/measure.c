@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "Relay/relay_output.h"
 /*
  * measure.c
@@ -20,6 +21,7 @@
 #include "sensor_service.h"
 #include "system_parameter.h"
 #include "Wireless/wireless_pairing.h"
+#include "conditional_logic.h"
 
 /*
  * 函数用途：标记需要电流就绪检查的业务测量和已确认会运动的维护命令。
@@ -70,6 +72,8 @@ static uint8_t Measure_CommandRequiresAoReady(CommandType command)
  */
 uint8_t Measure_CommandRequiresDetectedSensor(CommandType command)
 {
+    uint8_t qac_switch_result;
+
     switch (command) {
     case CMD_NONE:
     case CMD_BACK_ZERO:
@@ -94,10 +98,13 @@ uint8_t Measure_CommandRequiresDetectedSensor(CommandType command)
     case CMD_RESERVED_CMD6:
     case CMD_RESERVED_CMD7:
     case CMD_UNKNOWN:
-        return 0U;
+        qac_switch_result = 0U;
+        break;
     default:
-        return 1U;
+        qac_switch_result = 1U;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -158,7 +165,10 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
             (void)printf("测量命令被拒绝：电流输出未就绪，错误码=0x%08lX\r\n",
                    (uint32_t)ao_start_ret);
             SiProfile_HandleFailure();
-            SET_ERROR(ao_start_ret);
+            if (ao_start_ret != (uint32_t)STATE_SWITCH) {
+                FaultManager_SetErrorState((uint32_t)ao_start_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+                return;
+            }
             return;
         }
 
@@ -175,13 +185,14 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
             (void)printf("测量命令被拒绝：继电器反馈故障，错误码=0x%08lX\r\n",
                    (uint32_t)relay_start_ret);
             SiProfile_HandleFailure();
-            SET_ERROR(relay_start_ret);
+            FaultManager_SetErrorState((uint32_t)relay_start_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
             return;
         }
     }
 
-    if ((Measure_CommandRequiresDetectedSensor(command) != 0U) &&
-        (SensorService_IsDetectionValid() == 0U)) {
+    if (((
+            (Measure_CommandRequiresDetectedSensor(command) != 0U)) ? ((
+            (SensorService_IsDetectionValid() == 0U)) ? 1 : 0) : 0)) {
         uint32_t sensor_detect_ret = SensorService_Detect();
 
         if (SensorService_IsDetectionValid() == 0U) {
@@ -196,7 +207,7 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
             (void)printf("测量命令被拒绝：本次传感器识别无效，错误码=0x%08lX\r\n",
                    (uint32_t)sensor_detect_ret);
             SiProfile_HandleFailure();
-            SET_ERROR(sensor_detect_ret);
+            FaultManager_SetErrorState((uint32_t)sensor_detect_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
             return;
         }
     }
@@ -216,7 +227,10 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
         (void)printf("新流程被拒绝：电源监控故障码=0x%08lX\r\n",
                (uint32_t)power_start_ret);
         SiProfile_HandleFailure();
-        SET_ERROR(power_start_ret);
+        if (power_start_ret != (uint32_t)STATE_SWITCH) {
+            FaultManager_SetErrorState((uint32_t)power_start_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+            return;
+        }
         return;
     }
     uint32_t start_ret = (uint32_t)MeasureStart(); /* 测量初始化 */
@@ -229,7 +243,8 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
     if (start_ret != (uint32_t)NO_ERROR) {
         SiProfile_HandleFailure();
         (void)printf("测量启动失败，电机初始化错误码：0x%08lX\r\n", (uint32_t)start_ret);
-        SET_ERROR(start_ret);
+        FaultManager_SetErrorState((uint32_t)start_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     switch (command) {
@@ -390,7 +405,10 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
         (void)printf("执行恢复出厂设置指令\r\n");
         factory_result = RestoreFactoryParamsConfig();
         if (factory_result != (uint32_t)NO_ERROR) {
-            SET_ERROR(factory_result);
+            if (factory_result != (uint32_t)STATE_SWITCH) {
+                FaultManager_SetErrorState((uint32_t)factory_result, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+                return;
+            }
             return;
         }
         break;
@@ -418,7 +436,7 @@ void ProcessMeasureCmd(CommandType command, uint8_t *command_processed)
  * @brief 初始化故障、驱动和扭力模块，并清除新测量流程的协议辅助运行态。
  * @return NO_ERROR 表示故障现场、驱动、扭力模块和本轮协议辅助状态均已初始化；其他值为电机驱动初始化或测量前置检查返回的真实错误码。
  */
-int MeasureStart(void) {
+int_fast32_t MeasureStart(void) {
     uint32_t ret;
     const bool driver_was_initialized = MotorCtrl_IsDriverInitValid();
     /* 已初始化时保留原有先停机再刷新驱动的顺序。 */

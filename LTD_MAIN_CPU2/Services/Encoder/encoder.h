@@ -16,7 +16,7 @@
  * 编码器跨模块累计计数，单位为AS5145的1/4096圈。
  * 由PendSV消费有效帧时更新，读取方若需与其它字段一致必须使用调试快照接口。
  */
-extern volatile int32_t g_encoder_count;
+/* g_encoder_count 的声明见 main.h。 */
 
 /* 采样接受边沿使用的只读时钟；成功返回1，不得阻塞、打印或修改编码器。 */
 typedef uint8_t (*EncoderSampleClockFn)(void *context, uint64_t *capture_at_ms);
@@ -129,13 +129,6 @@ uint32_t Initialize_Encoder(void);
  * @return true 表示编码器位置恢复有效且 AS5145 已取得至少一帧有效样本；false 表示持久位置尚未建立，或角度传感器仍无有效样本。
  */
 bool Encoder_IsReady(void);
-/**
- * @brief 位置恢复有效时等待 AS5145 首个有效样本；位置无效立即返回 ENCODER_POWERON_FAIL。
- *
- * @param timeout_ms 允许等待的最长时间，单位 ms。
- * @return NO_ERROR 表示已取得首个有效 AS5145 样本；位置恢复无效返回 ENCODER_POWERON_FAIL，等待失败透传 AS5145 错误。
- */
-uint32_t Encoder_WaitReady(uint32_t timeout_ms);
 
 /**
  * @brief 在线程态有限等待角度重新同步，优先返回等待期间锁存的具体编码器故障。
@@ -255,7 +248,7 @@ void update_sensor_height_from_encoder(void);
 /**
  * @brief 忽略当前位置源选择，强制按编码器累计计数刷新尺带长度和传感器高度。
  */
-void update_sensor_height_from_encoder_force(void);
+void Encoder_ForceSyncSensorHeight(void);
 /**
  * @brief 把当前编码器位置置零并同步提交可信位置记录。
  *
@@ -267,8 +260,10 @@ uint32_t set_encoder_zero(void);
  * @brief 根据目标尺带长度反算编码器计数并持久化，单位 0.1 mm。
  *
  * @param cable_length_01mm 待写入编码器位置模型的尺带长度，单位 0.1 mm。
+ * @return NO_ERROR 表示校正已保存，参数超范围时返回系统调用条件错误，保存失败时返回保存错误码。
+ * @note 保存失败时保留本次已应用的 RAM 位置及待保存标志。
  */
-void encoder_set_cable_length_01mm(int32_t cable_length_01mm);
+uint32_t encoder_set_cable_length_01mm(int32_t cable_length_01mm);
 /**
  * @brief 将编码器累计计数换算为尺带长度，单位 0.1 mm。
  *

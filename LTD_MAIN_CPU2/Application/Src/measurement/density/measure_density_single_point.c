@@ -4,6 +4,7 @@
  * 文件职责：实现单点位置校验、结果原子发布、单点测量和固定点监测命令。
  */
 
+#include <math.h>
 #include "measure_density.h"
 #include "measure_density_internal.h"
 #include "../measure_commands_internal.h"
@@ -20,11 +21,13 @@
 #include "system_parameter.h"
 
 
+#if ENABLE_SINGLE_POINT_MONITORING_PROTOTYPE
 #define SINGLE_POINT_MONITORING_PROTO_PERIOD_MS      500U /* 单点监测原型刷新周期，单位 ms。 */
 #define SINGLE_POINT_MONITORING_PROTO_BASE_TEMP_RAW  22650U  /* 26.50℃：TEMP_TO_RAW(26.50) */
 #define SINGLE_POINT_MONITORING_PROTO_BASE_DENS_RAW  99950U   /* 999.5kg/m3：水密度样机值，DENSITY_TO_RAW(999.5) */
 #define SINGLE_POINT_MONITORING_PROTO_BASE_FREQ_HZ   121500U /* 单点监测原型基础频率，单位 Hz。 */
 #define SINGLE_POINT_MONITORING_PROTO_BASE_VCF20     9995U /* 单点监测原型基础 VCF20 值。 */
+#endif
 
 /**
  * @brief 打印单点类目标位置超限原因。报错前一次性输出目标、边界、当前位置和错误码，便于现场判断参数还是位置异常。
@@ -44,15 +47,17 @@ static void SinglePoint_PrintTargetRangeError(const char *scene,
                                               uint32_t error_code)
 {
     const char *safe_scene = (scene != NULL) ? scene : "单点位置";
+    const int32_t sensor_position = g_measurement.debug_data.sensor_position;
+    const int32_t cable_length = g_measurement.debug_data.cable_length;
 
     /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("%s\t目标位置检查失败\t原因:%s\t目标=%.1fmm\t零点=%.1fmm\t罐底盲区=%.1fmm\t当前位置=%.1fmm\t尺带=%.1fmm\t错误码=0x%08lX\r\n",
            safe_scene,
            (reason != NULL) ? reason : "未知",
-           (double)target_01mm / 10.0,
-           (double)top_limit_01mm / 10.0,
-           (double)bottom_limit_01mm / 10.0,
-           (double)g_measurement.debug_data.sensor_position / 10.0,
-           (double)g_measurement.debug_data.cable_length / 10.0,
+           (double_t)target_01mm / 10.0,
+           (double_t)top_limit_01mm / 10.0,
+           (double_t)bottom_limit_01mm / 10.0,
+           (double_t)sensor_position / 10.0,
+           (double_t)cable_length / 10.0,
            (uint32_t)error_code);
 }
 
@@ -218,7 +223,7 @@ static uint8_t SinglePointMonitoringPrototype_WriteSample(uint32_t sample_index)
     g_measurement.debug_data.motor_speed = 0U;
 
     (void)printf("固定点监测样机\t位置=%.1fmm\t温度=%.2f℃\t密度=%.2f\t标密=%.2f\tVCF20=%lu\t计重密度=%.2f\r\n",
-           (double)position_raw / 10.0,
+           (double_t)position_raw / 10.0,
            RAW_TO_TEMP(temperature_raw),
            RAW_TO_DENSITY(density_raw),
            RAW_TO_DENSITY(standard_density_raw),
@@ -284,13 +289,16 @@ void CMD_SinglePointMeasurement(void)
     ret = SinglePoint_CheckTargetPosition("单点测量", DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION));
     SET_ERROR(ret);
 
-    ret = MotorCtrl_JogMoveToPosition((float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION) / 10.0f,
+    ret = MotorCtrl_JogMoveToPosition((float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION) / 10.0f,
                                               MotorCtrl_GetDefaultSpeedX100());
     if (ret == (uint32_t)STATE_SWITCH) {
         (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     g_measurement.device_status.device_state = STATE_SPTESTING;
 
@@ -299,14 +307,20 @@ void CMD_SinglePointMeasurement(void)
         (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     ret = SinglePoint_ReadSensor(&candidate);
     if (ret == (uint32_t)STATE_SWITCH) {
         (void)printf("单点测量\t命令切换，结束当前阶段\r\n");
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     if (SinglePoint_PublishStableResult(&g_measurement.single_point_measurement,
                                         &candidate,
@@ -336,13 +350,16 @@ void CMD_SinglePointMonitoring(void)
     ret = SinglePoint_CheckTargetPosition("固定点监测", DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION));
     SET_ERROR(ret);
 
-    ret = MotorCtrl_JogMoveToPosition((float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f,
+    ret = MotorCtrl_JogMoveToPosition((float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f,
                                               MotorCtrl_GetDefaultSpeedX100());
     if (ret == (uint32_t)STATE_SWITCH) {
         (void)printf("固定点监测移动阶段检测到命令切换请求，退出\r\n");
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     g_measurement.device_status.device_state = STATE_SPTESTING;
 
@@ -359,7 +376,10 @@ void CMD_SinglePointMonitoring(void)
         (void)printf("固定点监测切换密度模式时检测到命令切换请求，退出\r\n");
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     while (1) {
         if (HasEffectiveCommandSwitchRequest()) {
@@ -374,7 +394,10 @@ void CMD_SinglePointMonitoring(void)
             (void)printf("固定点监测读数阶段检测到命令切换请求，退出\r\n");
             return;
         }
-        SET_ERROR(ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+            return;
+        }
 
         if (SinglePoint_PublishStableResult(&g_measurement.single_point_monitoring,
                                             &candidate,

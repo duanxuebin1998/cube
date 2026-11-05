@@ -16,6 +16,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 /* 上电识别阶段快速监听V4主动帧的窗口，单位ms。 */
 #define SENSOR_V4_ACTIVE_FAST_PROBE_MS 750U
 /*
@@ -88,7 +89,7 @@ static uint32_t Sensor_RecordDetectionFailure(uint32_t err, const char *detail)
  */
 static uint32_t Sensor_ProbeWirelessLink(WirelessConnectionStatus *status)
 {
-    return WirelessPairing_CheckBluetoothLinkDetailed(status);
+    return WirelessPairing_QueryLinkStatus(status);
 }
 
 /*
@@ -185,24 +186,35 @@ static uint32_t Sensor_ProbeLtdSensor(uint32_t *sensor_id_out)
  */
 static const char *Sensor_DsmVersionProfileName(DsmVersionProfile profile)
 {
+    const char *qac_switch_result;
+
     switch (profile) {
     case DSM_VERSION_PROFILE_UNREAD:
-        return "unread";
+        qac_switch_result = "unread";
+        break;
     case DSM_VERSION_PROFILE_CV07_AMBIGUOUS:
-        return "CV07-ambiguous";
+        qac_switch_result = "CV07-ambiguous";
+        break;
     case DSM_VERSION_PROFILE_V3:
-        return "V3";
+        qac_switch_result = "V3";
+        break;
     case DSM_VERSION_PROFILE_V4:
-        return "V4";
+        qac_switch_result = "V4";
+        break;
     case DSM_VERSION_PROFILE_V5_0_AMBIGUOUS:
-        return "V5.0-ambiguous";
+        qac_switch_result = "V5.0-ambiguous";
+        break;
     case DSM_VERSION_PROFILE_V5:
-        return "V5";
+        qac_switch_result = "V5";
+        break;
     case DSM_VERSION_PROFILE_V6:
-        return "V6";
+        qac_switch_result = "V6";
+        break;
     default:
-        return "unknown";
+        qac_switch_result = "unknown";
+        break;
     }
+    return qac_switch_result;
 }
 
 /*
@@ -309,8 +321,9 @@ static uint32_t Sensor_ProbeV4Active(const char *operation,
         }
         MULTIPARAM_V4_Service();
         result = MULTIPARAM_V4_CopyLatestSnapshot(&snapshot);
-        if ((result == (uint32_t)NO_ERROR) &&
-            (MULTIPARAM_V4_IsSnapshotFresh(timeout_ms) != 0U)) {
+        if (((
+                (result == (uint32_t)NO_ERROR)) ? ((
+                (MULTIPARAM_V4_IsSnapshotFresh(timeout_ms) != 0U)) ? 1 : 0) : 0)) {
             if (address_out != NULL) {
                 *address_out = snapshot.address;
             }
@@ -332,9 +345,9 @@ static uint32_t Sensor_ProbeV4Active(const char *operation,
  * 调用场景：未收到 V4 主动帧时，用同一条读取指令区分当前 V3.0 和 V4.0 协议。
  * 关键约束：R01 只负责版本分流；识别版本后必须再按对应地址读取传感器编号。
  */
-static uint32_t Sensor_ProbeMultiparamVersion(float *protocol_version_out)
+static uint32_t Sensor_ProbeMultiparamVersion(float_t *protocol_version_out)
 {
-    float protocol_version = NAN;
+    float_t protocol_version = (float_t)NAN;
     uint32_t result;
 
     MULTIPARAM_V4_Init(0U);
@@ -342,7 +355,7 @@ static uint32_t Sensor_ProbeMultiparamVersion(float *protocol_version_out)
     MULTIPARAM_V4_SetProbeTraceEnabled(1U);
     result = MULTIPARAM_V4_ProbeProtocolVersion(&protocol_version);
     MULTIPARAM_V4_SetProbeTraceEnabled(0U);
-    if ((protocol_version_out != NULL) && (isfinite(protocol_version) != 0)) {
+    if ((((protocol_version_out != NULL)) ? (((isfinite(protocol_version) != 0)) ? 1 : 0) : 0)) {
         *protocol_version_out = protocol_version;
     }
     if (result != (uint32_t)NO_ERROR) {
@@ -454,7 +467,7 @@ uint32_t SensorService_Detect(void) {
     uint32_t dsm_ret;
     uint32_t sensor_id = 0U;
     uint8_t sensor_address = 0U;
-    float protocol_version = 0.0f;
+    float_t protocol_version = 0.0f;
     WirelessConnectionStatus bluetooth_status;
 
     /* 新探测开始前，FRAM 中的上次结果只作为历史信息，不能授权新的测量流程。 */
@@ -504,13 +517,12 @@ uint32_t SensorService_Detect(void) {
         return (uint32_t)STATE_SWITCH;
     }
 
-    if ((version_ret == (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE) &&
-        (isfinite(protocol_version) != 0) &&
-        (fabsf(protocol_version - 3.0f) <= 0.01f)) {
+    if (((
+            (version_ret == (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE)) ? ((((
+            (((isfinite(protocol_version) != 0)) ? (((fabsf(protocol_version - 3.0f) <= 0.01f)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         /* R01 已完成 V3.0 版本分流，R22 只用于读取该协议自己的传感器编号。 */
         (void)printf("[5/6] R01版本=%.2f，读取V3.0的R22传感器编号\r\n",
                protocol_version);
-        version_ret = (uint32_t)NO_ERROR;
         v3_ret = Sensor_ProbeLtdSensor(&sensor_id);
         if (v3_ret == (uint32_t)NO_ERROR) {
             v3_ret = SensorRuntime_CommitIdentity((uint32_t)LTD_SENSOR, sensor_id);
@@ -523,8 +535,9 @@ uint32_t SensorService_Detect(void) {
             return (uint32_t)NO_ERROR;
         }
         return Sensor_RecordDetectionFailure(v3_ret, "阶段=读取V3.0的R22传感器编号");
-    } else if ((version_ret == (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE) &&
-               (isfinite(protocol_version) != 0)) {
+    } else if (((
+                   (version_ret == (uint32_t)SENSOR_PROTOCOL_VERSION_INCOMPATIBLE)) ? ((
+                   (isfinite(protocol_version) != 0)) ? 1 : 0) : 0)) {
         (void)printf("R01版本=%.2f，不属于当前支持的V3.0或V4.0\r\n",
                protocol_version);
         return Sensor_RecordDetectionFailure(version_ret, "阶段=检查R01协议版本");

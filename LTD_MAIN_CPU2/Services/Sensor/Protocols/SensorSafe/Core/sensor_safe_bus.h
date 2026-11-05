@@ -5,56 +5,12 @@
 #ifndef SENSOR_SAFE_BUS_H_
 #define SENSOR_SAFE_BUS_H_
 
-#include "Core/sensor_safe_endpoint.h"
+#include "Core/sensor_safe_context_types.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef enum {
-    SENSOR_SAFE_BUS_OFFLINE = 0,
-    SENSOR_SAFE_BUS_CONTROL_READY,
-    SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY,
-    SENSOR_SAFE_BUS_EXITING_RX_ONLY,
-    SENSOR_SAFE_BUS_ENDPOINT_RECOVERING,
-    SENSOR_SAFE_BUS_RECOVERING,
-    SENSOR_SAFE_BUS_SAFE_LOCKED
-} SensorSafeBusState;
-
-typedef struct {
-    uint64_t session_id;
-    uint64_t request_start_ms;
-    uint64_t deadline_ms;
-    uint32_t host_nonce;
-    uint16_t transaction_seq;
-    uint8_t endpoint_index;
-    uint8_t command;
-    uint8_t active;
-} SensorSafePendingTransaction;
-
-/* Bus 只持有不完整类型指针；Monitor 的完整布局仍由 Runtime 头文件拥有。 */
-typedef struct SensorSafeMonitorContext SensorSafeMonitorContext;
-
-typedef SensorSafeResult (*SensorSafeBusInvalidateFn)(
-    SensorSafeMonitorContext *monitor_context,
-    SensorSafeResult reason);
-
-typedef struct SensorSafeBusContext {
-    SensorSafeEndpointContext endpoints[SENSOR_SAFE_ENDPOINT_COUNT];
-    SensorSafePendingTransaction pending;
-    SensorSafeBusInvalidateFn invalidate_snapshot;
-    SensorSafeMonitorContext *invalidate_monitor_context;
-    uint64_t silence_deadline_ms;
-    uint16_t last_transaction_seq;
-    uint32_t transition_count;
-    uint32_t pending_reject_count;
-    uint32_t wrong_source_count;
-    uint32_t timeout_count;
-    SensorSafeResult last_failure;
-    SensorSafeBusState state;
-    uint8_t active_endpoint_index;
-    uint8_t silence_pending;
-} SensorSafeBusContext;
 
 /*
  * 函数用途：初始化固定两个端点槽、事务门禁和总线安全初态。
@@ -105,7 +61,7 @@ SensorSafeResult SensorSafeBus_BeginTransaction(
  * 关键约束：HELLO 会话核对高 32 位 host_nonce，其它命令核对完整 64 位会话。
  */
 SensorSafeResult SensorSafeBus_ValidateResponse(
-    SensorSafeBusContext *context,
+    const SensorSafeBusContext *context,
     uint8_t endpoint_index,
     const SensorSafeControlFrame *response);
 

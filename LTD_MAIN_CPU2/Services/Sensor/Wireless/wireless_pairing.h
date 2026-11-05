@@ -1,4 +1,14 @@
 /*
+ * @FilePath     : \CUBE\LTD_MAIN_CPU2\Services\Sensor\Wireless\wireless_pairing.h
+ * @Description  :
+ * @Author       : Aubon
+ * @Date         : 2026-09-24 11:11:29
+ * @LastEditors  : Duan Xuebin
+ * @LastEditTime : 2026-11-04 08:27:55
+ * Copyright 2026 Aubon, All Rights Reserved.
+ * 2026-09-24 11:11:29
+ */
+/*
  * 模块职责：声明无线滑环连接快照、配对结果和扫描/匹配/链路诊断接口。
  * 数据边界：连接状态、对端MAC、RSSI和错误码作为同一代快照整体发布。
  * 调用约束：查询接口不等于传感器通信成功；业务仍需独立完成具体协议事务。
@@ -67,7 +77,7 @@ uint32_t WirelessPairing_UpdateConnectionStatusSnapshot(void);
  * @param status_out 用于返回本次 AT 查询得到的临时连接状态；可读取 MAC、RSSI、有效标志和业务错误码。
  * @return NO_ERROR 表示蓝牙主机可查询且从机连接有效；其他值区分 AT 查询失败、主机未连接从机和命令切换。
  */
-uint32_t WirelessPairing_CheckBluetoothLinkDetailed(WirelessConnectionStatus *status_out);
+uint32_t WirelessPairing_QueryLinkStatus(WirelessConnectionStatus *status_out);
 
 /**
  * @brief 检查蓝牙主机是否可查询且蓝牙从机是否已连接。

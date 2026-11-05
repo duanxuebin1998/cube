@@ -73,14 +73,6 @@ typedef struct {
 uint32_t PowerMonitor_Start(void);
 
 /**
- * @brief 锁存24V低压事件并请求编码器紧急保存。
- *
- * @details 调用场景：ADC模拟看门狗中断回调。
- * @note 关键约束：只置标志和投递PendSV，不访问FRAM、不打印、不阻塞。
- */
-void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample);
-
-/**
  * @brief 检测监控链路、维持紧急保存投递并统计24V稳定恢复时间。
  *
  * @details 调用场景：SysTick中断每1ms调用。

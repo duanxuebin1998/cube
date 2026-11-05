@@ -351,7 +351,7 @@ static uint32_t TestSafetyOutputAccess_Activity(void)
     parameter = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_PARAM_WRITE);
     TEST_CHECK(parameter.result == SAFETY_OUTPUT_ACCESS_GRANTED);
     TEST_CHECK(activity.ticket != parameter.ticket);
-    TEST_CHECK(SafetyOutputAccess_CloseOrdinaryActivity() == SAFETY_OUTPUT_CLOSE_DRAINING);
+    TEST_CHECK(SafetyOutputAccess_CloseActivity() == SAFETY_OUTPUT_CLOSE_DRAINING);
     TEST_CHECK(SafetyOutputAccess_CheckOrdinaryAdmission() == SAFETY_OUTPUT_ACCESS_CLOSED);
     TEST_CHECK(SafetyOutputAccess_TryBeginOrdinaryActivity().result == SAFETY_OUTPUT_ACCESS_CLOSED);
     TEST_CHECK(SafetyOutputAccess_CheckOrdinaryActivity(activity) == SAFETY_OUTPUT_ACCESS_GRANTED);
@@ -394,7 +394,7 @@ static uint32_t TestSafetyOutputAccess_FinalPersistence(void)
     SafetyOutputAccess_TestReset();
     TEST_CHECK(SafetyOutputAccess_TryBeginFinalPersistence().result == SAFETY_OUTPUT_ACCESS_INVALID);
     activity = SafetyOutputAccess_TryBeginOrdinaryActivity();
-    (void)SafetyOutputAccess_CloseOrdinaryActivity();
+    (void)SafetyOutputAccess_CloseActivity();
     TEST_CHECK(SafetyOutputAccess_TryBeginFinalPersistence().result == SAFETY_OUTPUT_ACCESS_BUSY);
     TEST_CHECK(SafetyOutputAccess_EndOrdinaryActivity(activity) == SAFETY_OUTPUT_ACCESS_RELEASED);
     relay = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_RELAY);
@@ -415,7 +415,7 @@ static uint32_t TestSafetyOutputAccess_FinalPersistence(void)
     TEST_CHECK(SafetyOutputAccess_TryBeginFinalPersistence().result == SAFETY_OUTPUT_ACCESS_INVALID);
 
     SafetyOutputAccess_TestReset();
-    (void)SafetyOutputAccess_CloseOrdinaryActivity();
+    (void)SafetyOutputAccess_CloseActivity();
     SafetyOutputAccess_TestCorruptState();
     TEST_CHECK(SafetyOutputAccess_TryBeginFinalPersistence().result == SAFETY_OUTPUT_ACCESS_STATE_ERROR);
     TEST_CHECK(SafetyOutputAccess_CheckFinalPersistence(save) == SAFETY_OUTPUT_ACCESS_STATE_ERROR);

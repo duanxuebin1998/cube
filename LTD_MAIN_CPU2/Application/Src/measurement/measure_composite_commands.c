@@ -23,17 +23,24 @@
  */
 static DensitySpreadModeId CMD_SyntheticDensityModeFromParam(void)
 {
+    DensitySpreadModeId qac_switch_result;
+
     switch (g_deviceParams.spreadMeasurementMode) {
     case 1U:
-        return DENS_MODE_GB;
+        qac_switch_result = DENS_MODE_GB;
+        break;
     case 2U:
-        return DENS_MODE_METER;
+        qac_switch_result = DENS_MODE_METER;
+        break;
     case 3U:
-        return DENS_MODE_INTERVAL;
+        qac_switch_result = DENS_MODE_INTERVAL;
+        break;
     case 0U:
     default:
-        return DENS_MODE_SPREAD;
+        qac_switch_result = DENS_MODE_SPREAD;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -48,17 +55,24 @@ static DensitySpreadModeId CMD_SyntheticDensityModeFromParam(void)
  */
 static ProfileSource CMD_SyntheticProfileSourceFromMode(DensitySpreadModeId mode)
 {
+    ProfileSource qac_switch_result;
+
     switch (mode) {
     case DENS_MODE_GB:
-        return PROFILE_SOURCE_GB;
+        qac_switch_result = PROFILE_SOURCE_GB;
+        break;
     case DENS_MODE_METER:
-        return PROFILE_SOURCE_METER;
+        qac_switch_result = PROFILE_SOURCE_METER;
+        break;
     case DENS_MODE_INTERVAL:
-        return PROFILE_SOURCE_INTERVAL;
+        qac_switch_result = PROFILE_SOURCE_INTERVAL;
+        break;
     case DENS_MODE_SPREAD:
     default:
-        return PROFILE_SOURCE_STANDARD;
+        qac_switch_result = PROFILE_SOURCE_STANDARD;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -87,7 +101,7 @@ void CMD_SyntheticMeasurement(void) {
     }
     if (ret != (uint32_t)NO_ERROR) {
         (void)printf("综合测量\t分布密度测量失败，错误码：0x%08lX\r\n", (uint32_t)ret);
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         return;
     }
 

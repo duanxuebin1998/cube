@@ -1,5 +1,8 @@
+#include <stdint.h>
+#include <math.h>
 #include "motor_ctrl_internal.h"
 #include "error_log.h"
+#include "conditional_logic.h"
 
 #define MOTOR_DRIVER_INIT_POWER_READY_TIMEOUT_MS  3000U /* 电机驱动初始化等待功率级就绪超时，单位 ms。 */
 #define MOTOR_DRIVER_INIT_POWER_READY_POLL_MS     100U /* 电机驱动初始化功率级就绪轮询周期，单位 ms。 */
@@ -24,22 +27,22 @@ static int32_t MotorDriver_GetSpeedSetpointX100(void);
 static uint32_t MotorDriver_ClampSpeedSetpointX100(uint32_t speed_x100);
 static uint32_t MotorDriver_ClampCurrentSetting(uint32_t current);
 static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_result);
-static double MotorDriver_VmaxToUstepsPerSec(uint32_t vmax);
-static double MotorDriver_VmaxToOutputRevPerSec(uint32_t vmax);
-static double MotorDriver_VmaxToMotorRevPerSec(uint32_t vmax);
+static double_t MotorDriver_VmaxToUstepsPerSec(uint32_t vmax);
+static double_t MotorDriver_VmaxToOutputRevPerSec(uint32_t vmax);
+static double_t MotorDriver_VmaxToMotorRevPerSec(uint32_t vmax);
 static uint32_t MotorDriver_ClampVelocityU64(uint64_t v);
-static uint32_t MotorDriver_UstepsPerSecToVmax(double usteps_per_s);
+static uint32_t MotorDriver_UstepsPerSecToVmax(double_t usteps_per_s);
 static uint32_t MotorDriver_ComputeBaseVelocityFromParams(void);
-static double MotorDriver_GetVelocityReferenceLengthMm(TMC5130TypeDef *tmc5130,
-                                                       double *business_length_mm,
-                                                       double *motor_length_mm);
+static double_t MotorDriver_GetVelocityReferenceLengthMm(const TMC5130TypeDef *tmc5130,
+                                                       double_t *business_length_mm,
+                                                       double_t *motor_length_mm);
 static uint32_t MotorDriver_GetDefaultSpeedSetpointX100(void);
 static uint32_t MotorDriver_ClearInitResetFlag(void);
 static uint32_t MotorDriver_CheckInitPowerReadyWithRetry(void);
 static uint32_t MotorDriver_ReinitIfMotionNotReady(void);
 static uint32_t MotorDriver_CheckMotionReadyInternal(bool ignore_encoder_ready);
-static uint32_t MotorDriver_ReadTargetPositionOpen(TMC5130TypeDef *tmc5130, bool *target_open);
-static uint32_t MotorDriver_AlignTargetToActual(TMC5130TypeDef *tmc5130);
+static uint32_t MotorDriver_ReadTargetPositionOpen(const TMC5130TypeDef *tmc5130, bool *target_open);
+static uint32_t MotorDriver_AlignTargetToActual(const TMC5130TypeDef *tmc5130);
 
 /* ===================== 对外接口 ===================== */
 
@@ -249,9 +252,11 @@ static uint32_t MotorDriver_CheckMotionReadyInternal(bool ignore_encoder_ready)
          * A/B 编码器记录都损坏时，只有明确的回零或零点标定命令可以在 AS5145
          * 已有有效单圈角度后运动，回零完成后由 set_encoder_zero 建立新可信记录。
          */
-        if (((g_measurement.device_status.current_command == CMD_BACK_ZERO) ||
-             (g_measurement.device_status.current_command == CMD_CALIBRATE_ZERO)) &&
-            Encoder_CanStartHoming()) {
+        if (((((
+                (((
+                                 (g_measurement.device_status.current_command == CMD_BACK_ZERO)) ? 1 : ((
+                                 (g_measurement.device_status.current_command == CMD_CALIBRATE_ZERO)) ? 1 : 0)))) != 0)) ? ((
+                Encoder_CanStartHoming()) ? 1 : 0) : 0)) {
             (void)printf("编码器累计位置无效，允许回零或标定零点命令重新建立位置基准\r\n");
             return (uint32_t)NO_ERROR;
         }
@@ -414,7 +419,7 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
     const char *apply_state = "空闲待下发";
     bool is_running = false;
     uint32_t ret = (uint32_t)NO_ERROR;
-    double Lcur_mm = (double)g_measurement.debug_data.cable_length * 0.1;
+    double_t Lcur_mm = (double_t)g_measurement.debug_data.cable_length * 0.1;
 
     /* 先更新“设定速度”本身。
      * 后续所有速度换算都以 debug_data.motor_speed 作为源头。 */
@@ -462,9 +467,11 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
 
     if (is_running && s_motor_driver.motion_command_active) {
         uint32_t inferred_state = MotorDriver_InferDisplayStateFromDriver(&stepper);
-        if (((g_measurement.debug_data.motor_state != 1U) &&
-             (g_measurement.debug_data.motor_state != 2U)) &&
-            ((inferred_state == 1U) || (inferred_state == 2U))) {
+        if (((((
+                (((
+                                 (g_measurement.debug_data.motor_state != 1U)) ? ((
+                                 (g_measurement.debug_data.motor_state != 2U)) ? 1 : 0) : 0))) != 0)) ? ((
+                ((inferred_state == 1U) || (inferred_state == 2U))) ? 1 : 0) : 0)) {
             g_measurement.debug_data.motor_state = inferred_state;
         }
     } else if (!s_motor_driver.motion_wait_active) {
@@ -479,8 +486,8 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
 
     if (print_result) {
         (void)printf("电机速度设置完成 | 请求=%.2f m/min | 生效=%.2f m/min | 尺带=%.1fmm | VMAX=%lu | 状态=%s\r\n",
-               (double)speed_x100 / 100.0,
-               (double)clamped_speed / 100.0,
+               (double_t)speed_x100 / 100.0,
+               (double_t)clamped_speed / 100.0,
                Lcur_mm,
                (uint32_t)velocity,
                apply_state);
@@ -496,7 +503,7 @@ static uint32_t MotorDriver_SetSpeedInternal(uint32_t speed_x100, bool print_res
  * @param target_open 用于返回 TMC5130 目标位置是否仍未到达。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-static uint32_t MotorDriver_ReadTargetPositionOpen(TMC5130TypeDef *tmc5130, bool *target_open)
+static uint32_t MotorDriver_ReadTargetPositionOpen(const TMC5130TypeDef *tmc5130, bool *target_open)
 {
     int32_t xactual = 0;
     int32_t xtarget = 0;
@@ -528,7 +535,7 @@ static uint32_t MotorDriver_ReadTargetPositionOpen(TMC5130TypeDef *tmc5130, bool
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-static uint32_t MotorDriver_AlignTargetToActual(TMC5130TypeDef *tmc5130)
+static uint32_t MotorDriver_AlignTargetToActual(const TMC5130TypeDef *tmc5130)
 {
     int32_t xactual = 0;
 
@@ -658,7 +665,6 @@ static uint32_t MotorDriver_InitInOperation(SafetyOutputAccessLease operation,
         if (ret != (uint32_t)NO_ERROR) {
             return ret;
         }
-/* stpr_initStepper(&stepper, &hspi2, GPIOB, GPIO_PIN_12, 1, 16); */
         stpr_enableDriver(&stepper);
         s_motor_driver.initialized = true;
         /* 使能后立即确认 24V 功率级和配置寄存器，避免未上电时仍显示初始化成功。 */
@@ -751,11 +757,14 @@ uint32_t MotorCtrl_Init(void)
         return ((ret == (uint32_t)NO_ERROR) || (ret == (uint32_t)STATE_SWITCH)) ? (uint32_t)SYSTEM_CALL_CONDITION_ERROR : ret;
     }
     if (ret == (uint32_t)NO_ERROR) {
+        const int32_t cable_length_01mm =
+            g_measurement.debug_data.cable_length;
         (void)printf("[电机][初始化][成功] 初始化完成 | 方式=%s | 速度=%.2f m/min | 尺带=%.1f mm | 周长=%.1f mm | 电流=%lu\r\n",
                completed_mode,
-               (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
-               g_measurement.debug_data.cable_length / 10.0,
-               MotorPosition_TapeInstantCircumferenceFromLength((double)g_measurement.debug_data.cable_length * 0.1),
+               (double_t)MotorDriver_GetSpeedSetpointX100() / 100.0,
+               (double_t)cable_length_01mm / 10.0,
+               MotorPosition_TapeInstantCircumferenceFromLength(
+                   (double_t)cable_length_01mm * 0.1),
                (uint32_t)completed_current);
     }
     return ret;
@@ -769,7 +778,7 @@ uint32_t MotorCtrl_Init(void)
  * @return 返回 TMC5130 运动状态读取结果码；NO_ERROR 时通过 is_moving 返回当前是否运动。
  */
 
-uint32_t MotorCtrl_IsDriverMoving(TMC5130TypeDef *tmc5130, bool *is_moving)
+uint32_t MotorCtrl_IsDriverMoving(const TMC5130TypeDef *tmc5130, bool *is_moving)
 {
     return MotorDriver_ReadMovingState(tmc5130, is_moving);
 }
@@ -805,9 +814,9 @@ uint32_t MotorDriver_SetSpeedQuiet(uint32_t speed_x100)
  *
  * @return 当前线速度，单位 m/min。
  */
-float MotorDriver_GetSpeedSetpointMMin(void)
+float_t MotorDriver_GetSpeedSetpointMMin(void)
 {
-    return (float)MotorDriver_GetSpeedSetpointX100() / 100.0f;
+    return (float_t)MotorDriver_GetSpeedSetpointX100() / 100.0f;
 }
 
 /**
@@ -818,7 +827,7 @@ float MotorDriver_GetSpeedSetpointMMin(void)
  */
 void MotorDriver_UpdateVelocityFromParams(void)
 {
-    const double Lcur_mm = (double)g_measurement.debug_data.cable_length * 0.1;
+    const double_t Lcur_mm = (double_t)g_measurement.debug_data.cable_length * 0.1;
     velocity = MotorDriver_ComputeUniformVelocityFromLength(Lcur_mm);
 
 }
@@ -829,9 +838,9 @@ void MotorDriver_UpdateVelocityFromParams(void)
  * @param dir 业务方向，必须是 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN。函数只执行枚举合法性判断，不启动电机。
  * @return 方向合法返回 1，否则返回 0。
  */
-int MotorDriver_IsDirValid(int dir)
+int_fast32_t MotorDriver_IsDirValid(int_fast32_t dir)
 {
-    return (dir == MOTOR_DIRECTION_UP) || (dir == MOTOR_DIRECTION_DOWN);
+    return ((dir == MOTOR_DIRECTION_UP) || (dir == MOTOR_DIRECTION_DOWN)) ? 1 : 0;
 }
 
 /**
@@ -887,14 +896,12 @@ uint32_t MotorDriver_StopAndMarkStopped(void)
         return ret;
     }
 
-    /* 停止命令只是开始减速，只有驱动确认 vzero 后才显示静止。 */
-    if (!is_moving) {
-        s_motor_driver.motion_command_active = false;
-        s_motor_driver.motion_wait_active = false;
-        s_motor_driver.continuous_velocity_active = false;
-        s_motor_driver.continuous_velocity_start_tick = 0U;
-        g_measurement.debug_data.motor_state = 0U;
-    }
+    /* 上方循环仅在驱动确认 vzero 后退出，位置同步成功后直接刷新静止状态。 */
+    s_motor_driver.motion_command_active = false;
+    s_motor_driver.motion_wait_active = false;
+    s_motor_driver.continuous_velocity_active = false;
+    s_motor_driver.continuous_velocity_start_tick = 0U;
+    g_measurement.debug_data.motor_state = 0U;
     return (uint32_t)NO_ERROR;
 }
 
@@ -911,10 +918,16 @@ uint32_t MotorDriver_StopIfCommandSwitchRequested(void)
         ret = MotorDriver_StopAndMarkStopped();
         if (ret != (uint32_t)NO_ERROR) {
             /* 异常分析打印：原保护及收尾后只在线程输出，不改变原返回。 */
-            if ((__get_IPSR() | __get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U) {
+            const uint32_t context_ipsr = __get_IPSR();
+            const uint32_t context_primask = __get_PRIMASK();
+            const uint32_t context_basepri = __get_BASEPRI();
+            const uint32_t context_faultmask = __get_FAULTMASK();
+            if ((context_ipsr | context_primask | context_basepri | context_faultmask) == 0U) {
+                const uint32_t current_command =
+                    (uint32_t)g_measurement.device_status.current_command;
+                const uint32_t pending_command = (uint32_t)g_deviceParams.command;
                 (void)printf("电机命令切换停机失败：阶段=停止命令及状态收尾，返回=0x%08lX，当前命令=%lu，参数待执行命令=%lu\r\n",
-                    (uint32_t)ret, (uint32_t)g_measurement.device_status.current_command,
-                    (uint32_t)g_deviceParams.command);
+                    (uint32_t)ret, current_command, pending_command);
             }
             /* 异常分析打印结束。 */
             return ret;
@@ -935,7 +948,7 @@ uint32_t MotorDriver_StopIfCommandSwitchRequested(void)
  *         表示寄存器读取失败。
  */
 
-uint32_t MotorDriver_ReadMovingState(TMC5130TypeDef *tmc5130, bool *is_moving)
+uint32_t MotorDriver_ReadMovingState(const TMC5130TypeDef *tmc5130, bool *is_moving)
 {
     int32_t rampstat = 0;
     int32_t rampstat_confirm = 0;
@@ -991,7 +1004,7 @@ uint32_t MotorDriver_ReadMovingState(TMC5130TypeDef *tmc5130, bool *is_moving)
  * @param is_moving 用于返回 TMC5130 当前是否仍在运动。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-uint32_t MotorDriver_ReadStoppingState(TMC5130TypeDef *tmc5130, bool *is_moving)
+uint32_t MotorDriver_ReadStoppingState(const TMC5130TypeDef *tmc5130, bool *is_moving)
 {
     int32_t rampstat = 0;
     int32_t rampstat_confirm = 0;
@@ -1033,7 +1046,7 @@ uint32_t MotorDriver_ReadStoppingState(TMC5130TypeDef *tmc5130, bool *is_moving)
  * @param tmc5130 TMC5130 设备对象。该实例用于读取实际速度和斜坡状态，推导 CPU3 应显示的电机运行状态。
  * @return 0 表示停止，1 表示上行，2 表示下行。
  */
-uint32_t MotorDriver_InferDisplayStateFromDriver(TMC5130TypeDef *tmc5130)
+uint32_t MotorDriver_InferDisplayStateFromDriver(const TMC5130TypeDef *tmc5130)
 {
     int32_t vactual = 0;
     int32_t xactual = 0;
@@ -1054,8 +1067,9 @@ uint32_t MotorDriver_InferDisplayStateFromDriver(TMC5130TypeDef *tmc5130)
     }
 
     /* 低速或刚启动时 VACTUAL 可能暂为 0，退回用目标位置差判断方向。 */
-    if (stpr_tryReadInt(tmc5130, TMC5130_XACTUAL, &xactual) &&
-        stpr_tryReadInt(tmc5130, TMC5130_XTARGET, &xtarget)) {
+    if (((
+            stpr_tryReadInt(tmc5130, TMC5130_XACTUAL, &xactual)) ? ((
+            stpr_tryReadInt(tmc5130, TMC5130_XTARGET, &xtarget)) ? 1 : 0) : 0)) {
         if (xtarget > xactual) {
             return 2U;
         }
@@ -1074,20 +1088,20 @@ uint32_t MotorDriver_InferDisplayStateFromDriver(TMC5130TypeDef *tmc5130)
  * @param L_mm 当前或目标参考尺带长度，单位 mm。
  * @return 对应 TMC5130 VMAX。
  */
-uint32_t MotorDriver_ComputeUniformVelocityFromLength(double L_mm)
+uint32_t MotorDriver_ComputeUniformVelocityFromLength(double_t L_mm)
 {
     const int32_t speed_x100 = MotorDriver_GetSpeedSetpointX100();
-    double C_cur = MotorPosition_TapeInstantCircumferenceFromLength(L_mm);
+    double_t C_cur = MotorPosition_TapeInstantCircumferenceFromLength(L_mm);
     if (C_cur > 1e-6) {
-        const double ticks_per_rev = (double)MotorPosition_TapeTicksPerRev();
+        const double_t ticks_per_rev = (double_t)MotorPosition_TapeTicksPerRev();
 
         /* 目标输出轴微步速度：usteps/s
            线速度(mm/s) = speed_x100 / 6
            rev/s       = (speed_x100 / 6) / C_cur
            usteps/s    = rev/s * ticks_per_rev
                        = speed_x100 * ticks_per_rev / (6*C_cur) */
-        const double usteps_per_s =
-            ((double)speed_x100 * ticks_per_rev) / (6.0 * C_cur);
+        const double_t usteps_per_s =
+            ((double_t)speed_x100 * ticks_per_rev) / (6.0 * C_cur);
 
         return MotorDriver_UstepsPerSecToVmax(usteps_per_s);
     }
@@ -1102,7 +1116,7 @@ uint32_t MotorDriver_ComputeUniformVelocityFromLength(double L_mm)
  * @param tmc5130 TMC5130 设备对象。该实例用于在速度模式运行中更新 VMAX，并通过同一 SPI 设备保持方向与速度一致。
  * @param last_refresh_tick 上次刷新 tick，函数会在成功检查后更新。
  */
-void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
+void MotorDriver_RefreshVelocityDuringRun(const TMC5130TypeDef *tmc5130,
                                                   uint32_t *last_refresh_tick)
 {
 #if MOTOR_LINEAR_SPEED_COMP_ENABLE
@@ -1115,9 +1129,9 @@ void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
         return;
     }
 
-    double business_length_mm = 0.0;
-    double motor_length_mm = 0.0;
-    const double Lcur_mm = MotorDriver_GetVelocityReferenceLengthMm(tmc5130,
+    double_t business_length_mm = 0.0;
+    double_t motor_length_mm = 0.0;
+    const double_t Lcur_mm = MotorDriver_GetVelocityReferenceLengthMm(tmc5130,
                                                                     &business_length_mm,
                                                                     &motor_length_mm);
 
@@ -1144,7 +1158,7 @@ void MotorDriver_RefreshVelocityDuringRun(TMC5130TypeDef *tmc5130,
 
         (void)printf("速度刷新 | 模式=%s | 线速度=%.2f m/min | 业务尺带=%.1f mm | 电机尺带=%.1f mm | 使用尺带=%.1f mm | 周长=%.1f mm | 旧VMAX=%lu | 新VMAX=%lu | 输出轴=%.3f->%.3f r/s | 电机=%.3f->%.3f r/s | 微步/s=%.1f->%.1f\r\n",
                (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) ? "电机" : "编码轮",
-               (double)MotorDriver_GetSpeedSetpointX100() / 100.0,
+               (double_t)MotorDriver_GetSpeedSetpointX100() / 100.0,
                business_length_mm,
                motor_length_mm,
                Lcur_mm,
@@ -1277,7 +1291,7 @@ uint32_t MotorDriver_ReturnAfterTemporarySpeed(uint32_t ret,
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  * @return NO_ERROR 表示 XACTUAL 已同步到调试位置；位置读取失败时返回 MotorDriver_CheckHealth 的具体归因结果。
  */
-uint32_t MotorDriver_SyncPositionOrCheckHealth(TMC5130TypeDef *tmc5130)
+uint32_t MotorDriver_SyncPositionOrCheckHealth(const TMC5130TypeDef *tmc5130)
 {
     /* XACTUAL 正常时只刷新模型；同步失败时再读健康状态，区分 SPI 抖动和驱动掉电。 */
     if (MotorPosition_SyncDebugDrumState(tmc5130)) {
@@ -1337,9 +1351,9 @@ static uint32_t MotorDriver_ClampCurrentSetting(uint32_t current)
  * @param vmax TMC5130 VMAX 寄存器值。
  * @return 等效微步速度，单位 microsteps/s。
  */
-static double MotorDriver_VmaxToUstepsPerSec(uint32_t vmax)
+static double_t MotorDriver_VmaxToUstepsPerSec(uint32_t vmax)
 {
-    return ((double)vmax * TMC5130_FCLK_HZ) / 16777216.0;
+    return ((double_t)vmax * TMC5130_FCLK_HZ) / 16777216.0;
 }
 
 /**
@@ -1348,9 +1362,9 @@ static double MotorDriver_VmaxToUstepsPerSec(uint32_t vmax)
  * @param vmax TMC5130 VMAX 寄存器值或待限制的速度原始值。
  * @return 计算后的业务数值。
  */
-static double MotorDriver_VmaxToOutputRevPerSec(uint32_t vmax)
+static double_t MotorDriver_VmaxToOutputRevPerSec(uint32_t vmax)
 {
-    const double ticks_per_rev = (double)MotorPosition_TapeTicksPerRev();
+    const double_t ticks_per_rev = (double_t)MotorPosition_TapeTicksPerRev();
     if (ticks_per_rev <= 1e-6) {
         return 0.0;
     }
@@ -1363,7 +1377,7 @@ static double MotorDriver_VmaxToOutputRevPerSec(uint32_t vmax)
  * @param vmax TMC5130 VMAX 寄存器值或待限制的速度原始值。
  * @return 计算后的业务数值。
  */
-static double MotorDriver_VmaxToMotorRevPerSec(uint32_t vmax)
+static double_t MotorDriver_VmaxToMotorRevPerSec(uint32_t vmax)
 {
     return MotorDriver_VmaxToUstepsPerSec(vmax) / (1600.0 * 32.0);
 }
@@ -1391,11 +1405,11 @@ static uint32_t MotorDriver_ClampVelocityU64(uint64_t v)
  * @param usteps_per_s 目标微步速度。
  * @return VMAX 寄存器值。
  */
-static uint32_t MotorDriver_UstepsPerSecToVmax(double usteps_per_s)
+static uint32_t MotorDriver_UstepsPerSecToVmax(double_t usteps_per_s)
 {
     /* TMC5130: usteps/s = VMAX * fCLK / 2^24
        => VMAX = usteps/s * 2^24 / fCLK */
-    double vmax = usteps_per_s * 16777216.0 / TMC5130_FCLK_HZ;   /* 2^24 */
+    double_t vmax = usteps_per_s * 16777216.0 / TMC5130_FCLK_HZ;   /* 2^24 */
 
     if (vmax < 1.0) {
         vmax = 1.0;
@@ -1413,12 +1427,12 @@ static uint32_t MotorDriver_UstepsPerSecToVmax(double usteps_per_s)
 static uint32_t MotorDriver_ComputeBaseVelocityFromParams(void)
 {
     const int32_t speed_x100 = MotorDriver_GetSpeedSetpointX100();
-    const double C0_mm = MotorPosition_TapeC0Mm();
-    const double C_ref_mm = (C0_mm > 1e-6) ? C0_mm : (2.0 * M_PI * (double)TAPE_MIN_RADIUS_MM);
-    const double ticks_per_rev = (double)MotorPosition_TapeTicksPerRev();
+    const double_t C0_mm = MotorPosition_TapeC0Mm();
+    const double_t C_ref_mm = (C0_mm > 1e-6) ? C0_mm : (2.0 * M_PI * (double_t)TAPE_MIN_RADIUS_MM);
+    const double_t ticks_per_rev = (double_t)MotorPosition_TapeTicksPerRev();
 
     /* 先算目标输出轴微步速度：usteps/s */
-    const double usteps_per_s = ((double)speed_x100 * ticks_per_rev) / (6.0 * C_ref_mm);
+    const double_t usteps_per_s = ((double_t)speed_x100 * ticks_per_rev) / (6.0 * C_ref_mm);
 
     /* 再换成 TMC5130 VMAX */
     return MotorDriver_UstepsPerSecToVmax(usteps_per_s);
@@ -1435,18 +1449,18 @@ static uint32_t MotorDriver_ComputeBaseVelocityFromParams(void)
  * @param motor_length_mm 用于返回由 TMC5130 XACTUAL 换算的局部卷筒长度，单位 mm。
  * @return 返回刷新位置源后的业务尺带长度，单位 mm；同一值同时写入非空 business_length_mm，motor_length_mm 则接收 XACTUAL 对应的局部卷筒长度。
  */
-static double MotorDriver_GetVelocityReferenceLengthMm(TMC5130TypeDef *tmc5130,
-                                                       double *business_length_mm,
-                                                       double *motor_length_mm)
+static double_t MotorDriver_GetVelocityReferenceLengthMm(const TMC5130TypeDef *tmc5130,
+                                                       double_t *business_length_mm,
+                                                       double_t *motor_length_mm)
 {
-    double business_mm;
+    double_t business_mm;
 
     if (tmc5130 != NULL) {
         MotorDrumState drum;
 
         MotorCtrl_UpdateDrumStateFromXActual(tmc5130, &drum);
         if (motor_length_mm != NULL) {
-            *motor_length_mm = (double)drum.motor_distance_01mm * 0.1;
+            *motor_length_mm = (double_t)drum.motor_distance_01mm * 0.1;
         }
 
         if (g_deviceParams.position_count_mode == POSITION_COUNT_MODE_MOTOR) {
@@ -1456,7 +1470,7 @@ static double MotorDriver_GetVelocityReferenceLengthMm(TMC5130TypeDef *tmc5130,
         }
     }
 
-    business_mm = (double)g_measurement.debug_data.cable_length * 0.1;
+    business_mm = (double_t)g_measurement.debug_data.cable_length * 0.1;
     if (business_length_mm != NULL) {
         *business_length_mm = business_mm;
     }

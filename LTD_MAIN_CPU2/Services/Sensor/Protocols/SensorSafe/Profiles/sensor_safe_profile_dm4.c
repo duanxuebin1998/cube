@@ -46,7 +46,7 @@ static int16_t SensorSafeProfileDm4_ReadI16(const uint8_t *data)
     if (raw <= (uint16_t)INT16_MAX) {
         return (int16_t)raw;
     }
-    return (int16_t)(-1 - (int32_t)(UINT16_MAX - raw));
+    return (int16_t)(-1 - ((int32_t)UINT16_MAX - (int32_t)raw));
 }
 
 /*
@@ -61,7 +61,8 @@ static int32_t SensorSafeProfileDm4_ReadI32(const uint8_t *data)
     if (raw <= (uint32_t)INT32_MAX) {
         return (int32_t)raw;
     }
-    return (int32_t)(-1LL - (int64_t)(UINT32_MAX - raw));
+    const uint32_t negative_magnitude = UINT32_MAX - raw;
+    return (int32_t)(-1LL - (int64_t)negative_magnitude);
 }
 
 /*
@@ -72,7 +73,7 @@ static int32_t SensorSafeProfileDm4_ReadI32(const uint8_t *data)
 static void SensorSafeProfileDm4_WriteU16(uint8_t *data, uint16_t value)
 {
     data[0] = (uint8_t)(value & 0xFFU);
-    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+    data[1] = (uint8_t)(value >> 8U);
 }
 
 /*
@@ -85,50 +86,10 @@ static void SensorSafeProfileDm4_WriteU32(uint8_t *data, uint32_t value)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
     data[2] = (uint8_t)((value >> 16U) & 0xFFU);
-    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+    data[3] = (uint8_t)(value >> 24U);
 }
 
-/* DM4 当前只保留候选结构，所有生产准入相关值显式保持未冻结状态。 */
-static const SensorSafeProfileContract g_sensor_safe_dm4_contracts[] = {
-    {
-        .key = {
-            SENSOR_SAFE_DM4_SENSOR_TYPE,
-            SENSOR_SAFE_DM4_PROFILE_ID,
-            SENSOR_SAFE_DM4_PROFILE_VERSION,
-            SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY
-        },
-        .payload_len = SENSOR_SAFE_DM4_PAYLOAD_LEN,
-        .required_field_mask = SENSOR_SAFE_DM4_DENSITY_REQUIRED_MASK,
-        .timing = {500U, 450U, 550U, 150U, 150U, 5U, 700U, 750U},
-        .max_sample_counter_delta = 0U,
-        .profile_contract_crc32 = 0U,
-        .profile_config_crc32 = 0U,
-        .whole_frame_reject_diag_mask = 0U,
-        .safety_param_manifest_version = 0U,
-        .admission_evidence = 0U,
-        .production_admitted = 0U,
-        .name = "DM4_RUNTIME_DENSITY_VISCOSITY_CANDIDATE"
-    },
-    {
-        .key = {
-            SENSOR_SAFE_DM4_SENSOR_TYPE,
-            SENSOR_SAFE_DM4_PROFILE_ID,
-            SENSOR_SAFE_DM4_PROFILE_VERSION,
-            SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER
-        },
-        .payload_len = SENSOR_SAFE_DM4_PAYLOAD_LEN,
-        .required_field_mask = SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK,
-        .timing = {500U, 450U, 550U, 150U, 150U, 5U, 700U, 750U},
-        .max_sample_counter_delta = 0U,
-        .profile_contract_crc32 = 0U,
-        .profile_config_crc32 = 0U,
-        .whole_frame_reject_diag_mask = 0U,
-        .safety_param_manifest_version = 0U,
-        .admission_evidence = 0U,
-        .production_admitted = 0U,
-        .name = "DM4_RUNTIME_LEVEL_WATER_CANDIDATE"
-    }
-};
+
 
 /*
  * 函数用途：返回 DM4 的两个候选安全功能契约。
@@ -137,6 +98,48 @@ static const SensorSafeProfileContract g_sensor_safe_dm4_contracts[] = {
  */
 const SensorSafeProfileContract *SensorSafeProfileDm4_GetContracts(size_t *entry_count)
 {
+    /* DM4 当前只保留候选结构，所有生产准入相关值显式保持未冻结状态。 */
+    static const SensorSafeProfileContract g_sensor_safe_dm4_contracts[] = {
+        {
+            .key = {
+                SENSOR_SAFE_DM4_SENSOR_TYPE,
+                SENSOR_SAFE_DM4_PROFILE_ID,
+                SENSOR_SAFE_DM4_PROFILE_VERSION,
+                SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY
+            },
+            .payload_len = SENSOR_SAFE_DM4_PAYLOAD_LEN,
+            .required_field_mask = SENSOR_SAFE_DM4_DENSITY_REQUIRED_MASK,
+            .timing = {500U, 450U, 550U, 150U, 150U, 5U, 700U, 750U},
+            .max_sample_counter_delta = 0U,
+            .profile_contract_crc32 = 0U,
+            .profile_config_crc32 = 0U,
+            .whole_frame_reject_diag_mask = 0U,
+            .safety_param_manifest_version = 0U,
+            .admission_evidence = 0U,
+            .production_admitted = 0U,
+            .name = "DM4_RUNTIME_DENSITY_VISCOSITY_CANDIDATE"
+        },
+        {
+            .key = {
+                SENSOR_SAFE_DM4_SENSOR_TYPE,
+                SENSOR_SAFE_DM4_PROFILE_ID,
+                SENSOR_SAFE_DM4_PROFILE_VERSION,
+                SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER
+            },
+            .payload_len = SENSOR_SAFE_DM4_PAYLOAD_LEN,
+            .required_field_mask = SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK,
+            .timing = {500U, 450U, 550U, 150U, 150U, 5U, 700U, 750U},
+            .max_sample_counter_delta = 0U,
+            .profile_contract_crc32 = 0U,
+            .profile_config_crc32 = 0U,
+            .whole_frame_reject_diag_mask = 0U,
+            .safety_param_manifest_version = 0U,
+            .admission_evidence = 0U,
+            .production_admitted = 0U,
+            .name = "DM4_RUNTIME_LEVEL_WATER_CANDIDATE"
+        }
+    };
+
     if (entry_count != NULL) {
         *entry_count = sizeof(g_sensor_safe_dm4_contracts) /
                        sizeof(g_sensor_safe_dm4_contracts[0]);
@@ -317,7 +320,7 @@ SensorSafeResult SensorSafeProfileDm4_ApplyStatus(
     }
     diagnostic = (uint8_t)((raw & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) >> 12U);
     if (diagnostic != 0U) {
-        invalid_fields |= (uint16_t)((1U << 11U) | (1U << 12U));
+        invalid_fields |= (uint16_t)0x1800U;
         *safety_diag |= diagnostic_codes[diagnostic];
     }
     /* 液位环路诊断不扩展为密度功能的新拒绝条件。 */
@@ -327,7 +330,7 @@ SensorSafeResult SensorSafeProfileDm4_ApplyStatus(
         *safety_diag |= SENSOR_SAFE_DIAG_ACQUISITION_CHAIN_ERROR;
     }
     if ((raw & MULTIPARAM_V4_STATUS_VOLTAGE_ABNORMAL) != 0U) {
-        invalid_fields |= (uint16_t)(1U << 10U);
+        invalid_fields |= (uint16_t)0x0400U;
         *safety_diag |= SENSOR_SAFE_DIAG_POWER_INVALID;
     }
     payload->field_valid_mask &= (uint16_t)(~invalid_fields);

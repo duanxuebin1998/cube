@@ -2,6 +2,8 @@
 /* AO_OUTPUT_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define AO_OUTPUT_H_
 
+#include <math.h>
+
 #include <stdint.h>
 #include "system_parameter.h"
 
@@ -155,13 +157,13 @@ const AoOutputRuntime *AoOutput_GetRuntime(void);
  *
  * @return 返回运行快照中最后一次成功下发电流 last_sent_mA_x1000 除以 1000 后的值，单位 mA；未确认的目标电流不参与返回。
  */
-float AoOutput_GetCurrent_mA(void);
+float_t AoOutput_GetCurrent_mA(void);
 /**
  * @brief 返回真实百分数，例如50.00表示50%，不再返回0.5。
  *
  * @return 返回运行快照中 percent_x100 除以 100 后的真实百分数，例如内部 5000 返回 50.00%。
  */
-float AoOutput_GetPercentOfRange(void);
+float_t AoOutput_GetPercentOfRange(void);
 
 /**
  * @brief 由 TIM4 中断请求一次 AO 延后刷新。

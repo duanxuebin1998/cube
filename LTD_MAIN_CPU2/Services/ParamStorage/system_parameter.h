@@ -12,6 +12,8 @@
 /* CUBE_CPU2_SYSTEM_PARAMETER_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define CUBE_CPU2_SYSTEM_PARAMETER_H
 
+#include <math.h>
+
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
@@ -224,15 +226,38 @@ typedef enum {
 	DM4_SENSOR = 14,   /* DM4物理传感器；普通运行走V4，安全模式走Safe协议 */
 } SENSOR_TYPE;
 
-#define TEMP_TO_RAW(t)  ((uint32_t)(((t) * 100.0f) + 20000.0f)) /* 温度存储到寄存器 */
+/* 温度存储到寄存器 */
+/* 按原单精度运算顺序和偏移编码温度；只做数值换算，不访问存储。 */
+static inline uint32_t TEMP_TO_RAW(float_t t)
+{
+    const float_t raw_temperature = (t * 100.0f) + 20000.0f;
+    return (uint32_t)raw_temperature;
+}
 #define DENSITY_RAW_SCALE 100U /* 密度内部原始值倍率，单位 0.01kg/m3。 */
 #define DENSITY_EXTERNAL_SCALE_X10 10U /* 旧外部协议密度倍率，单位 0.1kg/m3。 */
 #define DENSITY_PARAM_MIGRATE_FACTOR 10U /* 旧 x10 密度参数迁移到 x100 的倍率。 */
 #define DENSITY_CORRECTION_OLD_BASE_RAW 10000U /* 旧密度修正零点，单位 0.1kg/m3。 */
 #define DENSITY_CORRECTION_BASE_RAW 100000U /* 密度修正零点，单位 0.01kg/m3。 */
-#define DENSITY_TO_RAW(d) ((uint32_t)(((d) * 100.0f) + 0.5f)) /* 密度存储到寄存器 */
-#define RAW_TO_TEMP(raw)    (((int32_t)(raw) - 20000) / 100.0f) /* 寄存器原始温度值转换为工程温度。 */
-#define RAW_TO_DENSITY(raw) ((raw) / 100.0f) /* 寄存器原始密度值转换为工程密度。 */
+/* 密度存储到寄存器 */
+/* 按原单精度倍率和舍入顺序编码密度；不改变协议精度。 */
+static inline uint32_t DENSITY_TO_RAW(float_t d)
+{
+    const float_t rounded_density = (d * 100.0f) + 0.5f;
+    return (uint32_t)rounded_density;
+}
+/* 寄存器原始温度值转换为工程温度。 */
+/* 保留先转有符号数、再减偏移和单精度除法的温度解码顺序。 */
+static inline float_t RAW_TO_TEMP(uint32_t raw)
+{
+    const int32_t signed_temperature = (int32_t)raw - 20000;
+    return (float_t)signed_temperature / 100.0f;
+}
+/* 寄存器原始密度值转换为工程密度。 */
+/* 按原单精度除法解码密度原始值，不访问外设或参数存储。 */
+static inline float_t RAW_TO_DENSITY(uint32_t raw)
+{
+    return (((float_t)raw) / 100.0f);
+}
 /**
  * @brief 系统错误码定义（2025-10修正版）
  * @note  错误码格式：0x00TT000N
@@ -589,6 +614,8 @@ typedef enum {
  */
 static inline bool DeviceState_AllowsPersistentParamWrite(DeviceState state)
 {
+    bool is_allowed;
+
     switch (state) {
     case STATE_STANDBY:
     case STATE_FINDZEROOVER:
@@ -611,10 +638,13 @@ static inline bool DeviceState_AllowsPersistentParamWrite(DeviceState state)
     case STATE_CALIBRATE_TANKHEIGHT_OVER:
     case STATE_WIRELESS_PAIRING_OVER:
     case STATE_ERROR:
-        return true;
+        is_allowed = true;
+        break;
     default:
-        return false;
+        is_allowed = false;
+        break;
     }
+    return is_allowed;
 }
 
 /**
@@ -736,10 +766,10 @@ typedef struct {
     uint32_t  motor_state;          /* /< 电机状态: 0 停止, 1 上行, 2 下行 */
 
     /* 多参数传感器调试测量结果 */
-    float magnetic_zero_voltage;   /* /< 磁零点电压，单位 V */
-    float dynamic_viscosity_cp;    /* /< 动力黏度，单位 cP */
-    float kinematic_viscosity_cst; /* /< 运动黏度，单位 cSt */
-    float supply_voltage_v;        /* /< 传感器供电电压，单位 V */
+    float_t magnetic_zero_voltage;   /* /< 磁零点电压，单位 V */
+    float_t dynamic_viscosity_cp;    /* /< 动力黏度，单位 cP */
+    float_t kinematic_viscosity_cst; /* /< 运动黏度，单位 cSt */
+    float_t supply_voltage_v;        /* /< 传感器供电电压，单位 V */
 } DebugData;
 
 
@@ -771,10 +801,10 @@ typedef struct {
  */
 typedef struct {
 	uint32_t water_level;                        /* /< 测量水位的值 */
-	float zero_capacitance;
+	float_t zero_capacitance;
 	/* 水位测量过程中用于比较油相基准和当前位置的电容结果。 */
-	float oil_capacitance; /* 进入水位判定前锁存的油相基准电容。 */
-	float current_capacitance; /* 当前位置最新测得的水位探头电容。 */
+	float_t oil_capacitance; /* 进入水位判定前锁存的油相基准电容。 */
+	float_t current_capacitance; /* 当前位置最新测得的水位探头电容。 */
 } WaterMeasurement;
 
 typedef enum {
@@ -785,7 +815,7 @@ typedef enum {
 } WirelessPairingResult;
 
 typedef struct {
-    float alarm_value;        /* 当前报警值，参考程序 alarm_para_onlyread.alarm_value */
+    float_t alarm_value;        /* 当前报警值，参考程序 alarm_para_onlyread.alarm_value */
     uint32_t HH_alarm;        /* 高高报警，0=激活，1=未激活 */
     uint32_t H_alarm;         /* 高报警，0=激活，1=未激活 */
     uint32_t HH_H_alarm;      /* 高高或高报警，0=激活，1=未激活 */
@@ -842,8 +872,8 @@ typedef struct {
     uint32_t sensorSoftwareVersion;       /* 传感器软件版本 */
     uint32_t softwareVersion;             /* LTD 软件版本 */
     CommandType powerOnDefaultCommand;    /* 上电默认指令 */
-    uint32_t error_auto_back_zero;        /* 错误自动回零标志(0/1) */
-    uint32_t error_stop_measurement;      /* 错误停止测量标志(0/1) */
+    uint32_t error_auto_back_zero;        /* 错误自动回零标志，取值为 0 或 1。 */
+    uint32_t error_stop_measurement;      /* 错误停止测量标志，取值为 0 或 1。 */
 
     uint32_t protocolVersion;             /* CPU2/CPU3共享协议版本，旧程序该字段默认为0 */
     uint32_t fault_auto_recovery_retry_limit; /* 故障自动恢复重跑次数上限：0关闭，1~10为最多重跑次数 */
@@ -853,7 +883,7 @@ typedef struct {
     uint32_t position_source_auto_switch;       /* 位置源自动切换(0=不切换,1=自动切换) */
     uint32_t motor_current;              /* 电机运行电流(1~31，异常恢复为16) */
     uint32_t encoder_wheel_circumference_mm; /* 编码轮周长(0.001mm) */
-    uint32_t max_motor_speed;                 /* 最大电机速度(0.01m/min) */
+    uint32_t max_motor_speed;                 /* 最大电机速度，单位为 0.01m/min。 */
     uint32_t first_loop_circumference_mm;     /* 尺带首圈周长(0.1mm) */
     uint32_t tape_thickness_mm;               /* 尺带厚度(0.001mm) */
     uint32_t position_count_mode;          /* 当前记步模式(0=编码轮,1=电机步进) */
@@ -898,7 +928,7 @@ typedef struct {
     uint32_t waterBlindZone;                    /* 水位盲区(0.1mm) */
     uint32_t water_cap_threshold;               /* 水位电容阈值（建议明确倍率，如 x1000） */
     uint32_t water_find_cap_threshold;              /* 水位寻找电容阈值（建议明确倍率，如 x1000） */
-    uint32_t maxDownDistance;                   /* 水位/罐底测量水位最大下行距离(0.1mm) */
+    uint32_t maxDownDistance;                   /* 水位/罐底测量水位最大下行距离，单位为 0.1mm。 */
     uint32_t zero_cap;                          /* 零点电容值 */
     uint32_t water_stable_threshold;            /* 水位稳定阈值 */
     uint32_t waterLevelCorrection;              /* 水位修正值 */
@@ -980,7 +1010,7 @@ typedef struct {
 
     /* ===================== 元信息与校验 ===================== */
     uint32_t param_version;              /* 参数结构版本号 */
-    uint32_t struct_size;                /* sizeof(DeviceParameters) */
+    uint32_t struct_size;                /* DeviceParameters 结构的字节大小。 */
     uint32_t magic;                      /* 0x4C54444D = 'LTDM' */
     uint32_t crc;                        /* CRC32 */
 } DeviceParameters;
@@ -1037,7 +1067,6 @@ typedef enum {
 
 extern volatile MeasurementResult g_measurement; /* 测量结果 */
 extern volatile DeviceParameters g_deviceParams; /* 设备参数 */
-extern volatile uint8_t new_command_ready;       /* 串口原始命令就绪标志 */
 
 /* 命令前置参数字段；顺序同时用于运行快照和逐字段写入代次。 */
 typedef enum {
@@ -1131,16 +1160,21 @@ uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField fiel
  */
 static inline bool IsSelfInterruptibleCommand(CommandType cmd)
 {
+    bool is_allowed;
+
     switch (cmd) {
     case CMD_CALIBRATE_OIL:
     case CMD_CORRECT_OIL:
     case CMD_CALIBRATE_WATER:
     case CMD_MONITOR_SINGLE:
     case CMD_SI_PROFILE:
-        return true;
+        is_allowed = true;
+        break;
     default:
-        return false;
+        is_allowed = false;
+        break;
     }
+    return is_allowed;
 }
 /**
  * @brief 原子判断是否存在能够切换当前流程的新命令。
@@ -1235,14 +1269,14 @@ uint32_t request_device_params_save(void); /* 独立取得事务后投递；关闭/忙/归还失
  * @brief Modbus写参后归一化AO运行期参数。
  * @return 1表示参数被修正，0表示未变化。
  */
-int normalize_ao_params_after_write(SafetyOutputAccessLease mutation); /* 启动兼容路径归一化 AO 参数 */
+int_fast32_t normalize_ao_params_after_write(SafetyOutputAccessLease mutation); /* 启动兼容路径归一化 AO 参数 */
 /**
  * @brief 对候选 AO 配置执行源切换、非法旧量程回退和严格范围校验。
  *
  * @details 调用场景：CPU2 接收 FC10 写参后、提交全局参数前调用。
  * @note 关键约束：AO 字段写入始终严格校验；未触及 AO 且动态上限未变化时允许无关写入。
  */
-int prepare_ao_params_for_write(const DeviceParameters *current,
+int_fast32_t prepare_ao_params_for_write(const DeviceParameters *current,
                                 DeviceParameters *candidate,
                                 uint16_t start_addr,
                                 uint16_t reg_count);
@@ -1300,11 +1334,6 @@ bool DeviceParams_IsFactoryRestoreInProgress(void);
  */
 void print_device_params(void); /* 打印设备参数 */
 /**
- * @brief 按统一场景入口打印设备参数。
- * @note 可用于上电全量、恢复出厂全量、保存摘要和人工全量打印；调用点不再直接分散调用全量打印。
- */
-void DeviceParams_PrintEvent(DeviceParamPrintEvent event);
-/**
  * @brief 打印两份设备参数之间的差异。
  * @note 只负责格式化输出，不修改参数、不保存 FRAM；调用方负责提供稳定的旧值和新值快照。
  */
@@ -1320,15 +1349,6 @@ void DeviceParams_CaptureWriteSnapshot(const DeviceParameters *params);
  * @return 返回对应的 CommandType 测量命令；默认指令未定义或未建立映射时返回 CMD_UNKNOWN。
  */
 CommandType DefaultCmd_To_MeasureCmd(DefaultCommandType def_cmd);
-/**
- * @brief 打印单个密度测点信息
- *
- * 调试打印接口。
- *
- * @param title 输出标题
- * @param d     密度测点数据指针
- */
-void PrintDensity(const char *title, const DensityMeasurement *d); /* 打印单个密度测点 */
 /**
  * @brief 打印完整测量结果，供串口调试和现场排查使用。
  * @param m 测量结果结构指针。

@@ -53184,6 +53184,7 @@ def verify_fram_platform_host_freshness() -> None:
         "LTD_MAIN_CPU2/BSP/Peripherals/inc/mb85rs2m.h",
         "LTD_MAIN_CPU2/BSP/Peripherals/inc/mb85rs2m_internal.h",
         "LTD_MAIN_CPU2/Services/Safety/Arbiter/safety_fram_arbiter.c",
+        "LTD_MAIN_CPU2/Services/Safety/Output/safety_output_access.c",
         "LTD_MAIN_CPU2/Services/Safety/Public/safety_fram.h",
         "LTD_MAIN_CPU2/Services/Safety/Internal/Arbiter/safety_fram_internal.h",
         "LTD_MAIN_CPU2/tests/safety/test_safety_fram_arbiter.c",

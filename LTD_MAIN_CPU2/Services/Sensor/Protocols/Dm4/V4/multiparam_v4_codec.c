@@ -17,6 +17,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 /*
  * 函数用途：按小端字节序还原32位无符号原始值。
  * 调用场景：主动帧参数区和8字节交互应答的数据区解析。
@@ -40,7 +41,7 @@ static void MULTIPARAM_V4_EncodeU32Le(uint32_t value, uint8_t *data)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
     data[2] = (uint8_t)((value >> 16U) & 0xFFU);
-    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+    data[3] = (uint8_t)(value >> 24U);
 }
 
 /*
@@ -48,10 +49,11 @@ static void MULTIPARAM_V4_EncodeU32Le(uint32_t value, uint8_t *data)
  * 调用场景：解析V4.0浮点参数；调用方还需检查有限性和业务范围。
  * 关键约束：使用位复制保持原始表示，不在本函数内把NaN或无穷值改写为0。
  */
-float MULTIPARAM_V4_RawToFloat(uint32_t raw)
+float_t MULTIPARAM_V4_RawToFloat(uint32_t raw)
 {
-    float value;
-    (void)memcpy(&value, &raw, sizeof(value));
+    const uint32_t raw_bits = raw;
+    float_t value;
+    (void)memcpy((uint8_t *)&value, (const uint8_t *)&raw_bits, sizeof(value));
     return value;
 }
 
@@ -193,7 +195,7 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
     *parse_result = result;
     if ((result != (uint32_t)SENSOR_BCC_ERROR) ||
         (MULTIPARAM_V4_IsZeroRange(
-             data + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
+             &data[MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET],
              (uint16_t)(MULTIPARAM_V4_ACTIVE_FRAME_SIZE -
                         MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET)) == 0U)) {
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_INVALID;
@@ -202,15 +204,15 @@ multiparam_v4_active_candidate_state_t MULTIPARAM_V4_DecodeActiveCandidate(
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_NEED_MORE;
     }
     if (MULTIPARAM_V4_IsZeroRange(
-            data + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
+            &data[MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET],
             MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE) == 0U) {
         return MULTIPARAM_V4_ACTIVE_CANDIDATE_INVALID;
     }
 
     (void)memcpy(canonical_frame, data, MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET);
-    (void)memcpy(canonical_frame + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
-           data + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET +
-               MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE,
+    (void)memcpy(&canonical_frame[MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET],
+           &data[MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET +
+                 MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE],
            MULTIPARAM_V4_ACTIVE_FRAME_SIZE -
                MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET);
     result = MULTIPARAM_V4_ParseActiveFrame(canonical_frame, snapshot);
@@ -243,7 +245,7 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
         (frame[3] != MULTIPARAM_V4_ACTIVE_FRAME_TYPE) ||
         (frame[7] != MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT) ||
         (frame[8] != (uint8_t)(MULTIPARAM_V4_ACTIVE_DATA_SIZE & 0xFFU)) ||
-        (frame[9] != (uint8_t)(MULTIPARAM_V4_ACTIVE_DATA_SIZE >> 8U))) {
+        (frame[9] != (uint8_t)(MULTIPARAM_V4_ACTIVE_DATA_SIZE / 256U))) {
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if ((s_expected_address != MULTIPARAM_V4_ANY_ADDRESS) &&
@@ -258,7 +260,7 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
     snapshot->address = frame[4];
     snapshot->sequence = (uint16_t)(((uint16_t)frame[6] << 8U) | frame[5]);
     for (local_index = 0U; local_index < MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT; local_index++) {
-        snapshot->raw_parameter[local_index] = MULTIPARAM_V4_DecodeU32Le(frame + 10U + (local_index * 4U));
+        snapshot->raw_parameter[local_index] = MULTIPARAM_V4_DecodeU32Le(&frame[10U + (local_index * 4U)]);
     }
     snapshot->software_version = MULTIPARAM_V4_RawToFloat(snapshot->raw_parameter[0]);
     snapshot->protocol_version = MULTIPARAM_V4_RawToFloat(snapshot->raw_parameter[1]);
@@ -297,18 +299,24 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
          ((snapshot->status_word & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) != 0U))) {
         snapshot->measurement_frequency_valid = 0U;
     }
+    /* 模式和功能使能仍先行判定，再检查对应测量值是否有限。 */
     snapshot->magnetic_zero_valid =
-        (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
-                   (snapshot->magnetic_zero_enabled != 0U) &&
-                   (isfinite(snapshot->magnetic_zero_voltage) != 0)) ? 1U : 0U);
+        (uint8_t)(((((
+                       (snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID)) ? ((((
+                       ((
+                           (snapshot->magnetic_zero_enabled != 0U)) ? ((
+                           (isfinite(snapshot->magnetic_zero_voltage) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
     snapshot->water_capacitance_valid =
-        (uint8_t)(((snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID) &&
-                   (snapshot->water_enabled != 0U) &&
-                   (isfinite(snapshot->water_capacitance_pf) != 0)) ? 1U : 0U);
+        (uint8_t)(((((
+                       (snapshot->measurement_mode != MULTIPARAM_V4_MEASUREMENT_INVALID)) ? ((((
+                       ((
+                           (snapshot->water_enabled != 0U)) ? ((
+                           (isfinite(snapshot->water_capacitance_pf) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
 
     /* 功能关闭或结果尚未生成时，测量字段允许为NaN；帧级只校验身份和协议版本。 */
-    if (((isfinite(snapshot->software_version) == 0)) ||
-        ((isfinite(snapshot->protocol_version) == 0))) {
+    if (((
+            ((isfinite(snapshot->software_version) == 0))) ? 1 : ((
+            ((isfinite(snapshot->protocol_version) == 0))) ? 1 : 0))) {
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     if (fabsf(snapshot->protocol_version - MULTIPARAM_V4_PROTOCOL_VERSION_VALUE) > 0.01f) {
@@ -322,7 +330,7 @@ uint32_t MULTIPARAM_V4_ParseActiveFrame(const uint8_t frame[MULTIPARAM_V4_ACTIVE
  * 调用场景：请求组帧和应答校验。
  * 关键约束：纯计算函数，调用方必须提供完整八字节缓冲，不访问UART6。
  */
-uint8_t MULTIPARAM_V4_CalculateChecksum(const uint8_t frame[MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE])
+static uint8_t MULTIPARAM_V4_CalculateChecksum(const uint8_t frame[MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE])
 {
     uint32_t sum = 0U;
 
@@ -351,7 +359,7 @@ void MULTIPARAM_V4_BuildRequestFrame(uint8_t address,
     }
     frame[0] = address;
     frame[1] = function;
-    MULTIPARAM_V4_EncodeU32Le(raw_value, frame + 2U);
+    MULTIPARAM_V4_EncodeU32Le(raw_value, &frame[2U]);
     frame[6] = parameter;
     frame[7] = MULTIPARAM_V4_CalculateChecksum(frame);
 }
@@ -408,8 +416,9 @@ uint32_t MULTIPARAM_V4_ValidateReplyInternal(
         }
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
-    if ((request[1] == MULTIPARAM_V4_FUNCTION_WRITE) &&
-        (memcmp(request + 2U, reply + 2U, 4U) != 0)) {
+    if (((
+            (request[1] == MULTIPARAM_V4_FUNCTION_WRITE)) ? ((
+            (memcmp(&request[2U], &reply[2U], 4U) != 0)) ? 1 : 0) : 0)) {
         if (stage != NULL) {
             *stage = "写入回显校验";
         }

@@ -375,8 +375,7 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
         /* 未显式分配强类型解码对象的 Profile 不能借用字节数组规避有效类型规则。 */
         result = SENSOR_SAFE_BAD_PROFILE;
     } else { /* No action. */ }
-    if ((result == SENSOR_SAFE_OK) &&
-        (contract->key.sensor_type == SENSOR_SAFE_DM4_SENSOR_TYPE)) {
+    if (result == SENSOR_SAFE_OK) {
         result = SensorSafeProfileDm4_CheckRequiredFields(
             contract, &context->decode_scratch, require_production_admission);
     }

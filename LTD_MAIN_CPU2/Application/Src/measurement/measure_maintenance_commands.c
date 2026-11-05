@@ -4,6 +4,7 @@
  * 文件职责：封装维护模式、手动运动、扭力标定和绝对位置运动命令。
  */
 
+#include <math.h>
 #include "measure_commands_internal.h"
 
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #include "Relay/relay_output.h"
 #include "system_parameter.h"
 #include "weight.h"
+#include "conditional_logic.h"
 
 /**
  * @brief 取消当前测量，停止电机并恢复可接收命令状态。
@@ -32,8 +34,9 @@ void CMD_CancelMeasurement(void)
      * 此处只清当前执行态，不能覆盖取消期间并发到达的下一条命令。
      */
     g_measurement.device_status.current_command = CMD_NONE;
-    if ((!Encoder_HasLatchedFault()) &&
-        (g_measurement.device_status.error_code == (uint32_t)STATE_SWITCH)) {
+    if (((
+            (!Encoder_HasLatchedFault())) ? ((
+            (g_measurement.device_status.error_code == (uint32_t)STATE_SWITCH)) ? 1 : 0) : 0)) {
         g_measurement.device_status.error_code = (uint32_t)NO_ERROR;
     }
 
@@ -89,7 +92,7 @@ void CMD_MoveUp(void)
     g_measurement.device_status.device_state = STATE_RUNUPING;
 
     ret = MotorCtrl_MoveAndWait(
-            (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
+            (float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
             MOTOR_DIRECTION_UP,
             MotorCtrl_GetDefaultSpeedX100());
 
@@ -100,7 +103,8 @@ void CMD_MoveUp(void)
     }
     if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
@@ -124,7 +128,7 @@ void CMD_MoveDown(void)
     g_measurement.device_status.device_state = STATE_RUNDOWNING;
 
     ret = MotorCtrl_MoveAndWait(
-            (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
+            (float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
             MOTOR_DIRECTION_DOWN,
             MotorCtrl_GetDefaultSpeedX100());
 
@@ -135,7 +139,8 @@ void CMD_MoveDown(void)
     }
     if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
@@ -155,10 +160,10 @@ void CMD_ForceMoveUp(void)
     /* 仅发布当前未使用的液位更新抑制兼容状态；人工运动不改变继电器报警屏蔽。 */
     g_measurement.oil_measurement.manual_level_update_inhibit = 1U;
     g_measurement.device_status.device_state = STATE_FORCE_RUNUPING;
-    (void)printf("强制上行距离: %.1f mm\r\n", (float) DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f);
+    (void)printf("强制上行距离: %.1f mm\r\n", (float_t) DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f);
     /* 强制调试运动允许忽略编码器首帧未就绪，但不绕过驱动安全检查。 */
     ret = MotorCtrl_MoveBlockingNoDetectForceDebug(
-        (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
+        (float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
         MOTOR_DIRECTION_UP,
         MotorCtrl_GetDefaultSpeedX100());
     if (ret == (uint32_t)STATE_SWITCH) {
@@ -168,13 +173,11 @@ void CMD_ForceMoveUp(void)
     }
     if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
     (void)printf("电机强制上行操作完成\r\n");
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-/* MotorCtrl_MoveAndWait( */
-/* (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f, */
-/* MOTOR_DIRECTION_UP); */
     g_measurement.device_status.device_state = STATE_FORCE_RUNUP_OVER;
     return;
 }
@@ -193,7 +196,7 @@ void CMD_ForceMoveDown(void)
 
     /* 强制调试运动允许忽略编码器首帧未就绪，但不绕过驱动安全检查。 */
     ret = MotorCtrl_MoveBlockingNoDetectForceDebug(
-        (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
+        (float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE) / 10.0f,
         MOTOR_DIRECTION_DOWN,
         MotorCtrl_GetDefaultSpeedX100());
     if (ret == (uint32_t)STATE_SWITCH) {
@@ -203,7 +206,8 @@ void CMD_ForceMoveDown(void)
     }
     if (ret != (uint32_t)NO_ERROR) {
         g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     g_measurement.oil_measurement.manual_level_update_inhibit = 0U;
@@ -231,7 +235,10 @@ void CMD_SetEmptyWeight(void)
         /* 命令切换属于正常退出，不发布本次无效的空载采集完成状态。 */
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     g_measurement.device_status.device_state = STATE_GET_EMPTYWEIGHT_OVER;
     return;
@@ -256,7 +263,10 @@ void CMD_SetFullWeight(void)
         /* 命令切换属于正常退出，不发布本次无效的满载采集完成状态。 */
         return;
     }
-    SET_ERROR(ret);
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     g_measurement.device_status.device_state = STATE_GET_FULLWEIGHT_OVER;
     return;
@@ -273,12 +283,12 @@ void CMD_SetFullWeight(void)
 void CMD_RunToPosition(void)
 {
     uint32_t ret = (uint32_t)NO_ERROR;
-    float target_mm = 0.0f;
+    float_t target_mm = 0.0f;
 
     g_measurement.device_status.device_state = STATE_RUN_TO_POSITIONING;
 
 
-    target_mm = (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL)/10.0;
+    target_mm = (float_t)((float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL)/10.0);
     ret = MotorCtrl_JogMoveToPosition(target_mm, MotorCtrl_GetDefaultSpeedX100());
 
     /* MotorCtrl_JogMoveToPosition 里如果你也加了 CHECK_COMMAND_SWITCH，就能更快退出；
@@ -293,8 +303,7 @@ void CMD_RunToPosition(void)
 
     if (ret != (uint32_t)NO_ERROR) {
         (void)printf("运行到指定位置\t失败 错误码：0x%lX\r\n", ret);
-        SET_ERROR(ret);
-        g_measurement.device_status.device_state = STATE_ERROR;
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         return;
     }
 

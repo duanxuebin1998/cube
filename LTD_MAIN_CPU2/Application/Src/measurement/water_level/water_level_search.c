@@ -4,6 +4,8 @@
  *
  * 本文件只编排一次水位搜索，不承担持续跟随、传感器剖面测试或水位标定。
  */
+#include <stdint.h>
+#include <math.h>
 #include "water_level_internal.h"
 #include "fault_manager.h"
 #include "system_parameter.h"
@@ -15,6 +17,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include "conditional_logic.h"
 /* 搜索开始时向零点方向避让的距离，单位 mm。 */
 #define WATER_INIT_UP_MM             (100.0f)
 /* 水位粗找允许的最大尝试次数。 */
@@ -31,8 +34,8 @@
 #define WATER_V2_SLOWDOWN_TH         (100)
 
 /* 粗找和精找阶段实现只在本慢速搜索文件内调用。 */
-static int SearchWaterRough(void);
-static int SearchWaterPrecise(void);
+static int_fast32_t SearchWaterRough(void);
+static int_fast32_t SearchWaterPrecise(void);
 /**
  * @brief 水位测量函数 - 执行完整的慢速找水流程
  *
@@ -65,14 +68,16 @@ uint32_t SearchWaterLevel(void)
 
 
     /* -------------------- 零点检查 -------------------- */
-    if ((g_measurement.device_status.zero_point_status == 1U)&&(g_deviceParams.error_auto_back_zero==1U))
+    if (((
+            (g_measurement.device_status.zero_point_status == 1U)) ? ((
+            (g_deviceParams.error_auto_back_zero==1U)) ? 1 : 0) : 0))
     {
         (void)printf("水位测量\t设备需要回零点\r\n");
         ret = (uint32_t)SearchZero();
         CHECK_ERROR(ret);
         (void)printf("水位测量\t回零点完成\r\n");
     }
-    if (g_measurement.water_measurement.zero_capacitance == 0)
+    if (g_measurement.water_measurement.zero_capacitance == 0.0f)
     {
         if(g_deviceParams.zero_cap==0U){
             (void)printf("水位测量\t获取零点电容值\r\n");
@@ -81,7 +86,7 @@ uint32_t SearchWaterLevel(void)
             (void)printf("水位测量\t回零点完成\r\n");
         }
         else {
-			g_measurement.water_measurement.zero_capacitance = (float)g_deviceParams.zero_cap/10.0;
+			g_measurement.water_measurement.zero_capacitance = (float_t)((float_t)g_deviceParams.zero_cap/10.0);
 		}
     }
     /* 打印零点电容值，水位电容阈值，水位滞后阈值 */
@@ -96,7 +101,7 @@ uint32_t SearchWaterLevel(void)
         (void)printf("水位测量\t上行完成\r\n");
     }
 
-    (void)printf("水位测量\t初始位置：%.1f", g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
+    (void)printf("水位测量\t初始位置：%.1f", (float_t)g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
 
     ret = WaterLevel_CheckStatus(&water_state);
     CHECK_ERROR(ret);
@@ -105,7 +110,7 @@ uint32_t SearchWaterLevel(void)
     {
         /* 约定：sensor_position 单位为 0.1mm（从你打印 /10 推断） */
         const int32_t ZERO_NEAR_TH = 1000;   /* 100mm -> 1000(0.1mm) */
-        const float   UP_STEP_MM   = 100.0f; /* 每次上行 100mm */
+        const float_t   UP_STEP_MM   = 100.0f; /* 每次上行 100mm */
 
         (void)printf("水位测量\t当前在水区，执行上行避让\r\n");
 
@@ -114,15 +119,15 @@ uint32_t SearchWaterLevel(void)
             /* 距离零点 <= 100mm：认为已到零点附近，仍在水里 -> 报错退出 */
             if (g_measurement.debug_data.sensor_position <= ZERO_NEAR_TH)
             {
-                (void)printf("水位测量\t零点附近仍在水区，无法避让(位置=%.1fmm)", g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
+                (void)printf("水位测量\t零点附近仍在水区，无法避让(位置=%.1fmm)", (float_t)g_measurement.debug_data.sensor_position / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
 
-                RETURN_ERROR(MEASUREMENT_WATERLEVEL_LOW);
+                /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_WATERLEVEL_LOW, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
             }
 
             /* 距离零点 > 100mm：上行 100mm */
             ret = MotorCtrl_MoveAndWait(UP_STEP_MM, MOTOR_DIRECTION_UP, MotorCtrl_GetDefaultSpeedX100());
             CHECK_ERROR(ret);
-            (void)printf("水位测量\t上行%.0fmm\r\n", (double)UP_STEP_MM);
+            (void)printf("水位测量\t上行%.0fmm\r\n", (double_t)UP_STEP_MM);
 
             /* 检测是否已提出水面 */
             ret = WaterLevel_CheckStatus(&water_state);
@@ -135,7 +140,7 @@ uint32_t SearchWaterLevel(void)
             }
 
             /* 仍在水里：继续上行，直到提出水面或到零点附近触发报错 */
-            CHECK_COMMAND_SWITCH(NO_ERROR);
+            /* 此处仅检查新命令；停止、日志及切换返回保持原样。 */ CHECK_COMMAND_REQUEST();
         }
     }
 
@@ -158,7 +163,7 @@ uint32_t SearchWaterLevel(void)
             return (uint32_t)STATE_SWITCH;
         }
 
-        CHECK_COMMAND_SWITCH(ret);
+        CHECK_COMMAND_REQUEST();
 
         if (ret != (uint32_t)NO_ERROR)
         {
@@ -188,7 +193,7 @@ uint32_t SearchWaterLevel(void)
 
     if (ret != (uint32_t)NO_ERROR)
     {
-        RETURN_ERROR(last_rough_ret);
+        return (uint32_t)FaultManager_HandleReturnError(last_rough_ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 
     (void)printf("水位测量\t粗找完成：水位：%ld\r\n", WaterLevel_GetSearchReference01mm());
@@ -234,7 +239,7 @@ uint32_t SearchWaterLevel(void)
 
     if (ret != (uint32_t)NO_ERROR)
     {
-        CHECK_ERROR(ret);
+        return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 
     /* ************** 最终记录 ************** */
@@ -248,7 +253,7 @@ uint32_t SearchWaterLevel(void)
  * @brief 持续下行直至传感器进入水区；停稳复核成功后记录水位，否则上提 100 mm 并返回低水位错误。
  * @return NO_ERROR 表示下行进入水区且停稳复核通过；未能稳定确认水区时上提 100 mm 并返回 MEASUREMENT_WATERLEVEL_LOW，命令切换、传感器或电机错误由检查入口原样返回。
  */
-static int SearchWaterRough(void)
+static int_fast32_t SearchWaterRough(void)
 {
     uint32_t ret;
     WaterLevelState water_state = WATER_LEVEL_STATE_NORMAL;
@@ -270,7 +275,7 @@ static int SearchWaterRough(void)
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
         CHECK_ERROR_SIGNED(ret);
 
-        (void)printf("水位测量\t长距离寻找水位\t{传感器位置}%.1f", (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t");
+        (void)printf("水位测量\t长距离寻找水位\t{传感器位置}%.1f", (float_t)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t");
 
     }
 
@@ -279,7 +284,7 @@ static int SearchWaterRough(void)
 
     HAL_Delay(WATER_ROUGH_CONFIRM_DELAY_MS);
 
-    (void)printf("水位测量\t确认粗找水位位置\t{传感器位置}%.1f", (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t");
+    (void)printf("水位测量\t确认粗找水位位置\t{传感器位置}%.1f", (float_t)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t");
 
 
     /* 停稳后再读一次，确认状态 */
@@ -297,7 +302,7 @@ static int SearchWaterRough(void)
         ret = MotorCtrl_MoveAndWait(WATER_FAIL_RECOVER_UP_MM, MOTOR_DIRECTION_UP, MotorCtrl_GetDefaultSpeedX100());
         CHECK_ERROR_SIGNED(ret);
 
-        (void)printf("水位测量\t上行%.0fmm\r\n", (double)WATER_FAIL_RECOVER_UP_MM);
+        (void)printf("水位测量\t上行%.0fmm\r\n", (double_t)WATER_FAIL_RECOVER_UP_MM);
         return (int32_t)MEASUREMENT_WATERLEVEL_LOW;
     }
 }
@@ -306,7 +311,7 @@ static int SearchWaterRough(void)
  *
  * @return NO_ERROR 表示变速精找已收敛并记录水位；命令切换、传感器数据无效、位置边界或电机运动错误由检查宏返回。
  */
-static int SearchWaterPrecise(void)
+static int_fast32_t SearchWaterPrecise(void)
 {
     uint32_t ret;
     WaterLevelState water_state = WATER_LEVEL_STATE_NORMAL;
@@ -334,7 +339,7 @@ static int SearchWaterPrecise(void)
             {
                 ret = MotorCtrl_SlowStop();
                 CHECK_ERROR_SIGNED(ret);
-                RETURN_ERROR_SIGNED(MEASUREMENT_WATERLEVEL_LOW);
+                /* 固定故障码非零，直接执行原返回出口。 */ return (int32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_WATERLEVEL_LOW, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
             }
 
             ret = MotorCtrl_MoveUp(40U);
@@ -346,7 +351,7 @@ static int SearchWaterPrecise(void)
             ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
             CHECK_ERROR_SIGNED(ret);
 
-            CHECK_COMMAND_SWITCH_SIGNED(NO_ERROR);
+            CHECK_COMMAND_REQUEST_TYPED(int32_t);
         }
 
         ret = MotorCtrl_SlowStop();
@@ -378,16 +383,11 @@ static int SearchWaterPrecise(void)
         }
 
         /* 走过头保护 */
-/* if (g_deviceParams.water_tank_height - g_measurement.debug_data.cable_length - WaterLevel_GetSearchReference01mm() < WATER_OVERSHOOT_TH) */
-/* { */
-/* printf("水位测量\t精确寻找水位未找到水位\r\n"); */
-/* RETURN_ERROR(MEASUREMENT_WATERLEVEL_LOW); */
-/* } */
 
         ret = MotorCtrl_CheckLostStepAutoTiming(g_measurement.debug_data.sensor_position);
         CHECK_ERROR_SIGNED(ret);
 
-        (void)printf("水位测量\t精确寻找水位\t{传感器位置}%.1f", (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t速度(0.01m/min)\t%lu\t", (uint32_t)g_measurement.debug_data.motor_speed);
+        (void)printf("水位测量\t精确寻找水位\t{传感器位置}%.1f", (float_t)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t速度(0.01m/min)\t%lu\t", (uint32_t)g_measurement.debug_data.motor_speed);
     }
 
     ret = MotorCtrl_SlowStop();

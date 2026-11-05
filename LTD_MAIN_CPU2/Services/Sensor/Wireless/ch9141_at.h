@@ -42,13 +42,6 @@ typedef struct {
 } CH9141AtResponse;
 
 /**
- * @brief 清空 CH9141K AT 响应缓存。
- *
- * AT 命令返回内容需要保留给扫描解析、名称匹配和失败诊断使用。
- */
-void CH9141_AT_ResetResponse(CH9141AtResponse *response);
-
-/**
  * @brief 标记传感器重新上电后的首次百分号透传过滤机会。
  *
  * 设备启动或明确重新给传感器供电后，由主循环任务调用。
@@ -58,14 +51,6 @@ void CH9141_AT_ResetResponse(CH9141AtResponse *response);
  * @note 只允许首次进入 AT 失败且响应仅为百分号时重试一次。
  */
 void CH9141_AT_NotifySensorPowerOn(void);
-
-/**
- * @brief 抢占 UART6 并等待串口空闲。
- *
- * 该函数会停止 UART6 DMA、清除硬件错误和残留数据，只能在主循环任务上下文调用。
- * 持续收包时达到固定总时限后返回通信超时，避免主循环无限等待。
- */
-uint32_t CH9141_AT_PrepareUart6(uint32_t idle_ms);
 
 /**
  * @brief 在退出 AT 或模块复位后完成不可被命令切换打断的透明传输交接。

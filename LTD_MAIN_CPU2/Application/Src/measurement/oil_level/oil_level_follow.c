@@ -41,19 +41,32 @@ static uint32_t FollowOilLevelConfigured(void) {
         ((selection.family == OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP) ? "密度连续闭环" :
          ((selection.family == OIL_LEVEL_ALGORITHM_UNSUPPORTED) ? "预留未支持" : "频率步进")),
         (uint_fast32_t)selection.fixed_frequency_target);
+    uint8_t qac_switch_result_ready = 0U;
+
     switch (selection.family) {
     case OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP:
         if (selection.fixed_frequency_target != 0U) {
-            return FrequencyLevel_RunFixedClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+            ret = FrequencyLevel_RunFixedClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+            qac_switch_result_ready = 1U;
+            break;
         }
-        return FrequencyLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        ret = FrequencyLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        qac_switch_result_ready = 1U;
+        break;
     case OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP:
-        return DensityLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        ret = DensityLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_FOLLOW);
+        qac_switch_result_ready = 1U;
+        break;
     case OIL_LEVEL_ALGORITHM_UNSUPPORTED:
         (void)printf("液位跟随\t方式3为超声预留\r\n");
-        return (uint32_t)PARAM_FEATURE_UNSUPPORTED;
+        ret = (uint32_t)PARAM_FEATURE_UNSUPPORTED;
+        qac_switch_result_ready = 1U;
+        break;
     default: /* No action. */
         break;
+    }
+    if (qac_switch_result_ready != 0U) {
+        return ret;
     }
 
 	/* 液位跟随主循环 */
@@ -67,13 +80,13 @@ static uint32_t FollowOilLevelConfigured(void) {
 		ret = OilLevel_ReadValidatedFrequency(&g_measurement.oil_measurement.current_frequency);
 		CHECK_ERROR(ret);  /* 检查开启液位模式是否成功 */
 		/* 稳定性判断（频率波动在阈值内） */
-		if (fabs(OilLevel_GetFrequencyDifference()) < FrequencyLevel_GetCompatThresholdHz(g_deviceParams.oilLevelHysteresisThreshold)) {
+		if (fabs(OilLevel_GetFrequencyDifference()) < (double_t)FrequencyLevel_GetCompatThresholdHz(g_deviceParams.oilLevelHysteresisThreshold)) {
 			ret = OilLevelReferenceRefresh_Poll(g_measurement.oil_measurement.liquid_stable != 0U);
 			if (ret != (uint32_t)NO_ERROR) { return ret; }
 			/* 液位稳定时电机不动作，直接打印寄存器中保存的液位值 */
 			(void)printf("液位稳定,电机不动作\t");
 			(void)printf("液位跟随\t液位值为%ld (0.1mm)", g_measurement.oil_measurement.oil_level);
-			ret = (int_fast32_t)AbortableDelay_CommandSwitch(3000U, 100U);
+			ret = AbortableDelay_CommandSwitch(3000U, 100U);
 			CHECK_COMMAND_SWITCH(ret);
 		} else {
 			/* 检测到液位变动，先按滞后时间确认，避免瞬时波动触发重找。 */

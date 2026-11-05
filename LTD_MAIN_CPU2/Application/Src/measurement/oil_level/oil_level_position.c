@@ -2,6 +2,7 @@
  * 文件职责：提供所有液位算法共用的当前位置发布、边界保护和盲区等待流程。
  * 本文件不决定液位搜索策略，也不实现电机调速；结果提交统一调用运行时服务。
  */
+#include <math.h>
 #include "oil_level_internal.h"
 #include "fault_manager.h"
 #include "motor_ctrl.h"
@@ -9,6 +10,7 @@
 #include "system_parameter.h"
 #include <stdint.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /**
  * @brief 按当前设备状态发布实时液位位置。
@@ -29,7 +31,7 @@ static void OilLevel_PositionPublishFollow(int32_t oil_level)
         (void)printf("\r\n");
     } else {
         (void)printf("液位跟随\t动态液位值为%.1f",
-               (float)g_measurement.debug_data.sensor_position / 10.0f);
+               (float_t)g_measurement.debug_data.sensor_position / 10.0f);
         MotorCtrl_PrintPositionRefs();
         (void)printf("\r\n");
     }
@@ -55,8 +57,7 @@ static uint32_t OilLevel_PositionCheckLimit(int32_t oil_level)
         /* 保留原错误码和停机路径，避免改变上层故障处理。 */
         return OilLevel_StopBeforeReturn((uint32_t)MEASUREMENT_OILLEVEL_HIGH, "到达液位上限");
     }
-    if ((oil_level_s64 >= 0) &&
-        (oil_level_s64 < (int64_t)g_deviceParams.blindZone)) {
+    if ((((oil_level_s64 >= 0)) ? (((oil_level_s64 < (int64_t)g_deviceParams.blindZone)) ? 1 : 0) : 0)) {
         g_measurement.oil_measurement.probe_at_liquid_level = 0U;
         g_measurement.oil_measurement.liquid_stable = 0U;
         (void)printf("超声波找液位\t到达位置下限\r\n");
@@ -117,12 +118,16 @@ uint32_t OilLevel_WaitForBlindZone(void)
         ret = OilLevel_ReadValidatedFrequency(&g_measurement.oil_measurement.current_frequency);
         CHECK_COMMAND_SWITCH(ret);
         CHECK_ERROR(ret);
+        const uint32_t follow_frequency =
+            g_measurement.oil_measurement.follow_frequency;
+        const uint32_t current_frequency =
+            g_measurement.oil_measurement.current_frequency;
+        const float_t frequency_difference =
+            (float_t)current_frequency - (float_t)follow_frequency;
         (void)printf("盲区等待\t频率阈值\t%ld\t当前频率\t%ld\t阈值差\t%f\r\n",
-               g_measurement.oil_measurement.follow_frequency,
-               g_measurement.oil_measurement.current_frequency,
-               (double)OilLevel_GetFrequencyDifference());
-        if (g_measurement.oil_measurement.current_frequency >
-            g_measurement.oil_measurement.follow_frequency) {
+               (int32_t)follow_frequency, (int32_t)current_frequency,
+               (double_t)frequency_difference);
+        if (current_frequency > follow_frequency) {
             break;
         }
 

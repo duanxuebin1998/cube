@@ -7,8 +7,8 @@
 /* 继电器报警源的物理有效范围；配置校验使用上下界及是否有界标志拒绝无意义阈值。 */
 typedef struct {
     /* 继电器报警源允许配置的最小值、最大值和是否有界。 */
-    float minimum; /* 有界报警源允许配置的物理最小值。 */
-    float maximum; /* 有界报警源允许配置的物理最大值。 */
+    float_t minimum; /* 有界报警源允许配置的物理最小值。 */
+    float_t maximum; /* 有界报警源允许配置的物理最大值。 */
     bool bounded; /* 该报警源是否存在有限物理边界；为假时不应用最小值和最大值限制。 */
 } RelayAlarmPhysicalRange;
 
@@ -21,11 +21,12 @@ typedef struct {
  * @param raw 继电器配置字段保存的 IEEE 754 Float32 原始 32 位位模式。
  * @return 返回转换后的 IEEE 754 单精度位模式或浮点值；转换保持原始 32 位，不进行数值缩放。
  */
-static float RelayAlarmConfig_RawToFloat(uint32_t raw)
+static float_t RelayAlarmConfig_RawToFloat(uint32_t raw)
 {
-    float value;
+    const uint32_t raw_bits = raw;
+    float_t value;
 
-    (void)memcpy(&value, &raw, sizeof(value));
+    (void)memcpy((uint8_t *)&value, (const uint8_t *)&raw_bits, sizeof(value));
     return value;
 }
 
@@ -38,11 +39,12 @@ static float RelayAlarmConfig_RawToFloat(uint32_t raw)
  * @param value 本次报警门限判断使用的实时输入值。
  * @return 返回转换后的 IEEE 754 单精度位模式或浮点值；转换保持原始 32 位，不进行数值缩放。
  */
-static uint32_t RelayAlarmConfig_FloatToRaw(float value)
+static uint32_t RelayAlarmConfig_FloatToRaw(float_t value)
 {
+    const float_t value_bits = value;
     uint32_t raw;
 
-    (void)memcpy(&raw, &value, sizeof(raw));
+    (void)memcpy((uint8_t *)&raw, (const uint8_t *)&value_bits, sizeof(raw));
     return raw;
 }
 
@@ -68,7 +70,7 @@ static RelayAlarmPhysicalRange RelayAlarmConfig_GetPhysicalRange(
 
     switch (alarm_source) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL:
-        range.maximum = ((float)params->tankHeight) / 10.0f;
+        range.maximum = ((float_t)params->tankHeight) / 10.0f;
         range.bounded = true;
         break;
     case (uint32_t)RELAY_ALARM_SOURCE_LIQUID_TEMP:
@@ -78,7 +80,7 @@ static RelayAlarmPhysicalRange RelayAlarmConfig_GetPhysicalRange(
         break;
     case (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL:
         /* 水位报警上限只取水位罐高，不借用液位罐高。 */
-        range.maximum = ((float)params->water_tank_height) / 10.0f;
+        range.maximum = ((float_t)params->water_tank_height) / 10.0f;
         range.bounded = true;
         break;
     case (uint32_t)RELAY_ALARM_SOURCE_DISPLACER_POS:
@@ -109,7 +111,7 @@ static bool RelayAlarmConfig_ThresholdValueIsValid(
     uint32_t raw_value)
 {
     RelayAlarmPhysicalRange range;
-    float value;
+    float_t value;
 
     if ((params == NULL) || (config == NULL)) {
         return false;
@@ -143,10 +145,10 @@ static bool RelayAlarmConfig_ThresholdValueIsValid(
 static bool RelayAlarmConfig_ThresholdOrderIsValid(
     const RelayAlarmConfig *config)
 {
-    float hh;
-    float h;
-    float l;
-    float ll;
+    float_t hh;
+    float_t h;
+    float_t l;
+    float_t ll;
 
     if (config == NULL) {
         return false;
@@ -172,18 +174,29 @@ static bool RelayAlarmConfig_ThresholdsAreValid(
     const DeviceParameters *params,
     const RelayAlarmConfig *config)
 {
+    bool valid;
+
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
-    return RelayAlarmConfig_ThresholdValueIsValid(
-               params, config, config->HH_alarm_value) &&
-           RelayAlarmConfig_ThresholdValueIsValid(
-               params, config, config->H_alarm_value) &&
-           RelayAlarmConfig_ThresholdValueIsValid(
-               params, config, config->L_alarm_value) &&
-           RelayAlarmConfig_ThresholdValueIsValid(
-               params, config, config->LL_alarm_value) &&
-           RelayAlarmConfig_ThresholdOrderIsValid(config);
+    valid = RelayAlarmConfig_ThresholdValueIsValid(
+        params, config, config->HH_alarm_value);
+    if (valid) {
+        valid = RelayAlarmConfig_ThresholdValueIsValid(
+            params, config, config->H_alarm_value);
+    }
+    if (valid) {
+        valid = RelayAlarmConfig_ThresholdValueIsValid(
+            params, config, config->L_alarm_value);
+    }
+    if (valid) {
+        valid = RelayAlarmConfig_ThresholdValueIsValid(
+            params, config, config->LL_alarm_value);
+    }
+    if (valid) {
+        valid = RelayAlarmConfig_ThresholdOrderIsValid(config);
+    }
+    return valid;
 }
 
 /**
@@ -201,7 +214,7 @@ static bool RelayAlarmConfig_HysteresisIsValid(
     const RelayAlarmConfig *config)
 {
     RelayAlarmPhysicalRange range;
-    float hysteresis;
+    float_t hysteresis;
 
     if ((params == NULL) || (config == NULL)) {
         return false;
@@ -235,6 +248,8 @@ static bool RelayAlarmConfig_HysteresisIsValid(
 bool RelayAlarmConfig_IsValid(const DeviceParameters *params,
                               const RelayAlarmConfig *config)
 {
+    bool valid;
+
     if ((params == NULL) || (config == NULL)) {
         return false;
     }
@@ -250,8 +265,11 @@ bool RelayAlarmConfig_IsValid(const DeviceParameters *params,
         return false;
     }
 
-    return RelayAlarmConfig_ThresholdsAreValid(params, config) &&
-           RelayAlarmConfig_HysteresisIsValid(params, config);
+    valid = RelayAlarmConfig_ThresholdsAreValid(params, config);
+    if (valid) {
+        valid = RelayAlarmConfig_HysteresisIsValid(params, config);
+    }
+    return valid;
 }
 
 /**
@@ -333,37 +351,42 @@ static bool RelayAlarmConfig_TouchedFieldsAreValid(
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel)) &&
-        !RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->HH_alarm_value)) {
-        return false;
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(channel))) {
+        if (!RelayAlarmConfig_ThresholdValueIsValid(
+                params, config, config->HH_alarm_value)) {
+            return false;
+        }
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel)) &&
-        !RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->H_alarm_value)) {
-        return false;
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(channel))) {
+        if (!RelayAlarmConfig_ThresholdValueIsValid(
+                params, config, config->H_alarm_value)) {
+            return false;
+        }
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel)) &&
-        !RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->L_alarm_value)) {
-        return false;
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(channel))) {
+        if (!RelayAlarmConfig_ThresholdValueIsValid(
+                params, config, config->L_alarm_value)) {
+            return false;
+        }
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel)) &&
-        !RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->LL_alarm_value)) {
-        return false;
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(channel))) {
+        if (!RelayAlarmConfig_ThresholdValueIsValid(
+                params, config, config->LL_alarm_value)) {
+            return false;
+        }
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
-            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel)) &&
-        !RelayAlarmConfig_HysteresisIsValid(params, config)) {
-        return false;
+            (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(channel))) {
+        if (!RelayAlarmConfig_HysteresisIsValid(params, config)) {
+            return false;
+        }
     }
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
@@ -429,11 +452,13 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
-            if ((config->operating_mode ==
-                 (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
-                (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL) &&
-                !RelayAlarmConfig_IsValid(params, config)) {
-                return false;
+            if (config->operating_mode ==
+                (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+                if (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL) {
+                    if (!RelayAlarmConfig_IsValid(params, config)) {
+                        return false;
+                    }
+                }
             }
         }
     }
@@ -442,11 +467,13 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
-            if ((config->operating_mode ==
-                 (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
-                (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL) &&
-                !RelayAlarmConfig_IsValid(params, config)) {
-                return false;
+            if (config->operating_mode ==
+                (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+                if (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL) {
+                    if (!RelayAlarmConfig_IsValid(params, config)) {
+                        return false;
+                    }
+                }
             }
         }
     }

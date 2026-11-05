@@ -108,7 +108,7 @@ uint32_t stpr_initStepper(TMC5130TypeDef *tmc5130,
  *
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  */
-void stpr_disableDriver(TMC5130TypeDef *tmc5130);
+void stpr_disableDriver(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief  使能驱动（EN 引脚）
@@ -117,7 +117,7 @@ void stpr_disableDriver(TMC5130TypeDef *tmc5130);
  *
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  */
-void stpr_enableDriver(TMC5130TypeDef *tmc5130);
+void stpr_enableDriver(const TMC5130TypeDef *tmc5130);
 
 /* ---------- 寄存器访问 ---------- */
 
@@ -131,7 +131,7 @@ void stpr_enableDriver(TMC5130TypeDef *tmc5130);
  * @param value 要写入的 32 位数。
  * @return true 表示 32 位 value 已按高字节在前拆分并写入指定 TMC5130 寄存器；false 表示底层 5 字节寄存器写报文发送失败。
  */
-bool stpr_writeInt(TMC5130TypeDef *tmc5130, uint8_t address, int32_t value);
+bool stpr_writeInt(const TMC5130TypeDef *tmc5130, uint8_t address, int32_t value);
 
 
 /**
@@ -147,7 +147,7 @@ bool stpr_writeInt(TMC5130TypeDef *tmc5130, uint8_t address, int32_t value);
  * @param value 待原地读取或更新的数值对象。该输出指针在 TMC5130 寄存器读取成功时写入按补码解释的 32 位值，失败时保持调用方原值。
  * @return true 表示指定寄存器已成功读取，其中 XACTUAL 还通过了稳定读策略；false 表示设备或输出参数无效，或相应稳定读或单次读事务失败。
  */
-bool stpr_tryReadInt(TMC5130TypeDef *tmc5130, uint8_t address, int32_t *value);
+bool stpr_tryReadInt(const TMC5130TypeDef *tmc5130, uint8_t address, int32_t *value);
 
 /**
  * @brief 复制最后一次有效 TMC5130 故障现场。
@@ -180,7 +180,7 @@ uint8_t TMC5130_GetNewDiagnosticSnapshot(uint32_t error_code, uint32_t previous_
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  * @return NO_ERROR 表示停止电机并回到安全的位置模式已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_stop(TMC5130TypeDef *tmc5130);
+uint32_t stpr_stop(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 以给定速度持续旋转（速度模式）。
@@ -191,19 +191,7 @@ uint32_t stpr_stop(TMC5130TypeDef *tmc5130);
  * @param velocity 目标速度（正：正向，负：反向）。
  * @return NO_ERROR 表示以给定速度持续旋转（速度模式）已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_rotate(TMC5130TypeDef *tmc5130, int32_t velocity);
-
-/**
- * @brief 以给定最大速度，运行到指定位置（位置模式）。
- *
- * 位置模式：移动到指定绝对 ticks 位置。
- *
- * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
- * @param position 目标位置（步数）。
- * @param velocityMax 最大速度（VMAX）。
- * @return NO_ERROR 表示以给定最大速度，运行到指定位置（位置模式）已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
- */
-uint32_t stpr_moveTo(TMC5130TypeDef *tmc5130, int32_t position, uint32_t velocityMax);
+uint32_t stpr_rotate(const TMC5130TypeDef *tmc5130, int32_t rotation_velocity);
 
 /**
  * @brief 在当前位置基础上“相对移动”一定步数。
@@ -215,7 +203,7 @@ uint32_t stpr_moveTo(TMC5130TypeDef *tmc5130, int32_t position, uint32_t velocit
  * @param velocityMax 最大速度。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行。
  */
-uint32_t stpr_moveBy(TMC5130TypeDef *tmc5130, int32_t *ticks, uint32_t velocityMax);
+uint32_t stpr_moveBy(const TMC5130TypeDef *tmc5130, int32_t *ticks, uint32_t velocityMax);
 
 /**
  * @brief  同时设置“实际位置”和“目标位置”，相当于软件重置坐标
@@ -226,7 +214,7 @@ uint32_t stpr_moveBy(TMC5130TypeDef *tmc5130, int32_t *ticks, uint32_t velocityM
  * @param position 位置。
  * @return NO_ERROR 表示同时设置“实际位置”和“目标位置”，相当于软件重置坐标已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_setPos(TMC5130TypeDef *tmc5130, int32_t position);
+uint32_t stpr_setPos(const TMC5130TypeDef *tmc5130, int32_t position);
 
 /**
  * @brief 等待目标运动结束，循环处理命令切换、扭力碰撞、驱动和功率状态及运行位置刷新。
@@ -236,7 +224,7 @@ uint32_t stpr_setPos(TMC5130TypeDef *tmc5130, int32_t position);
  * @param tmc5130 目标 TMC5130 驱动实例。对象保存 SPI 句柄、片选 GPIO 和使能 GPIO，底层寄存器访问与驱动使能操作均通过该实例定位硬件。
  * @return NO_ERROR 表示等待目标运动结束，循环处理命令切换、扭力碰撞、驱动和功率状态及运行位置刷新已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_waitMove(TMC5130TypeDef *tmc5130);
+uint32_t stpr_waitMove(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 检查并解析 TMC5130 驱动异常状态。
@@ -252,7 +240,7 @@ uint32_t stpr_waitMove(TMC5130TypeDef *tmc5130);
  * @param tmc5130 TMC5130 设备对象。该实例提供 SPI、片选和使能 GPIO，用于读取驱动状态寄存器并判断故障。
  * @return NO_ERROR 或对应电机故障错误码。
  */
-uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130);
+uint32_t stpr_checkDriverStatus(const TMC5130TypeDef *tmc5130);
 
 /**
  * @brief 检查驱动功率级是否已经建立实际电流。
@@ -260,7 +248,7 @@ uint32_t stpr_checkDriverStatus(TMC5130TypeDef *tmc5130);
  * 用于初始化和运动前/运动中的健康检查；会读取 DRV_STATUS 并可能打印错误，
  * 因此只允许在任务上下文调用。
  */
-uint32_t stpr_checkDriverPowerReady(TMC5130TypeDef *tmc5130);
+uint32_t stpr_checkDriverPowerReady(const TMC5130TypeDef *tmc5130);
 
 /* ---------- 参数即时更新 ---------- */
 
@@ -273,7 +261,7 @@ uint32_t stpr_checkDriverPowerReady(TMC5130TypeDef *tmc5130);
  * @param current 运行电流 IRUN 的编码值（0~31）。
  * @return NO_ERROR 表示设置驱动电流（IHOLD_IRUN 寄存器）已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_setCurrent(TMC5130TypeDef *tmc5130, uint8_t current);
+uint32_t stpr_setCurrent(const TMC5130TypeDef *tmc5130, uint8_t current);
 
 /**
  * @brief  设置最大速度（VMAX）
@@ -284,6 +272,6 @@ uint32_t stpr_setCurrent(TMC5130TypeDef *tmc5130, uint8_t current);
  * @param velocity 待写入 TMC5130 的速度寄存器值。
  * @return NO_ERROR 表示设置最大速度（VMAX）已完成；其他值为调用链原样传播的参数、状态、通信、传感器或电机错误码。
  */
-uint32_t stpr_setVelocity(TMC5130TypeDef *tmc5130, uint32_t velocity);
+uint32_t stpr_setVelocity(const TMC5130TypeDef *tmc5130, uint32_t velocity_value);
 
 #endif /* TMC_IC_TMC5130_H_ */

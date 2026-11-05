@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define SENSOR_SERVICE_H_
 
+#include <math.h>
+
 #include <stdint.h>
 
 #include "sensor_types.h"
@@ -51,7 +53,7 @@ uint8_t SensorService_IsMultiparamV3(void);
  * 调用场景：部件诊断决定是否读取DM4零点霍尔电压。
  * 关键约束：只查询能力，不切换模式或使能功能。
  */
-int SensorService_SupportsMagneticZeroChannel(void);
+int_fast32_t SensorService_SupportsMagneticZeroChannel(void);
 /*
  * 函数用途：按当前活动驱动切换密度测量模式。
  * 调用场景：密度、液位恢复和部件参数读取流程。
@@ -71,14 +73,14 @@ uint32_t SensorService_EnableLevelMode(void);
  * 调用场景：水位测量、回零和部件参数读取前检查。
  * 关键约束：本次识别无效时返回不支持，不发送传感器命令。
  */
-int SensorService_SupportsWaterCapChannel(void);
+int_fast32_t SensorService_SupportsWaterCapChannel(void);
 
 /*
  * 函数用途：判断当前活动驱动是否提供姿态角通道。
  * 调用场景：罐高、回零和部件参数读取前检查。
  * 关键约束：只查询普通业务能力，不隐式建立独立报文格式0x02会话。
  */
-int SensorService_SupportsGyroChannel(void);
+int_fast32_t SensorService_SupportsGyroChannel(void);
 
 /*
  * 函数用途：读取一次液位模式频率。
@@ -93,43 +95,43 @@ uint32_t SensorService_ReadLevelFrequency(uint32_t *frequency_out);
  * 调用场景：密度测量、液位辅助判断和诊断读取。
  * 关键约束：三个输出均必须有效，整机固定修正只在服务层执行一次。
  */
-uint32_t SensorService_ReadDensity(float *frequency, float *density, float *temp);
+uint32_t SensorService_ReadDensity(float_t *frequency, float_t *density, float_t *temp);
 
 /*
  * 函数用途：按当前活动驱动读取水位电容。
  * 调用场景：水位搜索、回零和部件参数读取。
  * 关键约束：先核对能力；DM4读取前自动使能测水且完成后保持开启。
  */
-uint32_t SensorService_ReadWaterCapacitance(float *cap_out);
+uint32_t SensorService_ReadWaterCapacitance(float_t *cap_out);
 
 /*
  * 函数用途：读取当前传感器可选的供电电压诊断量。
  * 调用场景：部件参数维护读取DSM扩展数据。
  * 关键约束：不支持时不访问UART6，通信超时统一诊断无线链路。
  */
-uint32_t SensorService_ReadSupplyVoltage(float *voltage_v);
+uint32_t SensorService_ReadSupplyVoltage(float_t *voltage_v);
 
 /*
  * 函数用途：读取22.5度、45度周期平方均值和动态黏度。
  * 调用场景：部件参数维护读取DSM密度分析扩展数据。
  * 关键约束：三项输出必须同时有效，不支持时不访问UART6。
  */
-uint32_t SensorService_ReadDensityAnalysis(float *period_22_5,
-                                           float *period_45,
-                                           float *dynamic_viscosity);
+uint32_t SensorService_ReadDensityAnalysis(float_t *period_22_5,
+                                           float_t *period_45,
+                                           float_t *dynamic_viscosity);
 /*
  * 函数用途：读取DM4零点霍尔电压。
  * 调用场景：零点流程需要磁零点辅助量时调用。
  * 关键约束：读取前自动处理密度模式和功能互斥，完成后保持开启。
  */
-uint32_t SensorService_ReadMagneticZeroVoltage(float *voltage_v);
+uint32_t SensorService_ReadMagneticZeroVoltage(float_t *voltage_v);
 
 /*
  * 函数用途：按当前活动驱动读取双轴姿态角。
  * 调用场景：罐高、回零和部件参数读取。
  * 关键约束：先核对动态能力；不支持时不伪造零值。
  */
-uint32_t SensorService_ReadGyroAngle(float *angle_x_deg, float *angle_y_deg);
+uint32_t SensorService_ReadGyroAngle(float_t *angle_x_deg, float_t *angle_y_deg);
 
 
 

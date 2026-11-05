@@ -51,7 +51,7 @@ static uint64_t SensorSafeFrame_ReadU64(const uint8_t *data)
 static void SensorSafeFrame_WriteU16(uint8_t *data, uint16_t value)
 {
     data[0] = (uint8_t)(value & 0xFFU);
-    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+    data[1] = (uint8_t)(value >> 8U);
 }
 
 /*
@@ -64,7 +64,7 @@ static void SensorSafeFrame_WriteU32(uint8_t *data, uint32_t value)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
     data[2] = (uint8_t)((value >> 16U) & 0xFFU);
-    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+    data[3] = (uint8_t)(value >> 24U);
 }
 
 /*
@@ -424,9 +424,11 @@ SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
         &buffer[SENSOR_SAFE_CTRL_OFFSET_SESSION_ID]);
     fields.payload_len = (uint8_t)(frame_len - SENSOR_SAFE_CTRL_HEADER_LEN -
                                    SENSOR_SAFE_CRC_LEN);
-    fields.payload = (fields.payload_len == 0U)
-                         ? NULL
-                         : &buffer[SENSOR_SAFE_CTRL_OFFSET_PAYLOAD];
+    if (fields.payload_len == 0U) {
+        fields.payload = NULL;
+    } else {
+        fields.payload = &buffer[SENSOR_SAFE_CTRL_OFFSET_PAYLOAD];
+    }
     result = SensorSafeFrame_ValidateControlFields(&fields);
     if (result != SENSOR_SAFE_OK) {
         return result;
@@ -585,9 +587,11 @@ SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(const uint8_t *buffer,
     fields.profile_payload_len = (uint8_t)(frame_len -
                                            SENSOR_SAFE_RUNTIME_REPORT_HEADER_LEN -
                                            SENSOR_SAFE_CRC_LEN);
-    fields.profile_payload = (fields.profile_payload_len == 0U)
-                                 ? NULL
-                                 : &buffer[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_PROFILE_PAYLOAD];
+    if (fields.profile_payload_len == 0U) {
+        fields.profile_payload = NULL;
+    } else {
+        fields.profile_payload = &buffer[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_PROFILE_PAYLOAD];
+    }
     result = SensorSafeFrame_ValidateRuntimeReportFields(&fields);
     if (result != SENSOR_SAFE_OK) {
         return result;

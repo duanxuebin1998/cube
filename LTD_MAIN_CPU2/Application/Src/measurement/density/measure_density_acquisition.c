@@ -75,9 +75,9 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
     /* ---------- 稳定判定阈值 ----------
      * 任一项超出阈值，均认为“不稳定”，需要重新计时
      */
-    const float FREQ_EPS    = 1.0f;   /* 频率变化阈值（Hz） */
-    const float DENSITY_EPS = 0.1f;   /* 密度变化阈值 */
-    const float TEMP_EPS    = 0.2f;   /* 温度变化阈值（℃） */
+    const float_t FREQ_EPS    = 1.0f;   /* 频率变化阈值（Hz） */
+    const float_t DENSITY_EPS = 0.1f;   /* 密度变化阈值 */
+    const float_t TEMP_EPS    = 0.2f;   /* 温度变化阈值（℃） */
 
     /* 采样周期 */
     const uint32_t SAMPLE_INTERVAL_MS = 200U;
@@ -91,21 +91,21 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
     /* ---------- 参考值（用于稳定判定） ----------
      * 仅在“非零密度样本”下才会更新
      */
-    float ref_freq = 0.0f;
-    float ref_density = 0.0f;
-    float ref_temp = 0.0f;
+    float_t ref_freq = 0.0f;
+    float_t ref_density = 0.0f;
+    float_t ref_temp = 0.0f;
 
     /* 当前读取值 */
-    float cur_freq = 0.0f;
-    float cur_density = 0.0f;
-    float cur_temp = 0.0f;
+    float_t cur_freq = 0.0f;
+    float_t cur_density = 0.0f;
+    float_t cur_temp = 0.0f;
 
     /* ---------- 超时兜底用变量 ----------
      * 用于记录“最后一次非零密度样本”
      */
     uint8_t have_last_nonzero = 0;
-    float last_density_nz = 0.0f;
-    float last_temp_nz = 0.0f;
+    float_t last_density_nz = 0.0f;
+    float_t last_temp_nz = 0.0f;
 
     while (1) {
 
@@ -169,10 +169,10 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
              * 让固定点监测外层 SET_ERROR(ret) 置错误状态，而不是在内部循环吞掉故障。 */
             return ret;
         }
-        CHECK_COMMAND_SWITCH(ret);
+        CHECK_COMMAND_REQUEST();
 
         (void)printf("单点读数: 位置=%.1fmm  频率=%.3f Hz  密度=%.4f  温度=%.3f ℃\r\n",
-               (double)g_measurement.debug_data.sensor_position / 10.0,
+               (double_t)g_measurement.debug_data.sensor_position / 10.0,
                cur_freq, cur_density, cur_temp);
 
         /* ======================================================
@@ -221,9 +221,9 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
 
         } else {
 
-            float df = fabsf(cur_freq    - ref_freq);
-            float dd = fabsf(cur_density - ref_density);
-            float dt = fabsf(cur_temp    - ref_temp);
+            float_t df = fabsf(cur_freq    - ref_freq);
+            float_t dd = fabsf(cur_density - ref_density);
+            float_t dt = fabsf(cur_temp    - ref_temp);
 
             /* 任一项超阈值，认为不稳定，重置参考值与计时 */
             if ((df > FREQ_EPS) || (dd > DENSITY_EPS) || (dt > TEMP_EPS)) {
@@ -237,10 +237,11 @@ uint32_t DensityInternal_ReadSensorWithStableWindow(volatile DensityMeasurement 
         /* ======================================================
          * 5) 稳定窗口满足：判定稳定
          * ====================================================== */
-        if ((first_sample == 0U) && ((now - stable_start) >= effective_stable_win_ms)) {
+        /* 上方两条分支在此处都已建立首样本，继续按原稳定窗口判断。 */
+        if ((now - stable_start) >= effective_stable_win_ms) {
 
             (void)printf("单点测量 数据稳定，位置=%.1fmm，稳定窗口=%lu ms\r\n",
-                   (double)g_measurement.debug_data.sensor_position / 10.0,
+                   (double_t)g_measurement.debug_data.sensor_position / 10.0,
                    (uint32_t)effective_stable_win_ms);
 
             result->temperature_position = DensityInternal_CurrentPositionToU01mmClamped();

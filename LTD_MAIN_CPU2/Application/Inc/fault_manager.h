@@ -44,44 +44,6 @@ uint32_t FaultManager_HandleReturnErrorWithTmcSnapshot(uint32_t error_code,
                                                       const char *file, uint32_t line, const char *func,
                                                       const struct TMC5130DiagnosticSnapshot *snapshot);
 
-/* 故障大类枚举 */
-typedef enum {
-	FAULT_MOTOR = 11,          /* 电机类故障 */
-	FAULT_ENCODER,            /* 编码器类故障 */
-	FAULT_SENSOR,             /* 传感器类故障 */
-	FAULT_WEIGHT,             /* 扭力故障 */
-	FAULT_MEASUREMENT,        /* 测量过程类错误 */
-	FAULT_WIRELESS_SLIPRING,  /* 无线滑环类故障 */
-	FAULT_PARAM_STORAGE,      /* 参数/存储错误 */
-	FAULT_OTHER               /* 其他类型错误 */
-} FaultCategory;
-
-/* 故障等级（决定处理优先级和恢复策略） */
-typedef enum {
-	FAULT_SEVERITY_NONE = 0,      /* 无故障 */
-	FAULT_SEVERITY_WARNING,   	  /* 警告：不影响核心功能，需要打印故障信息 */
-	FAULT_SEVERITY_ERROR,         /* 错误：功能降级/有限次重试 */
-	FAULT_SEVERITY_CRITICAL,      /* 严重错误：安全保护，立即停机等待人工干预 */
-	FAULT_SEVERITY_FATAL          /* 致命错误：强制系统重启 */
-} FaultSeverity;
-
-
-
-/* */
-/* 故障恢复动作定义 */
-typedef enum {
-	FAULT_ACTION_NONE,          /* 无操作（仅记录日志） */
-	FAULT_ACTION_RETRY,         /* 重试操作（如重新初始化外设） */
-	FAULT_ACTION_RESET_MODULE,  /* 复位模块（如重启通信芯片） */
-	FAULT_ACTION_SYSTEM_REBOOT  /* 系统级复位 */
-} FaultRecoveryAction;
-
-/* 故障恢复策略配置 */
-typedef struct {
-	FaultSeverity severity;      /* 触发等级 */
-	uint8_t max_retries;        /* 最大重试次数 */
-	FaultRecoveryAction action;  /* 恢复动作 */
-} FaultRecoveryPolicy;
 
 /*
  * 异步故障来源。
@@ -213,111 +175,123 @@ uint32_t FaultManager_GetLatchedAsyncError(void);
 /* 只查询指定来源，不修改锁存；用于最终使能门禁，非法来源保守返回有故障。 */
 uint8_t FaultManager_HasAsyncError(FaultAsyncSource source);
 
+/**
+ * @brief 判断当前执行上下文是否允许输出线程日志。
+ * @note 逐个快照异常屏蔽寄存器，避免在一个表达式内多次读取 volatile 寄存器；本函数不打印、不阻塞。
+ * @return 在线程上下文且所有异常屏蔽均关闭时返回 1，否则返回 0。
+ */
+uint8_t FaultManager_CanPrintFromCurrentContext(void);
+
+/**
+ * @brief 记录命令切换已经完成及其返回值。
+ * @note 在短临界区内取得命令及准入快照，恢复中断后打印；中断上下文不输出。
+ */
+void FaultManager_LogHandledCommandSwitch(uint32_t switch_result,
+                                          const char *file,
+                                          uint32_t line,
+                                          const char *func);
+
+/**
+ * @brief 记录命令或安全准入变化触发的流程退出。
+ * @note 在短临界区内取得日志快照，恢复中断后打印；中断上下文不输出。
+ */
+void FaultManager_LogCommandSwitchDetected(const char *file,
+                                           uint32_t line,
+                                           const char *func);
+
+/**
+ * @brief 记录子流程返回 STATE_SWITCH 触发的流程退出。
+ * @note 在短临界区内取得日志快照，恢复中断后打印；中断上下文不输出。
+ */
+void FaultManager_LogStateSwitchReturn(const char *file,
+                                       uint32_t line,
+                                       const char *func);
+
 /* 统一错误检查宏，发现错误后进入故障处理出口。 */
 #define CHECK_ERROR(errorcode) CHECK_ERROR_TYPED(errorcode, uint32_t)
 #define CHECK_ERROR_SIGNED(errorcode) CHECK_ERROR_TYPED(errorcode, int32_t)
-#define CHECK_ERROR_TYPED(errorcode, return_type)                                                   \
-    do {                                                                         \
-        /* 优先处理当前函数返回的错误码。 */                                      \
-        uint32_t check_error_code = (uint32_t)(errorcode);                       \
-        if (check_error_code != (uint32_t)NO_ERROR) {                                      \
-            return (return_type)FaultManager_HandleCheckError(check_error_code,               \
-                                                 GetShortFilename(__FILE__),     \
-                                                 __LINE__,                       \
-                                                 __func__);                      \
-        }                                                                        \
-        /* 返回值正常时仍需传播已经异步锁存的全局设备错误。 */                    \
-        if (g_measurement.device_status.error_code != (uint32_t)NO_ERROR) {                \
-            return (return_type)FaultManager_HandleGlobalError(                               \
-                g_measurement.device_status.error_code,                          \
-                GetShortFilename(__FILE__),                                      \
-                __LINE__,                                                        \
-                __func__);                                                       \
-        }                                                                        \
-        /* 命令切换保持原有停机动作，并以 STATE_SWITCH 正常打断当前流程。 */       \
-        if (HasEffectiveCommandSwitchRequest()) {                                              \
-            const uint32_t switch_result = FaultManager_HandleCommandSwitch();                 \
-            /* 原停机完成后说明实际退出位置；命令与准入为此时观察值。 */                                                  \
-            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
-                /* 提示输出失败不改变错误处理。 */ (void)printf("流程中断：%s:%lu %s，返回=0x%08lX，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",             \
-                    GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__,             \
-                    (uint32_t)switch_result, (uint32_t)g_measurement.device_status.current_command, \
-                    (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission()); \
-            }                                                                                  \
-            return (return_type)switch_result;                                                              \
-        }                                                                                      \
+/* 局部结果已确认正常时，仍按原顺序检查全局故障和新命令；命中后退出调用函数。 */
+#define CHECK_RUNTIME_STATE() CHECK_RUNTIME_STATE_TYPED(uint32_t)
+#define CHECK_RUNTIME_STATE_SIGNED() CHECK_RUNTIME_STATE_TYPED(int32_t)
+#define CHECK_RUNTIME_STATE_TYPED(return_type) \
+    do { \
+        const uint32_t check_global_error_code =                                        \
+            (uint32_t)g_measurement.device_status.error_code;                           \
+        if (check_global_error_code != (uint32_t)NO_ERROR) {                            \
+            return (return_type)FaultManager_HandleGlobalError(                         \
+                check_global_error_code,                                                \
+                GetShortFilename(__FILE__),                                             \
+                __LINE__,                                                               \
+                __func__);                                                              \
+        }                                                                               \
+        if (HasEffectiveCommandSwitchRequest()) {                                       \
+            const uint32_t switch_result = FaultManager_HandleCommandSwitch();          \
+            FaultManager_LogHandledCommandSwitch(switch_result,                         \
+                                                   GetShortFilename(__FILE__),           \
+                                                   (uint32_t)__LINE__,                   \
+                                                   __func__);                            \
+            return (return_type)switch_result;                                          \
+        }                                                                               \
+    } while (0)
+
+#define CHECK_ERROR_TYPED(errorcode, return_type)                                      \
+    do {                                                                                \
+        uint32_t check_error_code = (uint32_t)(errorcode);                              \
+        if (check_error_code != (uint32_t)NO_ERROR) {                                   \
+            return (return_type)FaultManager_HandleCheckError(check_error_code,         \
+                                                               GetShortFilename(__FILE__), \
+                                                               __LINE__,                \
+                                                               __func__);               \
+        }                                                                               \
+        CHECK_RUNTIME_STATE_TYPED(return_type); \
     } while (0)
 
 
-/* 统一错误返回宏，用于带返回值流程的故障退出。 */
-#define RETURN_ERROR(errorcode) RETURN_ERROR_TYPED(errorcode, uint32_t)
-#define RETURN_ERROR_SIGNED(errorcode) RETURN_ERROR_TYPED(errorcode, int32_t)
-#define RETURN_ERROR_TYPED(errorcode, return_type)                                                  \
-    do {                                                                         \
-        uint32_t return_error_code = (uint32_t)(errorcode);                      \
-        if (return_error_code != (uint32_t)NO_ERROR) {                                     \
-            return (return_type)FaultManager_HandleReturnError(                               \
-                return_error_code,                                               \
-                GetShortFilename(__FILE__),                                      \
-                __LINE__,                                                        \
-                __func__);                                                       \
-        }                                                                        \
-    } while (0)
 
 
 /* 统一置故障状态宏，记录错误码并触发错误状态。 */
-#define SET_ERROR(errorcode)                                                     \
-    do {                                                                         \
-        uint32_t set_error_code = (uint32_t)(errorcode);                         \
-        if ((set_error_code != (uint32_t)STATE_SWITCH) && (set_error_code != (uint32_t)NO_ERROR)) {  \
-            FaultManager_SetErrorState(set_error_code,                           \
-                                       GetShortFilename(__FILE__),               \
-                                       __LINE__,                                 \
-                                       __func__);                                \
-            return;                                                              \
-        }                                                                        \
+#define SET_ERROR(errorcode)                                                            \
+    do {                                                                                \
+        uint32_t set_error_code = (uint32_t)(errorcode);                                \
+        if ((set_error_code != (uint32_t)STATE_SWITCH) &&                               \
+            (set_error_code != (uint32_t)NO_ERROR)) {                                   \
+            FaultManager_SetErrorState(set_error_code,                                  \
+                                       GetShortFilename(__FILE__),                      \
+                                       __LINE__,                                        \
+                                       __func__);                                       \
+            return;                                                                     \
+        }                                                                               \
     } while (0)
 
 
 /* 检查命令切换请求，命中时按指定返回值退出当前流程。 */
-#define CHECK_COMMAND_SWITCH_TYPED(ret, return_type)                                                              \
-    do {                                                                                       \
-        if (HasEffectiveCommandSwitchRequest()) {                                              \
-            HandleError();                                                                     \
-            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
-                (void)printf("流程中断：%s:%lu %s，命令或安全准入已变化，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",             \
-                    GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__,             \
-                    (uint32_t)g_measurement.device_status.current_command,                \
-                    (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission()); \
-            }                                                                                  \
-            return (return_type)STATE_SWITCH;                                                               \
-        }                                                                                      \
-        if ((uint32_t)(ret) == (uint32_t)STATE_SWITCH) {                                                           \
-            HandleError();                                                                     \
-            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
-                (void)printf("流程中断：%s:%lu %s，子流程返回STATE_SWITCH，当前命令=%lu，待执行命令=%lu\r\n",              \
-                    GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__,             \
-                    (uint32_t)g_measurement.device_status.current_command, (uint32_t)g_deviceParams.command); \
-            }                                                                                  \
-            return (return_type)STATE_SWITCH;                                                               \
-        }                                                                                      \
+/* 子流程切换结果已处理后，仍检查此刻新到达的命令；保留原停止和日志。 */
+#define CHECK_COMMAND_REQUEST() CHECK_COMMAND_REQUEST_TYPED(uint32_t)
+#define CHECK_COMMAND_REQUEST_TYPED(return_type) \
+    do { \
+        if (HasEffectiveCommandSwitchRequest()) {                                       \
+            HandleError();                                                              \
+            FaultManager_LogCommandSwitchDetected(GetShortFilename(__FILE__),           \
+                                                    (uint32_t)__LINE__,                  \
+                                                    __func__);                           \
+            return (return_type)STATE_SWITCH;                                           \
+        }                                                                               \
+    } while (0)
+
+#define CHECK_COMMAND_SWITCH_TYPED(ret, return_type)                                    \
+    do {                                                                                \
+        CHECK_COMMAND_REQUEST_TYPED(return_type); \
+        if ((uint32_t)(ret) == (uint32_t)STATE_SWITCH) {                                \
+            HandleError();                                                              \
+            FaultManager_LogStateSwitchReturn(GetShortFilename(__FILE__),               \
+                                                (uint32_t)__LINE__,                      \
+                                                __func__);                               \
+            return (return_type)STATE_SWITCH;                                           \
+        }                                                                               \
     } while (0)
 #define CHECK_COMMAND_SWITCH(ret) CHECK_COMMAND_SWITCH_TYPED((ret), uint32_t)
 #define CHECK_COMMAND_SWITCH_SIGNED(ret) CHECK_COMMAND_SWITCH_TYPED((ret), int32_t)
 
-/* 检查命令切换请求，命中时直接退出 void 流程。 */
-#define CHECK_COMMAND_SWITCH_NO_RETURN()                                                       \
-    do {                                                                                       \
-        if (HasEffectiveCommandSwitchRequest()) {                                              \
-            if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) { \
-                (void)printf("流程中断：%s:%lu %s，当前命令=%lu，待执行命令=%lu，普通准入=%u\r\n",                        \
-                    GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__,             \
-                    (uint32_t)g_measurement.device_status.current_command,                \
-                    (uint32_t)g_deviceParams.command, (uint_fast32_t)SafetyOutputAccess_CheckOrdinaryAdmission()); \
-            }                                                                                  \
-            return;                                                                            \
-        }                                                                                      \
-    } while (0)
 
 /**
  * @brief 在测量或内部子流程初始化时停止电机并尝试清除同步错误状态。

@@ -562,8 +562,6 @@ SensorSafeResult SensorSafeMonitor_Invalidate(
     if (context->sequence_exhaustion_pending != 0U) {
         context->generation = SENSOR_SAFE_MONITOR_GENERATION_TERMINAL;
         context->invalid_reason = SENSOR_SAFE_SEQUENCE_EXHAUSTED;
-        context->valid = 0U;
-        context->armed = 0U;
     } else if (context->generation >
                SENSOR_SAFE_MONITOR_GENERATION_MAX_NORMAL) {
         (void)SensorSafeMonitor_NormalizeTerminal(context);
@@ -573,8 +571,6 @@ SensorSafeResult SensorSafeMonitor_Invalidate(
     } else if (reason == SENSOR_SAFE_SEQUENCE_EXHAUSTED) {
         context->generation = SENSOR_SAFE_MONITOR_GENERATION_TERMINAL;
         context->invalid_reason = SENSOR_SAFE_SEQUENCE_EXHAUSTED;
-        context->valid = 0U;
-        context->armed = 0U;
     } else {
         context->generation++;
     }

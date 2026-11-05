@@ -23,8 +23,8 @@ static uint8_t SafetyPositionCoordinate_ObjectsOverlap(
     const SafetyPositionCoordinateConversion *conversion,
     const int64_t *engineering_value)
 {
-    return SafetyValue_ObjectsOverlap((const unsigned char *)conversion, sizeof(*conversion),
-        (const unsigned char *)engineering_value, sizeof(*engineering_value));
+    return (SafetyValue_ObjectsOverlap((const uint8_t *)conversion, sizeof(*conversion),
+        (const uint8_t *)engineering_value, sizeof(*engineering_value))) ? 1U : 0U;
 }
 
 /*
@@ -41,7 +41,7 @@ SafetyPositionCoordinateResult SafetyPositionCoordinate_Convert(
     uint64_t delta_magnitude;
     uint64_t product;
     uint64_t rounded_magnitude;
-    uint64_t remainder;
+    uint64_t division_remainder;
     uint64_t denominator;
     uint64_t half_threshold;
     bool negative;
@@ -84,10 +84,10 @@ SafetyPositionCoordinateResult SafetyPositionCoordinate_Convert(
               (uint64_t)conversion->scale_numerator;
     denominator = (uint64_t)conversion->scale_denominator;
     rounded_magnitude = product / denominator;
-    remainder = product % denominator;
+    division_remainder = product % denominator;
     half_threshold = (denominator / UINT64_C(2)) +
                      (denominator % UINT64_C(2));
-    if (remainder >= half_threshold) {
+    if (division_remainder >= half_threshold) {
         if (rounded_magnitude == UINT64_MAX) {
             return SAFETY_POSITION_COORDINATE_RESULT_ARITHMETIC_OVERFLOW;
         }

@@ -22,6 +22,8 @@
 /* INC_MOTOR_CTRL_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define INC_MOTOR_CTRL_H_
 
+#include <math.h>
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "TMC5130.h"
@@ -51,9 +53,9 @@ extern uint32_t velocity;
 typedef struct
 {
     int32_t motor_step;          /* /< TMC5130_XACTUAL，单位 ticks */
-    double  turns_total;         /* /< 输出轴总圈数，含小数 */
+    double_t  turns_total;         /* /< 输出轴总圈数，含小数 */
     int32_t turns_int;           /* /< 整圈数 */
-    double  angle_deg;           /* /< 当前圈内角度，范围 [0, 360) */
+    double_t  angle_deg;           /* /< 当前圈内角度，范围 [0, 360) */
     int32_t motor_distance_01mm; /* /< 电机模型预测长度，单位 0.1mm */
 } MotorDrumState;
 
@@ -140,7 +142,7 @@ uint32_t MotorCtrl_GetDisplayState(void);
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  * @return 返回电机运动方向对应的现场日志文字对应的只读文本首地址；内容由当前输入或语言配置选择，调用方不得修改或释放。
  */
-const char *MotorCtrl_DirectionText(int dir);
+const char *MotorCtrl_DirectionText(int_fast32_t dir);
 
 /**
  * @brief 把电机控制状态转换为现场可读文字。
@@ -224,7 +226,7 @@ void MotorCtrl_PersistRegistersFromDriver(void);
  */
 uint32_t MotorCtrl_ApplyPositionSourceParams(void);
 /* 已有参数写事务的调用者显式传票，应用结果由外层确认归还。 */
-uint32_t MotorCtrl_ApplyPositionSourceParamsInMutation(SafetyOutputAccessLease mutation);
+uint32_t MotorCtrl_ApplyPosSourceWithLease(SafetyOutputAccessLease mutation);
 
 /**
  * @brief 回零成功后的电机记步基准清理
@@ -251,7 +253,7 @@ uint32_t MotorCtrl_SwitchPositionSourceToEncoder(void);
  * 切换瞬间以当前编码轮长度作为基准；随后通过 XACTUAL 相对变化量推算位置。
  * 切换过程中会自动下行一圈测量当前位置局部周长，再回到切换前位置。
  */
-uint32_t MotorCtrl_SwitchPositionSourceToMotor(void);
+uint32_t MotorCtrl_SelectMotorPositionSource(void);
 
 /**
  * @brief 判断当前是否使用电机记步作为位置源。
@@ -280,7 +282,7 @@ uint32_t MotorCtrl_CalibrateCurrentTapeCircumference(void);
  * @param tmc5130 TMC5130 设备对象。该实例用于读取 XACTUAL，并按当前位置模型更新卷筒圈数、角度和尺带长度。
  * @param out 输出卷筒状态。
  */
-void MotorCtrl_UpdateDrumStateFromXActual(TMC5130TypeDef *tmc5130,
+void MotorCtrl_UpdateDrumStateFromXActual(const TMC5130TypeDef *tmc5130,
                                        MotorDrumState *out);
 
 /* ===================== 速度 / 电流参数 ===================== */
@@ -357,7 +359,7 @@ uint32_t MotorCtrl_MoveDown(uint32_t speed_x100);
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return PARAM_RANGE_ERROR 表示参数超出允许范围；NO_ERROR 表示操作成功。
  */
-uint32_t MotorCtrl_StartVelocity(int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_StartVelocity(int_fast32_t dir, uint32_t speed_x100);
 
 /**
  * @brief 以低于常规0.01m/min分辨率的速度启动液位近界面连续运动。
@@ -366,7 +368,7 @@ uint32_t MotorCtrl_StartVelocity(int dir, uint32_t speed_x100);
  * @param speed_m_min 精细线速度，单位 m/min，必须大于0且不超过常规最大速度。
  * @return NO_ERROR表示启动成功，其他值为参数、驱动或通信错误。
  */
-uint32_t MotorCtrl_StartFineVelocity(int dir, float speed_m_min);
+uint32_t MotorCtrl_StartFineVelocity(int_fast32_t dir, float_t speed_m_min);
 
 /**
  * @brief 按指定距离和方向下发非阻塞电机运动命令。
@@ -378,7 +380,7 @@ uint32_t MotorCtrl_StartFineVelocity(int dir, float speed_m_min);
  * @param speed_x100 本次运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return NO_ERROR 表示运动命令已成功下发；其他值为参数、驱动就绪、位置换算或通信错误码。
  */
-uint32_t MotorCtrl_MoveNoWait(float move_mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveNoWait(float_t move_mm, int_fast32_t dir, uint32_t speed_x100);
 
 /**
  * @brief 按距离运动并阻塞等待停止。
@@ -389,7 +391,7 @@ uint32_t MotorCtrl_MoveNoWait(float move_mm, int dir, uint32_t speed_x100);
  * @param speed_x100 本次运动速度，0 表示使用默认速度。
  * @return 成功返回 NO_ERROR，否则返回运动、保护或打断错误码。
  */
-uint32_t MotorCtrl_MoveAndWait(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveAndWait(float_t mm, int_fast32_t dir, uint32_t speed_x100);
 
 /* 业务预算截止是可恢复控制结果，不属于电机故障；调用方必须消费，不能直接置错。 */
 #define MOTOR_MOVE_DEADLINE_REACHED (UINT32_MAX)
@@ -399,7 +401,7 @@ typedef struct {
 } MotorMoveDeadline;
 
 /* 在线程态复用距离运动全部保护；截止后先停稳，真实停机或速度恢复错误优先返回。 */
-uint32_t MotorCtrl_MoveAndWaitUntil(float mm, int dir, uint32_t speed_x100,
+uint32_t MotorCtrl_MoveAndWaitUntil(float_t mm, int_fast32_t dir, uint32_t speed_x100,
                                   const MotorMoveDeadline *deadline);
 
 /**
@@ -426,7 +428,7 @@ uint32_t MotorCtrl_MoveByTicksAndWait(int32_t ticks, uint32_t speed_x100);
  * @param speed_x100 本次运动速度，0 表示使用默认速度。
  * @return 成功返回 NO_ERROR，否则返回运动、打断或到位错误码。
  */
-uint32_t MotorCtrl_MoveToPosition(float target_mm, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveToPosition(float_t target_mm, uint32_t speed_x100);
 
 /**
  * @brief 使用速度点动模式按相对距离运动并等待到位。
@@ -441,7 +443,7 @@ uint32_t MotorCtrl_MoveToPosition(float target_mm, uint32_t speed_x100);
  * @param speed_x100 本次运动速度，0 表示使用当前默认速度。
  * @return 成功返回 NO_ERROR，否则返回运动、保护或打断错误码。
  */
-uint32_t MotorCtrl_JogMoveAndWait(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_JogMoveAndWait(float_t mm, int_fast32_t dir, uint32_t speed_x100);
 
 /**
  * @brief 使用速度点动模式运动到绝对位置并等待到位。
@@ -455,7 +457,7 @@ uint32_t MotorCtrl_JogMoveAndWait(float mm, int dir, uint32_t speed_x100);
  * @param speed_x100 本次运动速度，0 表示使用当前默认速度。
  * @return 成功返回 NO_ERROR，否则返回运动、保护或打断错误码。
  */
-uint32_t MotorCtrl_JogMoveToPosition(float target_mm, uint32_t speed_x100);
+uint32_t MotorCtrl_JogMoveToPosition(float_t target_mm, uint32_t speed_x100);
 
 /**
  * @brief 调试/维护用无检测阻塞运动。
@@ -470,7 +472,7 @@ uint32_t MotorCtrl_JogMoveToPosition(float target_mm, uint32_t speed_x100);
  *
  * @return 返回无撞底和丢步检测阻塞运动结果；NO_ERROR 表示到位，其他值保留命令切换、驱动或超时错误。
  */
-uint32_t MotorCtrl_MoveBlockingNoDetect(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveBlockingNoDetect(float_t mm, int_fast32_t dir, uint32_t speed_x100);
 
 /**
  * @brief 兼容入口：执行不带撞底和丢步检测、且不打印过程日志的阻塞运动。
@@ -482,7 +484,7 @@ uint32_t MotorCtrl_MoveBlockingNoDetect(float mm, int dir, uint32_t speed_x100);
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return 返回静默无检测阻塞运动结果；NO_ERROR 表示到位，其他值保留命令切换、驱动或超时错误。
  */
-uint32_t MotorCtrl_MoveBlockingNoDetectQuiet(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveBlockingNoDetectQuiet(float_t mm, int_fast32_t dir, uint32_t speed_x100);
 
 /**
  * @brief 强制调试无检测阻塞运动。
@@ -497,7 +499,7 @@ uint32_t MotorCtrl_MoveBlockingNoDetectQuiet(float mm, int dir, uint32_t speed_x
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return 返回强制调试无检测阻塞运动结果；NO_ERROR 表示到位，不可绕过的驱动或超时错误原样返回。
  */
-uint32_t MotorCtrl_MoveBlockingNoDetectForceDebug(float mm, int dir, uint32_t speed_x100);
+uint32_t MotorCtrl_MoveBlockingNoDetectForceDebug(float_t mm, int_fast32_t dir, uint32_t speed_x100);
 
 /* ===================== 驱动状态 / 故障检测 ===================== */
 
@@ -510,7 +512,7 @@ uint32_t MotorCtrl_MoveBlockingNoDetectForceDebug(float mm, int dir, uint32_t sp
  * @param is_moving 运动状态输出指针；函数返回 NO_ERROR 时，true 表示仍在运动，false 表示已经确认停止。
  * @return 返回 TMC5130 运动状态读取结果码；NO_ERROR 时通过 is_moving 返回当前是否运动。
  */
-uint32_t MotorCtrl_IsDriverMoving(TMC5130TypeDef *tmc5130, bool *is_moving);
+uint32_t MotorCtrl_IsDriverMoving(const TMC5130TypeDef *tmc5130, bool *is_moving);
 
 /**
  * @brief 对外兼容的 TMC5130 驱动健康检查入口。
@@ -567,8 +569,8 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos);
  * @note 指令变化前先结算旧指令，变化后立即传入新方向和速度；检测器按方向段最远前沿累计有效进度。
  */
 uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
-                                                   int command_dir,
-                                                   float effective_command_speed_m_min);
+                                                   int_fast32_t command_dir,
+                                                   float_t effective_command_speed_m_min);
 
 /**
  * @brief 获取当前传感器位置快照。
@@ -577,7 +579,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
  *
  * @param pos_mm 输出当前位置，单位 mm；传入 NULL 时不执行操作。
  */
-void MotorCtrl_SnapshotSensorPositionMm(float *pos_mm);
+void MotorCtrl_SnapshotSensorPositionMm(float_t *pos_mm);
 
 /* ===================== 尺带参数标定 / TFIT ===================== */
 
@@ -683,7 +685,7 @@ uint32_t MotorCtrl_RequestStopNoWait(void);
  * 关键约束：不等待确认、不沿用缓存；失败清零输出，不能据零值判定已停稳。
  */
 uint32_t MotorCtrl_ReadMotionObservation(
-    MotorCtrlObservationClockFn clock, void *clock_context,
+    MotorCtrlObservationClockFn read_observation_clock, void *clock_context,
     MotorCtrlMotionObservation *observation);
 
 /*

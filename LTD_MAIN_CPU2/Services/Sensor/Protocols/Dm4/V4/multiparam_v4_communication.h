@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define MULTIPARAM_V4_COMMUNICATION_H
 
+#include <math.h>
+
 #include <stdint.h>
 /* V4交互请求和应答固定长度，单位字节。 */
 #define MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE       8U
@@ -57,24 +59,24 @@ typedef struct {
     uint32_t received_tick; /* 完整主动帧接收结束的本地毫秒节拍。 */
     uint32_t generation; /* 每发布一帧递增的本地代次，用于避免重复发布同一快照。 */
     uint32_t raw_parameter[MULTIPARAM_V4_ACTIVE_PARAMETER_COUNT]; /* 主动数据区15个参数的原始32位位型。 */
-    float software_version; /* 传感器软件版本参数。 */
-    float protocol_version; /* 传感器报告的协议版本参数。 */
+    float_t software_version; /* 传感器软件版本参数。 */
+    float_t protocol_version; /* 传感器报告的协议版本参数。 */
     uint32_t status_word; /* R02运行状态原始位集合。 */
-    float magnetic_zero_voltage; /* 零点霍尔电压，单位V；是否有效由magnetic_zero_valid指示。 */
+    float_t magnetic_zero_voltage; /* 零点霍尔电压，单位V；是否有效由magnetic_zero_valid指示。 */
     int32_t measurement_frequency_raw; /* 参数4原始有符号值；负号表示数字快扫完成。 */
     uint32_t measurement_frequency_hz; /* 去除协议状态符号后的频率绝对值，单位Hz。 */
     uint8_t measurement_frequency_valid; /* 参数4非0且不是INT32_MIN时置1。 */
     uint8_t fast_sweep_completed; /* 参数4原始值为负时置1。 */
-    float water_capacitance_pf; /* 水位电容，单位pF；是否有效由water_capacitance_valid指示。 */
-    float temperature_c; /* 介质温度，单位摄氏度。 */
-    float density_kg_m3; /* 密度，单位kg/m3。 */
-    float dynamic_viscosity_cp; /* 动力黏度，单位cP。 */
-    float kinematic_viscosity_cst; /* 运动黏度，单位cSt。 */
-    float supply_voltage_v; /* 传感器供电电压，单位V。 */
-    float angle_x_deg; /* X轴姿态角，单位度。 */
-    float angle_y_deg; /* Y轴姿态角，单位度。 */
-    float sweep_period_square_mean_45; /* 45度扫频周期平方均值，单位沿传感器协议定义。 */
-    float sweep_period_square_mean_22_5; /* 22.5度扫频周期平方均值，单位沿传感器协议定义。 */
+    float_t water_capacitance_pf; /* 水位电容，单位pF；是否有效由water_capacitance_valid指示。 */
+    float_t temperature_c; /* 介质温度，单位摄氏度。 */
+    float_t density_kg_m3; /* 密度，单位kg/m3。 */
+    float_t dynamic_viscosity_cp; /* 动力黏度，单位cP。 */
+    float_t kinematic_viscosity_cst; /* 运动黏度，单位cSt。 */
+    float_t supply_voltage_v; /* 传感器供电电压，单位V。 */
+    float_t angle_x_deg; /* X轴姿态角，单位度。 */
+    float_t angle_y_deg; /* Y轴姿态角，单位度。 */
+    float_t sweep_period_square_mean_45; /* 45度扫频周期平方均值，单位沿传感器协议定义。 */
+    float_t sweep_period_square_mean_22_5; /* 22.5度扫频周期平方均值，单位沿传感器协议定义。 */
     multiparam_v4_measurement_mode_t measurement_mode; /* 从R02 Bits2:0解码的密度或液位模式。 */
     uint8_t water_enabled; /* 从R02 Bit3解码的测水功能开关。 */
     uint8_t magnetic_zero_enabled; /* 从R02 Bit4解码的磁零点功能开关。 */
@@ -305,13 +307,6 @@ uint8_t MULTIPARAM_V4_IsSnapshotFresh(uint32_t maximum_age_ms);
 uint32_t MULTIPARAM_V4_GetSnapshotAgeMs(void);
 
 /*
- * 函数用途：计算V4八字节交互帧校验值。
- * 调用场景：请求组帧和应答校验。
- * 关键约束：纯计算，不访问UART6；调用方保证完整帧缓冲。
- */
-uint8_t MULTIPARAM_V4_CalculateChecksum(const uint8_t frame[MULTIPARAM_V4_INTERACTIVE_FRAME_SIZE]);
-
-/*
  * 函数用途：生成V4八字节交互请求帧。
  * 调用场景：读写、模式和功能命令发送前。
  * 关键约束：只组帧不发送，32位数据按小端编码。
@@ -348,7 +343,7 @@ uint32_t MULTIPARAM_V4_ReadIntParam(uint8_t parameter, int32_t *value);
  * 调用场景：交互模式读取测量和配置浮点参数。
  * 关键约束：NaN返回数据未就绪，无穷值返回格式异常，不伪造0值。
  */
-uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float *value);
+uint32_t MULTIPARAM_V4_ReadFloatParam(uint8_t parameter, float_t *value);
 
 /*
  * 函数用途：读取 V4 协议 R67 传感器号。
@@ -361,7 +356,7 @@ uint32_t MULTIPARAM_V4_ReadSensorID(uint32_t *sensor_id);
  * 调用场景：交互测量完成后的附加调试量刷新。
  * 关键约束：不做协议层重试，避免非关键刷新长时间阻塞核心测量流程。
  */
-uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float *value);
+uint32_t MULTIPARAM_V4_ReadFloatParamOnce(uint8_t parameter, float_t *value);
 /*
  * 函数用途：读取R02并解析测量模式、两个独立功能开关和运行阶段。
  * 调用场景：交互方式读取测量参数或发送模式、功能控制命令前后核对事实。
@@ -395,7 +390,7 @@ uint32_t MULTIPARAM_V4_WriteParamRaw(uint8_t parameter, uint32_t raw_value);
  * 调用场景：自动识别区分V3和V4。
  * 关键约束：版本不是4.0时仍返回实际有限值并报告不兼容；成功后锁定实际应答地址。
  */
-uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float *protocol_version);
+uint32_t MULTIPARAM_V4_ProbeProtocolVersion(float_t *protocol_version);
 
 /*
  * 函数用途：把V4传感器调整到密度模式。

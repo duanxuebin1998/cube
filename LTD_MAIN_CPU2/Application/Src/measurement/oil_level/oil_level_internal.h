@@ -9,6 +9,8 @@
 #ifndef INC_OIL_LEVEL_INTERNAL_H_
 #define INC_OIL_LEVEL_INTERNAL_H_
 
+#include <math.h>
+
 #include "measure_oil_level.h"
 #include "oil_level_runtime.h"
 #include "oil_level_strategy.h"
@@ -23,10 +25,10 @@
 #define MAX_TIMES_WHEN_FRE_FOLLOW (15U)
 
 /** 密度和频率闭环共用的运行目的。 */
-typedef enum {
+enum {
     OIL_LEVEL_CLOSED_LOOP_SEARCH = 0U, /* 找液位：稳定后返回调用方。 */
     OIL_LEVEL_CLOSED_LOOP_FOLLOW = 1U  /* 跟随：持续运行直到命令切换或故障。 */
-} OilLevelClosedLoopMode;
+};
 
 /* 未选择上行或下行运动时使用的方向哨兵值。 */
 #define OIL_LEVEL_DIRECTION_NONE (-1)
@@ -83,8 +85,6 @@ typedef enum {
 /* 闭环判稳后额外保持的时间，单位 ms。 */
 #define OIL_LEVEL_CLOSED_LOOP_STABLE_DELAY_MS (1000U)
 
-/** 根据设备参数换算跟随偏差确认窗口，单位 ms。 */
-uint32_t OilLevel_GetFollowChangeConfirmTimeMs(void);
 /** 在确认窗口内持续检查跟随偏差；检测失败时通过 ret_code 返回错误。 */
 uint8_t OilLevel_ConfirmFollowDeviation(uint32_t *ret_code);
 /** 清除一次找液位使用的临时运行状态。 */
@@ -100,21 +100,17 @@ uint32_t OilLevel_UpdatePositionAndCheckBounds(void);
 /** 在盲区内等待频率越过跟随目标。 */
 uint32_t OilLevel_WaitForBlindZone(void);
 /** 返回当前频率相对液位目标的有符号差值，单位 Hz。 */
-float OilLevel_GetFrequencyDifference(void);
+float_t OilLevel_GetFrequencyDifference(void);
 /** 判断当前频率是否位于空气侧。 */
 uint8_t OilLevel_IsCurrentFrequencyInAir(void);
 /** 判断当前频率是否位于油侧。 */
 uint8_t OilLevel_IsCurrentFrequencyInOil(void);
-/** 判断电机驱动是否已经停止。 */
-uint8_t OilLevel_IsMotorStopped(void);
-/** 停机状态下恢复无效的液位频率样本。 */
-uint32_t OilLevel_RecoverLevelFrequencyWhenStopped(void);
 /** 读取一次原始频率样本，0表示当前未稳定。 */
 uint32_t OilLevel_ReadFrequencySample(volatile uint32_t *frequency_out);
 /** 读取一个通过范围校验的频率样本。 */
 uint32_t OilLevel_ReadValidatedFrequency(volatile uint32_t *frequency_out);
 /** 在统一截止时间内读取一个通过范围校验的频率样本，超时值0表示不限制。 */
-uint32_t OilLevel_ReadValidatedFrequencyWithDeadline(
+uint32_t OilLevel_ReadFreqUntilDeadline(
     volatile uint32_t *frequency_out,
     uint32_t start_tick,
     uint32_t timeout_ms);
@@ -124,9 +120,9 @@ uint32_t OilLevel_ReadAverageFrequency(volatile uint32_t *frequency_out);
 uint32_t OilLevel_ReadAverageFrequencyWithRetry(volatile uint32_t *frequency_out,
                                                 const char *stage_text);
 /** 按方向和速度启动运动，或更新已经运行的速度。 */
-uint32_t LevelVelocity_StartOrUpdateMotion(int dir,
+uint32_t LevelVelocity_StartOrUpdateMotion(int_fast32_t dir,
                                            uint32_t speed_x100,
-                                           int *active_dir,
+                                           int_fast32_t *active_dir,
                                            uint32_t *active_speed_x100);
 /** 执行密度闭环找液位或跟随。 */
 uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode);
@@ -139,10 +135,10 @@ uint32_t FrequencyLevel_RunClosedLoop(uint32_t follow_mode);
 /** 把兼容参数换算为有效频率阈值，单位 Hz。 */
 uint32_t FrequencyLevel_GetCompatThresholdHz(uint32_t raw_threshold);
 /** 传统步进流程向油侧搜索液位边界。 */
-int SearchOil(void);
+int_fast32_t SearchOil(void);
 /** 传统步进流程向空气侧搜索液位边界。 */
-int SearchAir(void);
+int_fast32_t SearchAir(void);
 /** 按单位距离频率变化执行传统精找。 */
-int SearchOilPrecise(float per_mm_Frequency);
+int_fast32_t SearchOilPrecise(float_t per_mm_Frequency);
 
 #endif /* INC_OIL_LEVEL_INTERNAL_H_ */

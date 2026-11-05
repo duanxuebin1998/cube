@@ -29,7 +29,7 @@ SafetyOutputCloseStatus SafetyOutputAccess_GetCloseStatus(void);
  * 调用场景：未来持久化交接意图已确认的特权协调器；当前仍只有离线测试调用。
  * 关键约束：调用者持有短临界区；不是安全启动接受点，不停硬件、不签发接管权限。
  */
-SafetyOutputCloseStatus SafetyOutputAccess_CloseOrdinaryActivity(void);
+SafetyOutputCloseStatus SafetyOutputAccess_CloseActivity(void);
 
 /* 返回活动是否归还；QUIESCENT不代表输出、UART、持久化或电机已排空。 */
 SafetyOutputCloseStatus SafetyOutputAccess_GetOrdinaryActivityCloseStatus(void);

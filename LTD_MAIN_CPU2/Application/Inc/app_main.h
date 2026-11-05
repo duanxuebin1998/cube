@@ -1,4 +1,3 @@
-#include <stdint.h>
 /**
  * @file app_main.h
  * @brief CPU2 Application 初始化和主循环调度入口。
@@ -12,6 +11,8 @@
 #ifndef CUBE_CPU2_APP_MAIN_H
 /* CUBE_CPU2_APP_MAIN_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define CUBE_CPU2_APP_MAIN_H
+
+#include <stdint.h>
 
 
 /**

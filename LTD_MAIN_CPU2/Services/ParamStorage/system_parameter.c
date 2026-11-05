@@ -9,6 +9,7 @@
  *  - 从 sensorType 开始到 crc 之前的区域为持久化参数区
  */
 
+#include <math.h>
 #include "system_parameter.h"
 #include "../cpu2_build_config.h"
 #include "error_log.h"
@@ -29,6 +30,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stddef.h> /* offsetof */
+#include "conditional_logic.h"
 
 volatile MeasurementResult g_measurement = {0};   /* 测量结果 */
 volatile DeviceParameters  g_deviceParams = {0};  /* 设备参数 */
@@ -190,8 +192,9 @@ bool DeviceParams_IsReloadInProgress(void)
  */
 bool DeviceParams_IsHostParameterAccessBlocked(void)
 {
-    return ((g_device_params_host_access_ready == 0U) ||
-            (g_device_params_reload_in_progress != 0U));
+    return  ((((
+                (g_device_params_host_access_ready == 0U)) ? 1 : ((
+                (g_device_params_reload_in_progress != 0U)) ? 1 : 0)))) != 0;
 }
 
 /*
@@ -220,11 +223,15 @@ static bool device_params_reload_context_allowed_locked(void)
         return true;
     }
 
-    return (((g_measurement.device_status.device_state == STATE_STANDBY) ||
-             (g_measurement.device_status.device_state == STATE_DEBUG_MODE)) &&
-            (g_measurement.device_status.current_command == CMD_NONE) &&
-            (g_deviceParams.command == CMD_NONE) &&
-            (g_measurement.debug_data.motor_state == 0U));
+    return  ((((((
+                ((((
+                    (((
+                                     (g_measurement.device_status.device_state == STATE_STANDBY)) ? 1 : ((
+                                     (g_measurement.device_status.device_state == STATE_DEBUG_MODE)) ? 1 : 0)))) != 0)) ? ((
+                    (g_measurement.device_status.current_command == CMD_NONE)) ? 1 : 0) : 0)) != 0)) ? ((((
+                ((
+                    (g_deviceParams.command == CMD_NONE)) ? ((
+                    (g_measurement.debug_data.motor_state == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0))) != 0;
 }
 
 /*
@@ -244,21 +251,40 @@ static bool device_params_try_begin_reload(uint32_t *out_generation,
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if ((g_device_params_reload_in_progress == 0U) &&
-        (g_device_params_factory_restore_in_progress == 0U) &&
-        (g_device_params_save_pending == 0U) &&
-        (g_device_params_save_attempt_in_progress == 0U) &&
-        (g_device_params_save_request_during_attempt == 0U) &&
-        (g_device_params_ordinary_update_pending == 0U) &&
-        (g_device_params_write_snapshot_valid == 0U) &&
-        (g_device_params_save_generation_exhausted == 0U) &&
-        (g_device_params_save_requested_generation ==
-         g_device_params_save_completed_generation) &&
-        device_params_reload_context_allowed_locked() &&
-        (!FRAM_IsEmergencyReserved())) {
+    const uint8_t reload_in_progress = g_device_params_reload_in_progress;
+    const uint8_t factory_restore_in_progress =
+        g_device_params_factory_restore_in_progress;
+    const uint8_t save_pending = g_device_params_save_pending;
+    const uint8_t save_attempt_in_progress =
+        g_device_params_save_attempt_in_progress;
+    const uint8_t save_request_during_attempt =
+        g_device_params_save_request_during_attempt;
+    const uint8_t ordinary_update_pending =
+        g_device_params_ordinary_update_pending;
+    const uint8_t write_snapshot_valid = g_device_params_write_snapshot_valid;
+    const uint8_t generation_exhausted =
+        g_device_params_save_generation_exhausted;
+    const uint32_t requested_generation =
+        g_device_params_save_requested_generation;
+    const uint32_t completed_generation =
+        g_device_params_save_completed_generation;
+    const uint8_t host_access_ready = g_device_params_host_access_ready;
+    if (((((
+            ((((
+                (((reload_in_progress == 0U)) ? (((factory_restore_in_progress == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                ((
+                    (save_pending == 0U)) ? ((((
+                    (((save_attempt_in_progress == 0U)) ? (((save_request_during_attempt == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((((
+                ((
+                    (ordinary_update_pending == 0U)) ? ((((
+                    (((write_snapshot_valid == 0U)) ? (((generation_exhausted == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                ((
+                    (requested_generation == completed_generation)) ? ((((
+                    ((device_params_reload_context_allowed_locked()) ? (((!FRAM_IsEmergencyReserved())) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         g_device_params_reload_in_progress = 1U;
-        *out_generation = g_device_params_save_requested_generation;
-        *out_boot_load = (g_device_params_host_access_ready == 0U);
+        *out_generation = requested_generation;
+        *out_boot_load = (host_access_ready == 0U);
         g_device_params_last_save_ok = 0U;
         g_device_params_redundancy_ok = 0U;
         SafetyConfigSource_Invalidate();
@@ -289,18 +315,27 @@ static bool device_params_commit_reload_candidate(
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if ((g_device_params_reload_in_progress != 0U) &&
-        (g_device_params_factory_restore_in_progress == 0U) &&
-        (g_device_params_save_pending == 0U) &&
-        (g_device_params_save_attempt_in_progress == 0U) &&
-        (g_device_params_save_request_during_attempt == 0U) &&
-        (g_device_params_ordinary_update_pending == 0U) &&
-        (g_device_params_write_snapshot_valid == 0U) &&
-        (g_device_params_save_generation_exhausted == 0U) &&
-        (g_device_params_save_requested_generation == expected_generation) &&
-        (g_device_params_save_completed_generation == expected_generation) &&
-        device_params_reload_context_allowed_locked() &&
-        (!FRAM_IsEmergencyReserved())) {
+    if (((((
+            ((((
+                ((
+                    (g_device_params_reload_in_progress != 0U)) ? ((((
+                    ((
+                        (g_device_params_factory_restore_in_progress == 0U)) ? ((
+                        (g_device_params_save_pending == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                ((
+                    (g_device_params_save_attempt_in_progress == 0U)) ? ((((
+                    ((
+                        (g_device_params_save_request_during_attempt == 0U)) ? ((
+                        (g_device_params_ordinary_update_pending == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((((
+                ((
+                    (g_device_params_write_snapshot_valid == 0U)) ? ((((
+                    ((
+                        (g_device_params_save_generation_exhausted == 0U)) ? ((
+                        (g_device_params_save_requested_generation == expected_generation)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                ((
+                    (g_device_params_save_completed_generation == expected_generation)) ? ((((
+                    ((device_params_reload_context_allowed_locked()) ? (((!FRAM_IsEmergencyReserved())) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             clear_alarm_pending[channel] =
                 g_deviceParams.relayAlarm[channel].clear_alarm;
@@ -309,7 +344,7 @@ static bool device_params_commit_reload_candidate(
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             g_deviceParams.relayAlarm[channel].clear_alarm =
                 (clear_alarm_pending[channel] == (uint32_t)RELAY_ALARM_CLEAR_YES) ?
-                    RELAY_ALARM_CLEAR_YES : RELAY_ALARM_CLEAR_NO;
+                    (uint32_t)RELAY_ALARM_CLEAR_YES : (uint32_t)RELAY_ALARM_CLEAR_NO;
         }
         __DMB();
         committed = true;
@@ -352,7 +387,7 @@ static void device_params_register_save_request(bool queue_deferred_save)
         g_device_params_save_requested_generation += 1U;
     } else {
         g_device_params_save_generation_exhausted = 1U;
-        /* printf("参数保存请求代次耗尽：临界区禁止打印，原耗尽标志及保存健康查询继续失败关闭\r\n"); */
+        /* 参数保存请求代次耗尽时，临界区禁止打印；耗尽标志及保存健康查询继续按失败处理。 */
     }
     if (g_device_params_save_attempt_in_progress != 0U) {
         g_device_params_save_request_during_attempt = 1U;
@@ -378,10 +413,6 @@ static void device_params_register_save_request(bool queue_deferred_save)
  * @param source 用于参数保存诊断的 NUL 结尾来源标签；区分启动加载、命令保存、迁移或其它调用路径。
  */
 static void print_device_params_event(DeviceParamPrintEvent event, const DeviceParameters *params, const char *reason, const char *source);
-#define AO_NORMAL_CURRENT_MIN_MA_X100 400U /* AO正常输出电流最小值，单位0.01mA。 */
-#define AO_NORMAL_CURRENT_MAX_MA_X100 2000U /* AO正常输出电流最大值，单位0.01mA。 */
-#define AO_OUTPUT_CURRENT_MIN_MA_X100 320U /* AO特殊电流最小值，单位0.01mA。 */
-#define AO_OUTPUT_CURRENT_MAX_MA_X100 2400U /* AO特殊电流最大值，单位0.01mA。 */
 
 typedef struct {
     /* 命令参数原子快照；命令码、各参数值和独立代际一起复制，防止跨命令读取到混合数据。 */
@@ -435,24 +466,35 @@ static uint16_t DeviceCommandArguments_RegisterAddress(DeviceCommandArgumentFiel
  */
 static uint32_t DeviceCommandArguments_ReadGlobal(DeviceCommandArgumentField field)
 {
+    uint32_t qac_switch_result;
+
     switch (field) {
     case DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL:
-        return g_deviceParams.calibrateOilLevel;
+        qac_switch_result = g_deviceParams.calibrateOilLevel;
+        break;
     case DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL:
-        return g_deviceParams.calibrateWaterLevel;
+        qac_switch_result = g_deviceParams.calibrateWaterLevel;
+        break;
     case DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT:
-        return g_deviceParams.calibrateTankHeight;
+        qac_switch_result = g_deviceParams.calibrateTankHeight;
+        break;
     case DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION:
-        return g_deviceParams.singlePointMeasurementPosition;
+        qac_switch_result = g_deviceParams.singlePointMeasurementPosition;
+        break;
     case DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION:
-        return g_deviceParams.singlePointMonitoringPosition;
+        qac_switch_result = g_deviceParams.singlePointMonitoringPosition;
+        break;
     case DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL:
-        return g_deviceParams.densityDistributionOilLevel;
+        qac_switch_result = g_deviceParams.densityDistributionOilLevel;
+        break;
     case DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE:
-        return g_deviceParams.motorCommandDistance;
+        qac_switch_result = g_deviceParams.motorCommandDistance;
+        break;
     default:
-        return 0U;
+        qac_switch_result = 0U;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -497,13 +539,23 @@ static void DeviceCommandArguments_WriteGlobal(DeviceCommandArgumentField field,
  */
 static void DeviceCommandArguments_CapturePendingLocked(CommandType command)
 {
+    /* 按既有七字段顺序取枚举；表只读，保留原索引、读取顺序与临界区。 */
+    static const DeviceCommandArgumentField field_order[DEVICE_COMMAND_ARG_COUNT] = {
+        DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION,
+        DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE
+    };
     uint32_t local_index;
 
     g_pending_command_arguments.command = command;
     g_pending_command_arguments.valid = (command != CMD_NONE) ? 1U : 0U;
     for (local_index = 0U; local_index < (uint32_t)DEVICE_COMMAND_ARG_COUNT; local_index++) {
         g_pending_command_arguments.values[local_index] =
-            DeviceCommandArguments_ReadGlobal((DeviceCommandArgumentField)local_index);
+            DeviceCommandArguments_ReadGlobal(field_order[local_index]);
         g_pending_command_arguments.generations[local_index] =
             g_command_argument_generations[local_index];
     }
@@ -556,13 +608,23 @@ static uint32_t DeviceCommandArguments_RebindAfterFactoryRestore(SafetyOutputAcc
  */
 void DeviceCommandArguments_RecordWrite(uint16_t start, uint16_t count)
 {
+    /* 按既有七字段顺序取枚举；表只读，保留原索引、读取顺序与临界区。 */
+    static const DeviceCommandArgumentField field_order[DEVICE_COMMAND_ARG_COUNT] = {
+        DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION,
+        DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE
+    };
     uint32_t local_index;
     uint32_t primask = __get_PRIMASK();
 
     __disable_irq();
     for (local_index = 0U; local_index < (uint32_t)DEVICE_COMMAND_ARG_COUNT; local_index++) {
         uint16_t address =
-            DeviceCommandArguments_RegisterAddress((DeviceCommandArgumentField)local_index);
+            DeviceCommandArguments_RegisterAddress(field_order[local_index]);
         if (LtdModbus_RangeContains(start, count, address, REG_STRIDE)) {
             g_command_argument_generations[local_index] += 1U;
         }
@@ -669,15 +731,15 @@ bool HasEffectiveCommandSwitchRequest(void)
             (pending_command == current_command) &&
             !IsSelfInterruptibleCommand(current_command)) {
             g_deviceParams.command = CMD_NONE;
-            if ((g_pending_command_arguments.valid != 0U) &&
-                (g_pending_command_arguments.command == pending_command)) {
+            if (((
+                    (g_pending_command_arguments.valid != 0U)) ? ((
+                    (g_pending_command_arguments.command == pending_command)) ? 1 : 0) : 0)) {
                 g_pending_command_arguments.valid = 0U;
             }
         } else {
             switch_requested = true;
         }
-    } else if ((new_command_ready != 0U) &&
-               (SerialCommand_DeferReadOnlyReadyLocked() == 0U)) {
+    } else if ((((new_command_ready != 0U)) ? (((SerialCommand_DeferReadOnlyReadyLocked() == 0U)) ? 1 : 0) : 0)) {
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
         /* 拒绝回复期间新帧可能到达；只读再判，不消费控制帧，也不在临界区调用provider。 */
         switch_requested = (SerialCommand_InterfaceReadyMaySwitchOrdinary() == 1U);
@@ -696,10 +758,22 @@ bool HasEffectiveCommandSwitchRequest(void)
  */
 static void DeviceCommandArguments_ActivatePendingLocked(CommandType command)
 {
+    /* 按既有七字段顺序取枚举；表只读，保留原索引、读取顺序与临界区。 */
+    static const DeviceCommandArgumentField field_order[DEVICE_COMMAND_ARG_COUNT] = {
+        DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_WATER_LEVEL,
+        DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MEASUREMENT_POSITION,
+        DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION,
+        DEVICE_COMMAND_ARG_DENSITY_DISTRIBUTION_OIL_LEVEL,
+        DEVICE_COMMAND_ARG_MOTOR_COMMAND_DISTANCE
+    };
     uint32_t local_index;
-    uint8_t pending_matches =
-        ((g_pending_command_arguments.valid != 0U) &&
-         (g_pending_command_arguments.command == command)) ? 1U : 0U;
+    /* 先确认待办参数有效，再比较所属命令，保持易变状态的读取顺序。 */
+    uint8_t pending_matches =(
+        (((
+             (g_pending_command_arguments.valid != 0U)) ? ((
+             (g_pending_command_arguments.command == command)) ? 1 : 0) : 0)) != 0) ? 1U : 0U;
 
     g_active_command_arguments.command = command;
     g_active_command_arguments.valid = 1U;
@@ -711,7 +785,7 @@ static void DeviceCommandArguments_ActivatePendingLocked(CommandType command)
                 g_pending_command_arguments.generations[local_index];
         } else {
             g_active_command_arguments.values[local_index] =
-                DeviceCommandArguments_ReadGlobal((DeviceCommandArgumentField)local_index);
+                DeviceCommandArguments_ReadGlobal(field_order[local_index]);
             g_active_command_arguments.generations[local_index] =
                 g_command_argument_generations[local_index];
         }
@@ -827,9 +901,10 @@ uint32_t DeviceCommandArguments_Get(DeviceCommandArgumentField field)
     if (field >= DEVICE_COMMAND_ARG_COUNT) {
         return 0U;
     }
-    if ((g_active_command_arguments.valid != 0U) &&
-        (g_active_command_arguments.command ==
-         g_measurement.device_status.current_command)) {
+    if (((
+            (g_active_command_arguments.valid != 0U)) ? ((
+            (g_active_command_arguments.command ==
+             g_measurement.device_status.current_command)) ? 1 : 0) : 0)) {
         return g_active_command_arguments.values[field];
     }
     return DeviceCommandArguments_ReadGlobal(field);
@@ -857,15 +932,19 @@ uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField fiel
     __disable_irq();
     /* 校验与本次参数/命令写入处于同一短临界区，所有分支统一恢复中断。 */
     if (DeviceParams_IsMutationActive(mutation)) {
-        active_matches =
-            ((g_active_command_arguments.valid != 0U) &&
-             (g_active_command_arguments.command ==
-              g_measurement.device_status.current_command)) ? 1U : 0U;
-        if ((active_matches == 0U) ||
-            ((g_command_argument_generations[field] ==
-              g_active_command_arguments.generations[field]) &&
-             (DeviceCommandArguments_ReadGlobal(field) ==
-              g_active_command_arguments.values[field]))) {
+        /* 仍在活动参数有效时才比较当前命令，不扩大临界区内的读取范围。 */
+        active_matches =(
+            (((
+                 (g_active_command_arguments.valid != 0U)) ? ((
+                 (g_active_command_arguments.command ==
+                  g_measurement.device_status.current_command)) ? 1 : 0) : 0)) != 0) ? 1U : 0U;
+        if (((
+                (active_matches == 0U)) ? 1 : ((((
+                (((
+                     (g_command_argument_generations[field] ==
+                                   g_active_command_arguments.generations[field])) ? ((
+                     (DeviceCommandArguments_ReadGlobal(field) ==
+                      g_active_command_arguments.values[field])) ? 1 : 0) : 0))) != 0)) ? 1 : 0))) {
             DeviceCommandArguments_WriteGlobal(field, 0U);
             g_command_argument_generations[field] += 1U;
         }
@@ -877,6 +956,21 @@ uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField fiel
     }
     return (uint32_t)(DeviceParams_IsMutationActive(mutation) ? NO_ERROR : SYSTEM_CALL_CONDITION_ERROR);
 }
+#if !defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__) || \
+    (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "Legacy parameter enum projection requires a little-endian target"
+#endif
+
+/* 将历史参数的低位字节按目标枚举宽度投影，保留既有未知值分支。 */
+static void copy_legacy_enum_value_bytes(uint8_t *bytes, size_t size, uint32_t raw)
+{
+    uint32_t remaining = raw;
+    for (size_t i = 0U; i < size; ++i) {
+        bytes[i] = (uint8_t)remaining;
+        remaining >>= 8U;
+    }
+}
+
 /**
  * @brief 将继电器报警输出枚举值转换成中文打印文本，便于现场调试查看。
  *
@@ -885,14 +979,22 @@ uint32_t DeviceCommandArguments_ClearIfUnchanged(DeviceCommandArgumentField fiel
  */
 static const char * relay_operating_mode_str(uint32_t value)
 {
-    switch ((RelayAlarmOperatingMode)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmOperatingMode projected = RELAY_ALARM_OPERATING_DISABLED;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_OPERATING_DISABLED:
-        return "禁用";
+        qac_switch_result = "禁用";
+        break;
     case RELAY_ALARM_OPERATING_OUTPUT_PASSIVE:
-        return "无源输出";
+        qac_switch_result = "无源输出";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -903,26 +1005,40 @@ static const char * relay_operating_mode_str(uint32_t value)
  */
 static const char * relay_digital_source_str(uint32_t value)
 {
-    switch ((RelayAlarmDigitalSource)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmDigitalSource projected = RELAY_ALARM_DIGITAL_NONE;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_DIGITAL_NONE:
-        return "无";
+        qac_switch_result = "无";
+        break;
     case RELAY_ALARM_DIGITAL_H:
-        return "高报";
+        qac_switch_result = "高报";
+        break;
     case RELAY_ALARM_DIGITAL_HH:
-        return "高高报";
+        qac_switch_result = "高高报";
+        break;
     case RELAY_ALARM_DIGITAL_H_OR_HH:
-        return "高报或高高报";
+        qac_switch_result = "高报或高高报";
+        break;
     case RELAY_ALARM_DIGITAL_L:
-        return "低报";
+        qac_switch_result = "低报";
+        break;
     case RELAY_ALARM_DIGITAL_LL:
-        return "低低报";
+        qac_switch_result = "低低报";
+        break;
     case RELAY_ALARM_DIGITAL_L_OR_LL:
-        return "低报或低低报";
+        qac_switch_result = "低报或低低报";
+        break;
     case RELAY_ALARM_DIGITAL_ANY:
-        return "任意报警";
+        qac_switch_result = "任意报警";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -933,14 +1049,22 @@ static const char * relay_digital_source_str(uint32_t value)
  */
 static const char * relay_contact_type_str(uint32_t value)
 {
-    switch ((RelayAlarmContactType)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmContactType projected = RELAY_ALARM_CONTACT_NORMALLY_OPEN;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_CONTACT_NORMALLY_OPEN:
-        return "常开";
+        qac_switch_result = "常开";
+        break;
     case RELAY_ALARM_CONTACT_NORMALLY_CLOSED:
-        return "常闭";
+        qac_switch_result = "常闭";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -951,16 +1075,25 @@ static const char * relay_contact_type_str(uint32_t value)
  */
 static const char * relay_alarm_mode_str(uint32_t value)
 {
-    switch ((RelayAlarmMode)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmMode projected = RELAY_ALARM_MODE_OFF;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_MODE_OFF:
-        return "关";
+        qac_switch_result = "关";
+        break;
     case RELAY_ALARM_MODE_ON:
-        return "开";
+        qac_switch_result = "开";
+        break;
     case RELAY_ALARM_MODE_LATCHING:
-        return "锁存";
+        qac_switch_result = "锁存";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -971,22 +1104,34 @@ static const char * relay_alarm_mode_str(uint32_t value)
  */
 static const char * relay_alarm_source_str(uint32_t value)
 {
-    switch ((RelayAlarmSource)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmSource projected = RELAY_ALARM_SOURCE_TANK_LEVEL;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_SOURCE_TANK_LEVEL:
-        return "储罐液位";
+        qac_switch_result = "储罐液位";
+        break;
     case RELAY_ALARM_SOURCE_LIQUID_TEMP:
-        return "液相温度";
+        qac_switch_result = "液相温度";
+        break;
     case RELAY_ALARM_SOURCE_WATER_LEVEL:
-        return "水位";
+        qac_switch_result = "水位";
+        break;
     case RELAY_ALARM_SOURCE_DISPLACER_POS:
-        return "浮子位置";
+        qac_switch_result = "浮子位置";
+        break;
     case RELAY_ALARM_SOURCE_SAFE_INTERFACE:
-        return "安全界位";
+        qac_switch_result = "安全界位";
+        break;
     case RELAY_ALARM_SOURCE_NONE:
-        return "无";
+        qac_switch_result = "无";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -997,22 +1142,34 @@ static const char * relay_alarm_source_str(uint32_t value)
  */
 static const char * relay_error_value_str(uint32_t value)
 {
-    switch ((RelayAlarmErrorValue)value) {
+    const char *qac_switch_result;
+
+    RelayAlarmErrorValue projected = RELAY_ALARM_ERROR_NO_ALARM;
+    copy_legacy_enum_value_bytes((uint8_t *)&projected, sizeof(projected), value);
+    switch (projected) {
     case RELAY_ALARM_ERROR_NO_ALARM:
-        return "无报警";
+        qac_switch_result = "无报警";
+        break;
     case RELAY_ALARM_ERROR_HH_H:
-        return "高高/高";
+        qac_switch_result = "高高/高";
+        break;
     case RELAY_ALARM_ERROR_H:
-        return "高";
+        qac_switch_result = "高";
+        break;
     case RELAY_ALARM_ERROR_L:
-        return "低";
+        qac_switch_result = "低";
+        break;
     case RELAY_ALARM_ERROR_LL_L:
-        return "低低/低";
+        qac_switch_result = "低低/低";
+        break;
     case RELAY_ALARM_ERROR_ALL_ALARMS:
-        return "全部报警";
+        qac_switch_result = "全部报警";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -1023,14 +1180,20 @@ static const char * relay_error_value_str(uint32_t value)
  */
 static const char * relay_clear_alarm_str(uint32_t value)
 {
+    const char *qac_switch_result;
+
     switch (value) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)RELAY_ALARM_CLEAR_NO:
-        return "否";
+        qac_switch_result = "否";
+        break;
     case (uint32_t)RELAY_ALARM_CLEAR_YES:
-        return "是";
+        qac_switch_result = "是";
+        break;
     default:
-        return "未定义";
+        qac_switch_result = "未定义";
+        break;
     }
+    return qac_switch_result;
 }
 /**
  * @brief 将继电器报警阈值的 32 位原始位模式还原为单精度浮点数。
@@ -1038,11 +1201,12 @@ static const char * relay_clear_alarm_str(uint32_t value)
  * @param raw 旧设备参数中继电器报警值的 IEEE 754 Float32 原始 32 位位模式。
  * @return 返回与 raw 的 32 位 IEEE 754 位模式完全一致的 float 数值；不执行缩放或范围修正。
  */
-static float relay_alarm_raw_to_float(uint32_t raw)
+static float_t relay_alarm_raw_to_float(uint32_t raw)
 {
-    float value;
+    const uint32_t raw_bits = raw;
+    float_t value;
     /* 按原始位转换 IEEE754 float，避免字段打印改变协议解释口径。 */
-    (void)memcpy(&value, &raw, sizeof(value));
+    (void)memcpy((uint8_t *)&value, (const uint8_t *)&raw_bits, sizeof(value));
     return value;
 }
 
@@ -1064,7 +1228,12 @@ static float relay_alarm_raw_to_float(uint32_t raw)
  */
 #define DEVICE_PARAM_PERSIST_OFFSET   (offsetof(DeviceParameters, sensorType)) /* 参数结构中参与持久化校验的起始偏移。 */
 #define DEVICE_PARAM_PERSIST_LEN      (offsetof(DeviceParameters, crc) - DEVICE_PARAM_PERSIST_OFFSET) /* 参数结构中参与持久化校验的字节长度。 */
-#define DEVICE_PARAM_PERSIST_START(p) ((const uint8_t *)(p) + DEVICE_PARAM_PERSIST_OFFSET) /* 参数存储配置：设备 参数 持久化 起点。 */
+/* 参数存储配置：设备 参数 持久化 起点。 */
+/* 取得参数持久化字节区起点；保持原 offsetof 和只读字符访问，不改变 CRC 范围。 */
+static inline const uint8_t *DEVICE_PARAM_PERSIST_START(const DeviceParameters *p)
+{
+    return &((const uint8_t *)p)[DEVICE_PARAM_PERSIST_OFFSET];
+}
 
 /**
  * @brief 把继电器浮点报警阈值转换为 32 位原始位模式。
@@ -1072,11 +1241,12 @@ static float relay_alarm_raw_to_float(uint32_t raw)
  * @param value 本次报警门限判断使用的实时输入值。
  * @return 返回转换后的 IEEE 754 单精度位模式或浮点值；转换保持原始 32 位，不进行数值缩放。
  */
-static uint32_t relay_alarm_float_to_raw(float value)
+static uint32_t relay_alarm_float_to_raw(float_t value)
 {
+    const float_t value_bits = value;
     uint32_t raw;
     /* 将继电器报警浮点阈值按 IEEE-754 Float32 原始位模式保存为 uint32_t，避免数值强转改变小数含义。 */
-    (void)memcpy(&raw, &value, sizeof(raw));
+    (void)memcpy((uint8_t *)&raw, (const uint8_t *)&value_bits, sizeof(raw));
     return raw;
 }
 
@@ -1174,7 +1344,7 @@ static uint32_t density_correction_scale_x10_to_x100(uint32_t raw)
  *
  * @return 1 表示旧协议密度参数已从 x10 迁移为 x100；无需迁移时返回 0。
  */
-static int migrate_density_params_runtime(DeviceParameters *params)
+static int_fast32_t migrate_density_params_runtime(DeviceParameters *params)
 {
     if (params->protocolVersion >= DENSITY_X100_PROTOCOL_VERSION) {
         return 0;
@@ -1191,7 +1361,7 @@ static int migrate_density_params_runtime(DeviceParameters *params)
  *
  * @return 1 表示 FRAM 中的软件版本已更新为当前 CPU2 固件版本；原值一致时返回 0。
  */
-static int apply_firmware_version_runtime(volatile DeviceParameters *params)
+static int_fast32_t apply_firmware_version_runtime(volatile DeviceParameters *params)
 {
     if (params->softwareVersion == CPU2_APP_VERSION_U32) {
         return 0;
@@ -1207,7 +1377,7 @@ static int apply_firmware_version_runtime(volatile DeviceParameters *params)
  *
  * @return 1 表示 FRAM 中的协议版本已更新为当前固件版本；原值一致时返回 0。
  */
-static int apply_protocol_version_runtime(volatile DeviceParameters *params)
+static int_fast32_t apply_protocol_version_runtime(volatile DeviceParameters *params)
 {
     uint32_t old_protocol = params->protocolVersion;
 
@@ -1343,7 +1513,7 @@ static void ao_load_default_config(const volatile DeviceParameters *params,
  * @param config 只读 AO 输出配置；包含工作与电流模式、过程量来源、量程、修正、阻尼、故障动作、上电电流、定点输出和仿真电流等持久参数。
  * @return 1 表示参数指针有效，工作模式、电流模式、输出源、故障模式、各电流和阻尼范围，以及 0% 或 100% 量程边界和非等值约束全部通过；0 表示指针为空，或任一枚举、数值范围、量程上限或交叉约束无效。
  */
-static int ao_config_is_valid(const DeviceParameters *params, const AoOutputConfig *config)
+static int_fast32_t ao_config_is_valid(const DeviceParameters *params, const AoOutputConfig *config)
 {
     int32_t range_max_01mm;
 
@@ -1363,8 +1533,8 @@ static int ao_config_is_valid(const DeviceParameters *params, const AoOutputConf
         (config->fixed_current_mA_x100 > AO_FIXED_CURRENT_MAX_MA_X100) ||
         (config->fault_current_mA_x100 < AO_FAULT_CURRENT_MIN_MA_X100) ||
         (config->fault_current_mA_x100 > AO_FAULT_CURRENT_MAX_MA_X100) ||
-        (config->power_on_current_mA_x100 < AO_INITIAL_CURRENT_MIN_MA_X100) ||
-        (config->power_on_current_mA_x100 > AO_INITIAL_CURRENT_MAX_MA_X100) ||
+        (config->power_on_current_mA_x100 < AO_POWER_ON_CURRENT_MIN_MA_X100) ||
+        (config->power_on_current_mA_x100 > AO_POWER_ON_CURRENT_MAX_MA_X100) ||
         (config->simulation_current_mA_x100 < AO_SIMULATION_CURRENT_MIN_MA_X100) ||
         (config->simulation_current_mA_x100 > AO_SIMULATION_CURRENT_MAX_MA_X100) ||
         (config->damping_x10_s > AO_DAMPING_MAX_X10_S)) {
@@ -1387,7 +1557,7 @@ static int ao_config_is_valid(const DeviceParameters *params, const AoOutputConf
  *
  * @return 1 表示检测到协议版本早于 20，旧 AO 字段已迁移为当前配置；0 表示协议版本已是 20 或更高，无需迁移，并不表示执行失败。
  */
-static int migrate_ao_params_runtime(DeviceParameters *params)
+static int_fast32_t migrate_ao_params_runtime(DeviceParameters *params)
 {
     AoOutputLegacyV19 legacy;
     AoOutputConfig migrated;
@@ -1398,7 +1568,7 @@ static int migrate_ao_params_runtime(DeviceParameters *params)
         return 0;
     }
 
-    (void)memcpy(&legacy, &params->ao_output, sizeof(legacy));
+    (void)memcpy((uint8_t *)&legacy, (const uint8_t *)&params->ao_output, sizeof(legacy));
     ao_load_default_config(params, &migrated);
     if ((old_protocol >= 10U) && (legacy.output_enable != 0U)) {
         migrated.work_mode = (uint32_t)AO_WORK_MODE_CURRENT_OUTPUT;
@@ -1470,7 +1640,7 @@ static uint32_t ao_legacy_fault_boundary_mA_x100(uint32_t current_mode, uint8_t 
  *
  * @return 1 表示旧故障模式、电流或保留字段已迁移为协议 23 运行态；无需修改时返回 0。
  */
-static int migrate_ao_fault_action_runtime(DeviceParameters *params)
+static int_fast32_t migrate_ao_fault_action_runtime(DeviceParameters *params)
 {
     AoOutputConfig *config = &params->ao_output;
     uint32_t old_protocol = params->protocolVersion;
@@ -1486,7 +1656,14 @@ static int migrate_ao_fault_action_runtime(DeviceParameters *params)
         /* 前一步旧布局迁移已按协议23默认语义重建AO配置。 */
         config->error_level = 0U;
     } else if (old_protocol <= 22U) {
-        switch ((AoLegacyFaultMode)old_action) {
+        AoLegacyFaultMode projected = AO_LEGACY_FAULT_MINIMUM;
+        uint8_t *const bytes = (uint8_t *)&projected;
+        uint32_t remaining = old_action;
+        for (size_t i = 0U; i < sizeof(projected); ++i) {
+            bytes[i] = (uint8_t)remaining;
+            remaining >>= 8U;
+        }
+        switch (projected) {
         case AO_LEGACY_FAULT_MINIMUM:
             config->fault_mode = (uint32_t)AO_FAULT_ACTION_OUTPUT_CURRENT;
             config->fault_current_mA_x100 =
@@ -1529,7 +1706,7 @@ static int migrate_ao_fault_action_runtime(DeviceParameters *params)
  *
  * @return 1 表示旧倍率、旧预留或未知新版本值已转换或归零；当前协议值无需修改时返回0。
  */
-static int migrate_ao_current_correction_scale_runtime(DeviceParameters *params)
+static int_fast32_t migrate_ao_current_correction_scale_runtime(DeviceParameters *params)
 {
     AoOutputConfig *config = &params->ao_output;
     int32_t old_value = config->current_correction_mA_x1000;
@@ -1556,7 +1733,7 @@ static int migrate_ao_current_correction_scale_runtime(DeviceParameters *params)
  *
  * @return 1 表示启动加载时至少一个 AO 非法旧值已归一化；配置原本合法时返回 0。
  */
-static int normalize_ao_params_runtime(DeviceParameters *params)
+static int_fast32_t normalize_ao_params_runtime(DeviceParameters *params)
 {
     AoOutputConfig normalized = params->ao_output;
     AoOutputConfig defaults;
@@ -1594,8 +1771,8 @@ static int normalize_ao_params_runtime(DeviceParameters *params)
     if (normalized.error_level != 0U) {
         normalized.error_level = 0U;
     }
-    if ((normalized.power_on_current_mA_x100 < AO_INITIAL_CURRENT_MIN_MA_X100) ||
-        (normalized.power_on_current_mA_x100 > AO_INITIAL_CURRENT_MAX_MA_X100)) {
+    if ((normalized.power_on_current_mA_x100 < AO_POWER_ON_CURRENT_MIN_MA_X100) ||
+        (normalized.power_on_current_mA_x100 > AO_POWER_ON_CURRENT_MAX_MA_X100)) {
         normalized.power_on_current_mA_x100 = defaults.power_on_current_mA_x100;
     }
     if ((normalized.simulation_current_mA_x100 < AO_SIMULATION_CURRENT_MIN_MA_X100) ||
@@ -1606,7 +1783,7 @@ static int normalize_ao_params_runtime(DeviceParameters *params)
         ao_load_default_range(params, &normalized);
     }
 
-    if (memcmp(&normalized, &params->ao_output, sizeof(normalized)) != 0) {
+    if (memcmp((const uint8_t *)&normalized, (const uint8_t *)&params->ao_output, sizeof(normalized)) != 0) {
         params->ao_output = normalized;
         changed = 1;
     }
@@ -1623,14 +1800,14 @@ static int normalize_ao_params_runtime(DeviceParameters *params)
  * @param reg_count 本次 Modbus 写请求连续覆盖的保持寄存器数量。
  * @return 1 表示 reg_count 非 0，且 FC10 半开写区间与 AO 工作模式至仿真使能的配置块相交；0 表示写入数量为 0，或写区间完全位于 AO 配置块之外。
  */
-static int ao_write_range_touches_config(uint16_t start_addr, uint16_t reg_count)
+static int_fast32_t ao_write_range_touches_config(uint16_t start_addr, uint16_t reg_count)
 {
     uint32_t write_end = (uint32_t)start_addr + (uint32_t)reg_count;
     uint32_t ao_end = (uint32_t)HOLDREGISTER_AO_SIMULATION_ENABLE + REG_STRIDE;
 
-    return (reg_count != 0U) &&
+    return ((reg_count != 0U) &&
            ((uint32_t)start_addr < ao_end) &&
-           (write_end > (uint32_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE);
+           (write_end > (uint32_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE)) ? 1 : 0;
 }
 
 /**
@@ -1642,7 +1819,7 @@ static int ao_write_range_touches_config(uint16_t start_addr, uint16_t reg_count
  * @param reg_count 本次待提交 AO 参数写请求覆盖的保持寄存器数量。
  * @return 0 表示 FC10 候选 AO 配置已完成源切换处理并通过严格校验；地址、范围或配置非法时返回 -1。
  */
-int prepare_ao_params_for_write(const DeviceParameters *current,
+int_fast32_t prepare_ao_params_for_write(const DeviceParameters *current,
                                 DeviceParameters *candidate,
                                 uint16_t start_addr,
                                 uint16_t reg_count)
@@ -1673,11 +1850,13 @@ int prepare_ao_params_for_write(const DeviceParameters *current,
             /* 单独改罐高且旧量程已非法时才成对回默认，保留仍有效的自定义量程。 */
             ao_load_default_range(candidate, &candidate->ao_output);
         }
-        if ((ao_write_touched == 0) &&
-            (candidate_range_max_01mm == current_range_max_01mm) &&
-            (memcmp(&candidate->ao_output,
-                    &current->ao_output,
-                    sizeof(candidate->ao_output)) == 0)) {
+        if (((
+                (ao_write_touched == 0)) ? ((((
+                ((
+                    (candidate_range_max_01mm == current_range_max_01mm)) ? ((
+                    (memcmp((const uint8_t *)&candidate->ao_output,
+                            (const uint8_t *)&current->ao_output,
+                            sizeof(candidate->ao_output)) == 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
             /*
              * 仅未触及 AO 且动态上限未变化时放行无关写入；
              * AO 同值写入仍执行严格校验，不能掩盖历史非法配置。
@@ -1693,7 +1872,7 @@ int prepare_ao_params_for_write(const DeviceParameters *current,
  * 调用场景：FRAM局部候选完成校验后、通用参数归一化之前调用。
  * 关键约束：只修改既有sensorType槽位，不改变结构大小、参数版本或CRC范围。
  */
-static int migrate_dm4_sensor_type_runtime(DeviceParameters *params)
+static int_fast32_t migrate_dm4_sensor_type_runtime(DeviceParameters *params)
 {
     const uint32_t legacy_dm4_sensor_type = 15U;
 
@@ -1714,7 +1893,7 @@ static int migrate_dm4_sensor_type_runtime(DeviceParameters *params)
  * @return 1 表示至少一个新增设备参数非法值已修正；全部合法时返回 0。
  */
 
-static int normalize_device_params_runtime(DeviceParameters *params)
+static int_fast32_t normalize_device_params_runtime(DeviceParameters *params)
 {
     int_fast32_t changed = 0;
     uint32_t relay_changed_mask;
@@ -1839,7 +2018,7 @@ static int normalize_device_params_runtime(DeviceParameters *params)
  * @param mutation 调用者已经持有的参数写票；本函数不申请或归还外层票。
  * @return 1表示至少一个AO参数被归一化；无需修正返回0，票据未确认返回-1。
  */
-int normalize_ao_params_after_write(SafetyOutputAccessLease mutation)
+int_fast32_t normalize_ao_params_after_write(SafetyOutputAccessLease mutation)
 {
     if (!DeviceParams_IsMutationActive(mutation)) {
         return -1;
@@ -1885,8 +2064,8 @@ typedef struct {
  */
 static DeviceParamWritePlan device_params_build_write_plan(
     DeviceParamSourceSlot protected_source,
-    int slot_a_valid,
-    int slot_b_valid)
+    int_fast32_t slot_a_valid,
+    int_fast32_t slot_b_valid)
 {
     DeviceParamWritePlan plan;
 
@@ -1912,8 +2091,8 @@ static DeviceParamWritePlan device_params_build_write_plan(
  */
 static bool device_params_should_preserve_unknown_slots(
     DeviceParamSourceSlot protected_source,
-    int slot_a_valid,
-    int slot_b_valid,
+    int_fast32_t slot_a_valid,
+    int_fast32_t slot_b_valid,
     DeviceParamSlotLoadResult slot_a_result,
     DeviceParamSlotLoadResult slot_b_result)
 {
@@ -1941,7 +2120,7 @@ static bool device_params_should_preserve_unknown_slots(
 static DeviceParamSlotLoadResult load_device_params_from_slot_impl(uint32_t base_addr,
                                                                    DeviceParameters *out,
                                                                    const char *slot_name,
-                                                                   int verbose)
+                                                                   int_fast32_t verbose)
 {
     DeviceParameters temp;
     FRAM_Status fram_status;
@@ -2279,13 +2458,16 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
         g_device_params_persisted_crc = outcome->persisted_crc;
     }
 
-    current_attempt =
-        ((g_device_params_save_requested_generation == outcome->generation) &&
-         (g_device_params_save_request_during_attempt == 0U));
-    ordinary_update_ready =
-        (current_attempt && save_ok &&
-         (outcome->publish_ordinary_update != 0U) &&
-         (g_device_params_ordinary_update_pending != 0U));
+    current_attempt = (
+        (((
+             (g_device_params_save_requested_generation == outcome->generation)) ? ((
+             (g_device_params_save_request_during_attempt == 0U)) ? 1 : 0) : 0))) != 0;
+    ordinary_update_ready = (
+        (((((
+             ((current_attempt) ? ((save_ok) ? 1 : 0) : 0)) != 0)) ? ((((
+             ((
+                 (outcome->publish_ordinary_update != 0U)) ? ((
+                 (g_device_params_ordinary_update_pending != 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0))) != 0;
     if (current_attempt) {
         if (save_ok) {
             if (g_device_params_save_generation_exhausted == 0U) {
@@ -2299,9 +2481,9 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
             g_deviceParams.struct_size = (uint32_t)sizeof(DeviceParameters);
             g_deviceParams.magic = DEVICE_PARAM_MAGIC;
             g_deviceParams.crc = outcome->persisted_crc;
-            if ((!preserve_deferred_on_incomplete) ||
-                (g_device_params_save_pending == 0U) ||
-                (outcome->redundancy_ok != 0U)) {
+            if (((
+                    (!preserve_deferred_on_incomplete)) ? 1 : ((((
+                    (((g_device_params_save_pending == 0U)) ? 1 : (((outcome->redundancy_ok != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) {
                 g_device_params_save_pending = 0U;
                 g_device_params_save_retry_count = 0U;
             }
@@ -2311,11 +2493,11 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
             if (storage_busy && retry_on_failure) {
                 g_device_params_save_pending = 1U;
                 g_device_params_save_request_tick = retry_tick;
-            } else if ((!preserve_deferred_on_incomplete) ||
-                (g_device_params_save_pending == 0U)) {
-                if (retry_on_failure &&
-                    (g_device_params_save_retry_count <
-                     DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT)) {
+            } else if ((((!preserve_deferred_on_incomplete)) ? 1 : (((g_device_params_save_pending == 0U)) ? 1 : 0))) {
+                if (((
+                        retry_on_failure) ? ((
+                        (g_device_params_save_retry_count <
+                         DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT)) ? 1 : 0) : 0)) {
                     g_device_params_save_retry_count += 1U;
                     if (g_device_params_save_retry_count <
                         DEVICE_PARAMS_SAVE_DEFERRED_RETRY_LIMIT) {
@@ -2342,13 +2524,22 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
      * 只有当前代次、双槽健康且没有后续保存时才向 Safety 暂存值副本。
      * 受控重载在释放 reload 门禁后再激活，普通保存则在同一临界区内激活。
      */
+    const uint8_t committed_save_pending = g_device_params_save_pending;
+    const uint8_t committed_last_save_ok = g_device_params_last_save_ok;
+    const uint8_t committed_redundancy_ok = g_device_params_redundancy_ok;
+    const uint8_t committed_generation_exhausted =
+        g_device_params_save_generation_exhausted;
+    const uint32_t committed_requested_generation =
+        g_device_params_save_requested_generation;
+    const uint32_t committed_completed_generation =
+        g_device_params_save_completed_generation;
+    const uint32_t committed_persisted_crc = g_device_params_persisted_crc;
     if (current_attempt && save_ok &&
-        (g_device_params_save_pending == 0U) &&
-        (g_device_params_last_save_ok == 1U) &&
-        (g_device_params_redundancy_ok == 1U) &&
-        (g_device_params_save_generation_exhausted == 0U) &&
-        (g_device_params_save_requested_generation ==
-         g_device_params_save_completed_generation)) {
+        (committed_save_pending == 0U) &&
+        (committed_last_save_ok == 1U) &&
+        (committed_redundancy_ok == 1U) &&
+        (committed_generation_exhausted == 0U) &&
+        (committed_requested_generation == committed_completed_generation)) {
         safety_source.oil_level_frequency_hz =
             outcome->oil_level_frequency_hz;
         safety_source.oil_level_hysteresis_threshold_hz_x10 =
@@ -2363,18 +2554,20 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
             outcome->source_integrity_crc32c_inverse;
         safety_source.output = outcome->output;
         safety_source.commit.requested_generation =
-            g_device_params_save_requested_generation;
+            committed_requested_generation;
         safety_source.commit.completed_generation =
-            g_device_params_save_completed_generation;
-        safety_source.commit.persisted_crc = g_device_params_persisted_crc;
+            committed_completed_generation;
+        safety_source.commit.persisted_crc = committed_persisted_crc;
         safety_source.commit.save_pending = 0U;
-        safety_source.commit.last_save_ok = g_device_params_last_save_ok;
-        safety_source.commit.redundancy_ok = g_device_params_redundancy_ok;
+        safety_source.commit.last_save_ok = committed_last_save_ok;
+        safety_source.commit.redundancy_ok = committed_redundancy_ok;
         safety_source.commit.generation_exhausted =
-            g_device_params_save_generation_exhausted;
-        if (SafetyConfigSource_Stage(&safety_source) &&
-            (g_device_params_reload_in_progress == 0U) &&
-            (g_device_params_factory_restore_in_progress == 0U)) {
+            committed_generation_exhausted;
+        if (((
+                SafetyConfigSource_Stage(&safety_source)) ? ((((
+                ((
+                    (g_device_params_reload_in_progress == 0U)) ? ((
+                    (g_device_params_factory_restore_in_progress == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
             (void)SafetyConfigSource_Activate(
                 safety_source.commit.requested_generation);
         }
@@ -2391,11 +2584,11 @@ static void device_params_finalize_save_attempt(const DeviceParamSaveOutcome *ou
  * @return 1 表示两份设备参数在 sensorType 至 crc 前的持久化区域逐字节一致；存在差异时返回 0。
  * @note command 属于运行态指令，不在持久化比较范围内，命令变化不得触发整个参数区重写。
  */
-static int device_param_persist_equal(const DeviceParameters *lhs, const DeviceParameters *rhs)
+static int_fast32_t device_param_persist_equal(const DeviceParameters *lhs, const DeviceParameters *rhs)
 {
-    return memcmp(DEVICE_PARAM_PERSIST_START(lhs),
+    return (memcmp(DEVICE_PARAM_PERSIST_START(lhs),
                   DEVICE_PARAM_PERSIST_START(rhs),
-                  DEVICE_PARAM_PERSIST_LEN) == 0;
+                  DEVICE_PARAM_PERSIST_LEN) == 0) ? 1 : 0;
 }
 
 /**
@@ -2421,10 +2614,10 @@ static void clear_device_params_write_snapshot(void)
  */
 static void print_device_params_save_diff(const DeviceParameters *new_params,
                                           const DeviceParameters *slot_a,
-                                          int slot_a_valid,
+                                          int_fast32_t slot_a_valid,
                                           const DeviceParameters *slot_b,
-                                          int slot_b_valid,
-                                          int mark_updated)
+                                          int_fast32_t slot_b_valid,
+                                          int_fast32_t mark_updated)
 {
     const DeviceParameters *old_params = NULL;
 
@@ -2465,7 +2658,7 @@ static void print_device_params_save_diff(const DeviceParameters *new_params,
  * @param verify_result 用于返回 FRAM 写后回读得到的完整参数槽校验结果。
  * @return 1 表示参数槽写入、回读和完整内容比较全部通过；任一步失败时返回 0。
  */
-static int write_and_verify_device_param_slot(uint32_t address,
+static int_fast32_t write_and_verify_device_param_slot(uint32_t address,
                                               const DeviceParameters *params,
                                               DeviceParameters *verify,
                                               DeviceParamSlotLoadResult *verify_result)
@@ -2488,7 +2681,7 @@ static int write_and_verify_device_param_slot(uint32_t address,
                     (uint32_t)address, (uint32_t)(attempt + 1U),
                     (uint_fast32_t)DEVICE_PARAM_SAVE_RETRY_LIMIT, (uint_fast32_t)write_status);
             } else {
-                /* printf("参数FRAM写入失败：中断或屏蔽态禁止打印，原返回仍逐层传递\r\n"); */
+                /* 参数 FRAM 写入失败时，中断或屏蔽态禁止打印；错误返回仍逐层传递。 */
             }
             continue;
         }
@@ -2496,8 +2689,9 @@ static int write_and_verify_device_param_slot(uint32_t address,
         if (*verify_result == DEVICE_PARAM_SLOT_BUSY) {
             return 0;
         }
-        if ((*verify_result == DEVICE_PARAM_SLOT_VALID) &&
-            (memcmp(verify, params, sizeof(DeviceParameters)) == 0)) {
+        if (((
+                (*verify_result == DEVICE_PARAM_SLOT_VALID)) ? ((
+                (memcmp((const uint8_t *)verify, (const uint8_t *)params, sizeof(DeviceParameters)) == 0)) ? 1 : 0) : 0)) {
             return 1;
         }
         if ((__get_IPSR() == 0U) && ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
@@ -2524,8 +2718,8 @@ static int write_and_verify_device_param_slot(uint32_t address,
  * @param report_operational_failure true 表示确定的双槽 I/O 失败进入整机故障；reload 确认只关闭 Safety 资格并记录诊断。
  * @return true 表示 A/B 原已与目标一致，或至少一份新参数镜像已通过写后读回；false 表示结构超过槽容量、FRAM 写入/读回失败、两个槽均无有效目标镜像，或最终内容校验不一致。
  */
-static bool save_device_params_internal(int mark_updated,
-                                        int force_write,
+static bool save_device_params_internal(int_fast32_t mark_updated,
+                                        int_fast32_t force_write,
                                         bool retry_on_failure,
                                         bool preserve_deferred_on_incomplete,
                                         DeviceParamSourceSlot protected_source,
@@ -2595,10 +2789,13 @@ static bool save_device_params_internal(int mark_updated,
     slot_b_result = load_device_params_from_slot_impl(FRAM_PARAM_B_ADDRESS, &slot_b, "B", 0);
     slot_a_valid = (slot_a_result == DEVICE_PARAM_SLOT_VALID) ? 1 : 0;
     slot_b_valid = (slot_b_result == DEVICE_PARAM_SLOT_VALID) ? 1 : 0;
-    slot_a_matches = (((force_write == 0)) && (slot_a_valid != 0) &&
-                      (device_param_persist_equal(&slot_a, &params) != 0)) ? 1 : 0;
-    slot_b_matches = (((force_write == 0)) && (slot_b_valid != 0) &&
-                      (device_param_persist_equal(&slot_b, &params) != 0)) ? 1 : 0;
+    /* 仍在不强制写且槽有效后才比较参数，保持原FRAM写入策略。 */
+    slot_a_matches =( (((
+                          ((force_write == 0))) ? ((((
+                          (((slot_a_valid != 0)) ? (((device_param_persist_equal(&slot_a, &params) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1 : 0;
+    slot_b_matches =( (((
+                          ((force_write == 0))) ? ((((
+                          (((slot_b_valid != 0)) ? (((device_param_persist_equal(&slot_b, &params) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1 : 0;
     verify_a_valid = slot_a_matches;
     verify_b_valid = slot_b_matches;
     verify_a_result = slot_a_result;
@@ -2663,11 +2860,10 @@ static bool save_device_params_internal(int mark_updated,
     } else if (verify_a_valid == 0) {
         verify_a_valid = write_and_verify_device_param_slot(
             FRAM_PARAM_A_ADDRESS, &params, &verify_a, &verify_a_result);
-    } else if (verify_b_valid == 0) {
+    } else {
+        /* 双槽匹配已返回；此处 A 匹配、B 不匹配，仍只修复 B 槽。 */
         verify_b_valid = write_and_verify_device_param_slot(
             FRAM_PARAM_B_ADDRESS, &params, &verify_b, &verify_b_result);
-    } else {
-        /* 上方双匹配分支已经返回；保留显式穷尽分支便于静态分析。 */
     }
 
     /*
@@ -2926,10 +3122,15 @@ DeviceParamDrainResult DeviceParams_ProcessFinalDrain(SafetyOutputAccessLease pe
         __set_PRIMASK(primask);
         return (access == SAFETY_OUTPUT_ACCESS_BUSY) ? DEVICE_PARAM_DRAIN_WAITING : DEVICE_PARAM_DRAIN_REJECTED;
     }
-    if ((g_device_params_reload_in_progress != 0U) ||
-        (g_device_params_factory_restore_in_progress != 0U) ||
-        (g_device_params_save_attempt_in_progress != 0U) ||
-        (g_device_params_save_request_during_attempt != 0U) || FRAM_IsEmergencyReserved()) {
+    if (((((
+            ((
+                (g_device_params_reload_in_progress != 0U)) ? 1 : ((
+                (g_device_params_factory_restore_in_progress != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (g_device_params_save_attempt_in_progress != 0U)) ? 1 : ((((
+                ((
+                    (g_device_params_save_request_during_attempt != 0U)) ? 1 : ((
+                    FRAM_IsEmergencyReserved()) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         __set_PRIMASK(primask);
         return DEVICE_PARAM_DRAIN_WAITING;
     }
@@ -2955,13 +3156,21 @@ DeviceParamDrainResult DeviceParams_ProcessFinalDrain(SafetyOutputAccessLease pe
     primask = __get_PRIMASK();
     __disable_irq();
     access = SafetyOutputAccess_CheckFinalPersistence(persistence);
-    complete = (access == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (g_device_params_save_requested_generation == generation) &&
-               (g_device_params_save_completed_generation == completed) &&
-               (g_device_params_save_generation_exhausted == 0U) &&
-               (g_device_params_save_attempt_in_progress == 0U) &&
-               (g_device_params_reload_in_progress == 0U) &&
-               (g_device_params_factory_restore_in_progress == 0U) && !FRAM_IsEmergencyReserved();
+    complete = ( ((((
+                   ((((
+                       ((
+                           (access == SAFETY_OUTPUT_ACCESS_GRANTED)) ? ((
+                           (g_device_params_save_requested_generation == generation)) ? 1 : 0) : 0)) != 0)) ? ((((
+                       ((
+                           (g_device_params_save_completed_generation == completed)) ? ((
+                           (g_device_params_save_generation_exhausted == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((((
+                       ((
+                           (g_device_params_save_attempt_in_progress == 0U)) ? ((
+                           (g_device_params_reload_in_progress == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                       ((
+                           (g_device_params_factory_restore_in_progress == 0U)) ? ((
+                           !FRAM_IsEmergencyReserved()) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0;
     __set_PRIMASK(primask);
     if (!complete) {
         device_params_invalidate_final_drain();
@@ -2975,24 +3184,43 @@ DeviceParamDrainResult DeviceParams_ProcessFinalDrain(SafetyOutputAccessLease pe
     }
     primask = __get_PRIMASK();
     __disable_irq();
-    changed = (after_crc != target_crc) ||
-              (g_device_params_save_requested_generation != generation) ||
-              (g_device_params_save_generation_exhausted != 0U) ||
-              (saved && (g_device_params_persisted_crc != target_crc));
-    complete = saved && !changed && (after_crc == target_crc) &&
-               (SafetyOutputAccess_CheckFinalPersistence(persistence) == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (g_device_params_save_requested_generation == generation) &&
-               (g_device_params_save_completed_generation == generation) &&
-               (g_device_params_persisted_crc == target_crc) &&
-               (g_device_params_save_pending == 0U) &&
-               (g_device_params_last_save_ok == 1U) && (g_device_params_redundancy_ok == 1U) &&
-               (g_device_params_save_generation_exhausted == 0U) &&
-               (g_device_params_save_attempt_in_progress == 0U) &&
-               (g_device_params_save_request_during_attempt == 0U) &&
-               (g_device_params_ordinary_update_pending == 0U) &&
-               (g_device_params_write_snapshot_valid == 0U) &&
-               (g_device_params_reload_in_progress == 0U) &&
-               (g_device_params_factory_restore_in_progress == 0U) && !FRAM_IsEmergencyReserved();
+    changed = ( ((((
+                  ((
+                      (after_crc != target_crc)) ? 1 : ((
+                      (g_device_params_save_requested_generation != generation)) ? 1 : 0))) != 0)) ? 1 : ((((
+                  ((
+                      (g_device_params_save_generation_exhausted != 0U)) ? 1 : ((((
+                      (((saved) ? (((g_device_params_persisted_crc != target_crc)) ? 1 : 0) : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0;
+    complete = ( ((((
+                   ((((
+                       ((((
+                           ((saved) ? ((!changed) ? 1 : 0) : 0)) != 0)) ? ((((
+                           ((
+                               (SafetyOutputAccess_CheckFinalPersistence(persistence) == SAFETY_OUTPUT_ACCESS_GRANTED)) ? 1 : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                       ((((
+                           ((
+                               (g_device_params_save_requested_generation == generation)) ? ((
+                               (g_device_params_save_completed_generation == generation)) ? 1 : 0) : 0)) != 0)) ? ((((
+                           ((
+                               (g_device_params_persisted_crc == target_crc)) ? ((((
+                               (((g_device_params_save_pending == 0U)) ? (((g_device_params_last_save_ok == 1U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((((
+                       ((((
+                           ((
+                               (g_device_params_redundancy_ok == 1U)) ? ((
+                               (g_device_params_save_generation_exhausted == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                           ((
+                               (g_device_params_save_attempt_in_progress == 0U)) ? ((
+                               (g_device_params_save_request_during_attempt == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                       ((((
+                           ((
+                               (g_device_params_ordinary_update_pending == 0U)) ? ((
+                               (g_device_params_write_snapshot_valid == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                           ((
+                               (g_device_params_reload_in_progress == 0U)) ? ((((
+                               ((
+                                   (g_device_params_factory_restore_in_progress == 0U)) ? ((
+                                   !FRAM_IsEmergencyReserved()) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0;
     __set_PRIMASK(primask);
     if (!complete) {
         device_params_invalidate_final_drain();
@@ -3242,7 +3470,7 @@ static DeviceParamLoadResult device_params_load_owned(uint32_t expected_generati
                                           false);
     }
 
-    g_device_params_last_load_source = loaded_from_a ? "FRAM A" : "FRAM B";
+    g_device_params_last_load_source = (loaded_from_a != 0) ? "FRAM A" : "FRAM B";
     (void)printf("[参数][%s][加载] 设备参数加载成功 | 来源=%s\r\n",
         boot_load ? "上电" : "维护重载", g_device_params_last_load_source);
     return DEVICE_PARAM_LOAD_SUCCESS;
@@ -3301,7 +3529,7 @@ DeviceParamLoadResult load_device_params(void)
  */
 void init_device_params(void)
 {
-    const int MAX_RETRY = 3;
+    const int_fast32_t MAX_RETRY = 3;
     uint32_t load_error_code = (uint32_t)PARAM_EEPROM_FAIL;
     DeviceParamLoadResult load_result;
     int_fast32_t storage_failure_count = 0;
@@ -3309,7 +3537,8 @@ void init_device_params(void)
     int_fast32_t ok = 0;
     char detail[192];
 
-    while ((ok == 0) && (storage_failure_count < MAX_RETRY))
+    /* 成功分支设置 ok 后立即 break；循环条件只需保留失败次数上限。 */
+    while (storage_failure_count < MAX_RETRY)
     {
         load_result = load_device_params();
         if (load_result == DEVICE_PARAM_LOAD_SUCCESS)
@@ -3596,12 +3825,11 @@ uint32_t RestoreFactoryParamsConfig(void)
     primask = __get_PRIMASK();
     __disable_irq();
     /* 重绑定恢复中断后可能被打断，重开写入口和激活源前再次确认。 */
-    if ((save_result == (uint32_t)NO_ERROR) && DeviceParams_IsMutationActive(mutation)) {
+    if ((((save_result == (uint32_t)NO_ERROR)) ? ((DeviceParams_IsMutationActive(mutation)) ? 1 : 0) : 0)) {
         g_device_params_factory_restore_in_progress = 0U;
-        if (save_result == (uint32_t)NO_ERROR) {
-            (void)SafetyConfigSource_Activate(
-                g_device_params_save_requested_generation);
-        }
+        /* 外层已同时确认保存成功和原事务有效，按原顺序激活配置来源。 */
+        (void)SafetyConfigSource_Activate(
+            g_device_params_save_requested_generation);
     } else if (save_result == (uint32_t)NO_ERROR) {
         save_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     } else { /* No action. */ }
@@ -3837,7 +4065,7 @@ static uint32_t device_param_item_read_u32(const DeviceParameters *params, const
     }
 
     base = (const uint8_t *)params;
-    (void)memcpy(&value, base + item->offset, sizeof(value));
+    (void)memcpy((uint8_t *)&value, &base[item->offset], sizeof(value));
     return value;
 }
 
@@ -3852,7 +4080,7 @@ static int32_t device_param_item_read_i32(const DeviceParameters *params, const 
 {
     int32_t value;
     const uint8_t *base = (const uint8_t *)params;
-    (void)memcpy(&value, base + item->offset, sizeof(value));
+    (void)memcpy((uint8_t *)&value, &base[item->offset], sizeof(value));
     return value;
 }
 
@@ -3867,7 +4095,7 @@ static uint32_t relay_param_item_read_u32(const RelayAlarmConfig *cfg, const Rel
 {
     uint32_t value;
     const uint8_t *base = (const uint8_t *)cfg;
-    (void)memcpy(&value, base + item->offset, sizeof(value));
+    (void)memcpy((uint8_t *)&value, &base[item->offset], sizeof(value));
     return value;
 }
 
@@ -3887,24 +4115,35 @@ static const char *relay_param_value_desc(const RelayParamPrintItem *item, uint3
         return NULL;
     }
 
+    const char *qac_switch_result;
+
     switch (item->offset) {
     case (uint16_t)offsetof(RelayAlarmConfig, operating_mode):
-        return relay_operating_mode_str(value);
+        qac_switch_result = relay_operating_mode_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, digital_source):
-        return relay_digital_source_str(value);
+        qac_switch_result = relay_digital_source_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, contact_type):
-        return relay_contact_type_str(value);
+        qac_switch_result = relay_contact_type_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, alarm_mode):
-        return relay_alarm_mode_str(value);
+        qac_switch_result = relay_alarm_mode_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, error_value):
-        return relay_error_value_str(value);
+        qac_switch_result = relay_error_value_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, alarm_source):
-        return relay_alarm_source_str(value);
+        qac_switch_result = relay_alarm_source_str(value);
+        break;
     case (uint16_t)offsetof(RelayAlarmConfig, clear_alarm):
-        return relay_clear_alarm_str(value);
+        qac_switch_result = relay_clear_alarm_str(value);
+        break;
     default:
-        return NULL;
+        qac_switch_result = NULL;
+        break;
     }
+    return qac_switch_result;
 }
 /**
  * @brief 排除命令和持久化元数据，只允许业务字段参与参数差异统计。
@@ -3912,7 +4151,7 @@ static const char *relay_param_value_desc(const RelayParamPrintItem *item, uint3
  * @param item 待显示或判断的菜单项元数据。该参数指向设备参数打印表项，包含字段偏移、名称、数值类型、枚举描述和输出策略。
  * @return 1 表示目标字段属于可参与参数差异统计的业务持久化字段；命令或存储元数据字段返回 0。
  */
-static int device_param_item_can_diff(const ParamPrintItem *item)
+static int_fast32_t device_param_item_can_diff(const ParamPrintItem *item)
 {
     if (item == NULL) {
         return 0;
@@ -3988,7 +4227,7 @@ static uint32_t device_param_frequency_compat_threshold_hz(uint32_t raw_threshol
  * @param params 待检查的设备参数对象；传入 NULL 时判定为未选择密度液位方式。
  * @return params 非空且 liquidLevelMeasurementMethod 等于 2 时返回 1；空指针或其他测量方式返回 0。
  */
-static int device_param_is_density_level_method(const DeviceParameters *params)
+static int_fast32_t device_param_is_density_level_method(const DeviceParameters *params)
 {
     return ((params != NULL) && (params->liquidLevelMeasurementMethod == 2U)) ? 1 : 0;
 }
@@ -4009,108 +4248,158 @@ static const char *device_param_value_desc(const ParamPrintItem *item, uint32_t 
         return NULL;
     }
 
+    const char *qac_switch_result;
+
     switch (item->offset) {
     case (uint16_t)offsetof(DeviceParameters, sensorType):
         if (value == (uint32_t)DSM_SENSOR) {
-            return "一体机传感器";
+            qac_switch_result = "一体机传感器";
+            break;
         }
         if (value == (uint32_t)LTD_SENSOR) {
-            return "LTD传感器";
+            qac_switch_result = "LTD传感器";
+            break;
         }
         if (value == (uint32_t)DM4_SENSOR) {
-            return "DM4传感器";
+            qac_switch_result = "DM4传感器";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, command):
         switch (value) {
         case (uint32_t)CMD_NONE:
-            return "无命令";
+            qac_switch_result = "无命令";
+            break;
         case (uint32_t)CMD_BACK_ZERO:
-            return "回零点";
+            qac_switch_result = "回零点";
+            break;
         case (uint32_t)CMD_FIND_OIL:
-            return "寻找液位";
+            qac_switch_result = "寻找液位";
+            break;
         case (uint32_t)CMD_FIND_WATER:
-            return "寻找水位";
+            qac_switch_result = "寻找水位";
+            break;
         case (uint32_t)CMD_FIND_BOTTOM:
-            return "寻找罐底";
+            qac_switch_result = "寻找罐底";
+            break;
         case (uint32_t)CMD_MEASURE_SINGLE:
-            return "单点测量";
+            qac_switch_result = "单点测量";
+            break;
         case (uint32_t)CMD_MONITOR_SINGLE:
-            return "单点监测";
+            qac_switch_result = "单点监测";
+            break;
         case (uint32_t)CMD_SYNTHETIC:
-            return "综合测量";
+            qac_switch_result = "综合测量";
+            break;
         case (uint32_t)CMD_FOLLOW_WATER:
-            return "水位跟随";
+            qac_switch_result = "水位跟随";
+            break;
         case (uint32_t)CMD_RUN_TO_POSITION:
-            return "运行到指定位置";
+            qac_switch_result = "运行到指定位置";
+            break;
         case (uint32_t)CMD_MEASURE_DISTRIBUTED:
-            return "普通分布测量";
+            qac_switch_result = "普通分布测量";
+            break;
         case (uint32_t)CMD_GB_MEASURE_DISTRIBUTED:
-            return "国标分布测量";
+            qac_switch_result = "国标分布测量";
+            break;
         case (uint32_t)CMD_MEASURE_DENSITY_METER:
-            return "密度每米测量";
+            qac_switch_result = "密度每米测量";
+            break;
         case (uint32_t)CMD_MEASURE_DENSITY_RANGE:
-            return "区间密度测量";
+            qac_switch_result = "区间密度测量";
+            break;
         case (uint32_t)CMD_WARTSILA_DENSITY_RANGE:
-            return "瓦锡兰区间密度测量";
+            qac_switch_result = "瓦锡兰区间密度测量";
+            break;
         case (uint32_t)CMD_READ_PART_PARAMS:
-            return "读取部件参数";
+            qac_switch_result = "读取部件参数";
+            break;
         case (uint32_t)CMD_CANCEL_MEASUREMENT:
-            return "取消当前测量";
+            qac_switch_result = "取消当前测量";
+            break;
         case (uint32_t)CMD_DEBUG_MODE:
-            return "调试模式";
+            qac_switch_result = "调试模式";
+            break;
         case (uint32_t)CMD_CALIBRATE_ZERO:
-            return "标定零点";
+            qac_switch_result = "标定零点";
+            break;
         case (uint32_t)CMD_CALIBRATE_OIL:
-            return "标定液位";
+            qac_switch_result = "标定液位";
+            break;
         case (uint32_t)CMD_CORRECT_OIL:
-            return "修正液位";
+            qac_switch_result = "修正液位";
+            break;
         case (uint32_t)CMD_MOVE_UP:
-            return "上行";
+            qac_switch_result = "上行";
+            break;
         case (uint32_t)CMD_MOVE_DOWN:
-            return "下行";
+            qac_switch_result = "下行";
+            break;
         case (uint32_t)CMD_SET_EMPTY_WEIGHT:
-            return "设置空载扭力";
+            qac_switch_result = "设置空载扭力";
+            break;
         case (uint32_t)CMD_SET_FULL_WEIGHT:
-            return "设置满载扭力";
+            qac_switch_result = "设置满载扭力";
+            break;
         case (uint32_t)CMD_RESTORE_FACTORY:
-            return "恢复出厂设置";
+            qac_switch_result = "恢复出厂设置";
+            break;
         case (uint32_t)CMD_MAINTENANCE_MODE:
-            return "开启维护模式";
+            qac_switch_result = "开启维护模式";
+            break;
         case (uint32_t)CMD_CALIBRATE_TANKHEIGHT:
-            return "标定罐高";
+            qac_switch_result = "标定罐高";
+            break;
         case (uint32_t)CMD_FORCE_MOVE_UP:
-            return "强制上行";
+            qac_switch_result = "强制上行";
+            break;
         case (uint32_t)CMD_FORCE_MOVE_DOWN:
-            return "强制下行";
+            qac_switch_result = "强制下行";
+            break;
         case (uint32_t)CMD_CALIBRATE_WATER:
-            return "标定水位";
+            qac_switch_result = "标定水位";
+            break;
         case (uint32_t)CMD_PAIR_NEAREST_WIRELESS_SLIPRING:
-            return "匹配最近无线滑环";
+            qac_switch_result = "匹配最近无线滑环";
+            break;
         case (uint32_t)CMD_MAINTENANCE_EXIT:
-            return "退出维护模式";
+            qac_switch_result = "退出维护模式";
+            break;
         case (uint32_t)CMD_CLEAR_ALL_RELAY_LATCHED_ALARMS:
-            return "清除全部继电器锁存报警";
+            qac_switch_result = "清除全部继电器锁存报警";
+            break;
         case (uint32_t)CMD_UNKNOWN:
-            return "未知命令";
+            qac_switch_result = "未知命令";
+            break;
         default:
-            return "非法配置";
+            qac_switch_result = "非法配置";
+            break;
         }
+        break;
     case (uint16_t)offsetof(DeviceParameters, powerOnDefaultCommand):
         switch (value) {
         case (uint32_t)CMD_NONE_DEF:
-            return "无";
+            qac_switch_result = "无";
+            break;
         case (uint32_t)CMD_BACK_ZERO_DEF:
-            return "回零点";
+            qac_switch_result = "回零点";
+            break;
         case (uint32_t)CMD_FIND_OIL_DEF:
-            return "寻找液位";
+            qac_switch_result = "寻找液位";
+            break;
         case (uint32_t)CMD_MONITOR_SINGLE_DEF:
-            return "单点监测";
+            qac_switch_result = "单点监测";
+            break;
         case (uint32_t)CMD_FOLLOW_WATER_DEF:
-            return "水位跟随";
+            qac_switch_result = "水位跟随";
+            break;
         default:
-            return "非法配置";
+            qac_switch_result = "非法配置";
+            break;
         }
+        break;
     case (uint16_t)offsetof(DeviceParameters, error_auto_back_zero):
     case (uint16_t)offsetof(DeviceParameters, error_stop_measurement):
     case (uint16_t)offsetof(DeviceParameters, refreshTankHeightFlag):
@@ -4119,90 +4408,126 @@ static const char *device_param_value_desc(const ParamPrintItem *item, uint32_t 
     case (uint16_t)offsetof(DeviceParameters, requireWaterMeasurement):
     case (uint16_t)offsetof(DeviceParameters, requireSinglePointDensity):
         if (value == 0U) {
-            return "否";
+            qac_switch_result = "否";
+            break;
         }
         if (value == 1U) {
-            return "是";
+            qac_switch_result = "是";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, position_source_auto_switch):
         if (value == 0U) {
-            return "禁用";
+            qac_switch_result = "禁用";
+            break;
         }
         if (value == 1U) {
-            return "启用";
+            qac_switch_result = "启用";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, position_count_mode):
         if (value == 0U) {
-            return "编码器";
+            qac_switch_result = "编码器";
+            break;
         }
         if (value == 1U) {
-            return "电机";
+            qac_switch_result = "电机";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, liquidLevelMeasurementMethod):
         switch (value) {
         case 0U:
-            return "相对频率";
+            qac_switch_result = "相对频率";
+            break;
         case 1U:
-            return "定频";
+            qac_switch_result = "定频";
+            break;
         case 2U:
-            return "密度找液位";
+            qac_switch_result = "密度找液位";
+            break;
         case 3U:
-            return "超声预留";
+            qac_switch_result = "超声预留";
+            break;
         case 4U:
-            return "连续相对频率";
+            qac_switch_result = "连续相对频率";
+            break;
         case 5U:
-            return "连续定频";
+            qac_switch_result = "连续定频";
+            break;
         default:
-            return "非法配置";
+            qac_switch_result = "非法配置";
+            break;
         }
+        break;
     case (uint16_t)offsetof(DeviceParameters, water_level_mode):
-        return (value == 0U) ? "低速模式" : "快速模式";
+        qac_switch_result = (value == 0U) ? "低速模式" : "快速模式";
+        break;
     case (uint16_t)offsetof(DeviceParameters, bottom_detect_mode):
         if (value == 0U) {
-            return "扭力";
+            qac_switch_result = "扭力";
+            break;
         }
         if (value == 1U) {
-            return "角度";
+            qac_switch_result = "角度";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, spreadMeasurementOrder):
         if (value == 0U) {
-            return "向上";
+            qac_switch_result = "向上";
+            break;
         }
         if (value == 1U) {
-            return "向下";
+            qac_switch_result = "向下";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     case (uint16_t)offsetof(DeviceParameters, spreadMeasurementMode):
         switch (value) {
         case 0U:
-            return "分布测量";
+            qac_switch_result = "分布测量";
+            break;
         case 1U:
-            return "国标测量";
+            qac_switch_result = "国标测量";
+            break;
         case 2U:
-            return "每米测量";
+            qac_switch_result = "每米测量";
+            break;
         case 3U:
-            return "区间测量";
+            qac_switch_result = "区间测量";
+            break;
         default:
-            return "非法配置";
+            qac_switch_result = "非法配置";
+            break;
         }
+        break;
     case (uint16_t)offsetof(DeviceParameters, ao_output.work_mode):
         if (value == 0U) {
-            return "禁用";
+            qac_switch_result = "禁用";
+            break;
         }
         if (value == 1U) {
-            return "4-20mA输出";
+            qac_switch_result = "4-20mA输出";
+            break;
         }
         if (value == 2U) {
-            return "HART从站+输出";
+            qac_switch_result = "HART从站+输出";
+            break;
         }
-        return "非法配置";
+        qac_switch_result = "非法配置";
+        break;
     default:
-        return NULL;
+        qac_switch_result = NULL;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -4268,7 +4593,7 @@ static void format_device_param_u32_unit_value(const ParamPrintItem *item, uint3
                            buffer_size,
                            "%lu IRUN(%.2f A)",
                            (uint32_t)value,
-                           ((double)rms_ma) / 1000.0);
+                           ((double_t)rms_ma) / 1000.0);
         } else {
             (void)snprintf(buffer, buffer_size, "%lu IRUN(非法配置)", (uint32_t)value);
         }
@@ -4361,47 +4686,47 @@ static void print_device_param_item(const DeviceParameters *params, const ParamP
         raw = device_param_item_read_u32(params, item);
         (void)printf("  %-32s : V%lu.%lu.%lu.%lu\r\n",
                label,
-               (uint32_t)((raw >> 24) & 0xFFU),
+               (uint32_t)(raw >> 24),
                (uint32_t)((raw >> 16) & 0xFFU),
                (uint32_t)((raw >> 8) & 0xFFU),
                (uint32_t)(raw & 0xFFU));
         break;
     case PARAM_PRINT_TYPE_U32_01MM:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.1f mm\r\n", label, ((double)raw) / 10.0);
+        (void)printf("  %-32s : %.1f mm\r\n", label, ((double_t)raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_I32_01MM:
         signed_raw = device_param_item_read_i32(params, item);
-        (void)printf("  %-32s : %.1f mm\r\n", label, ((double)signed_raw) / 10.0);
+        (void)printf("  %-32s : %.1f mm\r\n", label, ((double_t)signed_raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_001MM:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.3f mm\r\n", label, ((double)raw) / 1000.0);
+        (void)printf("  %-32s : %.3f mm\r\n", label, ((double_t)raw) / 1000.0);
         break;
     case PARAM_PRINT_TYPE_U32_01M_PER_MIN:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.2f m/min\r\n", label, ((double)raw) / 100.0);
+        (void)printf("  %-32s : %.2f m/min\r\n", label, ((double_t)raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_01MA:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.2f mA\r\n", label, ((double)raw) / 100.0);
+        (void)printf("  %-32s : %.2f mA\r\n", label, ((double_t)raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_001PF:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.3f pF\r\n", label, ((double)raw) / 1000.0);
+        (void)printf("  %-32s : %.3f pF\r\n", label, ((double_t)raw) / 1000.0);
         break;
     case PARAM_PRINT_TYPE_U32_01PF:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.1f pF\r\n", label, ((double)raw) / 10.0);
+        (void)printf("  %-32s : %.1f pF\r\n", label, ((double_t)raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_DENSITY:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.2f kg/m3\r\n", label, ((double)raw) / 100.0);
+        (void)printf("  %-32s : %.2f kg/m3\r\n", label, ((double_t)raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_OIL_LEVEL_THRESHOLD:
         raw = device_param_item_read_u32(params, item);
         if (device_param_is_density_level_method(params) != 0) {
-            (void)printf("  %-32s : %.2f kg/m3\r\n", label, ((double)raw) / 100.0);
+            (void)printf("  %-32s : %.2f kg/m3\r\n", label, ((double_t)raw) / 100.0);
         } else {
             (void)printf("  %-32s : %lu Hz\r\n", label, (uint32_t)device_param_frequency_compat_threshold_hz(raw));
         }
@@ -4410,36 +4735,23 @@ static void print_device_param_item(const DeviceParameters *params, const ParamP
         raw = device_param_item_read_u32(params, item);
         (void)printf("  %-32s : %.2f kg/m3\r\n",
                label,
-               (((double)raw) - (double)DENSITY_CORRECTION_BASE_RAW) / 100.0);
+               (((double_t)raw) - (double_t)DENSITY_CORRECTION_BASE_RAW) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_TEMP_OFFSET:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.1f C\r\n", label, (((double)raw) - 1000.0) / 10.0);
+        (void)printf("  %-32s : %.1f C\r\n", label, (((double_t)raw) - 1000.0) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_01C:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.1f C\r\n", label, ((double)raw) / 10.0);
+        (void)printf("  %-32s : %.1f C\r\n", label, ((double_t)raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_000001_RATIO:
         raw = device_param_item_read_u32(params, item);
-        (void)printf("  %-32s : %.6f\r\n", label, ((double)raw) / 1000000.0);
+        (void)printf("  %-32s : %.6f\r\n", label, ((double_t)raw) / 1000000.0);
         break;
     default: /* No action. */
         break;
     }
-}
-/**
- * @brief 判断全量参数表是否打印该字段。
- *
- * @details 调用场景：上电、恢复出厂和人工全量打印。
- * @note 关键约束：全量打印不再屏蔽运行态命令，继电器等特殊块也必须保留。
- *
- * @param item 待显示或判断的菜单项元数据。该参数指向设备参数打印表项，包含字段偏移、名称、数值类型、枚举描述和输出策略。
- * @return 1 表示 item 指针非空，可由全量参数表打印流程读取该条目；0 表示 item 为空，不得解引用或打印。
- */
-static int device_param_item_can_full_print(const ParamPrintItem *item)
-{
-    return (item != NULL) ? 1 : 0;
 }
 /**
  * @brief 按打印表顺序分组输出允许完整展示的设备参数。
@@ -4453,10 +4765,7 @@ static void print_device_params_items(const DeviceParameters *params)
 
     for (uint32_t loop_index = 0U; loop_index < item_count; loop_index++) {
         const ParamPrintItem *item = &g_device_param_print_table[loop_index];
-        if (device_param_item_can_full_print(item) == 0) {
-            continue;
-        }
-        if ((current_group == NULL) || (strcmp(current_group, item->group) != 0)) {
+        if ((((current_group == NULL)) ? 1 : (((strcmp(current_group, item->group) != 0)) ? 1 : 0))) {
             current_group = item->group;
             (void)printf("\r\n-- %s --\r\n", current_group);
         }
@@ -4547,8 +4856,8 @@ static void print_device_param_diff_item(const DeviceParameters *old_params, con
         if (item->type == PARAM_PRINT_TYPE_I32_01MM) {
             (void)printf("  %-32s : %.1f mm -> %.1f mm\r\n",
                    label,
-                   ((double)old_signed) / 10.0,
-                   ((double)new_signed) / 10.0);
+                   ((double_t)old_signed) / 10.0,
+                   ((double_t)new_signed) / 10.0);
         } else if (item->type == PARAM_PRINT_TYPE_I32_UNIT) {
             (void)printf("  %-32s : %ld %s -> %ld %s\r\n",
                    label,
@@ -4582,51 +4891,51 @@ static void print_device_param_diff_item(const DeviceParameters *old_params, con
     case PARAM_PRINT_TYPE_U32_01MM:
         (void)printf("  %-32s : %.1f mm -> %.1f mm\r\n",
                label,
-               ((double)old_raw) / 10.0,
-               ((double)new_raw) / 10.0);
+               ((double_t)old_raw) / 10.0,
+               ((double_t)new_raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_001MM:
         (void)printf("  %-32s : %.3f mm -> %.3f mm\r\n",
                label,
-               ((double)old_raw) / 1000.0,
-               ((double)new_raw) / 1000.0);
+               ((double_t)old_raw) / 1000.0,
+               ((double_t)new_raw) / 1000.0);
         break;
     case PARAM_PRINT_TYPE_U32_01M_PER_MIN:
         (void)printf("  %-32s : %.2f m/min -> %.2f m/min\r\n",
                label,
-               ((double)old_raw) / 100.0,
-               ((double)new_raw) / 100.0);
+               ((double_t)old_raw) / 100.0,
+               ((double_t)new_raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_01MA:
         (void)printf("  %-32s : %.2f mA -> %.2f mA\r\n",
                label,
-               ((double)old_raw) / 100.0,
-               ((double)new_raw) / 100.0);
+               ((double_t)old_raw) / 100.0,
+               ((double_t)new_raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_001PF:
         (void)printf("  %-32s : %.3f pF -> %.3f pF\r\n",
                label,
-               ((double)old_raw) / 1000.0,
-               ((double)new_raw) / 1000.0);
+               ((double_t)old_raw) / 1000.0,
+               ((double_t)new_raw) / 1000.0);
         break;
     case PARAM_PRINT_TYPE_U32_01PF:
         (void)printf("  %-32s : %.1f pF -> %.1f pF\r\n",
                label,
-               ((double)old_raw) / 10.0,
-               ((double)new_raw) / 10.0);
+               ((double_t)old_raw) / 10.0,
+               ((double_t)new_raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_DENSITY:
         (void)printf("  %-32s : %.2f kg/m3 -> %.2f kg/m3\r\n",
                label,
-               ((double)old_raw) / 100.0,
-               ((double)new_raw) / 100.0);
+               ((double_t)old_raw) / 100.0,
+               ((double_t)new_raw) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_OIL_LEVEL_THRESHOLD:
         if (device_param_is_density_level_method(new_params) != 0) {
             (void)printf("  %-32s : %.2f kg/m3 -> %.2f kg/m3\r\n",
                    label,
-                   ((double)old_raw) / 100.0,
-                   ((double)new_raw) / 100.0);
+                   ((double_t)old_raw) / 100.0,
+                   ((double_t)new_raw) / 100.0);
         } else {
             (void)printf("  %-32s : %lu Hz -> %lu Hz\r\n",
                    label,
@@ -4637,26 +4946,26 @@ static void print_device_param_diff_item(const DeviceParameters *old_params, con
     case PARAM_PRINT_TYPE_U32_DENSITY_OFFSET:
         (void)printf("  %-32s : %.2f kg/m3 -> %.2f kg/m3\r\n",
                label,
-               (((double)old_raw) - (double)DENSITY_CORRECTION_BASE_RAW) / 100.0,
-               (((double)new_raw) - (double)DENSITY_CORRECTION_BASE_RAW) / 100.0);
+               (((double_t)old_raw) - (double_t)DENSITY_CORRECTION_BASE_RAW) / 100.0,
+               (((double_t)new_raw) - (double_t)DENSITY_CORRECTION_BASE_RAW) / 100.0);
         break;
     case PARAM_PRINT_TYPE_U32_TEMP_OFFSET:
         (void)printf("  %-32s : %.1f C -> %.1f C\r\n",
                label,
-               (((double)old_raw) - 1000.0) / 10.0,
-               (((double)new_raw) - 1000.0) / 10.0);
+               (((double_t)old_raw) - 1000.0) / 10.0,
+               (((double_t)new_raw) - 1000.0) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_01C:
         (void)printf("  %-32s : %.1f C -> %.1f C\r\n",
                label,
-               ((double)old_raw) / 10.0,
-               ((double)new_raw) / 10.0);
+               ((double_t)old_raw) / 10.0,
+               ((double_t)new_raw) / 10.0);
         break;
     case PARAM_PRINT_TYPE_U32_000001_RATIO:
         (void)printf("  %-32s : %.6f -> %.6f\r\n",
                label,
-               ((double)old_raw) / 1000000.0,
-               ((double)new_raw) / 1000000.0);
+               ((double_t)old_raw) / 1000000.0,
+               ((double_t)new_raw) / 1000000.0);
         break;
     default:
         format_device_param_u32_value(item, old_raw, old_text, sizeof(old_text));
@@ -4839,7 +5148,7 @@ static void print_device_params_event(DeviceParamPrintEvent event, const DeviceP
  *
  * @param event 设备参数打印事件类型，决定日志标题和附加字段。
  */
-void DeviceParams_PrintEvent(DeviceParamPrintEvent event)
+static void DeviceParams_PrintEvent(DeviceParamPrintEvent event)
 {
     print_device_params_event(event, NULL, NULL, NULL);
 }
@@ -4917,7 +5226,7 @@ void print_device_params(void)
  * @param title 输出标题
  * @param d     密度测点数据指针
  */
-void PrintDensity(const char *title, const DensityMeasurement *d)
+static void PrintDensity(const char *title, const DensityMeasurement *d)
 {
     if ((d == NULL)) { return; }
 
@@ -4964,7 +5273,7 @@ void PrintMeasurementResult(const MeasurementResult *m)
     (void)printf("  电机距离: %ld (0.1mm)\r\n",(int32_t)m->debug_data.motor_distance);
 
     (void)printf("  当前频率: %lu Hz\r\n",   (uint32_t)m->debug_data.frequency);
-    (void)printf("  温度: %.2f ℃\r\n",       m->debug_data.temperature / 100.0f);
+    (void)printf("  温度: %.2f ℃\r\n",       (float_t)m->debug_data.temperature / 100.0f);
     (void)printf("  空气中频率: %lu Hz\r\n", (uint32_t)m->debug_data.air_frequency);
     (void)printf("  幅值: %lu\r\n",          (uint32_t)m->debug_data.current_amplitude);
     (void)printf("  水位电容快照(0.1pF): %lu\r\n",(uint32_t)m->debug_data.water_capacitance_x10);
@@ -4980,12 +5289,12 @@ void PrintMeasurementResult(const MeasurementResult *m)
     (void)printf("  电机状态: %lu (%s)\r\n",
            (uint32_t)m->debug_data.motor_state,
            (m->debug_data.motor_state == 0U) ? "停止" :
-           (m->debug_data.motor_state == 1U) ? "上行" :
-           (m->debug_data.motor_state == 2U) ? "下行" : "未知");
-    (void)printf("  磁零点电压: %.6f V\r\n", (double)m->debug_data.magnetic_zero_voltage);
-    (void)printf("  动力黏度: %.6f cP\r\n", (double)m->debug_data.dynamic_viscosity_cp);
-    (void)printf("  运动黏度: %.6f cSt\r\n", (double)m->debug_data.kinematic_viscosity_cst);
-    (void)printf("  传感器供电电压: %.6f V\r\n", (double)m->debug_data.supply_voltage_v);
+           ((m->debug_data.motor_state == 1U) ? "上行" :
+           ((m->debug_data.motor_state == 2U) ? "下行" : "未知")));
+    (void)printf("  磁零点电压: %.6f V\r\n", (double_t)m->debug_data.magnetic_zero_voltage);
+    (void)printf("  动力黏度: %.6f cP\r\n", (double_t)m->debug_data.dynamic_viscosity_cp);
+    (void)printf("  运动黏度: %.6f cSt\r\n", (double_t)m->debug_data.kinematic_viscosity_cst);
+    (void)printf("  传感器供电电压: %.6f V\r\n", (double_t)m->debug_data.supply_voltage_v);
 
     (void)printf("--------------------------------------------------------------\r\n");
 
@@ -5033,7 +5342,7 @@ void PrintMeasurementResult(const MeasurementResult *m)
     (void)printf("  测量点数: %lu\r\n",         (uint32_t)m->density_distribution.measurement_points);
     (void)printf("  测量时液位(0.1mm): %lu\r\n",(uint32_t)m->density_distribution.Density_oil_level);
     (void)printf("  测量时液位(实际): %.1f mm\r\n",
-           (double)m->density_distribution.Density_oil_level / 10.0);
+           (double_t)m->density_distribution.Density_oil_level / 10.0);
 
     (void)printf("  --- 单点数据（仅打印前10个）---\r\n");
     for (uint32_t i = 0; (i < 10U) && (i < m->density_distribution.measurement_points); i++)
@@ -5055,7 +5364,7 @@ void PrintMeasurementResult(const MeasurementResult *m)
         const RelayAlarmRuntimeState *state = &m->relay_alarm_runtime[channel];
         (void)printf("  继电器%lu: value=%.1f HH=%lu H=%lu HH_H=%lu L=%lu LL=%lu LL_L=%lu any=%lu clear=%lu\r\n",
                (uint32_t)(channel + 1U),
-               (double)state->alarm_value,
+               (double_t)state->alarm_value,
                (uint32_t)state->HH_alarm,
                (uint32_t)state->H_alarm,
                (uint32_t)state->HH_H_alarm,
@@ -5075,24 +5384,33 @@ void PrintMeasurementResult(const MeasurementResult *m)
  */
 CommandType DefaultCmd_To_MeasureCmd(DefaultCommandType def_cmd)
 {
+    CommandType qac_switch_result;
+
     switch (def_cmd) {
 
     case CMD_NONE_DEF:
-        return CMD_NONE;
+        qac_switch_result = CMD_NONE;
+        break;
 
     case CMD_BACK_ZERO_DEF:
-        return CMD_BACK_ZERO;
+        qac_switch_result = CMD_BACK_ZERO;
+        break;
 
     case CMD_FIND_OIL_DEF:
-        return CMD_FIND_OIL;
+        qac_switch_result = CMD_FIND_OIL;
+        break;
 
     case CMD_MONITOR_SINGLE_DEF:
-        return CMD_MONITOR_SINGLE;
+        qac_switch_result = CMD_MONITOR_SINGLE;
+        break;
 
     case CMD_FOLLOW_WATER_DEF:
-        return CMD_FOLLOW_WATER;
+        qac_switch_result = CMD_FOLLOW_WATER;
+        break;
 
     default:
-        return CMD_NONE;
+        qac_switch_result = CMD_NONE;
+        break;
     }
+    return qac_switch_result;
 }

@@ -6,10 +6,6 @@
 #include <stdbool.h>
 #include "system_parameter.h"
 
-#define RETURN_OK 0 /* 运行正常 */
-#define RETURN_EXEFAIL -1 /* 发生故障 */
-#define RETURN_UNSUPPORTED -2 /* 不支持的操作 */
-#define RETURN_UNDEFADDRESS -3 /* 非法数据地址 */
 
 
 /**

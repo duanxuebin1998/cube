@@ -6,6 +6,8 @@
 #ifndef APPLICATION_SERVICE_DEBUG_INTERNAL_H
 #define APPLICATION_SERVICE_DEBUG_INTERNAL_H
 
+#include <math.h>
+
 #include <stdint.h>
 
 /* ÅĞ¶ÏÎ¬»¤²âÊÔÊÇ·ñÊÕµ½ÓĞĞ§ÃüÁîÇĞ»»£»¼ì²âµ½Ê±ÂıÍ£µç»ú²¢·µ»Ø 1¡£ */
@@ -92,7 +94,7 @@ void motor_text_manual_stop(void); /* AÖ¸ÁîµÍ¼ì²âÍ£Ö¹ */
  * @param run_distance_mm µ¥¸öÏÂĞĞĞĞ³ÌµÄÄ¿±ê¾àÀë£¬µ¥Î» mm¡£
  * @param dir ÔË¶¯·½Ïò¡£±ØĞëÊ¹ÓÃ MOTOR_DIRECTION_UP »ò MOTOR_DIRECTION_DOWN£»º¯Êı¾İ´Ë»»Ëã·ûºÅ¡¢Ä¿±êÎ»ÖÃ¡¢ËÙ¶ÈÄ£Ê½»òµ½Î»Ìõ¼ş¡£
  */
-void motor_text_manual_once(float run_distance_mm, int dir); /* AÖ¸ÁîµÍ¼ì²âµ¥¶ÎÔË¶¯ */
+void motor_text_manual_once(float_t run_distance_mm, int_fast32_t dir); /* AÖ¸ÁîµÍ¼ì²âµ¥¶ÎÔË¶¯ */
 /**
  * @brief BJ Ö¸Áî²âÊÔ×¨ÓÃ£º³õÊ¼»¯µç»úºóÖ±½Óµ÷ÓÃµã¶¯Ïà¶ÔÔË¶¯ÕıÊ½½Ó¿Ú¡£
  * @note  ¸Ãº¯Êı²»ÈÆ¹ı MotorCtrl_JogMoveAndWait ÄÚ²¿¼ì²â£¬ÓÃÓÚÏÖ³¡ÑéÖ¤ĞÂ³¤¾àÀëµã¶¯¿ØÖÆ·½°¸¡£
@@ -101,7 +103,7 @@ void motor_text_manual_once(float run_distance_mm, int dir); /* AÖ¸ÁîµÍ¼ì²âµ¥¶ÎÔ
  * @param dir ÔË¶¯·½Ïò¡£±ØĞëÊ¹ÓÃ MOTOR_DIRECTION_UP »ò MOTOR_DIRECTION_DOWN£»º¯Êı¾İ´Ë»»Ëã·ûºÅ¡¢Ä¿±êÎ»ÖÃ¡¢ËÙ¶ÈÄ£Ê½»òµ½Î»Ìõ¼ş¡£
  * @param speed_x100 ±¾´Îµ÷ÊÔÔË¶¯ËÙ¶È£¬µ¥Î» 0.01 m/min£»0 ±íÊ¾Ê¹ÓÃµ±Ç°Ä¬ÈÏËÙ¶È¡£
  */
-void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100); /* BJÖ¸Áîµã¶¯Ïà¶ÔÔË¶¯²âÊÔ */
+void motor_jog_text(float_t run_distance_mm, int_fast32_t dir, uint32_t speed_x100); /* BJÖ¸Áîµã¶¯Ïà¶ÔÔË¶¯²âÊÔ */
 /**
  * @brief BJP Ö¸Áî²âÊÔ×¨ÓÃ£º³õÊ¼»¯µç»úºóÖ±½Óµ÷ÓÃµã¶¯¾ø¶ÔÎ»ÖÃÕıÊ½½Ó¿Ú¡£
  * @note  ÓÃÓÚÑéÖ¤Ä¿±êÎ»ÖÃ¡¢ÌáÇ°½µËÙ¡¢Ô½½ç±£»¤ºÍÃüÁîÇĞ»»µÈÕıÊ½ API ĞĞÎª¡£
@@ -109,14 +111,14 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100); /* BJÖ
  * @param target_mm Ä¿±êÎ»ÖÃ£¬µ¥Î» mm¡£
  * @param speed_x100 ±¾´Îµ÷ÊÔÔË¶¯ËÙ¶È£¬µ¥Î» 0.01 m/min£»0 ±íÊ¾Ê¹ÓÃµ±Ç°Ä¬ÈÏËÙ¶È¡£
  */
-void motor_jog_to_position_text(float target_mm, uint32_t speed_x100); /* BJPÖ¸Áîµã¶¯¾ø¶ÔÎ»ÖÃ²âÊÔ */
+void motor_jog_to_position_text(float_t target_mm, uint32_t speed_x100); /* BJPÖ¸Áîµã¶¯¾ø¶ÔÎ»ÖÃ²âÊÔ */
 /**
  * @brief °´Ö¸¶¨¾àÀëÁ¬ĞøÖ´ĞĞÏÂĞĞÓë»ØÁãÍù·µµç»ú²âÊÔ£¬²¢¿ÉÔÚÃ¿¸öĞĞ³Ìºó¼ì²é´«¸ĞÆ÷Í¨ĞÅ¡£
  *
  * @param run_distance_mm µ¥¸öÏÂĞĞĞĞ³ÌµÄÄ¿±ê¾àÀë£¬µ¥Î» mm¡£
  * @param enable_sensor_comm ·ÇÁã±íÊ¾Ã¿¸öÔË¶¯ĞĞ³Ìºó¸½¼ÓÒ»´Î´«¸ĞÆ÷Í¨ĞÅ¼ì²é£¬0 ±íÊ¾Ö»²âÊÔµç»ú¡£
  */
-void motor_text(float run_distance_mm, uint8_t enable_sensor_comm); /* µç»ú²âÊÔ */
+void motor_text(float_t run_distance_mm, uint8_t enable_sensor_comm); /* µç»ú²âÊÔ */
 /**
  * @brief ÒÔ¹Ì¶¨±àÂëÆ÷Ô­µãºÍÏÂĞĞÄ¿±êÁ¬ĞøÍù·µ²âÊÔ£¬Ö§³ÖÔË¶¯ÖĞ´«¸ĞÆ÷Í¨ĞÅ¡¢³¬Ê±»òÌáÇ°Í£ÎÈÖØÆô¼°ÃüÁîÇĞ»»»Ö¸´¡£
  *
@@ -125,7 +127,7 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm); /* µç»ú²âÊÔ 
  * @param speed_x100 ±¾´Îµ÷ÊÔÔË¶¯ËÙ¶È£¬µ¥Î» 0.01 m/min£»0 ±íÊ¾Ê¹ÓÃµ±Ç°Ä¬ÈÏËÙ¶È¡£
  * @param accel_multiplier BE µ÷ÊÔÊ¹ÓÃµÄ¼ÓËÙ¶È±¶ÂÊ£¬·Ç·¨Öµ»áÏŞÖÆµ½ÔÊĞíµµÎ»¡£
  */
-void motor_text_encoder(float run_distance_mm, uint8_t enable_sensor_comm, uint32_t speed_x100, uint32_t accel_multiplier); /* encoder-based mm motor test */
+void motor_text_encoder(float_t run_distance_mm, uint8_t enable_sensor_comm, uint32_t speed_x100, uint32_t accel_multiplier); /* encoder-based mm motor test */
 /**
  * @brief TMC5130 ¾²Ì¬ SPI Í¨ĞÅ²âÊÔ¡£
  *

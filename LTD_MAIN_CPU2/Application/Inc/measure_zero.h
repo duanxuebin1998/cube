@@ -11,6 +11,7 @@
 /* INC_MEASURE_ZERO_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define INC_MEASURE_ZERO_H_
 
+
 #include <stdint.h>
 /**
  * @brief 在有限重试次数内依次执行零点粗找和精找，成功后重建编码器及卷筒位置基准。
@@ -21,6 +22,6 @@
  * @return NO_ERROR 表示粗找、精找、零点保存及后续脱离动作全部完成；STATE_SWITCH
  *         表示被新命令正常打断；其他值为运动、驱动、丢步、零点范围、位置保存或可选传感器基准读取错误码。
  */
-int SearchZero(void);
+int_fast32_t SearchZero(void);
 
 #endif /* INC_MEASURE_ZERO_H_ */

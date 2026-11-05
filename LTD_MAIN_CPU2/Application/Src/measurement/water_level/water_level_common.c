@@ -2,6 +2,7 @@
  * @file water_level_common.c
  * @brief 水位搜索、跟随和标定共用的位置换算、状态判定与结果发布实现。
  */
+#include <math.h>
 #include "water_level_internal.h"
 #include "fault_manager.h"
 #include "system_parameter.h"
@@ -39,27 +40,26 @@ int32_t WaterLevel_GetSearchReference01mm(void)
  * @param raw 传感器水位电容的 IEEE 754 Float32 原始 32 位位模式。
  * @return 计算后的业务数值。
  */
-float WaterLevel_CapRawToFloat(uint32_t raw)
+float_t WaterLevel_CapRawToFloat(uint32_t raw)
 {
-    return raw / 1000.0f;
+    return (float_t)raw / 1000.0f;
 }
 
 /**
  * @brief 用有符号计算当前水位，避免 water_tank_height 与负尺带长度混算成无符号大数。
  *
- * @return 返回由水位罐高和当前尺带长度计算的有符号水位，单位 0.1 mm；溢出时饱和到 INT32_MIN 或 INT32_MAX。
+ * @return 返回由水位罐高和当前尺带长度计算的有符号水位，单位 0.1 mm；上溢时饱和到 INT32_MAX，下界不会越出 int32_t 范围。
  */
 int32_t WaterLevel_CalcFromCable(void)
 {
-    int64_t lvl = (int64_t)g_deviceParams.water_tank_height -
-                  (int64_t)g_measurement.debug_data.cable_length;
+    const uint32_t water_tank_height = g_deviceParams.water_tank_height;
+    const int32_t cable_length = g_measurement.debug_data.cable_length;
+    int64_t lvl = (int64_t)water_tank_height - (int64_t)cable_length;
 
     if (lvl > (int64_t)INT32_MAX) {
         return INT32_MAX;
     }
-    if (lvl < (int64_t)INT32_MIN) {
-        return INT32_MIN;
-    }
+    /* 非负罐高减 int32_t 尺带长度，下界为 -INT32_MAX，不会下溢。 */
 
     return (int32_t)lvl;
 }
@@ -68,7 +68,7 @@ int32_t WaterLevel_CalcFromCable(void)
  * @brief 用有符号计算目标水位对应的尺带长度，供水位跟随移动距离使用。
  *
  * @param lvl_target_01mm 目标水位对应的位置，单位 0.1 mm。
- * @return 返回目标水位对应的有符号尺带长度，单位 0.1 mm；溢出时饱和到 INT32_MIN 或 INT32_MAX。
+ * @return 返回目标水位对应的有符号尺带长度，单位 0.1 mm；上溢时饱和到 INT32_MAX，下界不会越出 int32_t 范围。
  */
 int32_t WaterLevel_CableTargetFromLevel(int32_t lvl_target_01mm)
 {
@@ -78,9 +78,7 @@ int32_t WaterLevel_CableTargetFromLevel(int32_t lvl_target_01mm)
     if (cable_target > (int64_t)INT32_MAX) {
         return INT32_MAX;
     }
-    if (cable_target < (int64_t)INT32_MIN) {
-        return INT32_MIN;
-    }
+    /* 非负罐高减 int32_t 目标水位，下界为 -INT32_MAX，不会下溢。 */
 
     return (int32_t)cable_target;
 }
@@ -90,7 +88,7 @@ int32_t WaterLevel_CableTargetFromLevel(int32_t lvl_target_01mm)
  * @param lvl 待限制、保存或打印的水位值，单位 0.1 mm。
  * @return 返回完成边界钳位后的数值；输入低于下限时返回下限，高于上限时返回上限，区间内保持原值。
  */
-uint32_t WaterLevel_ClampForReport(int32_t lvl)
+static uint32_t WaterLevel_ClampForReport(int32_t lvl)
 {
     return (lvl > 0) ? (uint32_t)lvl : 0U;
 }
@@ -116,9 +114,9 @@ void WaterLevel_SetAndLog(int32_t lvl)
     if (old_lvl != report_lvl)
     {
         (void)printf("水位更新\t旧值=%.1fmm 新值=%.1fmm 缆长=%.1fmm\r\n",
-               old_lvl / 10.0f,
-               report_lvl / 10.0f,
-               g_measurement.debug_data.cable_length / 10.0f);
+               (float_t)old_lvl / 10.0f,
+               (float_t)report_lvl / 10.0f,
+               (float_t)g_measurement.debug_data.cable_length / 10.0f);
     }
 }
 
@@ -137,19 +135,24 @@ void WaterLevel_SyncFromCable(void)
 uint32_t read_zero_capacitance(void)
 {
     uint32_t ret;
-    float    cap = 0.0f;
+    float_t    cap = 0.0f;
 
     ret = SensorService_ReadWaterCapacitance(&cap);
     if (ret != (uint32_t)NO_ERROR) {
         return ret;
     }
-    /* 采样完成后才登记；保留原电容值和倍率，不增加阈值归一化。 */
+    /* 先验证十倍电容可表示为uint32_t，拒绝NaN、无穷和越界值后才申请参数写入。 */
+    const float_t raw_cap = 10.0f * cap;
+    if (!((raw_cap >= 0.0f) && (raw_cap < 4294967296.0f))) {
+        return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
+    }
+    /* 采样完成后才登记；合法输入保留原倍率和向零截断。 */
     SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         (void)printf("零点电容采集\t样本已读取但参数写入未获准\t返回=%lu\r\n", (uint32_t)mutation.result);
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    g_deviceParams.zero_cap = 10*cap;
+    g_deviceParams.zero_cap = (uint32_t)raw_cap;
     g_measurement.water_measurement.zero_capacitance = cap;
 
     (void)printf("零点电容 = %.1f\r\n", cap);
@@ -172,9 +175,9 @@ uint32_t read_zero_capacitance(void)
 uint32_t WaterLevel_CheckStatus(WaterLevelState *water_state)
 {
     uint32_t ret;
-    float    cap = 0.0f;
-    float    zero;
-    float    th;
+    float_t    cap = 0.0f;
+    float_t    zero;
+    float_t    th;
 
     if (water_state == NULL) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;

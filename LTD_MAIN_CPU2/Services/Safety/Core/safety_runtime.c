@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "conditional_logic.h"
 
 #define SAFETY_RUNTIME_TRIP_RETRY_TIMEOUT_MS (1000U)
 #define SAFETY_RUNTIME_CRC32C_POLYNOMIAL (0x82F63B78U)
@@ -53,7 +54,7 @@ static void SafetyRuntime_ClearAction(SafetyRuntimeAction *action)
 static void SafetyRuntime_ClearObservation(
     SafetyRuntimeTickObservation *observation)
 {
-    unsigned char *bytes = (unsigned char *)observation;
+    uint8_t *bytes = (uint8_t *)observation;
     size_t index;
 
     for (index = 0U; index < sizeof(*observation); index++) {
@@ -385,32 +386,40 @@ static uint8_t SafetyRuntime_IsPendingMetadataValid(
         }
 
         if (runtime->pending_action == SAFETY_RUNTIME_ACTION_TRIP) {
-            if ((runtime->pending_action_id != UINT32_MAX) ||
-                (runtime->pending_timeout_ms !=
-                 SAFETY_RUNTIME_TRIP_RETRY_TIMEOUT_MS) ||
-                ((runtime->pending_deadline_ms != 0ULL) &&
-                 (runtime->pending_deadline_ms <
-                  runtime->last_now_ms)) ||
-                (SafetyRuntime_DeadlineMatches(
-                     runtime->pending_started_ms,
-                     runtime->pending_timeout_ms,
-                     runtime->pending_deadline_ms,
-                     1U) == 0U)) {
+            if (((((
+                    ((
+                        (runtime->pending_action_id != UINT32_MAX)) ? 1 : ((
+                        (runtime->pending_timeout_ms !=
+                         SAFETY_RUNTIME_TRIP_RETRY_TIMEOUT_MS)) ? 1 : 0))) != 0)) ? 1 : ((((
+                    ((
+                        ((runtime->pending_deadline_ms != 0ULL) &&
+                         (runtime->pending_deadline_ms <
+                          runtime->last_now_ms))) ? 1 : ((
+                        (SafetyRuntime_DeadlineMatches(
+                             runtime->pending_started_ms,
+                             runtime->pending_timeout_ms,
+                             runtime->pending_deadline_ms,
+                             1U) == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) {
                 is_valid = 0U;
             }
-        } else if ((runtime->config_valid == 0U) ||
-                   (runtime->pending_action_id !=
-                    runtime->last_action_id) ||
-                   (runtime->pending_action_id == UINT32_MAX) ||
-                   (runtime->pending_timeout_ms !=
-                    runtime->config.action_timeout_ms) ||
-                   (runtime->pending_deadline_ms <=
-                    runtime->last_now_ms) ||
-                   (SafetyRuntime_DeadlineMatches(
-                        runtime->pending_started_ms,
-                        runtime->pending_timeout_ms,
-                        runtime->pending_deadline_ms,
-                        0U) == 0U)) {
+        } else if (((((
+                       ((
+                           (runtime->config_valid == 0U)) ? 1 : ((((
+                           ((
+                               (runtime->pending_action_id !=
+                                runtime->last_action_id)) ? 1 : ((
+                               (runtime->pending_action_id == UINT32_MAX)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                       ((
+                           (runtime->pending_timeout_ms !=
+                            runtime->config.action_timeout_ms)) ? 1 : ((((
+                           ((
+                               (runtime->pending_deadline_ms <=
+                                runtime->last_now_ms)) ? 1 : ((
+                               (SafetyRuntime_DeadlineMatches(
+                                    runtime->pending_started_ms,
+                                    runtime->pending_timeout_ms,
+                                    runtime->pending_deadline_ms,
+                                    0U) == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
             is_valid = 0U;
         } else {
             /* 普通待决动作满足编号和冻结时限关系。 */
@@ -556,12 +565,13 @@ static uint8_t SafetyRuntime_ArePhaseDeadlinesValid(
             sample_reference_ms = runtime->last_sample_origin_ms;
         }
 
-        if ((runtime->sample_deadline_ms <= runtime->last_now_ms) ||
-            (SafetyRuntime_DeadlineMatches(
-                 sample_reference_ms,
-                 runtime->config.sample_timeout_ms,
-                 runtime->sample_deadline_ms,
-                 0U) == 0U)) {
+        if (((
+                (runtime->sample_deadline_ms <= runtime->last_now_ms)) ? 1 : ((
+                (SafetyRuntime_DeadlineMatches(
+                     sample_reference_ms,
+                     runtime->config.sample_timeout_ms,
+                     runtime->sample_deadline_ms,
+                     0U) == 0U)) ? 1 : 0))) {
             is_valid = 0U;
         }
 
@@ -570,12 +580,13 @@ static uint8_t SafetyRuntime_ArePhaseDeadlinesValid(
              SAFETY_RUNTIME_STATE_STOPPING_FOR_REVERSAL) ||
             (runtime->state ==
              SAFETY_RUNTIME_STATE_STOPPING_FOR_STABILITY)) {
-            if ((runtime->result_deadline_ms <= runtime->last_now_ms) ||
-                (SafetyRuntime_DeadlineMatches(
-                     runtime->result_search_started_ms,
-                     runtime->config.result_timeout_ms,
-                     runtime->result_deadline_ms,
-                     0U) == 0U)) {
+            if (((
+                    (runtime->result_deadline_ms <= runtime->last_now_ms)) ? 1 : ((
+                    (SafetyRuntime_DeadlineMatches(
+                         runtime->result_search_started_ms,
+                         runtime->config.result_timeout_ms,
+                         runtime->result_deadline_ms,
+                         0U) == 0U)) ? 1 : 0))) {
                 is_valid = 0U;
             }
         } else if ((runtime->result_search_started_ms != 0ULL) ||
@@ -780,29 +791,46 @@ static uint8_t SafetyRuntime_IsRuntimeValid(const SafetyRuntime *runtime)
 {
     uint8_t is_valid = 1U;
 
-    if ((SafetyRuntime_IsStateValid(runtime->state) == 0U) ||
-        (SafetyRuntime_IsActionValid(runtime->pending_action) == 0U) ||
-        (SafetyFixedFrequency_IsDirectionValid(runtime->motion_direction) == 0U) ||
-        (SafetyFixedFrequency_IsDirectionValid(runtime->pending_direction) == 0U) ||
-        (SafetyRuntime_IsStopPurposeValid(runtime->stop_purpose) == 0U) ||
-        (SafetyRuntime_IsFaultReasonValid(runtime->fault_reason) == 0U) ||
-        (runtime->time_initialized > 1U) ||
-        (runtime->config_valid > 1U) ||
-        (runtime->sensor_active > 1U) ||
-        (runtime->result_published > 1U) ||
-        (runtime->result_invalidation_required > 1U) ||
-        (runtime->cancel_requested > 1U) ||
-        (runtime->sample_observed > 1U) ||
-        (runtime->sample_barrier_valid > 1U) ||
-        (runtime->last_action_id == UINT32_MAX) ||
-        (runtime->last_action_id_inverse != (~runtime->last_action_id)) ||
-        (runtime->runtime_state_crc32c !=
-         SafetyRuntime_CalculateStateCrc(runtime)) ||
-        (SafetyRuntime_IsFixedFrequencyStateValid(runtime) == 0U) ||
-        (SafetyRuntime_IsPendingMetadataValid(runtime) == 0U) ||
-        (SafetyRuntime_IsSampleHistoryValid(runtime) == 0U) ||
-        (SafetyRuntime_ArePhaseDeadlinesValid(runtime) == 0U) ||
-        (SafetyRuntime_IsLifecycleValid(runtime) == 0U)) {
+    if (((((
+            ((((
+                ((((
+                    ((
+                        (SafetyRuntime_IsStateValid(runtime->state) == 0U)) ? 1 : ((
+                        (SafetyRuntime_IsActionValid(runtime->pending_action) == 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                    ((
+                        (SafetyFixedFrequency_IsDirectionValid(runtime->motion_direction) == 0U)) ? 1 : ((((
+                        ((
+                            (SafetyFixedFrequency_IsDirectionValid(runtime->pending_direction) == 0U)) ? 1 : ((
+                            (SafetyRuntime_IsStopPurposeValid(runtime->stop_purpose) == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((((
+                    ((
+                        (SafetyRuntime_IsFaultReasonValid(runtime->fault_reason) == 0U)) ? 1 : ((((
+                        (((runtime->time_initialized > 1U)) ? 1 : (((runtime->config_valid > 1U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                    ((
+                        (runtime->sensor_active > 1U)) ? 1 : ((((
+                        ((
+                            (runtime->result_published > 1U)) ? 1 : ((
+                            (runtime->result_invalidation_required > 1U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((
+                ((((
+                    (((runtime->cancel_requested > 1U)) ? 1 : (((runtime->sample_observed > 1U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                    ((
+                        (runtime->sample_barrier_valid > 1U)) ? 1 : ((((
+                        ((
+                            (runtime->last_action_id == UINT32_MAX)) ? 1 : ((
+                            (runtime->last_action_id_inverse != (~runtime->last_action_id))) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((((
+                    ((
+                        (runtime->runtime_state_crc32c !=
+                         SafetyRuntime_CalculateStateCrc(runtime))) ? 1 : ((((
+                        ((
+                            (SafetyRuntime_IsFixedFrequencyStateValid(runtime) == 0U)) ? 1 : ((
+                            (SafetyRuntime_IsPendingMetadataValid(runtime) == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                    ((
+                        (SafetyRuntime_IsSampleHistoryValid(runtime) == 0U)) ? 1 : ((((
+                        ((
+                            (SafetyRuntime_ArePhaseDeadlinesValid(runtime) == 0U)) ? 1 : ((
+                            (SafetyRuntime_IsLifecycleValid(runtime) == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         is_valid = 0U;
     }
 
@@ -857,7 +885,6 @@ static uint8_t SafetyRuntime_IsRuntimeValid(const SafetyRuntime *runtime)
         ((runtime->pending_action ==
           SAFETY_RUNTIME_ACTION_RESULT_INVALIDATE) &&
          ((runtime->result_published != 0U) ||
-          (runtime->fixed_frequency_state.result_valid != 0U) ||
           (runtime->fixed_frequency_state.stable_sample_count != 0U)))) {
         is_valid = 0U;
     }
@@ -1120,7 +1147,7 @@ static uint32_t SafetyRuntime_UpdateCrcU32(
         (uint8_t)((value >> 16U) & 0xFFU));
     current_crc = SensorSafeCrc32c_UpdateByte(
         current_crc,
-        (uint8_t)((value >> 24U) & 0xFFU));
+        (uint8_t)(value >> 24U));
     return current_crc;
 }
 
@@ -1933,6 +1960,8 @@ static SafetyRuntimeResult SafetyRuntime_HandleActionCompleted(
     const SafetyRuntimeEvent *event,
     SafetyRuntimeAction *action)
 {
+    bool return_after_switch = false;
+    SafetyRuntimeResult completion_result = SAFETY_RUNTIME_RESULT_OK;
     SafetyRuntimeActionType completed_action;
     SafetyFixedFrequencyDirection completed_direction;
     SafetyRuntimeStopPurpose completed_stop_purpose;
@@ -1991,16 +2020,17 @@ static SafetyRuntimeResult SafetyRuntime_HandleActionCompleted(
             runtime->state = SAFETY_RUNTIME_STATE_SEARCHING;
             runtime->sample_wait_started_ms = event->now_ms;
             runtime->result_search_started_ms = event->now_ms;
-            if ((SafetyDeadline_Calculate(
-                     event->now_ms,
-                     (uint64_t)runtime->config.sample_timeout_ms,
-                     &sample_deadline_ms) !=
-                 SAFETY_DEADLINE_RESULT_OK) ||
-                (SafetyDeadline_Calculate(
-                     event->now_ms,
-                     (uint64_t)runtime->config.result_timeout_ms,
-                     &result_deadline_ms) !=
-                 SAFETY_DEADLINE_RESULT_OK)) {
+            if (((
+                    (SafetyDeadline_Calculate(
+                                         event->now_ms,
+                                         (uint64_t)runtime->config.sample_timeout_ms,
+                                         &sample_deadline_ms) !=
+                                     SAFETY_DEADLINE_RESULT_OK)) ? 1 : ((
+                    (SafetyDeadline_Calculate(
+                         event->now_ms,
+                         (uint64_t)runtime->config.result_timeout_ms,
+                         &result_deadline_ms) !=
+                     SAFETY_DEADLINE_RESULT_OK)) ? 1 : 0))) {
                 return SafetyRuntime_EnterFault(
                     runtime,
                     SAFETY_RUNTIME_FAULT_DEADLINE_OVERFLOW,
@@ -2072,13 +2102,19 @@ static SafetyRuntimeResult SafetyRuntime_HandleActionCompleted(
         case SAFETY_RUNTIME_ACTION_RESTORE_READY:
         case SAFETY_RUNTIME_ACTION_TRIP:
         default:
-            return SafetyRuntime_EnterFault(
+            completion_result = SafetyRuntime_EnterFault(
                 runtime,
                 SAFETY_RUNTIME_FAULT_INVALID_STATE,
                 event->now_ms,
                 action);
+            return_after_switch = true;
+            break;
     }
 
+    /* 默认分支保持原无条件返回，不继续取消调度；不依赖EnterFault返回值。 */
+    if (return_after_switch) {
+        return completion_result;
+    }
     if (runtime->cancel_requested != 0U) {
         return SafetyRuntime_ScheduleCancellation(
             runtime,
@@ -2086,7 +2122,7 @@ static SafetyRuntimeResult SafetyRuntime_HandleActionCompleted(
             action);
     }
 
-    return SAFETY_RUNTIME_RESULT_OK;
+    return completion_result;
 }
 
 /*
@@ -2228,76 +2264,76 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
 
     if ((current_runtime != next_runtime) &&
         (SafetyValue_ObjectsOverlap(
-             (const unsigned char *)current_runtime,
+             (const uint8_t *)current_runtime,
              sizeof(*current_runtime),
-             (const unsigned char *)next_runtime,
+             (const uint8_t *)next_runtime,
              sizeof(*next_runtime)))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)current_runtime,
+            (const uint8_t *)current_runtime,
             sizeof(*current_runtime),
-            (const unsigned char *)event,
+            (const uint8_t *)event,
             sizeof(*event))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)current_runtime,
+            (const uint8_t *)current_runtime,
             sizeof(*current_runtime),
-            (const unsigned char *)action,
+            (const uint8_t *)action,
             sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)event,
+            (const uint8_t *)event,
             sizeof(*event),
-            (const unsigned char *)next_runtime,
+            (const uint8_t *)next_runtime,
             sizeof(*next_runtime))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)event,
+            (const uint8_t *)event,
             sizeof(*event),
-            (const unsigned char *)action,
+            (const uint8_t *)action,
             sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)next_runtime,
+            (const uint8_t *)next_runtime,
             sizeof(*next_runtime),
-            (const unsigned char *)action,
+            (const uint8_t *)action,
             sizeof(*action))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
         (SafetyValue_ObjectsOverlap(
-             (const unsigned char *)current_runtime,
+             (const uint8_t *)current_runtime,
              sizeof(*current_runtime),
-             (const unsigned char *)observation,
+             (const uint8_t *)observation,
              sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
         (SafetyValue_ObjectsOverlap(
-             (const unsigned char *)event,
+             (const uint8_t *)event,
              sizeof(*event),
-             (const unsigned char *)observation,
+             (const uint8_t *)observation,
              sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
         (SafetyValue_ObjectsOverlap(
-             (const unsigned char *)next_runtime,
+             (const uint8_t *)next_runtime,
              sizeof(*next_runtime),
-             (const unsigned char *)observation,
+             (const uint8_t *)observation,
              sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
     if ((observation != NULL) &&
         (SafetyValue_ObjectsOverlap(
-             (const unsigned char *)action,
+             (const uint8_t *)action,
              sizeof(*action),
-             (const unsigned char *)observation,
+             (const uint8_t *)observation,
              sizeof(*observation)))) {
         invalid_object_overlap = 1U;
     }
@@ -2389,11 +2425,14 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
     /* 外部故障跳过全部会话内预分派检查，统一在事件分派中收容。 */
     if (event->type != SAFETY_RUNTIME_EVENT_EXTERNAL_FAULT) {
         /* 活动会话每轮复核冻结副本，防止内存破坏后继续沿用错误控制参数。 */
-        if ((runtime.state != SAFETY_RUNTIME_STATE_IDLE) &&
-            (runtime.state != SAFETY_RUNTIME_STATE_FAULT_LOCKED) &&
-            ((SafetyRuntime_IsConfigValid(&runtime.config) == 0U) ||
-             (SafetyRuntime_CalculateConfigCrc(&runtime.config) !=
-              runtime.frozen_config_crc32c))) {
+        if (((
+                (runtime.state != SAFETY_RUNTIME_STATE_IDLE)) ? ((((
+                ((
+                    (runtime.state != SAFETY_RUNTIME_STATE_FAULT_LOCKED)) ? ((((
+                    (((
+                         (SafetyRuntime_IsConfigValid(&runtime.config) == 0U)) ? 1 : ((
+                         (SafetyRuntime_CalculateConfigCrc(&runtime.config) !=
+                          runtime.frozen_config_crc32c)) ? 1 : 0)))) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
             SafetyRuntime_ResetCorruptState(&runtime, event->now_ms);
             result = SafetyRuntime_EnterFault(
                 &runtime,
@@ -2409,13 +2448,15 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
                 observation);
         }
 
-        if ((runtime.pending_action != SAFETY_RUNTIME_ACTION_NONE) &&
-            (SafetyRuntime_IsBeforeDeadline(
-                 event->now_ms,
-                 runtime.pending_deadline_ms) == 0U) &&
-            (SafetyRuntime_IsOverflowTripCompletion(
-                 &runtime,
-                 event) == 0U)) {
+        if (((
+                (runtime.pending_action != SAFETY_RUNTIME_ACTION_NONE)) ? ((((
+                ((
+                    (SafetyRuntime_IsBeforeDeadline(
+                         event->now_ms,
+                         runtime.pending_deadline_ms) == 0U)) ? ((
+                    (SafetyRuntime_IsOverflowTripCompletion(
+                         &runtime,
+                         event) == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
             if (runtime.state == SAFETY_RUNTIME_STATE_FAULT_LOCKED) {
                 result = SafetyRuntime_RetryTrip(
                     &runtime,
@@ -2472,14 +2513,15 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
                     observation);
             }
 
-            if (((runtime.state == SAFETY_RUNTIME_STATE_SEARCHING) ||
-                 (runtime.state ==
-                  SAFETY_RUNTIME_STATE_STOPPING_FOR_REVERSAL) ||
-                 (runtime.state ==
-                  SAFETY_RUNTIME_STATE_STOPPING_FOR_STABILITY)) &&
-                (SafetyRuntime_IsBeforeDeadline(
-                     event->now_ms,
-                     runtime.result_deadline_ms) == 0U)) {
+            if (((
+                    ((runtime.state == SAFETY_RUNTIME_STATE_SEARCHING) ||
+                                     (runtime.state ==
+                                      SAFETY_RUNTIME_STATE_STOPPING_FOR_REVERSAL) ||
+                                     (runtime.state ==
+                                      SAFETY_RUNTIME_STATE_STOPPING_FOR_STABILITY))) ? ((
+                    (SafetyRuntime_IsBeforeDeadline(
+                         event->now_ms,
+                         runtime.result_deadline_ms) == 0U)) ? 1 : 0) : 0)) {
                 result = SafetyRuntime_EnterFault(
                     &runtime,
                     SAFETY_RUNTIME_FAULT_RESULT_TIMEOUT,

@@ -9,11 +9,6 @@
 
 #include "../cpu2_build_config.h"
 
-/*
- * 服务层恢复参数：SENSOR_COMM_MAX_RETRY用于液位无效值恢复，模式稳定等待只在服务层执行。
- * 这些参数不得下沉到驱动操作表，否则一次业务调用会出现重复重试或重复等待。
- */
-#define SENSOR_COMM_MAX_RETRY 10
 
 /*
  * UART6单次协议事务参数：DSM、V3和V4交互请求共享三次上限，但各协议自行校验应答。
@@ -26,14 +21,10 @@
 #define SENSOR_COMM_ERROR_RETRY_DELAY_MS 300
 /* 切换到液位模式后的业务稳定等待时间，单位ms。 */
 #define SENSOR_LEVEL_MODE_SETTLE_MS 10000U
-/* DSM单次命令最大尝试次数，沿用UART6事务上限。 */
-#define DSM_MAX_RETRY UART6_COMM_MAX_RETRY
 /* DSM校验或响应错误后的重试等待时间，单位ms。 */
 #define DSM_BCC_DELAY SENSOR_COMM_ERROR_RETRY_DELAY_MS
 /* DSM下一次发送前的保护等待时间，单位ms。 */
 #define DSM_PRE_SEND_DELAY SENSOR_COMM_RETRY_DELAY_MS
-/* DSM最短有效响应长度，包含数据、BCC和换行契约的最小边界。 */
-#define DSM_MIN_RESP_LEN 3
 /* DSM及共用固定帧事务的默认接收超时，单位ms。 */
 #define DSM_CMD_TIMEOUT 1000
 /* 传感器UART6通用临时接收缓冲容量，单位字节。 */

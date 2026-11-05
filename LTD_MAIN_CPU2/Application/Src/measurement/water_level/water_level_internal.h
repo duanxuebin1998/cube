@@ -9,6 +9,8 @@
 #ifndef APPLICATION_MEASUREMENT_WATER_LEVEL_INTERNAL_H
 #define APPLICATION_MEASUREMENT_WATER_LEVEL_INTERNAL_H
 
+#include <math.h>
+
 #include "measure_water_level.h"
 
 #include <stdint.h>
@@ -27,7 +29,7 @@ typedef enum {
  * @param raw 电容定点值，缩放比例为 1000。
  * @return 换算后的电容值。
  */
-float WaterLevel_CapRawToFloat(uint32_t raw);
+float_t WaterLevel_CapRawToFloat(uint32_t raw);
 
 /**
  * @brief 根据水位罐高和当前尺带长度计算有符号水位。
@@ -42,12 +44,6 @@ int32_t WaterLevel_CalcFromCable(void);
  */
 int32_t WaterLevel_CableTargetFromLevel(int32_t lvl_target_01mm);
 
-/**
- * @brief 把有符号水位限制为协议可发布的非负值。
- * @param lvl 有符号水位，单位 0.1 mm。
- * @return 可发布水位，单位 0.1 mm。
- */
-uint32_t WaterLevel_ClampForReport(int32_t lvl);
 
 /**
  * @brief 更新内部搜索参考、水位测量结果和 AO 过程样本。

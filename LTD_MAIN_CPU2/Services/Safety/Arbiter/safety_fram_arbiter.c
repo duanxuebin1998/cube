@@ -7,6 +7,7 @@
 #include "../../../BSP/Peripherals/inc/mb85rs2m_internal.h"
 
 #include <stddef.h>
+#include "conditional_logic.h"
 
 #define SAFETY_FRAM_OPEN 0U
 #define SAFETY_FRAM_CLOSED 1U
@@ -42,32 +43,44 @@ static uint32_t SafetyFram_Within(uint32_t address, uint32_t length, uint32_t ba
 static uint32_t SafetyFram_RangeAllowed(uint32_t owner, uint32_t address, uint32_t length)
 {
     if ((SafetyFram_Within(address, length, 0U, SAFETY_FRAM_CAPACITY) == 0U)) { return 0U; }
+    uint32_t qac_switch_result;
+
     switch (owner) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)SAFETY_FRAM_OWNER_ORDINARY:
-        return (!(((address < 0x1400U) && (length > ((address < 0x1200U) ? (0x1200U - address) : 0U))) ||
+        qac_switch_result = (!(((address < 0x1400U) && (length > ((address < 0x1200U) ? (0x1200U - address) : 0U))) ||
                  ((address < 0x4000U) && (length > ((address < 0x2000U) ? (0x2000U - address) : 0U))))) ? 1U : 0U;
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_ENCODER_EMERGENCY:
-        return ((SafetyFram_Within(address, length, 0x1000U, 0x80U) != 0U) || (SafetyFram_Within(address, length, 0x1180U, 24U) != 0U)) ? 1U : 0U;
+        qac_switch_result = ((SafetyFram_Within(address, length, 0x1000U, 0x80U) != 0U) || (SafetyFram_Within(address, length, 0x1180U, 24U) != 0U)) ? 1U : 0U;
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_BOOT_INCARNATION:
-        return ((SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_INCARNATION_A, SAFETY_FRAM_BOOT_INCARNATION_SLOT_SIZE) != 0U) ||
+        qac_switch_result = ((SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_INCARNATION_A, SAFETY_FRAM_BOOT_INCARNATION_SLOT_SIZE) != 0U) ||
                (SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_INCARNATION_B, SAFETY_FRAM_BOOT_INCARNATION_SLOT_SIZE) != 0U)) ? 1U : 0U;
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_BOOT_MARKER:
-        return ((SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_MARKER_A, SAFETY_FRAM_BOOT_MARKER_SLOT_SIZE) != 0U) ||
+        qac_switch_result = ((SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_MARKER_A, SAFETY_FRAM_BOOT_MARKER_SLOT_SIZE) != 0U) ||
                (SafetyFram_Within(address, length, SAFETY_FRAM_BOOT_MARKER_B, SAFETY_FRAM_BOOT_MARKER_SLOT_SIZE) != 0U)) ? 1U : 0U;
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_RESTORE_JOURNAL:
-        return ((SafetyFram_Within(address, length, SAFETY_FRAM_RESTORE_JOURNAL_A, SAFETY_FRAM_RESTORE_JOURNAL_SLOT_SIZE) != 0U) ||
+        qac_switch_result = ((SafetyFram_Within(address, length, SAFETY_FRAM_RESTORE_JOURNAL_A, SAFETY_FRAM_RESTORE_JOURNAL_SLOT_SIZE) != 0U) ||
                (SafetyFram_Within(address, length, SAFETY_FRAM_RESTORE_JOURNAL_B, SAFETY_FRAM_RESTORE_JOURNAL_SLOT_SIZE) != 0U)) ? 1U : 0U;
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_FINAL_PARAMETER:
-        return SafetyFram_Within(address, length, 0U, 0x1000U);
+        qac_switch_result = SafetyFram_Within(address, length, 0U, 0x1000U);
+        break;
     case (uint32_t)SAFETY_FRAM_OWNER_SENSOR_IDENTITY:
-        return ((SafetyFram_Within(address, length, 0x1100U, 0x40U) != 0U) || (SafetyFram_Within(address, length, 0x1140U, 0x40U) != 0U)) ? 1U : 0U;
+        qac_switch_result = ((SafetyFram_Within(address, length, 0x1100U, 0x40U) != 0U) || (SafetyFram_Within(address, length, 0x1140U, 0x40U) != 0U)) ? 1U : 0U;
+        break;
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     /* 台架迁移只读备份旧审计双槽；此owner不能申请写票。 */
     case SAFETY_FRAM_OWNER_ENGINEERING_LEGACY_READ:
-        return SafetyFram_Within(address, length, 0x1100U, 0x200U);
+        qac_switch_result = SafetyFram_Within(address, length, 0x1100U, 0x200U);
+        break;
 #endif
-    default: return 0U;
+    default: qac_switch_result = 0U;
+        break;
     }
+    return qac_switch_result;
 }
 
 /* 全账本检查；空闲时不得遗留任何owner、范围或执行上下文。 */
@@ -121,14 +134,23 @@ static SafetyFramStatus SafetyFram_CheckBoundFinalSave(void)
 /* 只转换底层错误分类，不把任何错误报告为持久提交成功。 */
 static SafetyFramStatus SafetyFram_Map(FRAM_Status status)
 {
+    SafetyFramStatus qac_switch_result;
+
     switch (status) {
-    case FRAM_STATUS_OK: return SAFETY_FRAM_OK;
-    case FRAM_STATUS_INVALID_ARGUMENT: return SAFETY_FRAM_INVALID_ARGUMENT;
-    case FRAM_STATUS_OUT_OF_RANGE: return SAFETY_FRAM_OUT_OF_RANGE;
-    case FRAM_STATUS_BUSY: return SAFETY_FRAM_BUSY;
-    case FRAM_STATUS_TIMEOUT: return SAFETY_FRAM_TIMEOUT;
-    default: return SAFETY_FRAM_IO_ERROR;
+    case FRAM_STATUS_OK: qac_switch_result = SAFETY_FRAM_OK;
+        break;
+    case FRAM_STATUS_INVALID_ARGUMENT: qac_switch_result = SAFETY_FRAM_INVALID_ARGUMENT;
+        break;
+    case FRAM_STATUS_OUT_OF_RANGE: qac_switch_result = SAFETY_FRAM_OUT_OF_RANGE;
+        break;
+    case FRAM_STATUS_BUSY: qac_switch_result = SAFETY_FRAM_BUSY;
+        break;
+    case FRAM_STATUS_TIMEOUT: qac_switch_result = SAFETY_FRAM_TIMEOUT;
+        break;
+    default: qac_switch_result = SAFETY_FRAM_IO_ERROR;
+        break;
     }
+    return qac_switch_result;
 }
 
 /* 单赢家登记原票；保留既有兼容调用的中断上下文，新S1业务不得屏蔽中断执行HAL。 */
@@ -147,27 +169,42 @@ static SafetyFramTransaction SafetyFram_BeginImpl(SafetyFramOwner owner, uint32_
 #endif
                ) {
         transaction.status = SAFETY_FRAM_OUT_OF_RANGE;
-    } else if ((owner == SAFETY_FRAM_OWNER_FINAL_PARAMETER) &&
-               ((persistence == NULL) || ((final_permission = SafetyFram_CheckFinalSave(*persistence)) != SAFETY_FRAM_OK))) {
-        transaction.status = final_permission;
-    } else if ((owner != SAFETY_FRAM_OWNER_FINAL_PARAMETER) && (persistence != NULL)) {
-        transaction.status = SAFETY_FRAM_INVALID_ARGUMENT;
-    } else if (((primask != 0U) && (legacy_context == 0U)) || (safety_fram_state.active != UINT64_C(0)) ||
-               ((owner == SAFETY_FRAM_OWNER_ORDINARY) && (mode == SAFETY_FRAM_WRITE) && (safety_fram_state.phase != SAFETY_FRAM_OPEN))) {
-        /* 忙、关闭或中断被屏蔽时不等待、不发票，不抢断已登记事务。 */
-    } else if (safety_fram_state.next == UINT64_MAX) {
-        SafetyFram_LockFault(); transaction.status = SAFETY_FRAM_EXHAUSTED;
     } else {
-        transaction.status = SAFETY_FRAM_OK; transaction.ticket = safety_fram_state.next;
-        safety_fram_state.next++; safety_fram_state.next_inverse = ~safety_fram_state.next;
-        safety_fram_state.active = transaction.ticket; safety_fram_state.active_inverse = ~transaction.ticket;
-        safety_fram_state.final_save = (persistence != NULL) ? persistence->ticket : UINT64_C(0);
-        safety_fram_state.final_save_inverse = ~safety_fram_state.final_save;
-        safety_fram_state.owner = (uint32_t)owner; safety_fram_state.owner_inverse = ~(uint32_t)owner;
-        safety_fram_state.address = address; safety_fram_state.address_inverse = ~address;
-        safety_fram_state.length = length; safety_fram_state.length_inverse = ~length;
-        safety_fram_state.mode = (uint32_t)mode; safety_fram_state.mode_inverse = ~(uint32_t)mode;
-        safety_fram_state.context = __get_IPSR() | (primask << 16U); safety_fram_state.context_inverse = ~safety_fram_state.context;
+        uint32_t admission_allowed = 1U;
+        /* 原状态和范围检查通过后，仍在临界区内核对最终保存原票。 */
+        if (owner == SAFETY_FRAM_OWNER_FINAL_PARAMETER) {
+            if (persistence != NULL) {
+                final_permission = SafetyFram_CheckFinalSave(*persistence);
+            }
+            if (final_permission != SAFETY_FRAM_OK) {
+                transaction.status = final_permission;
+                admission_allowed = 0U;
+            }
+        } else if (persistence != NULL) {
+            transaction.status = SAFETY_FRAM_INVALID_ARGUMENT;
+            admission_allowed = 0U;
+        } else {
+            /* 非最终保存事务未提供票据，继续按原忙闲及状态条件判定。 */
+        }
+        if (admission_allowed != 0U) {
+            if (((primask != 0U) && (legacy_context == 0U)) || (safety_fram_state.active != UINT64_C(0)) ||
+                       ((owner == SAFETY_FRAM_OWNER_ORDINARY) && (mode == SAFETY_FRAM_WRITE) && (safety_fram_state.phase != SAFETY_FRAM_OPEN))) {
+                /* 忙、关闭或中断被屏蔽时不等待、不发票，不抢断已登记事务。 */
+            } else if (safety_fram_state.next == UINT64_MAX) {
+                SafetyFram_LockFault(); transaction.status = SAFETY_FRAM_EXHAUSTED;
+            } else {
+                transaction.status = SAFETY_FRAM_OK; transaction.ticket = safety_fram_state.next;
+                safety_fram_state.next++; safety_fram_state.next_inverse = ~safety_fram_state.next;
+                safety_fram_state.active = transaction.ticket; safety_fram_state.active_inverse = ~transaction.ticket;
+                safety_fram_state.final_save = (persistence != NULL) ? persistence->ticket : UINT64_C(0);
+                safety_fram_state.final_save_inverse = ~safety_fram_state.final_save;
+                safety_fram_state.owner = (uint32_t)owner; safety_fram_state.owner_inverse = ~(uint32_t)owner;
+                safety_fram_state.address = address; safety_fram_state.address_inverse = ~address;
+                safety_fram_state.length = length; safety_fram_state.length_inverse = ~length;
+                safety_fram_state.mode = (uint32_t)mode; safety_fram_state.mode_inverse = ~(uint32_t)mode;
+                safety_fram_state.context = __get_IPSR() | (primask << 16U); safety_fram_state.context_inverse = ~safety_fram_state.context;
+            }
+        }
     }
     __set_PRIMASK(primask);
     return transaction;
@@ -442,13 +479,14 @@ SafetyFramStatus SafetyFram_WriteOrdinary(const uint8_t *data, uint32_t address,
 static SafetyFramStatus SafetyFram_FinalParameterTransfer(SafetyOutputAccessLease persistence,
     uint8_t *read_data, const uint8_t *write_data, uint32_t address, uint32_t length, uint32_t writing)
 {
+    const SafetyOutputAccessLease persistence_snapshot = persistence;
     SafetyFramTransaction transaction;
     SafetyFramStatus result;
     SafetyFramStatus ended;
     if ((((writing != 0U) ? write_data : read_data) == NULL) || (length == 0U) || (length > (uint32_t)UINT16_MAX)) { return SAFETY_FRAM_INVALID_ARGUMENT; }
     if ((__get_PRIMASK() != 0U) || (__get_IPSR() != 0U)) { return SAFETY_FRAM_INVALID_ARGUMENT; }
     transaction = SafetyFram_BeginImpl(SAFETY_FRAM_OWNER_FINAL_PARAMETER, address, length,
-                                     (writing != 0U) ? SAFETY_FRAM_WRITE : SAFETY_FRAM_READ, 0U, &persistence);
+                                     (writing != 0U) ? SAFETY_FRAM_WRITE : SAFETY_FRAM_READ, 0U, &persistence_snapshot);
     if (transaction.status != SAFETY_FRAM_OK) { return transaction.status; }
     result = SafetyFram_Transfer(transaction, 0U, read_data, write_data, length, writing);
     ended = SafetyFram_End(transaction);

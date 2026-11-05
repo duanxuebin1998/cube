@@ -110,7 +110,6 @@ void Demo_SinglePointDisplayMock(void)
     }
 
     start_pos_01mm = (target_pos_01mm > 3000U) ? (target_pos_01mm - 3000U) : 0U;
-    current_pos_01mm = start_pos_01mm;
 
     (void)printf("\r\n===== 单点测量展示模式开始 =====\r\n");
     (void)printf("展示说明: 不读真实传感器、不驱动电机，只刷新单点测量显示字段\r\n");
@@ -127,8 +126,11 @@ void Demo_SinglePointDisplayMock(void)
             return;
         }
 
+        /* 先保留原32位无符号差和步数，再参与64位插值。 */
+        const uint32_t position_span_01mm = target_pos_01mm - start_pos_01mm;
+        const uint32_t interpolation_step = i + 1U;
         current_pos_01mm = start_pos_01mm +
-                (uint32_t)(((uint64_t)(target_pos_01mm - start_pos_01mm) * (uint64_t)(i + 1U)) / 6U);
+                (uint32_t)(((uint64_t)position_span_01mm * (uint64_t)interpolation_step) / 6U);
         cable_01mm = (tank_height_01mm > current_pos_01mm) ? (tank_height_01mm - current_pos_01mm) : 0U;
 
         g_measurement.device_status.device_state = STATE_RUNTOPOINTING;
@@ -156,13 +158,14 @@ void Demo_SinglePointDisplayMock(void)
 
         (void)printf("单点展示\t运行到测量点 [%lu/6] 位置=%.1fmm\r\n",
                (uint32_t)(i + 1U),
-               current_pos_01mm / 10.0f);
+               (float_t)current_pos_01mm / 10.0f);
         HAL_Delay(500);
     }
 
     (void)printf("单点展示\t已到达展示点，开始刷新虚拟温度/密度\r\n");
 
-    for (i = 0U;; i++) {
+    i = 0U;
+    for (;;) {
         uint32_t idx = i % wave_count;
         uint32_t temperature_raw;
         uint32_t density_raw;
@@ -174,11 +177,15 @@ void Demo_SinglePointDisplayMock(void)
             return;
         }
 
-        current_pos_01mm = (uint32_t)((int32_t)target_pos_01mm + pos_wave_01mm[idx]);
+        const int32_t waved_position_01mm = (int32_t)target_pos_01mm + pos_wave_01mm[idx];
+        current_pos_01mm = (uint32_t)waved_position_01mm;
         cable_01mm = (tank_height_01mm > current_pos_01mm) ? (tank_height_01mm - current_pos_01mm) : 0U;
 
-        temperature_raw = (uint32_t)(20000 + 2650 + temp_wave_x100[idx]);
-        density_raw = (uint32_t)((int32_t)DEMO_SINGLE_POINT_DISPLAY_BASE_DENS_RAW + (int32_t)density_wave_x100[idx]);
+        const int32_t waved_temperature = 20000 + 2650 + (int32_t)temp_wave_x100[idx];
+        temperature_raw = (uint32_t)waved_temperature;
+        const int32_t waved_density = (int32_t)DEMO_SINGLE_POINT_DISPLAY_BASE_DENS_RAW +
+                                     (int32_t)density_wave_x100[idx];
+        density_raw = (uint32_t)waved_density;
         standard_density_raw = density_raw - DEMO_SINGLE_POINT_DISPLAY_STD_OFFSET_RAW;
         weight_density_raw = density_raw - DEMO_SINGLE_POINT_DISPLAY_WEIGHT_OFFSET_RAW;
         vcf20_raw = 9995U + (idx % 6U);
@@ -208,7 +215,7 @@ void Demo_SinglePointDisplayMock(void)
         }
 
         (void)printf("单点展示\t状态=固定点测量中 位置=%.1fmm 温度=%.2fC 密度=%.2f 标密=%.2f VCF20=%lu 重量密度=%.2f\r\n",
-               current_pos_01mm / 10.0f,
+               (float_t)current_pos_01mm / 10.0f,
                RAW_TO_TEMP(temperature_raw),
                RAW_TO_DENSITY(density_raw),
                RAW_TO_DENSITY(standard_density_raw),
@@ -216,5 +223,6 @@ void Demo_SinglePointDisplayMock(void)
                RAW_TO_DENSITY(weight_density_raw));
 
         HAL_Delay(500);
+        i++;
     }
 }

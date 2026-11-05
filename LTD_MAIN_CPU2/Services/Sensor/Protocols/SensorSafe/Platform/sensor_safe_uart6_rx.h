@@ -101,7 +101,8 @@ static inline SensorSafeResult SensorSafeUart6Rx_PushByte(
         return SensorSafeUart6Rx_Fail(receiver, SENSOR_SAFE_BAD_SOF,
             captured_at_ms, event);
     } else { /* No action. */ }
-    receiver->partial[receiver->partial_length++] = byte;
+    receiver->partial[receiver->partial_length] = byte;
+    receiver->partial_length++;
     receiver->partial_last_byte_ms = captured_at_ms;
     if (receiver->partial_length == 4U) {
         result = SensorSafeFrame_PeekLength(receiver->partial,

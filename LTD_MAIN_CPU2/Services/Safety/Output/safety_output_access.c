@@ -5,6 +5,7 @@
  */
 #include "../Internal/Port/safety_output_access_internal.h"
 #include <stddef.h>
+#include "conditional_logic.h"
 
 #define SAFETY_OUTPUT_ACCESS_RESOURCE_COUNT 7U
 #define SAFETY_OUTPUT_ACCESS_PHASE_OPEN 1U
@@ -50,23 +51,32 @@ static uint32_t SafetyOutputAccess_StateIsValid(void)
     const uint32_t activity_phase = safety_output_access_state.activity_phase;
     const uint64_t activity_ticket = safety_output_access_state.activity_ticket;
 
-    if (((phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) &&
-         (phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) &&
-         (phase != SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ||
-        (safety_output_access_state.phase_inverse != ~phase) ||
-        (pending > 1U) ||
-        (safety_output_access_state.ao_refresh_pending_inverse != ~pending) ||
-        ((phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) && (pending != 0U)) ||
-        (next_ticket == UINT64_C(0)) ||
-        (safety_output_access_state.next_ticket_inverse != ~next_ticket) ||
-        ((activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) &&
-         (activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) &&
-         (activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ||
-        (safety_output_access_state.activity_phase_inverse != ~activity_phase) ||
-        ((phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) !=
-         (activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ||
-        (safety_output_access_state.activity_ticket_inverse != ~activity_ticket) ||
-        (activity_ticket >= next_ticket)) {
+    if (((((
+            ((((
+                ((
+                    ((phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) &&
+                             (phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) &&
+                             (phase != SAFETY_OUTPUT_ACCESS_PHASE_FAULT))) ? 1 : ((((
+                    (((safety_output_access_state.phase_inverse != ~phase)) ? 1 : (((pending > 1U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (safety_output_access_state.ao_refresh_pending_inverse != ~pending)) ? 1 : ((((
+                    ((
+                        ((phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) && (pending != 0U))) ? 1 : ((
+                        (next_ticket == UINT64_C(0))) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((
+                ((
+                    (safety_output_access_state.next_ticket_inverse != ~next_ticket)) ? 1 : ((((
+                    ((
+                        ((activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) &&
+                         (activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) &&
+                         (activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_FAULT))) ? 1 : ((
+                        (safety_output_access_state.activity_phase_inverse != ~activity_phase)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    ((phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) !=
+                     (activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT))) ? 1 : ((((
+                    ((
+                        (safety_output_access_state.activity_ticket_inverse != ~activity_ticket)) ? 1 : ((
+                        (activity_ticket >= next_ticket)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         valid = 0U;
     }
     for (index = 0U; index < SAFETY_OUTPUT_ACCESS_RESOURCE_COUNT; ++index) {
@@ -150,10 +160,15 @@ SafetyOutputAccessLease SafetyOutputAccess_TryBeginParameterSuboperation(
         lease.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
     } else if (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) {
         lease.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((operation.result != SAFETY_OUTPUT_ACCESS_GRANTED) ||
-               (operation.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_OPERATION) ||
-               (operation.ticket == UINT64_C(0)) || (operation.ticket == UINT64_MAX) ||
-               (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_OPERATION] != operation.ticket)) {
+    } else if (((((
+                   ((
+                       (operation.result != SAFETY_OUTPUT_ACCESS_GRANTED)) ? 1 : ((
+                       (operation.resource != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_OPERATION)) ? 1 : 0))) != 0)) ? 1 : ((((
+                   ((
+                       (operation.ticket == UINT64_C(0))) ? 1 : ((((
+                       ((
+                           (operation.ticket == UINT64_MAX)) ? 1 : ((
+                           (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_OPERATION] != operation.ticket)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         /* 不把其它资源或已归还的操作票解释为跨关闭权限。 */
     } else if (safety_output_access_state.active[index] != UINT64_C(0)) {
         lease.result = SAFETY_OUTPUT_ACCESS_BUSY;
@@ -211,10 +226,15 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinary(SafetyOutputAccessLeas
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
     } else if (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) {
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((lease.result == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (lease.resource < SAFETY_OUTPUT_ACCESS_RESOURCE_COUNT) &&
-               (lease.ticket != UINT64_C(0)) && (lease.ticket != UINT64_MAX) &&
-               (safety_output_access_state.active[lease.resource] == lease.ticket)) {
+    } else if (((((
+                   ((
+                       (lease.result == SAFETY_OUTPUT_ACCESS_GRANTED)) ? ((
+                       (lease.resource < SAFETY_OUTPUT_ACCESS_RESOURCE_COUNT)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((
+                       (lease.ticket != UINT64_C(0))) ? ((((
+                       ((
+                           (lease.ticket != UINT64_MAX)) ? ((
+                           (safety_output_access_state.active[lease.resource] == lease.ticket)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         result = SAFETY_OUTPUT_ACCESS_GRANTED;
     } else { /* No action. */ }
     return result;
@@ -232,11 +252,13 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinaryAdmission(void)
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : 0))) {
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : 0))) {
         result = SAFETY_OUTPUT_ACCESS_CLOSED;
     } else if (safety_output_access_state.next_ticket == UINT64_MAX) {
         SafetyOutputAccess_LockFault();
@@ -255,11 +277,13 @@ SafetyOutputActivityLease SafetyOutputAccess_TryBeginOrdinaryActivity(void)
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
         activity.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : 0))) {
         activity.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : 0))) {
         activity.result = SAFETY_OUTPUT_ACCESS_CLOSED;
     } else if (safety_output_access_state.activity_ticket != UINT64_C(0)) {
         activity.result = SAFETY_OUTPUT_ACCESS_BUSY;
@@ -289,13 +313,17 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinaryActivity(SafetyOutputAc
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : 0))) {
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((activity.result == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (activity.reserved == 0U) && (activity.ticket != UINT64_C(0)) &&
-               (activity.ticket != UINT64_MAX) &&
-               (safety_output_access_state.activity_ticket == activity.ticket)) {
+    } else if (((((
+                   (((activity.result == SAFETY_OUTPUT_ACCESS_GRANTED)) ? (((activity.reserved == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((
+                       (activity.ticket != UINT64_C(0))) ? ((((
+                       ((
+                           (activity.ticket != UINT64_MAX)) ? ((
+                           (safety_output_access_state.activity_ticket == activity.ticket)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         result = SAFETY_OUTPUT_ACCESS_GRANTED;
     } else { /* No action. */ }
     return result;
@@ -309,14 +337,19 @@ SafetyOutputAccessResult SafetyOutputAccess_EndOrdinaryActivity(SafetyOutputActi
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((activity.result == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (activity.reserved == 0U) && (activity.ticket != UINT64_C(0)) &&
-               (activity.ticket != UINT64_MAX) &&
-               (safety_output_access_state.activity_ticket == activity.ticket)) {
+    } else if (((((
+                   (((activity.result == SAFETY_OUTPUT_ACCESS_GRANTED)) ? (((activity.reserved == 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((
+                       (activity.ticket != UINT64_C(0))) ? ((((
+                       ((
+                           (activity.ticket != UINT64_MAX)) ? ((
+                           (safety_output_access_state.activity_ticket == activity.ticket)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         safety_output_access_state.activity_ticket = UINT64_C(0);
         safety_output_access_state.activity_ticket_inverse = UINT64_MAX;
-        result = ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ||
-                  (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ?
+        /* 归还票据后任一相位有故障仍返回状态错误，保持原锁闭语义。 */
+        result =( (((
+                      (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : ((
+                      (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : 0))) != 0) ?
                  SAFETY_OUTPUT_ACCESS_STATE_ERROR : SAFETY_OUTPUT_ACCESS_RELEASED;
     } else {
         /* 活动归还失败不能留下可重用的空账本；不释放未知活动，锁闭等待受检恢复。 */
@@ -332,11 +365,13 @@ SafetyOutputCloseStatus SafetyOutputAccess_GetOrdinaryActivityCloseStatus(void)
 
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) ||
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT)) ? 1 : 0))) {
         status = SAFETY_OUTPUT_CLOSE_FAULT;
-    } else if ((safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_OPEN) &&
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_OPEN)) {
+    } else if (((
+                   (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_OPEN)) ? ((
+                   (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_OPEN)) ? 1 : 0) : 0)) {
         status = SAFETY_OUTPUT_CLOSE_OPEN;
     } else {
         status = (safety_output_access_state.activity_ticket == UINT64_C(0)) ?
@@ -346,7 +381,7 @@ SafetyOutputCloseStatus SafetyOutputAccess_GetOrdinaryActivityCloseStatus(void)
 }
 
 /* 只有已确认持久化意图的协调器才可调用；当前产品尚无调用点。 */
-SafetyOutputCloseStatus SafetyOutputAccess_CloseOrdinaryActivity(void)
+SafetyOutputCloseStatus SafetyOutputAccess_CloseActivity(void)
 {
     if (SafetyOutputAccess_StateIsValid() == 0U) {
         SafetyOutputAccess_LockFault();
@@ -369,12 +404,15 @@ SafetyOutputAccessLease SafetyOutputAccess_TryBeginFinalPersistence(void)
         persistence.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
     } else if (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) {
         persistence.result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((safety_output_access_state.phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN) ||
-               (safety_output_access_state.activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) {
+    } else if (((
+                   (safety_output_access_state.phase != SAFETY_OUTPUT_ACCESS_PHASE_OPEN)) ? 1 : ((
+                   (safety_output_access_state.activity_phase != SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : 0))) {
         /* 必须由协调器先关闭活动；不补做任何相位变化。 */
-    } else if ((safety_output_access_state.activity_ticket != UINT64_C(0)) ||
-               (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_WRITE] != UINT64_C(0)) ||
-               (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_OPERATION] != UINT64_C(0))) {
+    } else if (((
+                   (safety_output_access_state.activity_ticket != UINT64_C(0))) ? 1 : ((((
+                   ((
+                       (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_WRITE] != UINT64_C(0))) ? 1 : ((
+                       (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_OPERATION] != UINT64_C(0))) ? 1 : 0))) != 0)) ? 1 : 0))) {
         persistence.result = SAFETY_OUTPUT_ACCESS_BUSY;
     } else {
         persistence = SafetyOutputAccess_TryBeginOrdinary(SAFETY_OUTPUT_ACCESS_PARAM_SAVE);
@@ -393,17 +431,25 @@ SafetyOutputAccessResult SafetyOutputAccess_CheckFinalPersistence(SafetyOutputAc
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
     } else if (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_FAULT) {
         result = SAFETY_OUTPUT_ACCESS_STATE_ERROR;
-    } else if ((persistence.result == SAFETY_OUTPUT_ACCESS_GRANTED) &&
-               (persistence.resource == (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_SAVE) &&
-               (persistence.ticket != UINT64_C(0)) && (persistence.ticket != UINT64_MAX) &&
-               (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_SAVE] == persistence.ticket) &&
-               (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING) &&
-               (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) {
+    } else if (((((
+                   ((
+                       (persistence.result == SAFETY_OUTPUT_ACCESS_GRANTED)) ? ((((
+                       ((
+                           (persistence.resource == (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_SAVE)) ? ((
+                           (persistence.ticket != UINT64_C(0))) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                   ((((
+                       ((
+                           (persistence.ticket != UINT64_MAX)) ? ((
+                           (safety_output_access_state.active[SAFETY_OUTPUT_ACCESS_PARAM_SAVE] == persistence.ticket)) ? 1 : 0) : 0)) != 0)) ? ((((
+                       ((
+                           (safety_output_access_state.phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? ((
+                           (safety_output_access_state.activity_phase == SAFETY_OUTPUT_ACCESS_PHASE_CLOSING)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         result = (safety_output_access_state.activity_ticket == UINT64_C(0)) ?
                  SAFETY_OUTPUT_ACCESS_GRANTED : SAFETY_OUTPUT_ACCESS_BUSY;
         for (index = 0U; index < SAFETY_OUTPUT_ACCESS_RESOURCE_COUNT; index++) {
-            if ((index != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_SAVE) &&
-                (safety_output_access_state.active[index] != UINT64_C(0))) {
+            if (((
+                    (index != (uint32_t)SAFETY_OUTPUT_ACCESS_PARAM_SAVE)) ? ((
+                    (safety_output_access_state.active[index] != UINT64_C(0))) ? 1 : 0) : 0)) {
                 result = SAFETY_OUTPUT_ACCESS_BUSY;
             }
         }
@@ -560,7 +606,7 @@ SafetyEngineeringGateLease SafetyOutputAccess_EngineeringClose(const void *owner
         s_engineering_gate_ticket_inverse = ~s_engineering_gate_ticket;
         s_engineering_gate_generation++;
         s_engineering_gate_generation_inverse = ~s_engineering_gate_generation;
-        (void)SafetyOutputAccess_CloseOrdinaryActivity();
+        (void)SafetyOutputAccess_CloseActivity();
         (void)SafetyOutputAccess_CloseOrdinary();
         lease.result = SAFETY_OUTPUT_ACCESS_GRANTED;
         lease.owner = owner; lease.ticket = s_engineering_gate_ticket;

@@ -4,6 +4,7 @@
  * 留在线程态Service中，禁止在中断路径执行阻塞操作。
  * 所有权约束：主动DMA启动前必须持有UART6主动所有权，DMA完全停止后才能释放。
  */
+#include "../../../../Utilities/cube_register_access.h"
 #include "multiparam_v4_internal.h"
 
 #include "error_log.h"
@@ -17,6 +18,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 /*
  * 函数用途：把字节写入ISR与线程态共享的流缓冲。
  * 调用场景：Receive-to-IDLE回调和主机测试注入。
@@ -29,10 +31,7 @@ static void MULTIPARAM_V4_StreamPushByte(uint8_t value)
     if (next == s_stream_tail) {
         s_stream_tail = (uint16_t)((s_stream_tail + 1U) % MULTIPARAM_V4_STREAM_BUFFER_SIZE);
         s_diagnostics.stream_overflows++;
-        /* 中断调试预留：V4主动流缓存溢出；默认禁用，启用条件及打印时序后续确认。
-        printf("V4主动流缓存溢出：累计=%lu，读索引=%u，写索引=%u\r\n",
-               (unsigned long)s_diagnostics.stream_overflows, (unsigned int)s_stream_tail, (unsigned int)s_stream_head);
-        */
+        /* 中断路径禁止打印。V4 主动流缓存溢出时可观察累计次数、读索引和写索引。 */
     }
     s_stream_buffer[s_stream_head] = value;
     s_stream_head = next;
@@ -43,7 +42,7 @@ static void MULTIPARAM_V4_StreamPushByte(uint8_t value)
  * 调用场景：主动接收启动、完整事件后的缓冲切换和线程态错误恢复。
  * 关键约束：不打印、不解析；调用方负责确保UART6所有权属于V4模块。
  */
-uint32_t MULTIPARAM_V4_StartReceiveDmaInternal(void)
+static uint32_t MULTIPARAM_V4_StartReceiveDmaInternal(void)
 {
     HAL_StatusTypeDef status;
 
@@ -55,14 +54,11 @@ uint32_t MULTIPARAM_V4_StartReceiveDmaInternal(void)
                                          (uint16_t)sizeof(s_active_dma_buffer));
     if (status != HAL_OK) {
         s_active_receive_running = 0U;
-        /* 中断调试预留：V4接收DMA启动失败；默认禁用，启用条件及打印时序后续确认。
-        printf("V4接收DMA启动失败：HAL=%lu，UART错误=0x%08lX，接收/发送状态=%lu/%lu\r\n",
-               (unsigned long)status, (unsigned long)huart6.ErrorCode, (unsigned long)huart6.RxState, (unsigned long)huart6.gState);
-        */
+        /* 中断路径禁止打印。V4 接收 DMA 启动失败时可观察 HAL 状态、UART 错误和接收/发送状态。 */
         return (uint32_t)COMM_UART_TRANSFER_ERROR;
     }
     if (huart6.hdmarx != NULL) {
-        __HAL_DMA_DISABLE_IT(huart6.hdmarx, DMA_IT_HT);
+        CubeRegister_ClearBits32(&((huart6.hdmarx)->Instance->CR), (DMA_IT_HT));
     }
     s_active_receive_running = 1U;
     return (uint32_t)NO_ERROR;
@@ -79,10 +75,11 @@ static uint8_t MULTIPARAM_V4_TryClaimReceiveRestart(uint8_t require_ready)
     uint8_t claimed = 0U;
 
     __disable_irq();
-    if ((s_active_receive_requested != 0U) &&
-        (s_receive_restart_pending != 0U) &&
-        (s_receive_restart_in_progress == 0U) &&
-        ((require_ready == 0U) || (huart6.RxState == HAL_UART_STATE_READY))) {
+    if (((((
+            (((s_active_receive_requested != 0U)) ? (((s_receive_restart_pending != 0U)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (s_receive_restart_in_progress == 0U)) ? ((
+                ((require_ready == 0U) || (huart6.RxState == HAL_UART_STATE_READY))) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         s_receive_restart_pending = 0U;
         s_receive_restart_in_progress = 1U;
         s_receive_restart_wait_started = 0U;
@@ -109,8 +106,10 @@ static void MULTIPARAM_V4_CompleteReceiveRestart(uint32_t result)
     s_receive_restart_wait_started = 0U;
     s_receive_abort_requested = 0U;
     s_receive_abort_in_progress = 0U;
-    if ((result != (uint32_t)NO_ERROR) && (s_active_receive_requested != 0U)) {
-        s_receive_restart_pending = 1U;
+    if (result != (uint32_t)NO_ERROR) {
+        if (s_active_receive_requested != 0U) {
+            s_receive_restart_pending = 1U;
+        }
     }
     if (primask == 0U) {
         __enable_irq();
@@ -128,7 +127,8 @@ static void MULTIPARAM_V4_DiscardParseBytes(uint16_t count)
         s_parse_length = 0U;
         return;
     }
-    (void)memmove(s_parse_buffer, s_parse_buffer + count, (size_t)(s_parse_length - count));
+    const uint16_t remaining_length = s_parse_length - count;
+    (void)memmove(s_parse_buffer, &s_parse_buffer[count], (size_t)remaining_length);
     s_parse_length = (uint16_t)(s_parse_length - count);
 }
 
@@ -151,20 +151,21 @@ static uint8_t MULTIPARAM_V4_PublishSnapshot(
             return 0U;
         }
         if (delta >= 0x8000U) {
-            if ((s_latest_snapshot.valid != 0U) &&
-                ((HAL_GetTick() - s_latest_snapshot.received_tick) <=
-                 MULTIPARAM_V4_ACTIVE_TIMEOUT_MS)) {
-                s_diagnostics.out_of_order_frames++;
-                MULTIPARAM_V4_RecordQualityAnomaly(
-                    (uint32_t)SENSOR_SEQUENCE_ERROR, 1U, frame, MULTIPARAM_V4_ACTIVE_FRAME_SIZE);
-                return 0U;
+            if (s_latest_snapshot.valid != 0U) {
+                if ((HAL_GetTick() - s_latest_snapshot.received_tick) <=
+                    MULTIPARAM_V4_ACTIVE_TIMEOUT_MS) {
+                    s_diagnostics.out_of_order_frames++;
+                    MULTIPARAM_V4_RecordQualityAnomaly(
+                        (uint32_t)SENSOR_SEQUENCE_ERROR, 1U, frame, MULTIPARAM_V4_ACTIVE_FRAME_SIZE);
+                    return 0U;
+                }
             }
             s_diagnostics.sequence_resets++;
             MULTIPARAM_V4_RecordQualityAnomaly(
                 (uint32_t)SENSOR_SEQUENCE_ERROR, 1U, frame, MULTIPARAM_V4_ACTIVE_FRAME_SIZE);
         }
         else if (delta > 1U) {
-            uint32_t lost = (uint32_t)(delta - 1U);
+            uint32_t lost = (uint32_t)delta - 1U;
 
             s_diagnostics.lost_frames =
                 MULTIPARAM_V4_SaturatingAdd(s_diagnostics.lost_frames, lost);
@@ -208,9 +209,10 @@ void MULTIPARAM_V4_MarkActiveFrameEnd(void)
  */
 void MULTIPARAM_V4_WaitActiveFrameGuard(void)
 {
-    while ((s_last_active_frame_end_valid != 0U) &&
-           ((HAL_GetTick() - s_last_active_frame_end_tick) <
-            MULTIPARAM_V4_ACTIVE_COMMAND_GUARD_MS)) {
+    while (((
+               (s_last_active_frame_end_valid != 0U)) ? ((
+               ((HAL_GetTick() - s_last_active_frame_end_tick) <
+                MULTIPARAM_V4_ACTIVE_COMMAND_GUARD_MS)) ? 1 : 0) : 0)) {
         HAL_Delay(1U);
     }
 }
@@ -300,11 +302,12 @@ static uint8_t MULTIPARAM_V4_ProcessParseBuffer(uint8_t frame_budget)
         {
             uint16_t abnormal_length = MULTIPARAM_V4_ACTIVE_FRAME_SIZE;
 
-            if ((s_parse_length >= MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE) &&
-                (MULTIPARAM_V4_IsZeroRange(
-                     s_parse_buffer + MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET,
-                     MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE) != 0U)) {
-                abnormal_length = MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE;
+            if (s_parse_length >= MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE) {
+                if (MULTIPARAM_V4_IsZeroRange(
+                        &s_parse_buffer[MULTIPARAM_V4_WIRELESS_ZERO_PADDING_OFFSET],
+                        MULTIPARAM_V4_WIRELESS_ZERO_PADDING_SIZE) != 0U) {
+                    abnormal_length = MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE;
+                }
             }
             MULTIPARAM_V4_RecordQualityAnomaly(
                 parse_result, 1U, s_parse_buffer, abnormal_length);
@@ -352,7 +355,12 @@ uint32_t MULTIPARAM_V4_StartActiveReceive(void)
     if (primask == 0U) {
         __enable_irq();
     }
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     s_active_receive_requested = 1U;
     s_receive_abort_in_progress = 0U;
     result = MULTIPARAM_V4_StartReceiveDmaInternal();
@@ -365,10 +373,11 @@ uint32_t MULTIPARAM_V4_StartActiveReceive(void)
     } else {
         s_diagnostics.receive_restart_errors++;
         s_active_receive_requested = 0U;
-        if ((acquired != 0U) ||
-            (SensorUart6Owner_Is(SENSOR_UART6_OWNER_DM4_V4_ACTIVE) != 0U)) {
+        if (acquired != 0U) {
             (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_DM4_V4_ACTIVE);
-        }
+        } else if (SensorUart6Owner_Is(SENSOR_UART6_OWNER_DM4_V4_ACTIVE) != 0U) {
+            (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_DM4_V4_ACTIVE);
+        } else { /* No action. */ }
     }
     return result;
 }
@@ -392,7 +401,12 @@ void MULTIPARAM_V4_StopActiveReceive(void)
     s_receive_abort_in_progress = 0U;
     s_active_dma_consumed = 0U;
     (void)HAL_UART_DMAStop(&huart6);
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     huart6.ErrorCode = HAL_UART_ERROR_NONE;
 
     primask = __get_PRIMASK();
@@ -448,7 +462,8 @@ void MULTIPARAM_V4_OnUartRxEventISR(uint16_t received_length)
     for (local_index = start; local_index < effective_received_length; local_index++) {
         MULTIPARAM_V4_StreamPushByte(s_active_dma_buffer[local_index]);
     }
-    s_diagnostics.received_bytes += (uint32_t)(effective_received_length - start);
+    const uint16_t new_byte_count = effective_received_length - start;
+    s_diagnostics.received_bytes += (uint32_t)new_byte_count;
     s_diagnostics.receive_events++;
     MULTIPARAM_V4_RequestDeferredFromISR();
 
@@ -484,10 +499,7 @@ void MULTIPARAM_V4_OnUartErrorISR(uint32_t uart_error)
     }
     if (uart_error != HAL_UART_ERROR_NONE) {
         s_diagnostics.uart_errors++;
-        /* 中断调试预留：V4串口硬件异常；默认禁用，启用条件及打印时序后续确认。
-        printf("V4串口硬件异常：UART错误=0x%08lX，接收/发送状态=%lu/%lu，累计=%lu\r\n",
-               (unsigned long)uart_error, (unsigned long)huart6.RxState, (unsigned long)huart6.gState, (unsigned long)s_diagnostics.uart_errors);
-        */
+        /* 中断路径禁止打印。V4 串口硬件异常时可观察 UART 错误、接收/发送状态和累计异常次数。 */
     }
     s_active_receive_running = 0U;
     s_receive_restart_pending = 1U;
@@ -549,8 +561,7 @@ void MULTIPARAM_V4_TickFromISR(void)
         MULTIPARAM_V4_RequestDeferredFromISR();
     }
 
-    if ((s_receive_restart_pending == 0U) ||
-        (s_receive_restart_in_progress != 0U)) {
+    if ((((s_receive_restart_pending == 0U)) ? 1 : (((s_receive_restart_in_progress != 0U)) ? 1 : 0))) {
         return;
     }
     if (huart6.RxState == HAL_UART_STATE_READY) {
@@ -634,6 +645,8 @@ void MULTIPARAM_V4_FeedBytes(const uint8_t *data, uint16_t length)
  */
 uint8_t MULTIPARAM_V4_ProcessDeferredPendSV(void)
 {
+    /* PendSV私有工作区仍为静态存储，禁止增加每轮解析的栈占用。 */
+    static uint8_t s_deferred_bytes[MULTIPARAM_V4_DEFERRED_BYTE_BUDGET];
     uint16_t local_length = 0U;
     uint8_t published;
     uint8_t work_requested;
@@ -641,11 +654,21 @@ uint8_t MULTIPARAM_V4_ProcessDeferredPendSV(void)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    work_requested = (uint8_t)(((s_deferred_parse_requested != 0U) ||
-                                (s_receive_restart_pending != 0U) ||
-                                (s_receive_abort_requested != 0U) ||
-                                (s_stream_tail != s_stream_head) ||
-                                (s_parse_length >= MULTIPARAM_V4_ACTIVE_FRAME_SIZE)) ? 1U : 0U);
+    const uint16_t pending_stream_tail = s_stream_tail;
+    const uint16_t pending_stream_head = s_stream_head;
+    if (s_deferred_parse_requested != 0U) {
+        work_requested = 1U;
+    } else if (s_receive_restart_pending != 0U) {
+        work_requested = 1U;
+    } else if (s_receive_abort_requested != 0U) {
+        work_requested = 1U;
+    } else if (pending_stream_tail != pending_stream_head) {
+        work_requested = 1U;
+    } else if (s_parse_length >= MULTIPARAM_V4_ACTIVE_FRAME_SIZE) {
+        work_requested = 1U;
+    } else {
+        work_requested = 0U;
+    }
     if (work_requested != 0U) {
         s_deferred_parse_requested = 0U;
     }
@@ -669,21 +692,25 @@ uint8_t MULTIPARAM_V4_ProcessDeferredPendSV(void)
     }
 
     /* HAL状态长时间未收尾时只发起异步终止，完成回调再重启DMA。 */
-    if ((s_receive_abort_requested != 0U) &&
-        (MULTIPARAM_V4_TryClaimReceiveRestart(0U) != 0U)) {
-        s_receive_abort_in_progress = 1U;
-        if (HAL_UART_AbortReceive_IT(&huart6) != HAL_OK) {
-            s_receive_abort_in_progress = 0U;
-            s_diagnostics.receive_restart_errors++;
-            MULTIPARAM_V4_CompleteReceiveRestart((uint32_t)COMM_UART_TRANSFER_ERROR);
+    if (s_receive_abort_requested != 0U) {
+        if (MULTIPARAM_V4_TryClaimReceiveRestart(0U) != 0U) {
+            s_receive_abort_in_progress = 1U;
+            if (HAL_UART_AbortReceive_IT(&huart6) != HAL_OK) {
+                s_receive_abort_in_progress = 0U;
+                s_diagnostics.receive_restart_errors++;
+                MULTIPARAM_V4_CompleteReceiveRestart((uint32_t)COMM_UART_TRANSFER_ERROR);
+            }
         }
     }
 
     primask = __get_PRIMASK();
     __disable_irq();
-    while ((s_stream_tail != s_stream_head) &&
+    const uint16_t deferred_stream_head = s_stream_head;
+    while ((s_stream_tail != deferred_stream_head) &&
            (local_length < MULTIPARAM_V4_DEFERRED_BYTE_BUDGET)) {
-        s_deferred_bytes[local_length++] = s_stream_buffer[s_stream_tail];
+        const uint16_t deferred_index = local_length;
+        s_deferred_bytes[deferred_index] = s_stream_buffer[s_stream_tail];
+        local_length = (uint16_t)(deferred_index + 1U);
         s_stream_tail = (uint16_t)((s_stream_tail + 1U) % MULTIPARAM_V4_STREAM_BUFFER_SIZE);
     }
     if (primask == 0U) {
@@ -695,12 +722,17 @@ uint8_t MULTIPARAM_V4_ProcessDeferredPendSV(void)
             MULTIPARAM_V4_DiscardParseBytes(1U);
             s_diagnostics.resync_events++;
         }
-        s_parse_buffer[s_parse_length++] = s_deferred_bytes[loop_index];
+        const uint16_t parse_index = s_parse_length;
+        s_parse_buffer[parse_index] = s_deferred_bytes[loop_index];
+        s_parse_length = (uint16_t)(parse_index + 1U);
     }
     published = MULTIPARAM_V4_ProcessParseBuffer(MULTIPARAM_V4_DEFERRED_FRAME_BUDGET);
 
-    if ((s_stream_tail != s_stream_head) ||
-        (s_parse_length >= MULTIPARAM_V4_ACTIVE_FRAME_SIZE)) {
+    const uint16_t remaining_stream_tail = s_stream_tail;
+    const uint16_t remaining_stream_head = s_stream_head;
+    const uint16_t pending_parse_length = s_parse_length;
+    if ((remaining_stream_tail != remaining_stream_head) ||
+        (pending_parse_length >= MULTIPARAM_V4_ACTIVE_FRAME_SIZE)) {
         MULTIPARAM_V4_RequestDeferredFromISR();
     }
     return published;
@@ -796,7 +828,12 @@ uint32_t MULTIPARAM_V4_ResumeActiveReceivePreservingSnapshot(void)
         owner_changed = 1U;
     } else { /* No action. */ }
 
-    __HAL_UART_CLEAR_OREFLAG(&huart6);
+    { /* 沿用HAL读SR再读DR清ORE的原序列，保留易变访问次数。 */
+        volatile uint32_t discarded_uart6_data = 0U;
+        discarded_uart6_data = huart6.Instance->SR;
+        discarded_uart6_data = huart6.Instance->DR;
+        (void)discarded_uart6_data;
+    }
     huart6.ErrorCode = HAL_UART_ERROR_NONE;
     s_active_receive_requested = 1U;
     s_receive_restart_pending = 0U;
@@ -810,9 +847,10 @@ uint32_t MULTIPARAM_V4_ResumeActiveReceivePreservingSnapshot(void)
         s_diagnostics.receive_restart_errors++;
         s_receive_restart_pending = 1U;
         MULTIPARAM_V4_RequestDeferredFromISR();
-        if ((owner_changed != 0U) &&
-            (SensorUart6Owner_Is(SENSOR_UART6_OWNER_DM4_V4_ACTIVE) != 0U)) {
-            (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_DM4_V4_ACTIVE);
+        if (owner_changed != 0U) {
+            if (SensorUart6Owner_Is(SENSOR_UART6_OWNER_DM4_V4_ACTIVE) != 0U) {
+                (void)SensorUart6Owner_Release(SENSOR_UART6_OWNER_DM4_V4_ACTIVE);
+            }
         }
     }
     return result;

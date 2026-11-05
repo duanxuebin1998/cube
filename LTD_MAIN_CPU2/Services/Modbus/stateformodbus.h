@@ -224,45 +224,71 @@ typedef enum
     HOLEREGISTER_STOP = HOLDREGISTER_AMOUNT
 } HOLD;
 
-/* 计算零基继电器通道 ch 的“工作模式”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) \
-    ((uint32_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_BASE + ((uint32_t)(ch) * HOLDREGISTER_RELAY_ALARM_CHANNEL_REG_COUNT))
-/* 计算零基继电器通道 ch 的“数字量输入源”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (1U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“触点常开/常闭类型”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (2U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“报警比较模式”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (3U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“错误时替代值”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (4U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“报警过程量来源”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (5U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“高高报警阈值”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (6U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“高报警阈值”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (7U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“低报警阈值”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (8U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“低低报警阈值”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (9U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“报警回差”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (10U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“报警阻尼系数”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (11U * REG_STRIDE))
-/* 计算零基继电器通道 ch 的“清除锁存报警瞬时命令”保持寄存器起始地址；宏只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
-#define HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(ch) \
-    (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (12U * REG_STRIDE))
+/* 计算零基继电器通道 ch 的“工作模式”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(uint32_t ch)
+{
+    return ((uint32_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_BASE + ((uint32_t)(ch) * HOLDREGISTER_RELAY_ALARM_CHANNEL_REG_COUNT));
+}
+/* 计算零基继电器通道 ch 的“数字量输入源”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (1U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“触点常开/常闭类型”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (2U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“报警比较模式”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (3U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“错误时替代值”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_ERROR_VALUE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (4U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“报警过程量来源”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (5U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“高高报警阈值”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_HH_ALARM_VALUE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (6U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“高报警阈值”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_H_ALARM_VALUE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (7U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“低报警阈值”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_L_ALARM_VALUE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (8U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“低低报警阈值”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_LL_ALARM_VALUE(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (9U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“报警回差”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_HYSTERESIS(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (10U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“报警阻尼系数”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (11U * REG_STRIDE));
+}
+/* 计算零基继电器通道 ch 的“清除锁存报警瞬时命令”保持寄存器起始地址；函数只执行地址换算，调用方仍需保证 ch 小于通道数量。 */
+static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(uint32_t ch)
+{
+    return (HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(ch) + (12U * REG_STRIDE));
+}
 
 /* 能力位序号固定；双端仅在对应业务闭环已经实现后发布。 */
 /* 协议能力位：声明设备已实现“维护模式进入/退出命令及状态闭环”；仅当 CPU2 业务和 CPU3 网关均形成闭环时才允许在能力掩码中置位。 */
@@ -534,32 +560,50 @@ typedef enum
 /* 继电器报警运行状态块的基地址别名；通道地址均由该基址和通道步长计算。 */
 #define REG_RELAY_ALARM_RUNTIME_BASE INPUTREG_BASE_RELAY_RUNTIME
 /* 计算零基继电器通道 ch 的“当前报警过程量”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(ch) \
-    (REG_RELAY_ALARM_RUNTIME_BASE + ((ch) * REG_RELAY_ALARM_RUNTIME_CHANNEL_REG_COUNT))
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_BASE + ((ch) * REG_RELAY_ALARM_RUNTIME_CHANNEL_REG_COUNT));
+}
 /* 计算零基继电器通道 ch 的“高高报警状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_HH_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(ch) + REG_SIZE_FLOAT)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_HH_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_ALARM_VALUE(ch) + REG_SIZE_FLOAT);
+}
 /* 计算零基继电器通道 ch 的“高报警状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_H_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_HH_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_H_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_HH_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“高高或高报警汇总状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_HH_H_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_H_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_HH_H_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_H_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“低报警状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_L_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_HH_H_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_L_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_HH_H_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“低低报警状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_LL_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_L_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_LL_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_L_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“低低或低报警汇总状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_LL_L_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_LL_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_LL_L_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_LL_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“该通道任一错误状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_ANY_ERROR(ch) \
-    (REG_RELAY_ALARM_RUNTIME_LL_L_ALARM(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_ANY_ERROR(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_LL_L_ALARM(ch) + 1U);
+}
 /* 计算零基继电器通道 ch 的“清除锁存报警写入状态”输入寄存器起始地址；调用方必须先校验 ch 小于运行通道数量。 */
-#define REG_RELAY_ALARM_RUNTIME_CLEAR_ALARM(ch) \
-    (REG_RELAY_ALARM_RUNTIME_ANY_ERROR(ch) + 1U)
+static inline uint32_t REG_RELAY_ALARM_RUNTIME_CLEAR_ALARM(uint32_t ch)
+{
+    return (REG_RELAY_ALARM_RUNTIME_ANY_ERROR(ch) + 1U);
+}
 /* 四路继电器报警运行状态块的排他结束地址；由基址、通道数和单通道步长统一计算。 */
 #define REG_RELAY_ALARM_RUNTIME_BLOCK_END \
     (REG_RELAY_ALARM_RUNTIME_BASE + \
@@ -604,18 +648,37 @@ typedef enum
 /* 单个密度分布测点的寄存器跨度：6 个 UInt32 字段各占 2 个寄存器，合计 12 个寄存器。 */
 #define REG_DENSITY_DIST_POINT_SIZE (6U * REG_SIZE_U32)
 /* 返回第 i 个测点温度 UInt32 字段的起始地址；i 使用零基点号，字段占 2 个寄存器。 */
-#define REG_DENSITY_POINT_TEMP(i) \
-    (REG_DENSITY_DIST_POINT_BASE + ((uint16_t)(i) * REG_DENSITY_DIST_POINT_SIZE))
+static inline uint32_t REG_DENSITY_POINT_TEMP(uint16_t i)
+{
+    /* 点号先扩展到32位再参与地址运算，保持目标平台原有寄存器地址结果。 */
+    const uint32_t point_index = i;
+    return (REG_DENSITY_DIST_POINT_BASE + (point_index * REG_DENSITY_DIST_POINT_SIZE));
+}
 /* 返回第 i 个测点实测密度 UInt32 字段的起始地址；该字段位于温度字段之后。 */
-#define REG_DENSITY_POINT_DENSITY(i) (REG_DENSITY_POINT_TEMP(i) + 2U)
+static inline uint32_t REG_DENSITY_POINT_DENSITY(uint16_t i)
+{
+    return (REG_DENSITY_POINT_TEMP(i) + 2U);
+}
 /* 返回第 i 个测点温度位置 UInt32 字段的起始地址；该位置与同点温度数据配套解释。 */
-#define REG_DENSITY_POINT_TEMP_POS(i) (REG_DENSITY_POINT_TEMP(i) + 4U)
+static inline uint32_t REG_DENSITY_POINT_TEMP_POS(uint16_t i)
+{
+    return (REG_DENSITY_POINT_TEMP(i) + 4U);
+}
 /* 返回第 i 个测点标准密度 UInt32 字段的起始地址；数值口径沿用固定结果区约定。 */
-#define REG_DENSITY_POINT_STD_DENSITY(i) (REG_DENSITY_POINT_TEMP(i) + 6U)
+static inline uint32_t REG_DENSITY_POINT_STD_DENSITY(uint16_t i)
+{
+    return (REG_DENSITY_POINT_TEMP(i) + 6U);
+}
 /* 返回第 i 个测点 VCF20 UInt32 字段的起始地址；数值口径沿用固定结果区约定。 */
-#define REG_DENSITY_POINT_VCF20(i) (REG_DENSITY_POINT_TEMP(i) + 8U)
+static inline uint32_t REG_DENSITY_POINT_VCF20(uint16_t i)
+{
+    return (REG_DENSITY_POINT_TEMP(i) + 8U);
+}
 /* 返回第 i 个测点重量密度 UInt32 字段的起始地址；这是每点布局中的最后一个字段。 */
-#define REG_DENSITY_POINT_WEIGHT_DENSITY(i) (REG_DENSITY_POINT_TEMP(i) + 10U)
+static inline uint32_t REG_DENSITY_POINT_WEIGHT_DENSITY(uint16_t i)
+{
+    return (REG_DENSITY_POINT_TEMP(i) + 10U);
+}
 
 /* CPU2 输入寄存器有效地址的排他结束别名；保留既有符号名供旧代码使用，数值与 INPUTREGISTER_AMOUNT 一致。 */
 #define REG_ENG INPUTREGISTER_AMOUNT
@@ -784,10 +847,13 @@ static inline bool LtdModbus_HoldingWriteTouchesPersistent(uint16_t start, uint1
  */
 static inline bool LtdModbus_CommandIsImplemented(uint32_t command)
 {
+    bool is_allowed;
+
     switch (command) {
     case 17UL:
         /* 安全界位只登记编号，不允许写入命令槽或返回接受。 */
-        return false;
+        is_allowed = false;
+        break;
     case 0UL:
     case 1UL:
     case 2UL:
@@ -823,10 +889,13 @@ static inline bool LtdModbus_CommandIsImplemented(uint32_t command)
     case 117UL:
     case 118UL:
     case 119UL:
-        return true;
+        is_allowed = true;
+        break;
     default:
-        return false;
+        is_allowed = false;
+        break;
     }
+    return is_allowed;
 }
 
 #endif /* CUBE_CPU2_STATEFORMODBUS_H */

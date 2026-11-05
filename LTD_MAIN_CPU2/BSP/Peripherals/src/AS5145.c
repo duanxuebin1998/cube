@@ -3,7 +3,9 @@
  *
  * SPI5 和 DMA 中断只保存原始事件；帧解析、连续异常确认和 RAM 更新由 PendSV 有界处理。
  */
+#include "../../../Services/Utilities/cube_register_access.h"
 
+#include <stdint.h>
 #include "AS5145.h"
 #include "encoder.h"
 #include "fault_manager.h"
@@ -11,6 +13,7 @@
 #include "system_parameter.h"
 #include <string.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /* SPI5 DMA每次固定接收4字节，包含18bit有效SSI载荷及尾部无效位。 */
 #define SSI_FRAME_LENGTH            4U
@@ -126,22 +129,14 @@ static void SSI_EnqueueEvent(SSI_EventType type,
     } else {
         ssi_transfer_error_count += 1U;
         ssi_error_count += 1U;
-        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-        printf("编码器采集传输异常：事件=%u，HAL=%lu，SPI错误=0x%08lX，传输异常累计=%lu\r\n",
-               (unsigned int)type, (unsigned long)hal_status, (unsigned long)hal_error,
-               (unsigned long)ssi_transfer_error_count);
-        */
+        /* 中断路径禁止打印。传输异常可观察事件类型、HAL 状态、SPI 错误及累计异常次数。 */
     }
     head = ssi_queue_head;
     next = (uint8_t)((head + 1U) % SSI_EVENT_QUEUE_CAPACITY);
     if (ssi_queue_count >= SSI_EVENT_QUEUE_CAPACITY) {
         ssi_queue_overrun_count += 1U;
         ssi_error_count += 1U;
-        /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-        printf("编码器采集队列满：事件=%u，HAL=%lu，队列数量=%u，累计溢出=%lu，说明=本事件未入队\r\n",
-               (unsigned int)type, (unsigned long)hal_status, (unsigned int)ssi_queue_count,
-               (unsigned long)ssi_queue_overrun_count);
-        */
+        /* 中断路径禁止打印。队列满时本事件未入队，可观察事件类型、HAL 状态、队列数量和累计溢出次数。 */
         if (primask == 0U) {
             __enable_irq();
         }
@@ -160,7 +155,9 @@ static void SSI_EnqueueEvent(SSI_EventType type,
     event->reserved = 0U;
     event->hal_error = hal_error;
     event->sample_tick = HAL_GetTick();
-    event->sequence = ++ssi_event_sequence;
+    const uint32_t next_sequence = ssi_event_sequence + 1U;
+    ssi_event_sequence = next_sequence;
+    event->sequence = next_sequence;
     __DMB();
     ssi_queue_head = next;
     ssi_queue_count += 1U;
@@ -229,11 +226,11 @@ static SSI_Data_t Parse_SSI_Data(const uint8_t *raw)
 {
     SSI_Data_t result;
     uint32_t raw_data =
-        (((uint32_t)(raw[0] & 0x7FU) << 11) |
+        ((((uint32_t)raw[0] & 0x7FU) << 11) |
          ((uint32_t)raw[1] << 3) |
          ((uint32_t)raw[2] >> 5));
 
-    result.angle = (uint16_t)((raw_data >> 6) & 0x0FFFU);
+    result.angle = (uint16_t)(raw_data >> 6);
     result.OCF = (uint8_t)((raw_data >> 5) & 0x01U);
     result.COF = (uint8_t)((raw_data >> 4) & 0x01U);
     result.LIN = (uint8_t)((raw_data >> 3) & 0x01U);
@@ -335,10 +332,7 @@ static void SSI_ProcessError(uint32_t error_code)
         break;
     }
 
-    /* 中断调试预留：编码器采集异常；默认禁用，启用条件及打印时序后续确认。
-    printf("编码器采集异常：错误码=0x%08lX，时刻=%lums，奇偶校验累计=%lu，超时累计=%lu\r\n",
-           (unsigned long)error_code, (unsigned long)ssi_last_bad_tick, (unsigned long)ssi_parity_count, (unsigned long)ssi_timeout_count);
-    */
+    /* 中断路径禁止打印。采集异常可观察错误码、异常时刻、奇偶校验累计次数和超时累计次数。 */
     if (MotorCtrl_IsPositionSourceMotor()) {
         ssi_consecutive_bad_count = 0U;
         ssi_consecutive_error_code = (uint32_t)NO_ERROR;
@@ -350,8 +344,9 @@ static void SSI_ProcessError(uint32_t error_code)
         return;
     }
 
-    if ((error_code == (uint32_t)ENCODER_POWERON_CHANGE) ||
-        (!Encoder_HasTrustedPosition())) {
+    if (((
+            (error_code == (uint32_t)ENCODER_POWERON_CHANGE)) ? 1 : ((
+            (!Encoder_HasTrustedPosition())) ? 1 : 0))) {
         /* 上电跳变和已确认的连续性丢失不能由后续好帧补回，编码轮记步时立即停机。 */
         ssi_fault_latched = true;
         ssi_latched_error_code = error_code;
@@ -399,7 +394,7 @@ static void SSI_ProcessFrame(const SSI_Event *event)
     parsed = Parse_SSI_Data(event->raw);
     ssi_last_parsed = parsed;
     ssi_last_parsed_valid = 1U;
-    if ((parsed.LIN != 0U) && (ssi_lin_count < UINT32_MAX)) {
+    if ((((parsed.LIN != 0U)) ? (((ssi_lin_count < UINT32_MAX)) ? 1 : 0) : 0)) {
         /* 即使LIN未作为停机条件，也持续保留每帧LIN诊断证据。 */
         ssi_lin_count += 1U;
     }
@@ -408,7 +403,7 @@ static void SSI_ProcessFrame(const SSI_Event *event)
         return;
     }
 
-    if (ssi_fault_latched && (!MotorCtrl_IsPositionSourceMotor())) {
+    if (((ssi_fault_latched) ? (((!MotorCtrl_IsPositionSourceMotor())) ? 1 : 0) : 0)) {
         /* 锁存期间只记录恢复证据，禁止把故障前后角差补入累计位置。 */
         ssi_consecutive_bad_count = 0U;
         ssi_consecutive_error_code = (uint32_t)NO_ERROR;
@@ -460,15 +455,18 @@ void AS5145_ProcessDeferred(void)
     SSI_Event event;
     uint32_t processed = 0U;
 
-    while ((processed < SSI_DEFERRED_EVENT_BUDGET) &&
-           (ssi_processed_overrun_count != ssi_queue_overrun_count)) {
+    while (((
+               (processed < SSI_DEFERRED_EVENT_BUDGET)) ? ((
+               (ssi_processed_overrun_count != ssi_queue_overrun_count)) ? 1 : 0) : 0)) {
         ssi_processed_overrun_count++;
         SSI_ProcessError((uint32_t)ENCODER_TIMEOUT);
         processed++;
     }
 
-    while ((processed < SSI_DEFERRED_EVENT_BUDGET) && SSI_DequeueEvent(&event)) {
-        if ((int32_t)(event.sequence - ssi_process_start_sequence) <= 0) {
+    while ((((processed < SSI_DEFERRED_EVENT_BUDGET)) ? ((SSI_DequeueEvent(&event)) ? 1 : 0) : 0)) {
+        /* 保留无符号32位回绕后再解释符号的代次比较。 */
+        const uint32_t sequence_delta = event.sequence - ssi_process_start_sequence;
+        if ((int32_t)sequence_delta <= 0) {
             processed++;
             continue;
         }
@@ -480,8 +478,9 @@ void AS5145_ProcessDeferred(void)
         processed++;
     }
 
-    if ((ssi_queue_count != 0U) ||
-        (ssi_processed_overrun_count != ssi_queue_overrun_count)) {
+    if (((
+            (ssi_queue_count != 0U)) ? 1 : ((
+            (ssi_processed_overrun_count != ssi_queue_overrun_count)) ? 1 : 0))) {
         SSI_PendDeferred();
     }
 }
@@ -491,20 +490,27 @@ void AS5145_ProcessDeferred(void)
  */
 bool AS5145_HasDeferredWork(void)
 {
-    return (ssi_queue_count != 0U) ||
-           (ssi_processed_overrun_count != ssi_queue_overrun_count);
+    return  (((
+               (ssi_queue_count != 0U)) ? 1 : ((
+               (ssi_processed_overrun_count != ssi_queue_overrun_count)) ? 1 : 0))) != 0;
 }
 
 /**
  * @brief 仅恢复SPI5接收硬件到可重启状态；不清业务故障锁存，也不伪造正常帧。
  */
+static void SSI_ClearDmaFlags(uint32_t flags)
+{
+    /* SPI5 RX固定使用DMA2 Stream3，其标志位位于DMA2低区清除寄存器。 */
+    DMA2->LIFCR = flags;
+}
+
 static void Recover_SSI_Bus(void)
 {
     HAL_GPIO_WritePin(SSI_CSN_PORT, SSI_CSN_PIN, GPIO_PIN_SET);
     if (SSI.hdmarx != NULL) {
         (void)HAL_SPI_DMAStop(&SSI);
-        __HAL_DMA_DISABLE(SSI.hdmarx);
-        __HAL_DMA_CLEAR_FLAG(SSI.hdmarx, DMA_FLAG_TCIF3_7);
+        CubeRegister_ClearBits32(&((SSI.hdmarx)->Instance->CR), DMA_SxCR_EN);
+        SSI_ClearDmaFlags(DMA_FLAG_TCIF3_7);
     }
 }
 
@@ -529,8 +535,8 @@ static HAL_StatusTypeDef Start_Read_SSI_Data(void)
             return HAL_BUSY;
         }
     } else if (SSI.hdmarx != NULL) {
-        __HAL_DMA_DISABLE(SSI.hdmarx);
-        __HAL_DMA_CLEAR_FLAG(SSI.hdmarx, DMA_FLAG_TCIF3_7);
+        CubeRegister_ClearBits32(&((SSI.hdmarx)->Instance->CR), DMA_SxCR_EN);
+        SSI_ClearDmaFlags(DMA_FLAG_TCIF3_7);
     } else { /* No action. */ }
 
     HAL_GPIO_WritePin(SSI_CSN_PORT, SSI_CSN_PIN, GPIO_PIN_RESET);
@@ -595,7 +601,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
  */
 uint32_t AS5145_GetLastError(void)
 {
-    return ssi_fault_latched ? ssi_latched_error_code : ssi_last_error_code;
+    const uint8_t fault_latched = ssi_fault_latched ? 1U : 0U;
+
+    if (fault_latched != 0U) {
+        return ssi_latched_error_code;
+    }
+    return ssi_last_error_code;
 }
 
 /**
@@ -762,7 +773,7 @@ HAL_StatusTypeDef Start_Encoder_Collection_TIM(void)
     HAL_GPIO_WritePin(SSI_CSN_PORT, SSI_CSN_PIN, GPIO_PIN_SET);
     status = HAL_TIM_Base_Start_IT(&ENCODER_TIM_HANDLE);
     if (status != HAL_OK) {
-        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("[编码器][初始化][失败] 定时器启动失败：%d\r\n", status);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("[编码器][初始化][失败] 定时器启动失败：%d\r\n", (int_fast32_t)status);
         return status;
     }
 

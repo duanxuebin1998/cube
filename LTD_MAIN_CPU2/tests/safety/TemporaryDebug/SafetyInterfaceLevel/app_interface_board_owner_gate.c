@@ -83,7 +83,7 @@ static AppInterfaceOwnerResult BoardGate_FailClosed(AppInterfaceBoardOwnerGate *
 {
     context->prepared = 0U;
     context->fault_locked = 1U;
-    (void)SafetyOutputAccess_CloseOrdinaryActivity();
+    (void)SafetyOutputAccess_CloseActivity();
     (void)SafetyOutputAccess_CloseOrdinary();
     (void)SafetyFram_CloseOrdinaryWrites();
     AppInterfaceOwner_LatchFault(context->owner, BOARD_GATE_FAULT);
@@ -302,7 +302,7 @@ void AppInterfaceBoardOwnerGate_CommitPublication(AppInterfaceBoardOwnerGate *co
         context->closed = 0U;
     } else {
         context->fault_locked = 1U;
-        (void)SafetyOutputAccess_CloseOrdinaryActivity();
+        (void)SafetyOutputAccess_CloseActivity();
         (void)SafetyOutputAccess_CloseOrdinary();
         (void)SafetyFram_CloseOrdinaryWrites();
     }

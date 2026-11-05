@@ -4,6 +4,7 @@
  * 文件职责：封装四种密度分布与瓦锡兰命令、国标测点过滤和结果打印；普通分布内核只负责生成与采集点阵。
  */
 
+#include <math.h>
 #include "measure_density.h"
 #include "measure_density_internal.h"
 #include "../measure_commands_internal.h"
@@ -45,7 +46,9 @@ void CMD_MeasureDensitySpread_Spread(void)
         return;
     }
     if (ret != (uint32_t)NO_ERROR) {
-        SET_ERROR(ret);
+        /* 命令切换已在前支返回；此处直接按原错误出口发布并退出。 */
+        FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     Print_DensitySpreadResult(&temp);
@@ -76,7 +79,9 @@ void CMD_MeasureDensitySpread_GB(void)
         return;
     }
     if (ret != (uint32_t)NO_ERROR) {
-        SET_ERROR(ret);
+        /* 命令切换已在前支返回；此处直接按原错误出口发布并退出。 */
+        FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     Print_DensitySpreadResult(&temp);
@@ -107,7 +112,9 @@ void CMD_MeasureDensitySpread_Meter(void)
         return;
     }
     if (ret != (uint32_t)NO_ERROR) {
-        SET_ERROR(ret);
+        /* 命令切换已在前支返回；此处直接按原错误出口发布并退出。 */
+        FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
     }
 
     Print_DensitySpreadResult(&temp);
@@ -139,7 +146,7 @@ void CMD_MeasureDensitySpread_Interval(void)
     }
     /* 区间测失败时禁止发布空结果或部分结果，也不得进入完成态。 */
     if (ret != (uint32_t)NO_ERROR) {
-        SET_ERROR(ret);
+        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         return;
     }
 
@@ -352,7 +359,7 @@ void Print_DensitySpreadResult(const DensityDistribution *dist)
     (void)printf("测量点数量             : %lu\r\n", (uint32_t) dist->measurement_points);
     (void)printf("测量液位/罐高(0.1mm)   : %lu  =>  实际: %.1f mm\r\n",
            (uint32_t) dist->Density_oil_level,
-           (double) dist->Density_oil_level / 10.0);
+           (double_t) dist->Density_oil_level / 10.0);
 
     /* average_* 为 RAW（编码值） */
     (void)printf("平均温度 原始值    : %lu  =>  实际: %.2f ℃\r\n",
@@ -382,9 +389,9 @@ void Print_DensitySpreadResult(const DensityDistribution *dist)
     for (uint32_t i = 0; i < n; i++) {
         const DensityMeasurement *p = &dist->single_density_data[i];
 
-        float dens_f = RAW_TO_DENSITY(p->density);
-        float temp_f = RAW_TO_TEMP(p->temperature);
-        float temp_position = (float)(p->temperature_position) / 10.0f;
+        float_t dens_f = RAW_TO_DENSITY(p->density);
+        float_t temp_f = RAW_TO_TEMP(p->temperature);
+        float_t temp_position = (float_t)(p->temperature_position) / 10.0f;
 
         (void)printf("%3lu   %.1f   %7lu   %8.2f   %7lu   %7.2f\r\n",
                (uint32_t) i,
@@ -406,10 +413,10 @@ static uint32_t Wartsila_MoveToMonitorPositionOnly(void)
 {
     uint32_t ret = (uint32_t)NO_ERROR;
     const uint32_t max_attempts = 3U;
-    float target_mm = (float)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f;
+    float_t target_mm = (float_t)DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION) / 10.0f;
 
     g_measurement.device_status.device_state = STATE_RUNTOPOINTING;
-    (void)printf("瓦锡兰测后探底\t先回固定点监测位置：%.1fmm，仅移动不读密度\r\n", (double)target_mm);
+    (void)printf("瓦锡兰测后探底\t先回固定点监测位置：%.1fmm，仅移动不读密度\r\n", (double_t)target_mm);
 
     ret = SinglePoint_CheckTargetPosition("瓦锡兰测后回固定点", DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_SINGLE_POINT_MONITORING_POSITION));
     if (ret != (uint32_t)NO_ERROR) {
@@ -461,7 +468,7 @@ void CMD_WartsilaDensitySpread(void) {
 	}
 	if (ret != (uint32_t)NO_ERROR) {
 		(void)printf("瓦锡兰分布测量失败，错误码：0x%08lX，不更新新的有效结果\r\n", (uint32_t)ret);
-		SET_ERROR(ret);
+		FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
 		return;
 	}
 
@@ -511,7 +518,8 @@ void CMD_WartsilaDensitySpread(void) {
             if ((ret == (uint32_t)PARAM_CONFIG_MISSING) ||
                 (ret == (uint32_t)PARAM_COMBINATION_CONFLICT) ||
                 (ret == (uint32_t)PARAM_RANGE_ERROR)) {
-                SET_ERROR(ret);
+                FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+                return;
             }
             /* 瓦锡兰测量未成功时排队恢复固定点监测；参数错误已在上一步发布，其他错误保留原返回语义。 */
             if (ret != (uint32_t)NO_ERROR) {

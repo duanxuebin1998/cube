@@ -28,7 +28,7 @@ static void SensorSafeClient_Increment(uint32_t *counter)
  * 关键约束：RX-only 只能映射到 RUNTIME_REPORT_RX_ONLY，恢复态不允许 START。
  */
 static SensorSafeResult SensorSafeClient_SyncTransportMode(
-    SensorSafeClientContext *context)
+    const SensorSafeClientContext *context)
 {
     SensorSafeTransportMode mode;
 
@@ -144,7 +144,7 @@ SensorSafeResult SensorSafeClient_SendHello(
 {
     SensorSafeHelloRequest hello;
     SensorSafeControlFields fields;
-    SensorSafeEndpointContext *endpoint;
+    const SensorSafeEndpointContext *endpoint;
     uint8_t payload[SENSOR_SAFE_HELLO_REQ_PAYLOAD_LEN];
     uint16_t transaction_seq;
     SensorSafeResult result;
@@ -203,7 +203,7 @@ static SensorSafeResult SensorSafeClient_BeginStart(
     uint32_t timeout_ms)
 {
     SensorSafeControlFields fields;
-    SensorSafeEndpointContext *endpoint = &context->bus->endpoints[endpoint_index];
+    const SensorSafeEndpointContext *endpoint = &context->bus->endpoints[endpoint_index];
     uint8_t payload[SENSOR_SAFE_START_PAYLOAD_LEN];
     uint16_t transaction_seq;
     SensorSafeResult result;
@@ -306,7 +306,7 @@ SensorSafeResult SensorSafeClient_SendStop(
     uint32_t timeout_ms)
 {
     SensorSafeControlFields fields;
-    SensorSafeEndpointContext *endpoint;
+    const SensorSafeEndpointContext *endpoint;
     const SensorSafeProfileContract *contract;
     uint64_t elapsed_ms;
     uint16_t transaction_seq;

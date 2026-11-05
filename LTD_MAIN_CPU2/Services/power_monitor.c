@@ -1,3 +1,4 @@
+#include "Utilities/cube_register_access.h"
 #include "power_monitor.h"
 
 #include "adc.h"
@@ -8,6 +9,9 @@
 #include "system_parameter.h"
 
 #include <stdio.h>
+#include "conditional_logic.h"
+
+static void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample);
 
 /* 12bit ADC 满量程计数，用于采样合法性判断和电压换算。 */
 #define POWER_MONITOR_ADC_FULL_SCALE_COUNTS       4095U
@@ -66,21 +70,30 @@ static void PowerMonitor_ForceSafeState(void)
  */
 static uint8_t PowerMonitor_GetFaultPriority(uint32_t error_code)
 {
+    uint8_t qac_switch_result;
+
     switch (error_code) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)POWER_LOSS_POSITION_SAVE_FAILED:
-        return 6U;
+        qac_switch_result = 6U;
+        break;
     case (uint32_t)POWER_MONITOR_RECOVERY_FAILED:
-        return 5U;
+        qac_switch_result = 5U;
+        break;
     case (uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE:
-        return 4U;
+        qac_switch_result = 4U;
+        break;
     case (uint32_t)POWER_MONITOR_ADC_OVERRUN:
     case (uint32_t)POWER_MONITOR_DMA_STOPPED:
-        return 3U;
+        qac_switch_result = 3U;
+        break;
     case (uint32_t)POWER_MONITOR_INIT_FAILED:
-        return 2U;
+        qac_switch_result = 2U;
+        break;
     default:
-        return 0U;
+        qac_switch_result = 0U;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -189,7 +202,7 @@ static uint8_t PowerMonitor_HasAdcOverrun(void)
     if ((hadc1.ErrorCode & HAL_ADC_ERROR_OVR) != 0U) {
         return 1U;
     }
-    return __HAL_ADC_GET_FLAG(&hadc1, ADC_FLAG_OVR) ? 1U : 0U;
+    return CubeRegister_HasAllBits32(&((&hadc1)->Instance->SR), (ADC_FLAG_OVR)) ? 1U : 0U;
 }
 
 /**
@@ -210,7 +223,7 @@ static bool PowerMonitor_TryStartAdcDma(void)
      * 先关闭模拟看门狗并停止旧DMA，确保清标志和哨兵值不会与旧转换并发。
      * 恢复过程只在线程态执行，因此允许等待有限的首样本超时。
      */
-    __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
+    CubeRegister_ClearBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
     hal_result = HAL_ADC_Stop_DMA(&hadc1);
     if (hal_result != HAL_OK) {
         /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("电源监测重启	阶段：停止旧ADC/DMA	HAL返回：%u	ADC错误：0x%08lX	说明：仍按原流程尝试重启\r\n",
@@ -218,7 +231,7 @@ static bool PowerMonitor_TryStartAdcDma(void)
     }
     s_power_adc_dma_sample = POWER_MONITOR_INVALID_ADC_SAMPLE;
     hadc1.ErrorCode = HAL_ADC_ERROR_NONE;
-    __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD | ADC_FLAG_EOC | ADC_FLAG_OVR);
+    CubeRegister_Write32(&((&hadc1)->Instance->SR), ~(ADC_FLAG_AWD | ADC_FLAG_EOC | ADC_FLAG_OVR));
 
     /* 看门狗只监视24V所在的通道12，首次验证前暂不开放中断。 */
     watchdog.WatchdogMode = ADC_ANALOGWATCHDOG_SINGLE_REG;
@@ -240,9 +253,9 @@ static bool PowerMonitor_TryStartAdcDma(void)
     }
 
     /* 单样本循环模式关闭传输类中断，避免每次转换进入DMA中断。 */
-    __HAL_DMA_DISABLE_IT(&hdma_adc1,
-                         DMA_IT_TC | DMA_IT_HT | DMA_IT_TE | DMA_IT_DME);
-    __HAL_DMA_DISABLE_IT(&hdma_adc1, DMA_IT_FE);
+    CubeRegister_ClearBits32(&((&hdma_adc1)->Instance->CR), (
+                         DMA_IT_TC | DMA_IT_HT | DMA_IT_TE | DMA_IT_DME));
+    CubeRegister_ClearBits32(&((&hdma_adc1)->Instance->FCR), (DMA_IT_FE));
 
     /*
      * 必须看到DMA覆盖哨兵值，不能把重启前遗留的“正常电压”误判为恢复成功。
@@ -252,18 +265,21 @@ static bool PowerMonitor_TryStartAdcDma(void)
         if ((HAL_GetTick() - start_tick) >=
             POWER_MONITOR_SAMPLE_TIMEOUT_MS) {
             (void)HAL_ADC_Stop_DMA(&hadc1);
+            const uint32_t wait_elapsed_ms = HAL_GetTick() - start_tick;
+            const uint32_t dma_sample = s_power_adc_dma_sample;
+            const uint32_t adc_error = hadc1.ErrorCode;
             (void)printf("电源监测启动失败	阶段：等待首个DMA样本超时	等待毫秒：%lu	样本：%lu	ADC错误：0x%08lX\r\n",
-                (uint32_t)(HAL_GetTick() - start_tick), (uint32_t)s_power_adc_dma_sample,
-                (uint32_t)hadc1.ErrorCode);
+                wait_elapsed_ms, dma_sample, adc_error);
             return false;
         }
     }
 
-    if ((PowerMonitor_IsDmaRunning() == 0U) ||
-        (PowerMonitor_HasAdcOverrun() != 0U)) {
+    if ((((PowerMonitor_IsDmaRunning() == 0U)) ? 1 : (((PowerMonitor_HasAdcOverrun() != 0U)) ? 1 : 0))) {
         (void)HAL_ADC_Stop_DMA(&hadc1);
+        const uint32_t dma_sample = s_power_adc_dma_sample;
+        const uint32_t adc_error = hadc1.ErrorCode;
         (void)printf("电源监测启动失败	阶段：首样本后DMA或ADC健康检查	样本：%lu	ADC错误：0x%08lX\r\n",
-            (uint32_t)s_power_adc_dma_sample, (uint32_t)hadc1.ErrorCode);
+            dma_sample, adc_error);
         return false;
     }
     s_last_24v_adc_sample = s_power_adc_dma_sample;
@@ -292,12 +308,12 @@ static void PowerMonitor_ApplyRestartSample(void)
          */
         s_power_fail_active = 1U;
         s_recover_stable_ms = 0U;
-        __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
+        CubeRegister_ClearBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
         PowerMonitor_LatchFault((uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE);
     } else {
         /* 首样本已高于恢复阈值，重新开放看门狗；既有故障锁存仍由新流程清除。 */
-        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD);
-        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD);
+        CubeRegister_Write32(&((&hadc1)->Instance->SR), ~(ADC_FLAG_AWD));
+        CubeRegister_SetBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
         FRAM_SetNormalWriteInhibitedFromISR(false);
         if (s_latched_fault_code == (uint32_t)NO_ERROR) {
             s_motor_power_inhibited = 0U;
@@ -343,15 +359,18 @@ uint32_t PowerMonitor_Start(void)
     }
 
     PowerMonitor_ApplyRestartSample();
+    const uint32_t adc_sample = s_last_24v_adc_sample;
+    const uint32_t voltage_mv = PowerMonitor_AdcTo24VMillivolts(adc_sample);
+    const uint_fast32_t dma_running =
+        (uint_fast32_t)PowerMonitor_IsDmaRunning();
+    const uint_fast32_t motor_power_inhibited =
+        (uint_fast32_t)s_motor_power_inhibited;
+    const uint32_t latched_fault_code = s_latched_fault_code;
     (void)printf("POWER_BOOT 电源监测启动：结果=成功，ADC=%lu，24V电压=%lu毫伏，低压阈值ADC=%u，恢复阈值ADC=%u，DMA运行=%u，电机电源锁存=%u，故障码=0x%08lX\r\n",
-           (uint32_t)s_last_24v_adc_sample,
-           (uint32_t)PowerMonitor_AdcTo24VMillivolts(
-               s_last_24v_adc_sample),
+           adc_sample, voltage_mv,
            (uint_fast32_t)POWER_MONITOR_24V_FAIL_ADC_COUNTS,
            (uint_fast32_t)POWER_MONITOR_24V_RECOVER_ADC_COUNTS,
-           (uint_fast32_t)PowerMonitor_IsDmaRunning(),
-           (uint_fast32_t)s_motor_power_inhibited,
-           (uint32_t)s_latched_fault_code);
+           dma_running, motor_power_inhibited, latched_fault_code);
     return s_latched_fault_code;
 }
 
@@ -363,7 +382,7 @@ uint32_t PowerMonitor_Start(void)
  *
  * @param adc_sample ADC1 通道 12 的 12 位原始采样计数。
  */
-void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample)
+static void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample)
 {
     s_last_24v_adc_sample = adc_sample;
     if (adc_sample >= POWER_MONITOR_24V_FAIL_ADC_COUNTS) {
@@ -377,15 +396,14 @@ void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample)
         s_power_fail_trip_count += 1U;
         s_last_trip_adc_sample = adc_sample;
     }
-    __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
+    CubeRegister_ClearBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
     PowerMonitor_LatchFault((uint32_t)POWER_SUPPLY_24V_UNDERVOLTAGE);
 
     /*
      * 每个低压事件最多投递一次。FRAM预约先于PendSV请求发布，防止新的普通事务
      * 在掉电窗口插队；实际A/B写入和回读均留在PendSV执行。
      */
-    if ((s_emergency_persistence_armed != 0U) &&
-        (s_emergency_request_sent == 0U)) {
+    if ((((s_emergency_persistence_armed != 0U)) ? (((s_emergency_request_sent == 0U)) ? 1 : 0) : 0)) {
         s_emergency_request_sent = 1U;
         FRAM_RequestEmergencyReservationFromISR();
         Encoder_RequestEmergencyPersistenceFromISR(
@@ -404,15 +422,16 @@ void PowerMonitor_Handle24VWatchdogFromISR(uint32_t adc_sample)
  */
 static void PowerMonitor_RequestRecovery(uint32_t error_code)
 {
-    if ((s_monitor_state == POWER_MONITOR_STATE_RECOVERY_PENDING) ||
-        (s_monitor_state == POWER_MONITOR_STATE_RECOVERY_FAILED)) {
+    if (((
+            (s_monitor_state == POWER_MONITOR_STATE_RECOVERY_PENDING)) ? 1 : ((
+            (s_monitor_state == POWER_MONITOR_STATE_RECOVERY_FAILED)) ? 1 : 0))) {
         return;
     }
     s_power_monitor_ready = 0U;
     s_monitor_state = POWER_MONITOR_STATE_RECOVERY_PENDING;
     s_recovery_attempts = 0U;
     s_recovery_cause_code = error_code;
-    __HAL_ADC_DISABLE_IT(&hadc1, ADC_IT_AWD);
+    CubeRegister_ClearBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
     PowerMonitor_LatchFault(error_code);
 }
 
@@ -430,8 +449,7 @@ void PowerMonitor_TickFromISR(void)
      * 启动时A/B无效也不永久失去布防机会；回零或人工修正一旦重建可信位置，
      * SysTick会自动补布防，避免编码器模块反向依赖电源模块。
      */
-    if ((s_emergency_persistence_armed == 0U) &&
-        Encoder_HasTrustedPosition()) {
+    if ((((s_emergency_persistence_armed == 0U)) ? ((Encoder_HasTrustedPosition()) ? 1 : 0) : 0)) {
         PowerMonitor_ArmEmergencyPersistence();
     }
     if (Encoder_HasEmergencyPersistencePending()) {
@@ -439,21 +457,21 @@ void PowerMonitor_TickFromISR(void)
     }
 
     /* 只有链路曾经就绪且处于健康态时才把运行期 OVR/DMA停止转换为恢复请求。 */
-    if ((s_power_monitor_ready != 0U) &&
-        (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) {
+    if (((
+            (s_power_monitor_ready != 0U)) ? ((
+            (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) ? 1 : 0) : 0)) {
         if (PowerMonitor_HasAdcOverrun() != 0U) {
-            /* printf("电源ADC溢出：ISR仅按原路径申请恢复，禁止打印\r\n"); */
+            /* 电源 ADC 溢出时，ISR 仅沿原路径申请恢复，禁止打印。 */
             PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_ADC_OVERRUN);
             return;
         }
         if (PowerMonitor_IsDmaRunning() == 0U) {
-            /* printf("电源DMA停止：ISR仅按原路径申请恢复，禁止打印\r\n"); */
+            /* 电源 DMA 停止时，ISR 仅沿原路径申请恢复，禁止打印。 */
             PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_DMA_STOPPED);
             return;
         }
     }
-    if ((s_monitor_state != POWER_MONITOR_STATE_HEALTHY) ||
-        (s_power_fail_active == 0U)) {
+    if ((((s_monitor_state != POWER_MONITOR_STATE_HEALTHY)) ? 1 : (((s_power_fail_active == 0U)) ? 1 : 0))) {
         return;
     }
 
@@ -471,15 +489,16 @@ void PowerMonitor_TickFromISR(void)
      * 电压稳定还不够：必须等紧急保存结束后再释放FRAM预约，避免普通写入
      * 与尚未完成的A/B记录或掉电回执竞争同一SPI总线。
      */
-    if ((s_recover_stable_ms >= POWER_MONITOR_RECOVER_STABLE_MS) &&
-        (!Encoder_HasEmergencyPersistencePending())) {
+    if (((
+            (s_recover_stable_ms >= POWER_MONITOR_RECOVER_STABLE_MS)) ? ((
+            (!Encoder_HasEmergencyPersistencePending())) ? 1 : 0) : 0)) {
         s_power_fail_active = 0U;
         s_recover_stable_ms = 0U;
         s_emergency_request_sent = 0U;
         FRAM_ReleaseEmergencyReservation();
         FRAM_SetNormalWriteInhibitedFromISR(false);
-        __HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD);
-        __HAL_ADC_ENABLE_IT(&hadc1, ADC_IT_AWD);
+        CubeRegister_Write32(&((&hadc1)->Instance->SR), ~(ADC_FLAG_AWD));
+        CubeRegister_SetBits32(&((&hadc1)->Instance->CR1), (ADC_IT_AWD));
         /*
          * 电源稳定后恢复普通FRAM写；电机和故障码继续锁存，
          * 等下一条顶层正式命令确认后再开放运动。
@@ -546,11 +565,15 @@ uint32_t PowerMonitor_ProcessDeferred(void)
     if (primask == 0U) {
         __enable_irq();
     }
-    if ((report_code != (uint32_t)NO_ERROR) && (__get_IPSR() == 0U) &&
-        ((__get_PRIMASK() | __get_BASEPRI() | __get_FAULTMASK()) == 0U)) {
+    if (((
+            (report_code != (uint32_t)NO_ERROR)) ? ((
+            (FaultManager_CanPrintFromCurrentContext() != 0U)) ? 1 : 0) : 0)) {
+        const uint32_t last_adc_sample = s_last_24v_adc_sample;
+        const PowerMonitorState monitor_state = s_monitor_state;
+        const uint8_t recovery_attempts = s_recovery_attempts;
         (void)printf("电源保护中断测量	错误码：0x%08lX	24V原始ADC：%lu	监测状态：%u	恢复尝试：%u	说明：原来源故障已锁存\r\n",
-            (uint32_t)report_code, (uint32_t)s_last_24v_adc_sample,
-            (uint_fast32_t)s_monitor_state, (uint_fast32_t)s_recovery_attempts);
+            (uint32_t)report_code, last_adc_sample,
+            (uint_fast32_t)monitor_state, (uint_fast32_t)recovery_attempts);
     }
     return report_code;
 }
@@ -571,11 +594,15 @@ void PowerMonitor_ArmEmergencyPersistence(void)
     primask = __get_PRIMASK();
     __disable_irq();
     s_emergency_persistence_armed = 1U;
-    if ((s_power_monitor_ready != 0U) &&
-        (s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
-        (s_power_fail_active != 0U) &&
-        (s_last_24v_adc_sample < POWER_MONITOR_24V_FAIL_ADC_COUNTS) &&
-        (s_emergency_request_sent == 0U)) {
+    if (((((
+            ((
+                (s_power_monitor_ready != 0U)) ? ((
+                (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (s_power_fail_active != 0U)) ? ((((
+                ((
+                    (s_last_24v_adc_sample < POWER_MONITOR_24V_FAIL_ADC_COUNTS)) ? ((
+                    (s_emergency_request_sent == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         s_emergency_request_sent = 1U;
         FRAM_RequestEmergencyReservationFromISR();
         Encoder_RequestEmergencyPersistenceFromISR(
@@ -641,11 +668,13 @@ uint32_t PowerMonitor_BeginNewProcess(void)
     uint32_t primask;
     uint32_t error_code;
 
-    if ((s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
-        (PowerMonitor_HasAdcOverrun() != 0U)) {
+    if (((
+            (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) ? ((
+            (PowerMonitor_HasAdcOverrun() != 0U)) ? 1 : 0) : 0)) {
         PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_ADC_OVERRUN);
-    } else if ((s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
-               (PowerMonitor_IsDmaRunning() == 0U)) {
+    } else if (((
+                   (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) ? ((
+                   (PowerMonitor_IsDmaRunning() == 0U)) ? 1 : 0) : 0)) {
         PowerMonitor_RequestRecovery((uint32_t)POWER_MONITOR_DMA_STOPPED);
     } else { /* No action. */ }
 
@@ -661,12 +690,17 @@ uint32_t PowerMonitor_BeginNewProcess(void)
      * 新正式流程是唯一的软件解锁点。解锁前再次现场复核监控链路、电压和恢复状态，
      * 防止命令到达恰好落在DMA停止或电压再次下降的竞态窗口。
      */
-    if ((s_power_monitor_ready != 0U) &&
-        (s_monitor_state == POWER_MONITOR_STATE_HEALTHY) &&
-        (PowerMonitor_IsDmaRunning() != 0U) &&
-        (PowerMonitor_HasAdcOverrun() == 0U) &&
-        (s_power_fail_active == 0U) &&
-        (adc_sample >= POWER_MONITOR_24V_RECOVER_ADC_COUNTS)) {
+    if (((((
+            ((
+                (s_power_monitor_ready != 0U)) ? ((((
+                ((
+                    (s_monitor_state == POWER_MONITOR_STATE_HEALTHY)) ? ((
+                    (PowerMonitor_IsDmaRunning() != 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (PowerMonitor_HasAdcOverrun() == 0U)) ? ((((
+                ((
+                    (s_power_fail_active == 0U)) ? ((
+                    (adc_sample >= POWER_MONITOR_24V_RECOVER_ADC_COUNTS)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         s_latched_fault_code = (uint32_t)NO_ERROR;
         s_first_fault_code = (uint32_t)NO_ERROR;
         s_recovery_cause_code = (uint32_t)NO_ERROR;

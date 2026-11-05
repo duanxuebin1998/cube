@@ -1,6 +1,8 @@
 #ifndef sil__MB85RS16_H
 /* sil__MB85RS16_H ÊÇ±¾Í·ÎÄ¼şµÄ°üº¬±£»¤±ê¼Ç£»Ê×´ÎÕ¹¿ªºóÖÃÎ»£¬·ÀÖ¹ÖØ¸´°üº¬Ôì³ÉÀàĞÍ»ò½Ó¿ÚÖØ¸´¶¨Òå¡£ */
 #define sil__MB85RS16_H
+
+#include <stdint.h>
 #include "main.h"
 #include "spi.h"
 
@@ -98,7 +100,7 @@ void FRAM_SetNormalWriteInhibitedFromISR(bool inhibited); /* µçÔ´²»¿ÉĞÅÊ±½ûÖ¹ÆÕÍ
  * @param startcnt FRAM Á¬Ğø¶ÁĞ´µÄÆğÊ¼×Ö½ÚµØÖ·¡£
  * @param length ÊäÈëÊı¾İµÄÓĞĞ§³¤¶È£¬µ¥Î»×Ö½Ú¡£
  */
-void WriteMultiData(uint8_t const *p_array, int startcnt, uint32_t length);
+void WriteMultiData(uint8_t const *p_array, int_fast32_t startcnt, uint32_t length);
 /**
  * @brief ¾É¼æÈİ½Ó¿Ú£º´Ó¾ø¶Ô FRAM ×Ö½ÚµØÖ·¶ÁÈ¡Êı¾İ£¬¸ºµØÖ·Ö±½Ó·µ»ØÇÒ²»´«²¥µ×²ã×´Ì¬¡£
  *
@@ -106,7 +108,7 @@ void WriteMultiData(uint8_t const *p_array, int startcnt, uint32_t length);
  * @param startcnt FRAM Á¬Ğø¶ÁĞ´µÄÆğÊ¼×Ö½ÚµØÖ·¡£
  * @param length ÊäÈëÊı¾İµÄÓĞĞ§³¤¶È£¬µ¥Î»×Ö½Ú¡£
  */
-void ReadMultiData(uint8_t *p_array, int startcnt, uint32_t length);
+void ReadMultiData(uint8_t *p_array, int_fast32_t startcnt, uint32_t length);
 /**
  * @brief Ê¹ÓÃ 24 Î»¾ø¶Ô×Ö½ÚµØÖ·£¬°´´ó¶Ë×Ö½ÚĞò´Ó FRAM ¶ÁÈ¡ 32 Î»Êı£»¶ÁÈ¡Ê§°ÜÓëÕæÊµÁãÖµµ±Ç°ÎŞ·¨Çø·Ö¡£
  *
@@ -128,7 +130,7 @@ void WriteSingleData(uint32_t data, uint32_t address);
  * @param circle Óë±àÂëÆ÷Î»ÖÃÒ»Í¬±£´æµÄ¾íÈÆÈ¦Êı¡£
  * @param address SPI4 FRAM µÄ¾ø¶Ô×Ö½ÚµØÖ·£»º¯ÊıÏÈ½áºÏ length ¼ì²éÈİÁ¿±ß½ç£¬ÔÙ´Ó¸ÃµØÖ·Á¬Ğø¶ÁĞ´¡£
  */
-void WriteTwoData(int steps, int circle, int address);
+void WriteTwoData(int_fast32_t steps, int_fast32_t circle, int_fast32_t address);
 /**
  * @brief ÆÆ»µĞÔ FRAM Î¬»¤²âÊÔ£º»á¸²¸Ç¹Ì¶¨²âÊÔµØÖ·²¢´òÓ¡»Ø¶Á½á¹û£¬½ûÖ¹ÔÚÉú²úÁ÷³Ìµ÷ÓÃ¡£
  */

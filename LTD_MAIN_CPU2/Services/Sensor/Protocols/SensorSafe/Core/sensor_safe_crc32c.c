@@ -18,7 +18,7 @@ uint32_t SensorSafeCrc32c_UpdateByte(uint32_t crc, uint8_t value)
     uint8_t bit; uint32_t current_crc = crc;
     current_crc ^= (uint32_t)value;
     for (bit = 0U; bit < 8U; bit++) {
-        const uint32_t mask = 0U - (current_crc & 1U);
+        const uint32_t mask = ((current_crc & 1U) != 0U) ? UINT32_MAX : 0U;
         current_crc = (current_crc >> 1U) ^ (SENSOR_SAFE_CRC32C_REFLECTED_POLY & mask);
     }
     return current_crc;

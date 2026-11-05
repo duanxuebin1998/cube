@@ -14,6 +14,7 @@
 #include "weight.h"
 #include <stdint.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /**
  * @brief 搜索并跟随液位
@@ -40,7 +41,9 @@ uint32_t SearchAndFollowOilLevel(void) {
 	uint8_t try_times;
 	/* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("液位测量\t开始\r\n");
 	/* 设备标记需要回零且启用了故障自动回零时，必须先重建零点基准，再开始液位搜索和跟随。 */
-	if ((g_measurement.device_status.zero_point_status == 1U)&&(g_deviceParams.error_auto_back_zero==1U)){
+	if (((
+         (g_measurement.device_status.zero_point_status == 1U)) ? ((
+         (g_deviceParams.error_auto_back_zero==1U)) ? 1 : 0) : 0)){
 		(void)printf("液位测量\t设备需要回零点\r\n");
 		ret = (uint32_t)SearchZero();  /* 如果设备需要回零点，先执行回零点测量 */
 		CHECK_ERROR(ret);  /* 检查回零点是否成功 */
@@ -79,7 +82,7 @@ uint32_t SearchAndFollowOilLevel(void) {
 		}
 	}
 	if (ret != (uint32_t)NO_ERROR) {
-		CHECK_ERROR(ret);
+		return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
 	}
 	/* 修正液位位置 */
 	if (g_measurement.device_status.device_state == STATE_CALIBRATIONOILING) {
@@ -118,7 +121,7 @@ uint32_t SearchAndFollowOilLevel(void) {
 		}
 	}
 	if (ret != (uint32_t)NO_ERROR) {
-		CHECK_ERROR(ret);
+		return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
 	}
 
 	(void)printf("液位流程\t全部完成\r\n");
@@ -160,27 +163,36 @@ static uint32_t OilLevel_TryRunDirectSearchMethod(uint8_t *handled)
         return (uint32_t)NO_ERROR;
     }
 
+    uint32_t qac_switch_result;
+
     switch (selection.family) {
     case OIL_LEVEL_ALGORITHM_DENSITY_CLOSED_LOOP:
         g_measurement.device_status.device_state = STATE_FINDOIL;
-        return DensityLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH);
+        qac_switch_result = DensityLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH);
+        break;
     case OIL_LEVEL_ALGORITHM_UNSUPPORTED:
         (void)printf("液位测量\t方式3为超声预留\r\n");
-        return (uint32_t)PARAM_FEATURE_UNSUPPORTED;
+        qac_switch_result = (uint32_t)PARAM_FEATURE_UNSUPPORTED;
+        break;
     case OIL_LEVEL_ALGORITHM_FREQUENCY_CLOSED_LOOP:
         if (selection.fixed_frequency_target == 0U) {
-            return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+            qac_switch_result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+            break;
         }
         g_measurement.device_status.device_state = STATE_FINDOIL;
         uint32_t reset_ret = OilLevel_ResetSearchRuntimeState();
         if (reset_ret != (uint32_t)NO_ERROR) {
-            return reset_ret;
+            qac_switch_result = reset_ret;
+            break;
         }
-        return FrequencyLevel_RunFixedClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH);
+        qac_switch_result = FrequencyLevel_RunFixedClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH);
+        break;
     default:
         *handled = 0U;
-        return (uint32_t)NO_ERROR;
+        qac_switch_result = (uint32_t)NO_ERROR;
+        break;
     }
+    return qac_switch_result;
 }
 
 /**
@@ -224,7 +236,7 @@ static uint32_t OilLevel_EnableLevelModeWithRetry(void)
     }
 
     if (ret != (uint32_t)NO_ERROR) {
-        CHECK_ERROR(ret);
+        return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 
     return (uint32_t)NO_ERROR;
@@ -241,11 +253,10 @@ static uint32_t OilLevel_EnableLevelModeWithRetry(void)
 static uint32_t OilLevel_RunFrequencyCoarseSearch(void)
 {
     uint32_t ret;
-    uint32_t last_coarse_ret = (uint32_t)MEASUREMENT_OILLEVEL_NOTFOUND;
     uint8_t coarse_found = 0U;
     int_fast32_t coarse_try_times = 0;
 
-    while (coarse_try_times < 3) {
+    while ((coarse_try_times < 3) && (coarse_found == 0U)) {
         coarse_try_times++;
         ret = fault_info_init();
         if (ret != (uint32_t)NO_ERROR) {
@@ -257,7 +268,6 @@ static uint32_t OilLevel_RunFrequencyCoarseSearch(void)
             return (uint32_t)STATE_SWITCH;
         }
         if (ret != (uint32_t)NO_ERROR) {
-            last_coarse_ret = ret;
             ErrorLog_Retry(ERROR_LOG_MODULE_SENSOR,
                            ERROR_LOG_OP_READ_LEVEL_FREQ,
                            ErrorLog_GetReasonByCode(ret),
@@ -269,7 +279,9 @@ static uint32_t OilLevel_RunFrequencyCoarseSearch(void)
         }
         if (OilLevel_IsCurrentFrequencyInOil() != 0U) {
             /* 当前传感器在盲区以上 100mm 时，先下行确保传感器完全在油中。 */
-            if (g_measurement.debug_data.sensor_position > (g_deviceParams.blindZone + 1000U)) {
+            const int32_t sensor_position = g_measurement.debug_data.sensor_position;
+            const uint32_t blind_zone = g_deviceParams.blindZone;
+            if ((int64_t)sensor_position > ((int64_t)blind_zone + 1000LL)) {
                 ret = MotorCtrl_MoveAndWait(100.0f, MOTOR_DIRECTION_DOWN, MotorCtrl_GetDefaultSpeedX100());
                 CHECK_ERROR(ret);
             }
@@ -282,18 +294,25 @@ static uint32_t OilLevel_RunFrequencyCoarseSearch(void)
             ret = (uint32_t)SearchAir();
             CHECK_ERROR(ret);
             coarse_found = 1U;
-            break;
         } else if (OilLevel_IsCurrentFrequencyInAir() != 0U) {
             (void)printf("液位测量\t传感器在空气中，向下寻找液位\r\n");
             ret = (uint32_t)SearchOil();
             CHECK_ERROR(ret);
             coarse_found = 1U;
-            break;
         } else { /* No action. */ }
     }
 
+    /* 最后一轮读取失败时保留传感器错误；读取成功但无法分类时返回未找到。 */
     if (coarse_found == 0U) {
-        RETURN_ERROR(last_coarse_ret);
+        if (ret != (uint32_t)NO_ERROR) {
+            /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+            return (uint32_t)FaultManager_HandleReturnError(
+                (uint32_t)ret,
+                GetShortFilename(__FILE__),
+                (uint32_t)__LINE__,
+                __func__);
+        }
+        /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_OILLEVEL_NOTFOUND, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
     if (coarse_try_times > 1) {
         ErrorLog_Recover(ERROR_LOG_MODULE_MEASURE,
@@ -317,10 +336,15 @@ static void OilLevel_ResolveSearchTargetFrequency(void)
 {
     switch (g_deviceParams.liquidLevelMeasurementMethod) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)OIL_LEVEL_METHOD_RELATIVE_FREQ:
-    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
+    case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ: {
+        const uint32_t air_frequency =
+            g_measurement.oil_measurement.air_frequency;
+        const uint32_t oil_frequency =
+            g_measurement.oil_measurement.oil_frequency;
         g_measurement.oil_measurement.follow_frequency =
-                (g_measurement.oil_measurement.air_frequency + g_measurement.oil_measurement.oil_frequency) / 2U;
+            (air_frequency + oil_frequency) / 2U;
         break;
+    }
     case (uint32_t)OIL_LEVEL_METHOD_FIXED_FREQ:
         /* 方法1固定频率步进法：目标固定，但仍使用 SearchOilPrecise 步进精找。 */
         g_measurement.oil_measurement.follow_frequency = g_deviceParams.oilLevelFrequency;
@@ -347,7 +371,7 @@ static uint32_t OilLevel_RunResolvedSearchMethod(uint8_t *result_recorded)
     uint32_t ret;
 
     if (result_recorded == NULL) {
-        RETURN_ERROR(SYSTEM_CALL_CONDITION_ERROR);
+        /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)SYSTEM_CALL_CONDITION_ERROR, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
     *result_recorded = 0U;
 
@@ -355,7 +379,7 @@ static uint32_t OilLevel_RunResolvedSearchMethod(uint8_t *result_recorded)
     case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
         ret = FrequencyLevel_RunClosedLoop((uint32_t)OIL_LEVEL_CLOSED_LOOP_SEARCH);
         if (ret != (uint32_t)NO_ERROR) {
-            CHECK_ERROR(ret);
+            return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         }
         *result_recorded = 1U;
         break;
@@ -365,7 +389,7 @@ static uint32_t OilLevel_RunResolvedSearchMethod(uint8_t *result_recorded)
         ret = (uint32_t)SearchOilPrecise(100.0f);
         /* 方法0/1为旧步进频率方式，保留 SearchOilPrecise 离散步进路径。 */
         if (ret != (uint32_t)NO_ERROR) {
-            CHECK_ERROR(ret);
+            return (uint32_t)FaultManager_HandleCheckError((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
         }
         break;
     }
@@ -425,9 +449,11 @@ uint32_t SearchOilLevel(void)
     uint8_t direct_handled = 0U;
     uint8_t result_recorded = 0U;
 
+    const uint32_t measurement_method =
+        g_deviceParams.liquidLevelMeasurementMethod;
+    const int32_t sensor_position = g_measurement.debug_data.sensor_position;
     (void)printf("液位搜索\t开始本轮定位\t配置方法=%lu\t当前位置=%ld(0.1mm)\r\n",
-        (uint32_t)g_deviceParams.liquidLevelMeasurementMethod,
-        (int32_t)g_measurement.debug_data.sensor_position);
+        measurement_method, sensor_position);
     /* 新一轮搜索开始即失效旧液位，只有成功记录结果后才重新发布。 */
     OilLevelRuntime_InvalidateLevelSample();
     ret = OilLevel_TryRunDirectSearchMethod(&direct_handled);

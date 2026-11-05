@@ -11,6 +11,7 @@
 #include "motor_ctrl.h"
 #include "system_parameter.h"
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /**
  * @brief 将运行域转换为诊断前缀，不改变任何测量状态。
@@ -19,16 +20,23 @@
  */
 static const char *OilLevelRuntime_GetDomainText(OilLevelRuntimeDomain domain)
 {
+    const char *qac_switch_result;
+
     switch (domain) {
     case OIL_LEVEL_RUNTIME_DOMAIN_DENSITY:
-        return "密度找液位";
+        qac_switch_result = "密度找液位";
+        break;
     case OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY:
-        return "频率找液位";
+        qac_switch_result = "频率找液位";
+        break;
     case OIL_LEVEL_RUNTIME_DOMAIN_SYNC:
-        return "液位结果";
+        qac_switch_result = "液位结果";
+        break;
     default:
-        return "液位";
+        qac_switch_result = "液位";
+        break;
     }
+    return qac_switch_result;
 }
 
 /*
@@ -138,8 +146,11 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
 
     __set_PRIMASK(primask);
     ao_ret = AoOutput_Update();
-    if ((ao_ret != (uint32_t)NO_ERROR) && (ao_ret != (uint32_t)STATE_SWITCH) &&
-        (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) {
+    if (((
+            (ao_ret != (uint32_t)NO_ERROR)) ? ((((
+            ((
+                (ao_ret != (uint32_t)STATE_SWITCH)) ? ((
+                (g_measurement.device_status.error_code == (uint32_t)NO_ERROR)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         /* AO 刷新失败时转入通用设备故障状态。 */
         FaultManager_SetErrorState(ao_ret,
                                     GetShortFilename(__FILE__),
@@ -170,7 +181,7 @@ void OilLevelRuntime_RecordCurrentPosition(const char *tag,
 {
     const char *reason = (tag != NULL) ? tag : "记录";
     const uint32_t previous_oil_level = g_measurement.oil_measurement.oil_level;
-    const uint8_t previously_stable = g_measurement.oil_measurement.liquid_stable;
+    const uint8_t previously_stable = (uint8_t)g_measurement.oil_measurement.liquid_stable;
 
     /* 所有算法族通过同一入口提交位置、稳定标志和 AO 样本。 */
     OilLevelRuntime_CommitLevel(g_measurement.debug_data.sensor_position, reason);
@@ -179,9 +190,11 @@ void OilLevelRuntime_RecordCurrentPosition(const char *tag,
         (void)printf("液位结果\t%s同步液位=%lu(0.1mm)\r\n",
                reason,
                (uint32_t)g_measurement.oil_measurement.oil_level);
-    } else if ((domain != OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY) ||
-               (previously_stable == 0U) ||
-               (previous_oil_level != g_measurement.oil_measurement.oil_level)) {
+    } else if (((
+                   (domain != OIL_LEVEL_RUNTIME_DOMAIN_FREQUENCY)) ? 1 : ((((
+                   ((
+                       (previously_stable == 0U)) ? 1 : ((
+                       (previous_oil_level != g_measurement.oil_measurement.oil_level)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         /* 频率跟随仍逐次提交样本，仅省略已稳定且液位未变的重复提示。 */
         (void)printf("%s\t%s\t液位=%lu(0.1mm)\r\n",
                OilLevelRuntime_GetDomainText(domain),

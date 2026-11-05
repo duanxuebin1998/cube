@@ -11,6 +11,7 @@
 
 #include "main.h"
 #include "spi.h"
+#include "tim.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -22,7 +23,6 @@
 #define SSI_CSN_PORT GPIOF
 /* TIM1周期中断只发起下一次SPI5 DMA接收，不在定时器ISR解析帧。 */
 #define ENCODER_TIM_HANDLE htim1
-extern TIM_HandleTypeDef ENCODER_TIM_HANDLE;
 
 /* AS5145 18bit有效载荷的解析结果；原始帧只在PendSV中转换为本结构。 */
 typedef struct

@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,7 +22,7 @@
  * @param value 待编码写入线格式的 32 位数值。
  */
 static inline void write_u32_to_regs(uint16_t *regs, uint16_t addr, uint32_t value) {
-	regs[addr] = (uint16_t) ((value >> 16) & 0xFFFFu);
+	regs[addr] = (uint16_t) (value >> 16);
 	regs[addr + 1U] = (uint16_t) (value & 0xFFFFu);
 }
 
@@ -34,6 +35,27 @@ static inline void write_u32_to_regs(uint16_t *regs, uint16_t addr, uint32_t val
  */
 static inline uint32_t read_u32_from_regs(const uint16_t *regs, uint16_t addr) {
 	return ((uint32_t) regs[addr] << 16) | (uint32_t) regs[addr + 1U];
+}
+
+#if !defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__) || \
+    (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "Modbus command storage projection requires a little-endian target"
+#endif
+
+/*
+ * 按 CommandType 的目标表示存入低位字节，保留旧寄存器中的未知值。
+ * 当前命令的业务合法性仍由 FC10 入口检查，上电默认值沿用既有解释。
+ */
+static CommandType ReadModbusCommandValue(uint32_t raw)
+{
+    CommandType command = CMD_NONE;
+    uint8_t *const bytes = (uint8_t *)&command;
+    uint32_t remaining = raw;
+    for (size_t i = 0U; i < sizeof(command); ++i) {
+        bytes[i] = (uint8_t)remaining;
+        remaining >>= 8U;
+    }
+    return command;
 }
 
 /**
@@ -78,10 +100,11 @@ static inline int32_t read_i32_from_regs(const uint16_t *regs, uint16_t addr) {
  * @param addr 目标 Float32 位模式高 16 位所在的零基寄存器下标；低 16 位写入 addr + 1。
  * @param value 待写入协议缓冲区或寄存器的16 位数值。
  */
-static inline void write_float_to_regs(uint16_t *regs, uint16_t addr, float value) {
+static inline void write_float_to_regs(uint16_t *regs, uint16_t addr, float_t value) {
+    const float_t value_bits = value;
 	uint32_t temp;
 	/* 把 float 的 IEEE-754 Float32 位模式复制为 32 位整数，再由 write_u32_to_regs 按约定寄存器字序拆分。 */
-	(void)memcpy(&temp, &value, sizeof(float));
+	(void)memcpy((uint8_t *)&temp, (const uint8_t *)&value_bits, sizeof(float_t));
 	write_u32_to_regs(regs, addr, temp);
 }
 
@@ -353,11 +376,10 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
     }
 
     const uint16_t *regs = HoldingRegisterArray;
-    uint32_t tmp32;
 
     /* 指令 */
-    tmp32 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND);
-    candidate->command = (CommandType)tmp32;
+    candidate->command =
+        ReadModbusCommandValue(read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND));
 
     /* ===================== 基础参数 ===================== */
     candidate->sensorType            = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSORTYPE);
@@ -365,8 +387,8 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
     candidate->sensorSoftwareVersion = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SENSOR_SOFTWARE_VERSION);
     candidate->softwareVersion       = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_SOFTWAREVERSION);
 
-    tmp32 = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND);
-    candidate->powerOnDefaultCommand = (CommandType)tmp32;
+    candidate->powerOnDefaultCommand =
+        ReadModbusCommandValue(read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_POWER_ON_DEFAULT_COMMAND));
 
     candidate->error_auto_back_zero   = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_AUTO_BACK_ZERO);
     candidate->error_stop_measurement = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_ERROR_STOP_MEASUREMENT);
@@ -432,7 +454,7 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
 
     candidate->water_stable_threshold = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_STABLE_THRESHOLD);
 
-    candidate->calibrateWaterLevel     = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_WATER_LEVEL_CORRECTION);
+    /* calibrateWaterLevel在下方指令参数区统一读取，避免同一字段被后值覆盖。 */
     /* ===================== 罐高/罐底测量 ===================== */
     candidate->bottom_detect_mode      = (read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_DETECT_MODE) == 0U) ? 0U : 1U;
     candidate->bottom_angle_threshold  = read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_BOTTOM_ANGLE_THRESHOLD);
@@ -668,12 +690,13 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 	for (int_fast32_t i = 0; i < MAX_MEASUREMENT_POINTS; i++) {
 		const volatile DensityMeasurement *p = &g_measurement.density_distribution.single_density_data[i];
 
-		write_u32_to_regs(regs, REG_DENSITY_POINT_TEMP(i), p->temperature);
-		write_u32_to_regs(regs, REG_DENSITY_POINT_DENSITY(i), p->density);
-		write_u32_to_regs(regs, REG_DENSITY_POINT_TEMP_POS(i), p->temperature_position);
-		write_u32_to_regs(regs, REG_DENSITY_POINT_STD_DENSITY(i), p->standard_density);
-		write_u32_to_regs(regs, REG_DENSITY_POINT_VCF20(i), p->vcf20);
-		write_u32_to_regs(regs, REG_DENSITY_POINT_WEIGHT_DENSITY(i), p->weight_density);
+		/* 点号与线协议地址按原 16 位边界显式转换，不改变寄存器布局。 */
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_TEMP((uint16_t)i), p->temperature);
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_DENSITY((uint16_t)i), p->density);
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_TEMP_POS((uint16_t)i), p->temperature_position);
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_STD_DENSITY((uint16_t)i), p->standard_density);
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_VCF20((uint16_t)i), p->vcf20);
+		write_u32_to_regs(regs, (uint16_t)REG_DENSITY_POINT_WEIGHT_DENSITY((uint16_t)i), p->weight_density);
 	}
 
 	/* ==== 无线滑环匹配状态 ==== */

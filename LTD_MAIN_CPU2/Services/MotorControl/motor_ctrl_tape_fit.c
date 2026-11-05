@@ -1,4 +1,7 @@
+#include <stdint.h>
+#include <math.h>
 #include "motor_ctrl_internal.h"
+#include "conditional_logic.h"
 
 /**
  * @file motor_ctrl_tape_fit.c
@@ -24,13 +27,13 @@ static int32_t s_motor_tape_fit_origin_length_01mm = 0; /* ¾Ö²¿ÄâºÏ×ø±êµÄÔ­µã±àÂ
 /* ===================== Ë½ÓÐº¯ÊýÉùÃ÷ ===================== */
 
 static void MotorTapeFit_ResetState(bool clear_samples);
-static int MotorTapeFit_StoreSample(int32_t motor_step,
+static int_fast32_t MotorTapeFit_StoreSample(int32_t motor_step,
                                     int32_t encoder_length_01mm,
                                     bool force);
-static int MotorTapeFit_CaptureCurrentSample(bool force);
-static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3]);
-static void MotorTapeFit_Range(double *n_min, double *n_max);
-static void MotorTapeFit_LocalRange(double *q_min, double *q_max);
+static int_fast32_t MotorTapeFit_CaptureCurrentSample(bool force);
+static int_fast32_t MotorTapeFit_SolveLinear3x3(double_t m[3][4], double_t out[3]);
+static void MotorTapeFit_Range(double_t *n_min, double_t *n_max);
+static void MotorTapeFit_LocalRange(double_t *q_min, double_t *q_max);
 
 /* ===================== ¶ÔÍâ½Ó¿Ú ===================== */
 
@@ -76,7 +79,7 @@ void MotorCtrl_TapeFitStartLocalOrigin(void)
 
     (void)printf("TFIT¾Ö²¿¿ªÊ¼: Ô­µã²½Êý=%ld, Ô­µã³¤¶È£º%.1f mm\r\n",
            (int32_t)s_motor_tape_fit_origin_step,
-           (double)s_motor_tape_fit_origin_length_01mm * 0.1);
+           (double_t)s_motor_tape_fit_origin_length_01mm * 0.1);
     (void)MotorTapeFit_CaptureCurrentSample(true);
 }
 
@@ -103,8 +106,8 @@ void MotorCtrl_TapeFitAddCurrentSample(void)
  */
 void MotorCtrl_TapeFitPrintStatus(void)
 {
-    double n_min = 0.0;
-    double n_max = 0.0;
+    double_t n_min = 0.0;
+    double_t n_max = 0.0;
     MotorTapeFit_Range(&n_min, &n_max);
     (void)printf("TFIT×´Ì¬: Ê¹ÄÜ=%u, ²ÉÑùÊý=%u, È¦Êý·¶Î§=[%.3f, %.3f], µ±Ç°C0=%.3f mm, µ±Ç°³ß´øºñ¶È=%.4f mm\r\n",
            s_motor_tape_fit_enabled ? 1U : 0U,
@@ -130,12 +133,12 @@ void MotorCtrl_TapeFitPrintStatus(void)
  */
 uint32_t MotorCtrl_TapeFitSolve(void)
 {
-    double normal[3][4] = { 0 };
-    double coeff[3] = { 0 };
-    double sum_sq = 0.0;
-    double max_abs_err = 0.0;
-    double n_min = 0.0;
-    double n_max = 0.0;
+    double_t normal[3][4] = { 0 };
+    double_t coeff[3] = { 0 };
+    double_t sum_sq = 0.0;
+    double_t max_abs_err = 0.0;
+    double_t n_min = 0.0;
+    double_t n_max = 0.0;
     uint16_t i;
     (void)MotorTapeFit_CaptureCurrentSample(true);
     if (s_motor_tape_fit_count < 6U) {
@@ -156,10 +159,10 @@ uint32_t MotorCtrl_TapeFitSolve(void)
      *   offset=b=a0, C0=a1, t=-a2/pi
      */
     for (i = 0; i < s_motor_tape_fit_count; i++) {
-        const double n = (double)s_motor_tape_fit_samples[i].motor_step / (double)MotorPosition_TapeTicksPerRev();
-        const double x1 = n;
-        const double x2 = n * n;
-        const double y = (double)s_motor_tape_fit_samples[i].encoder_length_01mm * 0.1;
+        const double_t n = (double_t)s_motor_tape_fit_samples[i].motor_step / (double_t)MotorPosition_TapeTicksPerRev();
+        const double_t x1 = n;
+        const double_t x2 = n * n;
+        const double_t y = (double_t)s_motor_tape_fit_samples[i].encoder_length_01mm * 0.1;
         normal[0][0] += 1.0;
         normal[0][1] += x1;
         normal[0][2] += x2;
@@ -190,17 +193,17 @@ uint32_t MotorCtrl_TapeFitSolve(void)
         return (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
     }
     for (i = 0; i < s_motor_tape_fit_count; i++) {
-        const double n = (double)s_motor_tape_fit_samples[i].motor_step / (double)MotorPosition_TapeTicksPerRev();
-        const double y = (double)s_motor_tape_fit_samples[i].encoder_length_01mm * 0.1;
-        const double pred = coeff[0] + (coeff[1] * n) - (M_PI * s_motor_tape_fit_result.tape_thickness_mm * n * n);
-        const double err = pred - y;
-        const double abs_err = fabs(err);
+        const double_t n = (double_t)s_motor_tape_fit_samples[i].motor_step / (double_t)MotorPosition_TapeTicksPerRev();
+        const double_t y = (double_t)s_motor_tape_fit_samples[i].encoder_length_01mm * 0.1;
+        const double_t pred = coeff[0] + (coeff[1] * n) - (M_PI * s_motor_tape_fit_result.tape_thickness_mm * n * n);
+        const double_t err = pred - y;
+        const double_t abs_err = fabs(err);
         sum_sq += err * err;
         if (abs_err > max_abs_err) {
             max_abs_err = abs_err;
         }
     }
-    s_motor_tape_fit_result.rmse_mm = sqrt(sum_sq / (double)s_motor_tape_fit_count);
+    s_motor_tape_fit_result.rmse_mm = sqrt(sum_sq / (double_t)s_motor_tape_fit_count);
     s_motor_tape_fit_result.max_abs_err_mm = max_abs_err;
     s_motor_tape_fit_result.valid = true;
     s_motor_tape_fit_result_is_local = false;
@@ -221,18 +224,18 @@ uint32_t MotorCtrl_TapeFitSolve(void)
  */
 uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
 {
-    double m00 = 0.0;
-    double m01 = 0.0;
-    double m11 = 0.0;
-    double b0 = 0.0;
-    double b1 = 0.0;
-    double det;
-    double a1;
-    double a2;
-    double sum_sq = 0.0;
-    double max_abs_err = 0.0;
-    double q_min = 0.0;
-    double q_max = 0.0;
+    double_t m00 = 0.0;
+    double_t m01 = 0.0;
+    double_t m11 = 0.0;
+    double_t b0 = 0.0;
+    double_t b1 = 0.0;
+    double_t det;
+    double_t a1;
+    double_t a2;
+    double_t sum_sq = 0.0;
+    double_t max_abs_err = 0.0;
+    double_t q_min = 0.0;
+    double_t q_max = 0.0;
     uint16_t i;
 
     if (!s_motor_tape_fit_local_origin_valid) {
@@ -256,13 +259,13 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
     }
 
     for (i = 0; i < s_motor_tape_fit_count; i++) {
-        const double q = ((double)s_motor_tape_fit_samples[i].motor_step -
-                          (double)s_motor_tape_fit_origin_step) /
-                         (double)MotorPosition_TapeTicksPerRev();
-        const double x1 = q;
-        const double x2 = q * q;
-        const double y = ((double)s_motor_tape_fit_samples[i].encoder_length_01mm -
-                          (double)s_motor_tape_fit_origin_length_01mm) * 0.1;
+        const double_t q = ((double_t)s_motor_tape_fit_samples[i].motor_step -
+                          (double_t)s_motor_tape_fit_origin_step) /
+                         (double_t)MotorPosition_TapeTicksPerRev();
+        const double_t x1 = q;
+        const double_t x2 = q * q;
+        const double_t y = ((double_t)s_motor_tape_fit_samples[i].encoder_length_01mm -
+                          (double_t)s_motor_tape_fit_origin_length_01mm) * 0.1;
         m00 += x1 * x1;
         m01 += x1 * x2;
         m11 += x2 * x2;
@@ -292,21 +295,21 @@ uint32_t MotorCtrl_TapeFitSolveLocalOrigin(void)
     }
 
     for (i = 0; i < s_motor_tape_fit_count; i++) {
-        const double q = ((double)s_motor_tape_fit_samples[i].motor_step -
-                          (double)s_motor_tape_fit_origin_step) /
-                         (double)MotorPosition_TapeTicksPerRev();
-        const double y = ((double)s_motor_tape_fit_samples[i].encoder_length_01mm -
-                          (double)s_motor_tape_fit_origin_length_01mm) * 0.1;
-        const double pred = (a1 * q) + (a2 * q * q);
-        const double err = pred - y;
-        const double abs_err = fabs(err);
+        const double_t q = ((double_t)s_motor_tape_fit_samples[i].motor_step -
+                          (double_t)s_motor_tape_fit_origin_step) /
+                         (double_t)MotorPosition_TapeTicksPerRev();
+        const double_t y = ((double_t)s_motor_tape_fit_samples[i].encoder_length_01mm -
+                          (double_t)s_motor_tape_fit_origin_length_01mm) * 0.1;
+        const double_t pred = (a1 * q) + (a2 * q * q);
+        const double_t err = pred - y;
+        const double_t abs_err = fabs(err);
         sum_sq += err * err;
         if (abs_err > max_abs_err) {
             max_abs_err = abs_err;
         }
     }
 
-    s_motor_tape_fit_result.rmse_mm = sqrt(sum_sq / (double)s_motor_tape_fit_count);
+    s_motor_tape_fit_result.rmse_mm = sqrt(sum_sq / (double_t)s_motor_tape_fit_count);
     s_motor_tape_fit_result.max_abs_err_mm = max_abs_err;
     s_motor_tape_fit_result.valid = true;
     s_motor_tape_fit_result_is_local = true;
@@ -357,30 +360,32 @@ uint32_t MotorCtrl_TapeFitApply(bool apply_c0, bool apply_t)
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
+    /* ±£ÁôÏÈC0ºóºñ¶ÈµÄ²¿·Ö¸üÐÂÓïÒå£»Ê§°Üºó½öÊÕÎ²£¬²»¼ÌÐøÐÞ¸Ä»ò±£´æ¡£ */
     if (apply_c0) {
         const int32_t new_c0 = (int32_t)llround(s_motor_tape_fit_result.first_loop_circ_mm * 10.0);
         if (new_c0 <= 0) {
             result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
-            goto finish;
+        } else {
+            g_deviceParams.first_loop_circumference_mm = (uint32_t)new_c0;
+            changed = true;
         }
-        g_deviceParams.first_loop_circumference_mm = (uint32_t)new_c0;
-        changed = true;
     }
-    if (apply_t) {
+    if ((result == (uint32_t)NO_ERROR) && apply_t) {
         const int32_t new_t = (int32_t)llround(s_motor_tape_fit_result.tape_thickness_mm * 1000.0);
         if (new_t <= 0) {
             result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
-            goto finish;
+        } else {
+            g_deviceParams.tape_thickness_mm = (uint32_t)new_t;
+            changed = true;
         }
-        g_deviceParams.tape_thickness_mm = (uint32_t)new_t;
-        changed = true;
     }
-    if (!changed) {
-        result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
-        goto finish;
+    if (result == (uint32_t)NO_ERROR) {
+        if (!changed) {
+            result = (uint32_t)ENCODER_CIRCUMFERENCE_CALIBRATION_ERROR;
+        } else {
+            result = DeviceParams_SaveInMutation(mutation);
+        }
     }
-    result = DeviceParams_SaveInMutation(mutation);
-finish:
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         if (result == (uint32_t)NO_ERROR) {
             result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -389,11 +394,11 @@ finish:
     if (result != (uint32_t)NO_ERROR) {
         return result;
     }
+    const uint32_t applied_c0 = g_deviceParams.first_loop_circumference_mm;
+    const uint32_t applied_tape_thickness = g_deviceParams.tape_thickness_mm;
     (void)printf("TFITÒÑÓ¦ÓÃ: C0 %lu -> %lu (0.1mm), t %lu -> %lu (0.001mm)\r\n",
-           (uint32_t)old_c0,
-           (uint32_t)g_deviceParams.first_loop_circumference_mm,
-           (uint32_t)old_t,
-           (uint32_t)g_deviceParams.tape_thickness_mm);
+           (uint32_t)old_c0, applied_c0,
+           (uint32_t)old_t, applied_tape_thickness);
     return (uint32_t)NO_ERROR;
 }
 
@@ -447,14 +452,14 @@ static void MotorTapeFit_ResetState(bool clear_samples)
  * @param force Îª true Ê±ÔÊÐíÇ¿ÖÆ¼ÇÂ¼µ±Ç°µã¡£
  * @return ³É¹¦·µ»Ø 1£¬Ìø¹ý»òÊ§°Ü·µ»Ø 0¡£
  */
-static int MotorTapeFit_StoreSample(int32_t motor_step,
+static int_fast32_t MotorTapeFit_StoreSample(int32_t motor_step,
                                     int32_t encoder_length_01mm,
                                     bool force)
 {
     int64_t delta_ticks;
     if (s_motor_tape_fit_count > 0U) {
         delta_ticks = (int64_t)motor_step - (int64_t)s_motor_tape_fit_last_step;
-        if ((!force) && (llabs(delta_ticks) < (int64_t)MOTOR_TAPE_FIT_AUTO_DELTA_TICKS)) {
+        if ((((!force)) ? (((llabs(delta_ticks) < (int64_t)MOTOR_TAPE_FIT_AUTO_DELTA_TICKS)) ? 1 : 0) : 0)) {
             return 0;
         }
     }
@@ -480,7 +485,7 @@ static int MotorTapeFit_StoreSample(int32_t motor_step,
  * @param force Îª true Ê±Ç¿ÖÆ¼ÇÂ¼¡£
  * @return ³É¹¦·µ»Ø 1£¬Ê§°Ü»òÌø¹ý·µ»Ø 0¡£
  */
-static int MotorTapeFit_CaptureCurrentSample(bool force)
+static int_fast32_t MotorTapeFit_CaptureCurrentSample(bool force)
 {
     MotorDrumState drum;
     int32_t encoder_length_01mm;
@@ -500,7 +505,7 @@ static int MotorTapeFit_CaptureCurrentSample(bool force)
         (void)printf("TFIT²ÉÑù[%u] ²½Êý=%ld, ±àÂëÂÖ=%.1f mm\r\n",
                (uint_fast32_t)s_motor_tape_fit_count,
                (int32_t)drum.motor_step,
-               encoder_length_01mm / 10.0);
+               (double_t)encoder_length_01mm / 10.0);
     }
     return ret;
 }
@@ -512,15 +517,15 @@ static int MotorTapeFit_CaptureCurrentSample(bool force)
  * @param out Êä³öÇó½â½á¹û¡£
  * @return ³É¹¦·µ»Ø 1£¬¾ØÕóÆæÒì·µ»Ø 0¡£
  */
-static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
+static int_fast32_t MotorTapeFit_SolveLinear3x3(double_t m[3][4], double_t out[3])
 {
     int_fast32_t row;
     int_fast32_t col;
     for (col = 0; col < 3; col++) {
         int_fast32_t pivot = col;
-        double max_abs = fabs(m[col][col]);
+        double_t max_abs = fabs(m[col][col]);
         for (row = col + 1; row < 3; row++) {
-            const double cur_abs = fabs(m[row][col]);
+            const double_t cur_abs = fabs(m[row][col]);
             if (cur_abs > max_abs) {
                 max_abs = cur_abs;
                 pivot = row;
@@ -532,21 +537,21 @@ static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
         if (pivot != col) {
             int_fast32_t k;
             for (k = col; k < 4; k++) {
-                const double tmp = m[col][k];
+                const double_t tmp = m[col][k];
                 m[col][k] = m[pivot][k];
                 m[pivot][k] = tmp;
             }
         }
         for (row = col + 1; row < 3; row++) {
             int_fast32_t k;
-            const double factor = m[row][col] / m[col][col];
+            const double_t factor = m[row][col] / m[col][col];
             for (k = col; k < 4; k++) {
                 m[row][k] -= factor * m[col][k];
             }
         }
     }
     for (row = 2; row >= 0; row--) {
-        double sum = m[row][3];
+        double_t sum = m[row][3];
         for (col = row + 1; col < 3; col++) {
             sum -= m[row][col] * out[col];
         }
@@ -564,7 +569,7 @@ static int MotorTapeFit_SolveLinear3x3(double m[3][4], double out[3])
  * @param n_min Êä³ö×îÐ¡È¦Êý¡£
  * @param n_max Êä³ö×î´óÈ¦Êý¡£
  */
-static void MotorTapeFit_Range(double *n_min, double *n_max)
+static void MotorTapeFit_Range(double_t *n_min, double_t *n_max)
 {
     uint16_t i;
     if (n_min != NULL) {
@@ -577,13 +582,13 @@ static void MotorTapeFit_Range(double *n_min, double *n_max)
         return;
     }
     if (n_min != NULL) {
-        *n_min = (double)s_motor_tape_fit_samples[0].motor_step / (double)MotorPosition_TapeTicksPerRev();
+        *n_min = (double_t)s_motor_tape_fit_samples[0].motor_step / (double_t)MotorPosition_TapeTicksPerRev();
     }
     if (n_max != NULL) {
-        *n_max = (double)s_motor_tape_fit_samples[0].motor_step / (double)MotorPosition_TapeTicksPerRev();
+        *n_max = (double_t)s_motor_tape_fit_samples[0].motor_step / (double_t)MotorPosition_TapeTicksPerRev();
     }
     for (i = 1; i < s_motor_tape_fit_count; i++) {
-        const double n = (double)s_motor_tape_fit_samples[i].motor_step / (double)MotorPosition_TapeTicksPerRev();
+        const double_t n = (double_t)s_motor_tape_fit_samples[i].motor_step / (double_t)MotorPosition_TapeTicksPerRev();
         if ((n_min != NULL) && (n < *n_min)) {
             *n_min = n;
         }
@@ -599,7 +604,7 @@ static void MotorTapeFit_Range(double *n_min, double *n_max)
  * @param q_min Êä³ö×îÐ¡Ïà¶ÔÈ¦Êý¡£
  * @param q_max Êä³ö×î´óÏà¶ÔÈ¦Êý¡£
  */
-static void MotorTapeFit_LocalRange(double *q_min, double *q_max)
+static void MotorTapeFit_LocalRange(double_t *q_min, double_t *q_max)
 {
     uint16_t i;
 
@@ -615,9 +620,9 @@ static void MotorTapeFit_LocalRange(double *q_min, double *q_max)
     }
 
     for (i = 0; i < s_motor_tape_fit_count; i++) {
-        const double q = ((double)s_motor_tape_fit_samples[i].motor_step -
-                          (double)s_motor_tape_fit_origin_step) /
-                         (double)MotorPosition_TapeTicksPerRev();
+        const double_t q = ((double_t)s_motor_tape_fit_samples[i].motor_step -
+                          (double_t)s_motor_tape_fit_origin_step) /
+                         (double_t)MotorPosition_TapeTicksPerRev();
         if (i == 0U) {
             if (q_min != NULL) {
                 *q_min = q;

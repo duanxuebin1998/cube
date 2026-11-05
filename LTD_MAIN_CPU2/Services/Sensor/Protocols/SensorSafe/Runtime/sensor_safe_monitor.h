@@ -6,56 +6,13 @@
 #ifndef SENSOR_SAFE_MONITOR_H_
 #define SENSOR_SAFE_MONITOR_H_
 
-#include "Core/sensor_safe_endpoint.h"
+#include "Core/sensor_safe_context_types.h"
 #include "Profiles/sensor_safe_profile.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef struct {
-    SensorSafeProfileKey profile_key;
-    uint64_t session_id;
-    uint64_t rx_sof_time_ms;
-    uint64_t rx_complete_time_ms;
-    uint64_t expire_time_ms;
-    uint32_t stream_seq;
-    uint32_t sample_counter;
-    uint32_t profile_config_crc32;
-    uint32_t safety_param_crc32;
-    uint32_t effective_age_ms;
-    uint16_t data_age_ms;
-    uint16_t safety_status;
-    uint16_t safety_diag;
-    uint8_t source_address;
-    uint8_t profile_payload_len;
-    uint8_t profile_payload[SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN];
-    uint32_t generation;
-} SensorSafeSnapshot;
-
-typedef struct SensorSafeMonitorContext {
-    SensorSafeSnapshot slots[2];
-    const SensorSafeProfileContract *contract;
-    uint64_t expected_session_id;
-    uint64_t start_response_complete_ms;
-    uint64_t first_frame_deadline_ms;
-    uint64_t snapshot_expire_time_ms;
-    uint64_t last_sof_time_ms;
-    uint32_t expected_profile_config_crc32;
-    uint32_t expected_safety_param_crc32;
-    uint32_t last_stream_seq;
-    uint32_t last_sample_counter;
-    uint32_t generation;
-    uint32_t publish_count;
-    uint32_t invalidate_count;
-    SensorSafeResult invalid_reason;
-    uint8_t expected_source_address;
-    uint8_t active_slot;
-    uint8_t armed;
-    uint8_t valid;
-    uint8_t received_first_frame;
-    uint8_t sequence_exhaustion_pending;
-} SensorSafeMonitorContext;
 
 /*
  * 函数用途：初始化双缓冲、截止时间和失效代际。

@@ -31,7 +31,7 @@
  * @param pos_mm 位置值，单位 mm。
  * @return 返回完成边界钳位后的数值；输入低于下限时返回下限，高于上限时返回上限，区间内保持原值。
  */
-static uint32_t PositionMm_ToU01mmClamped(float pos_mm)
+static uint32_t PositionMm_ToU01mmClamped(float_t pos_mm)
 {
     if (pos_mm <= 0.0f) {
         return 0U;
@@ -40,7 +40,8 @@ static uint32_t PositionMm_ToU01mmClamped(float pos_mm)
         return UINT32_MAX;
     }
 
-    return (uint32_t)((pos_mm * 10.0f) + 0.5f);
+    const float_t rounded_position = (pos_mm * 10.0f) + 0.5f;
+    return (uint32_t)rounded_position;
 }
 
 
@@ -57,10 +58,10 @@ static uint32_t PositionMm_ToU01mmClamped(float pos_mm)
 typedef struct {
     /* Wartsila 剖面单点的原始测量、换算结果、实际位置和气相判定依据。 */
     DensityMeasurement measurement; /* 该测点保留的完整原始测量结构，供诊断和后续换算复核。 */
-    float frequency_hz; /* 该测点换算后的传感器频率，单位为 Hz。 */
-    float density_value; /* 该测点换算后的密度值，单位遵循当前密度算法输出。 */
-    float temperature_c; /* 该测点换算后的温度，单位为 ℃。 */
-    float actual_position_mm; /* 采样时由位置模型换算的实际位置，单位为 mm。 */
+    float_t frequency_hz; /* 该测点换算后的传感器频率，单位为 Hz。 */
+    float_t density_value; /* 该测点换算后的密度值，单位遵循当前密度算法输出。 */
+    float_t temperature_c; /* 该测点换算后的温度，单位为 ℃。 */
+    float_t actual_position_mm; /* 采样时由位置模型换算的实际位置，单位为 mm。 */
     bool is_air; /* 该测点被判定为气相的标志；非零/true 时不作为有效液相密度点。 */
     const char *air_reason; /* 气相判定原因的只读文本；非气相点可以为空。 */
 } WartsilaPointSample;
@@ -73,7 +74,7 @@ typedef struct {
  * @param air_reason 用于返回当前样本被判为空气点的原因文字。
  * @return true 表示密度低于空气阈值，或频率高于油位频率界限，并按优先级写入对应原因；false 表示两个空气判据均不成立，样本按液体点处理并写入 liquid 原因。
  */
-static bool Wartsila_IsAirPoint(float density_value, float frequency_hz, const char **air_reason)
+static bool Wartsila_IsAirPoint(float_t density_value, float_t frequency_hz, const char **air_reason)
 {
     if (density_value < WARTSILA_AIR_DENSITY_THRESHOLD) {
         if (air_reason != NULL) {
@@ -82,7 +83,7 @@ static bool Wartsila_IsAirPoint(float density_value, float frequency_hz, const c
         return true;
     }
 
-    if (frequency_hz > (float)g_deviceParams.oilLevelFrequency) {
+    if (frequency_hz > (float_t)g_deviceParams.oilLevelFrequency) {
         if (air_reason != NULL) {
             *air_reason = "frequency_high";
         }
@@ -107,10 +108,10 @@ static bool Wartsila_IsAirPoint(float density_value, float frequency_hz, const c
  * @param air_reason 用于返回当前样本被判为空气点的原因文字。
  */
 static void Wartsila_FillPointSample(WartsilaPointSample *sample,
-                                     float frequency_hz,
-                                     float density_value,
-                                     float temperature_c,
-                                     float actual_position_mm,
+                                     float_t frequency_hz,
+                                     float_t density_value,
+                                     float_t temperature_c,
+                                     float_t actual_position_mm,
                                      bool is_air,
                                      const char *air_reason)
 {
@@ -138,12 +139,12 @@ static void Wartsila_FillPointSample(WartsilaPointSample *sample,
  * @param actual_position_mm 用于返回电机停止后确认的实际位置，单位 mm。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-static uint32_t Wartsila_MoveToDensityPoint(float target_mm,
+static uint32_t Wartsila_MoveToDensityPoint(float_t target_mm,
                                             uint32_t point_no,
-                                            float *actual_position_mm)
+                                            float_t *actual_position_mm)
 {
     uint32_t ret = (uint32_t)NO_ERROR;
-    float cur_mm = 0.0f;
+    float_t cur_mm = 0.0f;
 
     if (actual_position_mm == NULL) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -162,8 +163,8 @@ static uint32_t Wartsila_MoveToDensityPoint(float target_mm,
         CHECK_ERROR(ret);
 
         MotorCtrl_SnapshotSensorPositionMm(&cur_mm);
-        float deviation_mm = cur_mm - target_mm;
-        float abs_deviation_mm = (deviation_mm >= 0.0f) ? deviation_mm : -deviation_mm;
+        float_t deviation_mm = cur_mm - target_mm;
+        float_t abs_deviation_mm = (deviation_mm >= 0.0f) ? deviation_mm : -deviation_mm;
 
         (void)printf("瓦锡兰分布测量 第%lu个点定位：目标=%.3fmm 实际=%.3fmm 偏差=%.3fmm\r\n",
                (uint32_t)point_no,
@@ -211,13 +212,13 @@ static uint32_t Wartsila_ReadPointAndClassify(WartsilaPointSample *sample)
     uint8_t first_sample = 1U;
     uint8_t has_valid_frequency = 0U;
     uint8_t current_frequency_invalid = 0U;
-    float ref_freq = 0.0f;
-    float ref_density = 0.0f;
-    float ref_temp = 0.0f;
-    float cur_freq = 0.0f;
-    float cur_density = 0.0f;
-    float cur_temp = 0.0f;
-    float cur_mm = 0.0f;
+    float_t ref_freq = 0.0f;
+    float_t ref_density = 0.0f;
+    float_t ref_temp = 0.0f;
+    float_t cur_freq = 0.0f;
+    float_t cur_density = 0.0f;
+    float_t cur_temp = 0.0f;
+    float_t cur_mm = 0.0f;
 
     if (sample == NULL) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -298,9 +299,9 @@ static uint32_t Wartsila_ReadPointAndClassify(WartsilaPointSample *sample)
             stable_start = now;
             first_sample = 0U;
         } else {
-            float df = fabsf(cur_freq - ref_freq);
-            float dd = fabsf(cur_density - ref_density);
-            float dt = fabsf(cur_temp - ref_temp);
+            float_t df = fabsf(cur_freq - ref_freq);
+            float_t dd = fabsf(cur_density - ref_density);
+            float_t dt = fabsf(cur_temp - ref_temp);
             if ((df > WARTSILA_DENSITY_FREQ_EPS_HZ) ||
                 (dd > WARTSILA_DENSITY_VALUE_EPS) ||
                 (dt > WARTSILA_DENSITY_TEMP_EPS_C)) {
@@ -311,7 +312,8 @@ static uint32_t Wartsila_ReadPointAndClassify(WartsilaPointSample *sample)
             }
         }
 
-        if ((first_sample == 0U) && ((now - stable_start) >= stable_win_ms)) {
+        /* 上方两条分支在此处都已建立首样本，继续按原稳定窗口判断。 */
+        if ((now - stable_start) >= stable_win_ms) {
             Wartsila_FillPointSample(sample,
                                      ref_freq,
                                      ref_density,
@@ -336,11 +338,11 @@ static uint32_t Wartsila_ReadPointAndClassify(WartsilaPointSample *sample)
  * @param level_mm 用于返回重新进入液体时确认的液位位置，单位 mm。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float *level_mm)
+static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float_t air_point_mm, float_t *level_mm)
 {
     uint32_t ret = (uint32_t)NO_ERROR;
     bool is_moving = false;
-    float cur_mm = air_point_mm;
+    float_t cur_mm = air_point_mm;
     uint32_t start_tick = 0U;
 
     if (level_mm == NULL) {
@@ -391,10 +393,12 @@ static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float
         }
 
         MotorCtrl_SnapshotSensorPositionMm(&cur_mm);
-        if (g_measurement.debug_data.sensor_position < (int32_t)g_deviceParams.blindZone) {
+        const int32_t position_01mm = g_measurement.debug_data.sensor_position;
+        const uint32_t blind_zone_01mm = g_deviceParams.blindZone;
+        if (position_01mm < (int32_t)blind_zone_01mm) {
             (void)MotorCtrl_SlowStop();
             (void)printf("瓦锡兰空气点下探退出\t原因：触及罐底盲区\t位置=%ld(0.1mm)\t盲区=%lu(0.1mm)\t耗时=%lums\t返回=0x%08lX\t错误名=%s\t已调用慢停\t位置：%s:%u\r\n",
-                (int32_t)g_measurement.debug_data.sensor_position, (uint32_t)g_deviceParams.blindZone,
+                position_01mm, blind_zone_01mm,
                 (uint32_t)(HAL_GetTick() - start_tick), (uint32_t)MEASUREMENT_OILLEVEL_LOW,
                 ErrorLog_GetCodeName((uint32_t)MEASUREMENT_OILLEVEL_LOW), __func__, (uint_fast32_t)__LINE__);
             return (uint32_t)MEASUREMENT_OILLEVEL_LOW;
@@ -430,9 +434,12 @@ static uint32_t Wartsila_MoveDownToLiquidAfterAirPoint(float air_point_mm, float
 
         /* 从气相点下行寻找液面超过总时限时先慢停，再按液位过低返回，防止电机持续向下运行。 */
         if ((HAL_GetTick() - start_tick) > WARTSILA_LEVEL_DOWN_TIMEOUT_MS) {
+            const int32_t timeout_position_01mm =
+                g_measurement.debug_data.sensor_position;
+            const uint32_t timeout_blind_zone_01mm = g_deviceParams.blindZone;
             (void)MotorCtrl_SlowStop();
             (void)printf("瓦锡兰空气点下探退出\t原因：下探寻找液面超过原时限\t位置=%ld(0.1mm)\t盲区=%lu(0.1mm)\t耗时=%lums\t返回=0x%08lX\t错误名=%s\t已调用慢停\t位置：%s:%u\r\n",
-                (int32_t)g_measurement.debug_data.sensor_position, (uint32_t)g_deviceParams.blindZone,
+                timeout_position_01mm, timeout_blind_zone_01mm,
                 (uint32_t)(HAL_GetTick() - start_tick), (uint32_t)MEASUREMENT_OILLEVEL_LOW,
                 ErrorLog_GetCodeName((uint32_t)MEASUREMENT_OILLEVEL_LOW), __func__, (uint_fast32_t)__LINE__);
             return (uint32_t)MEASUREMENT_OILLEVEL_LOW;
@@ -463,17 +470,17 @@ static uint32_t Wartsila_TrimPointsByOilLevel(DensityDistribution *dist,
                                               uint32_t *valid_points,
                                               uint32_t *sum_temp,
                                               uint32_t *sum_density,
-                                              float level_mm,
+                                              float_t level_mm,
                                               uint32_t min_gap_surface)
 {
     if ((dist == NULL) || (valid_points == NULL) || (sum_temp == NULL) || (sum_density == NULL)) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
 
-    float valid_limit_mm = level_mm - (float)min_gap_surface;
+    float_t valid_limit_mm = level_mm - (float_t)min_gap_surface;
     while (*valid_points > 0U) {
         DensityMeasurement *last_pt = &dist->single_density_data[*valid_points - 1U];
-        float point_pos_mm = (float)last_pt->temperature_position / 10.0f;
+        float_t point_pos_mm = (float_t)last_pt->temperature_position / 10.0f;
         if (point_pos_mm >= valid_limit_mm) {
             *sum_temp -= last_pt->temperature;
             *sum_density -= last_pt->density;
@@ -530,8 +537,10 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
         return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
 
-    float range_mm = (float)(end_pos_mm - start_pos_mm);
-    uint32_t max_points_by_range = (uint32_t)(range_mm / (float)step_mm) + 1U;
+    const uint32_t range_mm_raw = end_pos_mm - start_pos_mm;
+    float_t range_mm = (float_t)range_mm_raw;
+    const float_t intervals_by_range = range_mm / (float_t)step_mm;
+    uint32_t max_points_by_range = (uint32_t)intervals_by_range + 1U;
     if (max_points_by_range == 0U) {
         return (uint32_t)MEASUREMENT_DENSITY_PLAN_INVALID;
     }
@@ -550,18 +559,19 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
     uint32_t sum_temp = 0U;
     uint32_t sum_density = 0U;
     bool oil_level_found = false;
-    float oil_level_mm = -1.0f;
-    float target_mm = (float)start_pos_mm;
+    float_t oil_level_mm = -1.0f;
+    float_t target_mm = (float_t)start_pos_mm;
+    bool sample_next_point = true;
 
-    for (uint32_t i = 0U; i < max_points_by_range; i++) {
+    for (uint32_t i = 0U; (i < max_points_by_range) && sample_next_point; i++) {
         if (i > 0U) {
-            target_mm += (float)step_mm;
-            if (target_mm > ((float)end_pos_mm + 0.01f)) {
+            target_mm += (float_t)step_mm;
+            if (target_mm > ((float_t)end_pos_mm + 0.01f)) {
                 break;
             }
         }
 
-        float cur_mm = 0.0f;
+        float_t cur_mm = 0.0f;
         ret = Wartsila_MoveToDensityPoint(target_mm, i + 1U, &cur_mm);
         if (ret == (uint32_t)STATE_SWITCH) {
         (void)printf("瓦锡兰密度分布\t命令切换，结束当前阶段\r\n");
@@ -594,26 +604,25 @@ uint32_t Wartsila_Density_SpreadMeasurement(DensityDistribution *dist)
             }
             CHECK_ERROR(ret);
             oil_level_found = true;
-            break;
+            sample_next_point = false;
+        } else if (valid_points >= (uint32_t)MAX_MEASUREMENT_POINTS) {
+            /* 仍先采样判定空气，再检查结果容量。 */
+            sample_next_point = false;
+        } else {
+            dist->single_density_data[valid_points] = sample.measurement;
+            sum_temp += sample.measurement.temperature;
+            sum_density += sample.measurement.density;
+            valid_points++;
+
+            (void)printf("瓦锡兰分布测量 液体点%lu：位置=%.3fmm 密度=%lu(%.3f) 温度=%lu(%.2f) 频率=%.3f\r\n",
+                   (uint32_t)valid_points,
+                   cur_mm,
+                   (uint32_t)sample.measurement.density,
+                   sample.density_value,
+                   (uint32_t)sample.measurement.temperature,
+                   sample.temperature_c,
+                   sample.frequency_hz);
         }
-
-        if (valid_points >= (uint32_t)MAX_MEASUREMENT_POINTS) {
-            break;
-        }
-
-        dist->single_density_data[valid_points] = sample.measurement;
-        sum_temp += sample.measurement.temperature;
-        sum_density += sample.measurement.density;
-        valid_points++;
-
-        (void)printf("瓦锡兰分布测量 液体点%lu：位置=%.3fmm 密度=%lu(%.3f) 温度=%lu(%.2f) 频率=%.3f\r\n",
-               (uint32_t)valid_points,
-               cur_mm,
-               (uint32_t)sample.measurement.density,
-               sample.density_value,
-               (uint32_t)sample.measurement.temperature,
-               sample.temperature_c,
-               sample.frequency_hz);
     }
 
     if (!oil_level_found) {

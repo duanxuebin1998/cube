@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* 修订代次每次事务消耗两个值，奇数表示写侧进行中。 */
 static volatile uint32_t g_safety_config_source_revision;
@@ -57,10 +58,11 @@ static bool SafetyConfigSource_BeginWrite(uint32_t *write_revision)
  */
 static bool SafetyConfigSource_EndWrite(uint32_t write_revision)
 {
-    if ((g_safety_config_source_revision_exhausted != 0U) ||
-        (g_safety_config_source_revision != write_revision) ||
-        ((write_revision & 1UL) == 0UL) ||
-        (write_revision == UINT32_MAX)) {
+    if (((((
+            ((
+                (g_safety_config_source_revision_exhausted != 0U)) ? 1 : ((
+                (g_safety_config_source_revision != write_revision)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((write_revision & 1UL) == 0UL)) ? 1 : (((write_revision == UINT32_MAX)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         g_safety_config_source_revision_exhausted = 1U;
         g_safety_config_source_active = 0U;
         g_safety_config_source_staged = 0U;
@@ -266,16 +268,22 @@ bool SafetyConfigSource_Activate(uint32_t expected_generation)
         return false;
     }
 
-    source_ready =
-        ((g_safety_config_source_staged == 1U) &&
-         (g_safety_config_source.commit.requested_generation ==
-          expected_generation) &&
-         (g_safety_config_source.commit.completed_generation ==
-          expected_generation) &&
-         (g_safety_config_source.commit.save_pending == 0U) &&
-         (g_safety_config_source.commit.last_save_ok == 1U) &&
-         (g_safety_config_source.commit.redundancy_ok == 1U) &&
-         (g_safety_config_source.commit.generation_exhausted == 0U));
+    source_ready = (
+        (((((
+             ((
+                 (g_safety_config_source_staged == 1U)) ? ((((
+                 ((
+                     (g_safety_config_source.commit.requested_generation ==
+                      expected_generation)) ? ((
+                     (g_safety_config_source.commit.completed_generation ==
+                      expected_generation)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+             ((((
+                 ((
+                     (g_safety_config_source.commit.save_pending == 0U)) ? ((
+                     (g_safety_config_source.commit.last_save_ok == 1U)) ? 1 : 0) : 0)) != 0)) ? ((((
+                 ((
+                     (g_safety_config_source.commit.redundancy_ok == 1U)) ? ((
+                     (g_safety_config_source.commit.generation_exhausted == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0))) != 0;
     g_safety_config_source_active = source_ready ? 1U : 0U;
     if (!SafetyConfigSource_EndWrite(write_revision)) {
         return false;
@@ -297,8 +305,8 @@ SafetyConfigSnapshotResult SafetyConfigSource_CaptureWithMeasurement(
     uint32_t initial_revision;
 
     if ((out_source == NULL) || (out_snapshot == NULL) ||
-        SafetyValue_ObjectsOverlap((const unsigned char *)out_source, sizeof(*out_source),
-            (const unsigned char *)out_snapshot, sizeof(*out_snapshot))) {
+        SafetyValue_ObjectsOverlap((const uint8_t *)out_source, sizeof(*out_source),
+            (const uint8_t *)out_snapshot, sizeof(*out_snapshot))) {
         return SAFETY_CONFIG_SNAPSHOT_RESULT_INVALID_ARGUMENT;
     }
 
@@ -311,8 +319,7 @@ SafetyConfigSnapshotResult SafetyConfigSource_CaptureWithMeasurement(
     if ((initial_revision & 1UL) != 0UL) {
         return SAFETY_CONFIG_SNAPSHOT_RESULT_PARAM_CHANGED;
     }
-    if ((g_safety_config_source_staged != 1U) ||
-        (g_safety_config_source_active != 1U)) {
+    if ((((g_safety_config_source_staged != 1U)) ? 1 : (((g_safety_config_source_active != 1U)) ? 1 : 0))) {
         if (g_safety_config_source_revision_exhausted != 0U) {
             return SAFETY_CONFIG_SNAPSHOT_RESULT_SOURCE_STATE_ERROR;
         }
@@ -323,8 +330,9 @@ SafetyConfigSnapshotResult SafetyConfigSource_CaptureWithMeasurement(
     }
 
     SafetyConfigSource_CopySource(out_source);
-    if ((g_safety_config_source_revision != initial_revision) ||
-        (g_safety_config_source_active != 1U)) {
+    if (((
+            (g_safety_config_source_revision != initial_revision)) ? 1 : ((
+            (g_safety_config_source_active != 1U)) ? 1 : 0))) {
         (void)memset(out_source, 0, sizeof(*out_source));
         if (g_safety_config_source_revision_exhausted != 0U) {
             return SAFETY_CONFIG_SNAPSHOT_RESULT_SOURCE_STATE_ERROR;
@@ -333,9 +341,11 @@ SafetyConfigSnapshotResult SafetyConfigSource_CaptureWithMeasurement(
     }
 
     result = SafetyConfigSnapshot_Build(out_source, out_snapshot);
-    if ((g_safety_config_source_revision != initial_revision) ||
-        (g_safety_config_source_revision_exhausted != 0U) ||
-        (g_safety_config_source_active != 1U)) {
+    if (((
+            (g_safety_config_source_revision != initial_revision)) ? 1 : ((((
+            ((
+                (g_safety_config_source_revision_exhausted != 0U)) ? 1 : ((
+                (g_safety_config_source_active != 1U)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         /* 失效优先于纯值错误分类，任何旧代捕获都不能带回完整输出参数。 */
         (void)memset(out_source, 0, sizeof(*out_source));
         (void)memset(out_snapshot, 0, sizeof(*out_snapshot));

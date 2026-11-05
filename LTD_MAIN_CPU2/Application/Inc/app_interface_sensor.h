@@ -40,27 +40,6 @@ SensorSafeResult App_ConfigureInterfaceUart6(
     size_t endpoint_count);
 
 /*
- * 函数用途：把一帧完整候选数据分发给现有控制响应或运行快报验收入口。
- * 调用场景：平台将 ISR/DMA 记录的字节和同帧时间戳转交应用线程后。
- * 关键约束：时间使用与应用一致的上电单调毫秒域；缺少 SOF 时必须报接收错误，
- *           禁止用 IDLE 回调时间代替 SOF；本入口不生成会话或发送控制帧。
- */
-SensorSafeResult App_HandleInterfaceSensorFrame(
-    const uint8_t *frame,
-    size_t frame_len,
-    uint64_t rx_sof_time_ms,
-    uint64_t rx_complete_time_ms);
-
-/*
- * 函数用途：转交 UART、DMA、溢出、覆盖和时间戳丢失等真实接收失败。
- * 调用场景：接收线程消费平台错误记录时，reason 必须为具体的非 OK 原因。
- * 关键约束：错误完成时间不得晚于应用当前时间；未知或非法时间锁存服务。
- */
-SensorSafeResult App_ReportInterfaceSensorReceiveError(
-    SensorSafeResult reason,
-    uint64_t frame_attempt_complete_ms);
-
-/*
  * 函数用途：读取经过原有生产 Profile、会话、年龄和 DM4 字段校验的传感器快照。
  * 调用场景：界位输入适配器需要真实固定点频率和完整身份元数据时。
  * 关键约束：失败清零输出；该快照尚未包含合格位置，不能单独生成 SAMPLE_READY。

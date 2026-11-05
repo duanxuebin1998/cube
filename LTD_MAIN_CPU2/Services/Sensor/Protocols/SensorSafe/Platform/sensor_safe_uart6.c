@@ -12,6 +12,7 @@
 #include "usart.h"
 
 #include <string.h>
+#include "conditional_logic.h"
 
 #define SENSOR_SAFE_UART6_BYTE_QUEUE_CAPACITY 256U
 
@@ -90,14 +91,21 @@ static SensorSafeResult SensorSafeUart6_CheckAccess(void)
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
-    if ((generation != s_uart6.generation) || (generation == 0U) ||
-        (SensorUart6Owner_Is(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) ||
-        (s_uart6.wire_baud_rate != 9600U) ||
-        (huart6.Init.BaudRate != s_uart6.wire_baud_rate) ||
-        (huart6.Init.WordLength != UART_WORDLENGTH_8B) ||
-        (huart6.Init.StopBits != UART_STOPBITS_1) ||
-        (huart6.Init.Parity != UART_PARITY_NONE) ||
-        (s_uart6.active == 0U) || (s_uart6.faulted != 0U)) {
+    if (((((
+            ((((
+                (((generation != s_uart6.generation)) ? 1 : (((generation == 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (SensorUart6Owner_Is(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U)) ? 1 : ((((
+                    ((
+                        (s_uart6.wire_baud_rate != 9600U)) ? 1 : ((
+                        (huart6.Init.BaudRate != s_uart6.wire_baud_rate)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((
+                ((
+                    (huart6.Init.WordLength != UART_WORDLENGTH_8B)) ? 1 : ((
+                    (huart6.Init.StopBits != UART_STOPBITS_1)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (huart6.Init.Parity != UART_PARITY_NONE)) ? 1 : ((((
+                    (((s_uart6.active == 0U)) ? 1 : (((s_uart6.faulted != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return SENSOR_SAFE_STATE_ERROR;
     }
     return SENSOR_SAFE_OK;
@@ -113,9 +121,11 @@ static uint8_t SensorSafeUart6_CaptureTime(uint64_t *now_ms)
     primask = __get_PRIMASK();
     __disable_irq();
     /* 时钟回调只读RAM且ISR-safe；防止线程取时后被ISR抢占再误判为回退。 */
-    if ((now_ms != NULL) && (s_uart6.clock != NULL) &&
-        (s_uart6.clock(s_uart6.clock_context, &captured) == 1U) &&
-        (captured != UINT64_MAX) && (captured >= s_uart6.last_capture_ms)) {
+    if (((((
+            (((now_ms != NULL)) ? (((s_uart6.clock != NULL)) ? 1 : 0) : 0)) != 0)) ? ((((
+            ((
+                (s_uart6.clock(s_uart6.clock_context, &captured) == 1U)) ? ((((
+                (((captured != UINT64_MAX)) ? (((captured >= s_uart6.last_capture_ms)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         valid = 1U;
         s_uart6.last_capture_ms = captured;
         *now_ms = captured;
@@ -149,12 +159,8 @@ static void SensorSafeUart6_LatchError(SensorSafeResult result, uint64_t now_ms,
     s_uart6.rx_armed = 0U;
     s_uart6.faulted = 1U;
     __set_PRIMASK(primask);
-    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-    printf("安全传感器串口关闭：本次异常=%lu，待取事件结果（仅event_ready=1有效）=%lu，event_ready=%u，代次=%lu，时钟有效=%u，观测时间=%llu，接收已挂接=%u，访问故障=%u\r\n",
-           (unsigned long)result, (unsigned long)s_uart6.event.result, (unsigned int)s_uart6.event_ready, (unsigned long)s_uart6.generation,
-           (unsigned int)timestamp_valid, (unsigned long long)now_ms,
-           (unsigned int)s_uart6.rx_armed, (unsigned int)s_uart6.faulted);
-    */
+    /* 中断路径禁止打印。串口关闭时可观察本次异常、事件就绪状态、代次、时钟有效性、观测时间、接收挂接状态和访问故障。
+     * 待取事件结果仅在 event_ready 为 1 时有效。 */
 }
 
 /* HAL 单字节 IT 已在完成回调前恢复 READY；只有原资格仍有效才重挂。 */
@@ -249,15 +255,15 @@ static SensorSafeResult SensorSafeUart6_Receive(
 }
 
 SensorSafeResult SensorSafeUart6_Prepare(
-    SensorSafeUart6ClockFn clock, void *clock_context,
+    SensorSafeUart6ClockFn read_clock, void *clock_context,
     SensorSafeUart6AuthorityFn authority, void *authority_context,
     uint32_t tx_budget_ms)
 {
-    if ((clock == NULL) || (s_uart6.prepared != 0U)) {
+    if ((read_clock == NULL) || (s_uart6.prepared != 0U)) {
         return SENSOR_SAFE_STATE_ERROR;
     }
     (void)memset(&s_uart6, 0, sizeof(s_uart6));
-    s_uart6.clock = clock;
+    s_uart6.clock = read_clock;
     s_uart6.clock_context = clock_context;
     s_uart6.authority = authority;
     s_uart6.authority_context = authority_context;
@@ -551,16 +557,19 @@ SensorSafeResult SensorSafeUart6_DeactivateForService(
         __set_PRIMASK(primask);
         return (hal_result == HAL_TIMEOUT) ? SENSOR_SAFE_TIMEOUT : SENSOR_SAFE_STATE_ERROR;
     }
-    if ((SensorSafeUart6_CaptureTime(&now_ms) == 0U) ||
-        (now_ms >= absolute_deadline_ms) ||
-        (SensorSafeUart6_CheckAccess() != SENSOR_SAFE_OK)) {
+    if (((
+            (SensorSafeUart6_CaptureTime(&now_ms) == 0U)) ? 1 : ((((
+            ((
+                (now_ms >= absolute_deadline_ms)) ? 1 : ((
+                (SensorSafeUart6_CheckAccess() != SENSOR_SAFE_OK)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         s_uart6.rx_armed = 0U;
         s_uart6.faulted = 1U;
         __set_PRIMASK(primask);
         return SENSOR_SAFE_STATE_ERROR;
     }
-    if ((SensorUart6Owner_Release(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) ||
-        (SensorUart6Owner_Get() != SENSOR_UART6_OWNER_NONE)) {
+    if (((
+            (SensorUart6Owner_Release(SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U)) ? 1 : ((
+            (SensorUart6Owner_Get() != SENSOR_UART6_OWNER_NONE)) ? 1 : 0))) {
         s_uart6.rx_armed = 0U;
         s_uart6.faulted = 1U;
         __set_PRIMASK(primask);
@@ -642,7 +651,10 @@ SensorSafeResult SensorSafeUart6_TakeEvent(SensorSafeUart6Event *event)
         const uint8_t valid = SensorSafeUart6_CaptureTime(&now_ms);
         return SensorSafeUart6_ThreadError(result, now_ms, valid, event);
     }
-    while ((popped = SensorSafeUart6_PopByte(&captured)) != 0U) {
+    for (;;) {
+        /* 每次循环入口只出队一次，TIMEOUT继续时仍重新取下一个字节。 */
+        popped = SensorSafeUart6_PopByte(&captured);
+        if (popped == 0U) { break; }
         if (popped == 2U) { return SensorSafeUart6_TakeLatchedError(event); }
         /* 软件DM4源复用该纯字节接收器。 */
         result = SensorSafeUart6Rx_PushByte(&s_uart6.receive, captured.byte,

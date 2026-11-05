@@ -10,8 +10,6 @@
 
 #include <stdint.h>
 
-/* 定频找液位配置允许的最大目标频率 6500 Hz；超过该上限的外部参数必须拒绝。 */
-#define FIXED_FREQUENCY_LEVEL_MAX_HZ 6500U
 
 /**
  * @brief 打印固定频率找液位的生产目标、首次找液死区和持续跟随死区。

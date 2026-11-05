@@ -217,8 +217,9 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
     /* 串口已建好且线程时基可推进时，停机前尽力输出；更早启动失败不能假定串口可用。 */
-    if (__get_IPSR() == 0U && __get_PRIMASK() == 0U && __get_BASEPRI() == 0U &&
-        __get_FAULTMASK() == 0U && huart1.Instance == USART1 && huart1.gState != HAL_UART_STATE_RESET) {
+    if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) && (__get_BASEPRI() == 0U) &&
+        (__get_FAULTMASK() == 0U) && (huart1.Instance == USART1) &&
+        (huart1.gState != HAL_UART_STATE_RESET)) {
         (void)printf("致命错误\t阶段：%s\t返回地址：0x%08lX\t处理：进入原错误停机循环\r\n",
             s_cpu2_init_stage, (unsigned long)__builtin_return_address(0));
     }

@@ -40,8 +40,7 @@
 #define CH9141_AT_VERBOSE_LOG 0U
 #endif
 
-/* DSM详情默认未定义；按需取消下一行注释启用，定义为0仍会开启。 */
-/* #define DEBUG_DSM */
+/* DSM 详情默认未定义 DEBUG_DSM；按需通过编译选项定义该宏启用，定义为 0 仍会开启。 */
 
 /* 上位机通信详情默认关闭。 */
 #define DEBUG_HOSTCOMMU 0
@@ -62,7 +61,6 @@
 #define MOTOR_INIT_POSITION_DETAIL_PRINT_ENABLE 0U
 #endif
 
-/* 称重详情默认未定义；按需取消下一行注释启用，定义为0仍会开启。 */
-/* #define WEIGHT_DEBUG */
+/* 称重详情默认未定义 WEIGHT_DEBUG；按需通过编译选项定义该宏启用，定义为 0 仍会开启。 */
 
 #endif /* CPU2_BUILD_CONFIG_H_ */

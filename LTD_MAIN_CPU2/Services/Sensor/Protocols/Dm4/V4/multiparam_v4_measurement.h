@@ -7,6 +7,8 @@
 /* 本头文件的包含保护标记。 */
 #define MULTIPARAM_V4_MEASUREMENT_H
 
+#include <math.h>
+
 #include <stdint.h>
 
 /*
@@ -34,9 +36,9 @@ uint32_t MULTIPARAM_V4_MeasurementRefreshInteractiveDebugData(void);
  * 调用场景：V4驱动表的read_density回调。
  * 关键约束：三个输出指针都必须有效；主动和交互方式使用相同业务有效性标准。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadDensity(float *frequency_hz,
-                                               float *density_kg_m3,
-                                               float *temperature_c);
+uint32_t MULTIPARAM_V4_MeasurementReadDensity(float_t *frequency_hz,
+                                               float_t *density_kg_m3,
+                                               float_t *temperature_c);
 
 /*
  * 函数用途：读取DM4-V4液位频率。
@@ -50,20 +52,20 @@ uint32_t MULTIPARAM_V4_MeasurementReadLevelFrequency(uint32_t *frequency_hz);
  * 调用场景：服务层完成模式及功能使能后调用。
  * 关键约束：无效浮点值返回协议格式异常，不把无效值写成正常零值。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float *capacitance_pf);
+uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float_t *capacitance_pf);
 
 /*
  * 函数用途：读取DM4-V4零点霍尔电压。
  * 调用场景：服务层完成磁零点功能使能后调用。
  * 关键约束：只负责读数，不处理测水与磁零点互斥状态。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float *voltage_v);
+uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float_t *voltage_v);
 
 /*
  * 函数用途：读取DM4-V4双轴姿态角。
  * 调用场景：V4驱动表的read_gyro回调。
  * 关键约束：两个输出作为同一组数据校验和返回。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadGyro(float *angle_x_deg, float *angle_y_deg);
+uint32_t MULTIPARAM_V4_MeasurementReadGyro(float_t *angle_x_deg, float_t *angle_y_deg);
 
 #endif /* MULTIPARAM_V4_MEASUREMENT_H */

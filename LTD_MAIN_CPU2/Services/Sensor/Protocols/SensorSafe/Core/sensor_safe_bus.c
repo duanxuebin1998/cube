@@ -24,7 +24,7 @@ static void SensorSafeBus_Increment(uint32_t *counter)
  * 关键约束：回调只用于内存失效，不允许阻塞或发起新的控制事务。
  */
 static SensorSafeResult SensorSafeBus_InvalidateSnapshot(
-    SensorSafeBusContext *context,
+    const SensorSafeBusContext *context,
     SensorSafeResult reason)
 {
     if (context == NULL) {
@@ -127,7 +127,7 @@ static uint8_t SensorSafeBus_CommandAllowed(const SensorSafeBusContext *context,
                          (context->state == SENSOR_SAFE_BUS_RECOVERING)) ? 1U : 0U);
     }
     if (command == SENSOR_SAFE_CMD_HELLO) {
-        return (uint8_t)(context->state != SENSOR_SAFE_BUS_RUNTIME_REPORT_RX_ONLY);
+        return 1U;
     }
     return 0U;
 }
@@ -270,7 +270,7 @@ SensorSafeResult SensorSafeBus_BeginTransaction(
  * 关键约束：HELLO 会话核对高 32 位 host_nonce，其它命令核对完整 64 位会话。
  */
 SensorSafeResult SensorSafeBus_ValidateResponse(
-    SensorSafeBusContext *context,
+    const SensorSafeBusContext *context,
     uint8_t endpoint_index,
     const SensorSafeControlFrame *response)
 {

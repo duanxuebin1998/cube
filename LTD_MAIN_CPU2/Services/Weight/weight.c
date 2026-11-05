@@ -201,7 +201,12 @@ uint32_t get_empty_weight(void) {
         result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (result != (uint32_t)NO_ERROR) {
-        RETURN_ERROR(result);
+        /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+        return (uint32_t)FaultManager_HandleReturnError(
+            (uint32_t)result,
+            GetShortFilename(__FILE__),
+            (uint32_t)__LINE__,
+            __func__);
     }
 		(void)printf("空载扭力值获取成功\t空载扭力：\t%d\r\n", weight_parament.empty_weight); /* 打印空载扭力 */
 	return (uint32_t)NO_ERROR; /* 获取空载扭力成功，返回无错误状态 */
@@ -243,7 +248,12 @@ uint32_t get_full_weight(void) {
         result = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     if (result != (uint32_t)NO_ERROR) {
-        RETURN_ERROR(result);
+        /* 外层已确认同一错误码非零，直接保留原故障处理和返回类型。 */
+        return (uint32_t)FaultManager_HandleReturnError(
+            (uint32_t)result,
+            GetShortFilename(__FILE__),
+            (uint32_t)__LINE__,
+            __func__);
     }
 	(void)printf("满载扭力值获取成功\t满载的扭力：\t%d\r\n", weight_parament.full_weight); /* 打印满载扭力 */
 	return (uint32_t)NO_ERROR; /* 获取成功 */
@@ -328,15 +338,15 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 	uint32_t motor_dir = (uint32_t)g_measurement.debug_data.motor_state;
 
 	/* 尺带长度/位置（debug_data: 0.1mm） */
-	float cable_mm	= (float)g_measurement.debug_data.cable_length / 10.0f;
+	float_t cable_mm	= (float_t)g_measurement.debug_data.cable_length / 10.0f;
 #ifdef WEIGHT_DEBUG
-	float sensor_mm	= g_measurement.debug_data.sensor_position / 10.0f;
+	float_t sensor_mm	= g_measurement.debug_data.sensor_position / 10.0f;
 #endif
 
 	/* ==========================
 	 *  保护：零点附近不做碰撞检测
 	 * ========================== */
-	if (cable_mm < ((float)g_deviceParams.weight_ignore_zone/10.0)) {
+	if (cable_mm < ((float_t)g_deviceParams.weight_ignore_zone/10.0)) {
 #ifdef WEIGHT_DEBUG
 		(void)printf("扭力跳过 | 原因:零点保护 | 方向：%lu 当前扭力=%ld 稳定扭力=%ld 差值：%+ld 满载扭力=%ld 尺带长度：%.1f",
 				(uint32_t)motor_dir,
@@ -388,8 +398,9 @@ uint32_t Weight_CheckCollisionWithSnapshot(WeightCollisionSnapshot *snapshot)
 		(int32_t)(((int64_t)full_weight * (int64_t)g_deviceParams.weight_lower_limit_ratio) / 100);
 
 	/* 零点阈值：full_weight * (100 + ratio)% / 100 */
+	const uint32_t zero_threshold_percent = 100U + g_deviceParams.zero_weight_threshold_ratio;
 	int32_t zero_limit =
-		(int32_t)(((int64_t)full_weight * (int64_t)(100 + g_deviceParams.zero_weight_threshold_ratio)) / 100);
+		(int32_t)(((int64_t)full_weight * (int64_t)zero_threshold_percent) / 100);
 
 	/* 绝对低重量保护不随动态基准漂移，也不读取专用探底减重量参数。 */
 	int32_t bottom_limit = WEIGHT_ABSOLUTE_MIN;
@@ -524,7 +535,11 @@ void Weight_PrintCollisionSnapshot(const WeightCollisionSnapshot *snapshot)
     case WEIGHT_COLLISION_UPPER_CHANGE: reason = "扭力增加超过相对上限"; break;
     case WEIGHT_COLLISION_ABSOLUTE_MIN: reason = "当前扭力低于或等于绝对下限"; break;
     case WEIGHT_COLLISION_LOWER_CHANGE: reason = "扭力减少超过相对下限"; break;
-    default: return;
+    default: reason = NULL; break;
+    }
+    /* 未定义原因仍不打印，也不改变原快照或故障结果。 */
+    if (reason == NULL) {
+        return;
     }
     (void)printf("扭力碰撞现场：原因=%s，方向=%lu，当前=%ld，稳态基线=%ld，差值(当前减基线)=%ld，触发阈值=%ld，说明=原停机处理后输出检测时快照\r\n",
            reason, (uint32_t)snapshot->direction,
@@ -557,7 +572,6 @@ void Weight_Update(int32_t currWeight) {
 	}
 	g_measurement.debug_data.current_weight = (uint32_t)currWeight; /* 更新当前扭力到调试数据 */
 	/* 可选调试输出 */
-	/* printf("稳态扭力: %ld\n", weightFilter.stableWeight); */
 
 	return;
 }

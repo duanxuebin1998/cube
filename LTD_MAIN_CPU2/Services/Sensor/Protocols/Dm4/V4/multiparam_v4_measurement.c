@@ -13,6 +13,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 /* V4测量频率允许的最大值，单位Hz。 */
 #define MULTIPARAM_V4_FREQUENCY_MAX_HZ       6600
 /* V4温度业务有效范围下限，单位摄氏度。 */
@@ -86,7 +87,7 @@ uint32_t MULTIPARAM_V4_MeasurementRefreshInteractiveDebugData(void)
         MULTIPARAM_V4_PARAM_KINEMATIC_VISCOSITY,
         MULTIPARAM_V4_PARAM_SUPPLY_VOLTAGE
     };
-    float value;
+    float_t value;
     uint32_t first_error = (uint32_t)NO_ERROR;
     uint32_t now;
     uint32_t primask;
@@ -146,14 +147,15 @@ uint32_t MULTIPARAM_V4_MeasurementRefreshInteractiveDebugData(void)
  * 函数用途：把浮点水位电容安全换算为0.1pF运行态原始值。
  * 调用场景：主动快照发布到g_measurement.debug_data。
  */
-static uint32_t MULTIPARAM_V4_CapacitanceToRaw(float capacitance_pf)
+static uint32_t MULTIPARAM_V4_CapacitanceToRaw(float_t capacitance_pf)
 {
     if (((isfinite(capacitance_pf) == 0)) ||
         (capacitance_pf < 0.0f) ||
         (capacitance_pf > MULTIPARAM_V4_CAPACITANCE_MAX_PF)) {
         return UINT32_MAX;
     }
-    return (uint32_t)((capacitance_pf * 10.0f) + 0.5f);
+    const float_t rounded_capacitance = (capacitance_pf * 10.0f) + 0.5f;
+    return (uint32_t)rounded_capacitance;
 }
 
 /*
@@ -212,12 +214,15 @@ uint32_t MULTIPARAM_V4_MeasurementProcessDeferred(void)
     frequency_valid = (uint8_t)(((snapshot.measurement_frequency_valid != 0U) &&
                                  (snapshot.measurement_frequency_hz <= (uint32_t)MULTIPARAM_V4_FREQUENCY_MAX_HZ))
                                     ? 1U : 0U);
-    temperature_valid = (uint8_t)((((snapshot.status_word &
-                                    MULTIPARAM_V4_STATUS_TEMPERATURE_NEW) != 0U) &&
-                                   (isfinite(snapshot.temperature_c) != 0) &&
-                                   (snapshot.temperature_c >= MULTIPARAM_V4_TEMPERATURE_MIN_C) &&
-                                   (snapshot.temperature_c <= MULTIPARAM_V4_TEMPERATURE_MAX_C))
-                                      ? 1U : 0U);
+    /* 保留新数据位、有限值和量程检查的先后顺序，避免发布无效温度。 */
+    temperature_valid = (uint8_t)(((((((
+                                       ((
+                                           ((snapshot.status_word &
+                                                                               MULTIPARAM_V4_STATUS_TEMPERATURE_NEW) != 0U)) ? ((
+                                           (isfinite(snapshot.temperature_c) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                                       ((
+                                           (snapshot.temperature_c >= MULTIPARAM_V4_TEMPERATURE_MIN_C)) ? ((
+                                           (snapshot.temperature_c <= MULTIPARAM_V4_TEMPERATURE_MAX_C)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
     if (temperature_valid != 0U) {
         temperature_raw = TEMP_TO_RAW(snapshot.temperature_c);
     }
@@ -228,20 +233,23 @@ uint32_t MULTIPARAM_V4_MeasurementProcessDeferred(void)
                                    ((snapshot.status_word & MULTIPARAM_V4_STATUS_WATER_ABNORMAL) == 0U))
                                       ? 1U : 0U);
     dynamic_viscosity_valid =
-        (uint8_t)((((snapshot.status_word & MULTIPARAM_V4_STATUS_VISCOSITY_NEW) != 0U) &&
-                   (isfinite(snapshot.dynamic_viscosity_cp) != 0)) ? 1U : 0U);
+        (uint8_t)(((((
+                       ((snapshot.status_word & MULTIPARAM_V4_STATUS_VISCOSITY_NEW) != 0U)) ? ((
+                       (isfinite(snapshot.dynamic_viscosity_cp) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
     kinematic_viscosity_valid =
-        (uint8_t)((((snapshot.status_word & MULTIPARAM_V4_STATUS_VISCOSITY_NEW) != 0U) &&
-                   (isfinite(snapshot.kinematic_viscosity_cst) != 0)) ? 1U : 0U);
+        (uint8_t)(((((
+                       ((snapshot.status_word & MULTIPARAM_V4_STATUS_VISCOSITY_NEW) != 0U)) ? ((
+                       (isfinite(snapshot.kinematic_viscosity_cst) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
     supply_voltage_valid =
         (uint8_t)(((isfinite(snapshot.supply_voltage_v) != 0) &&
                    ((snapshot.status_word & MULTIPARAM_V4_STATUS_VOLTAGE_ABNORMAL) == 0U)) ? 1U : 0U);
-    angle_valid = (uint8_t)(((isfinite(snapshot.angle_x_deg) != 0) &&
-                             (isfinite(snapshot.angle_y_deg) != 0) &&
-                             (fabsf(snapshot.angle_x_deg) <= MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) &&
-                             (fabsf(snapshot.angle_y_deg) <= MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) &&
-                             ((snapshot.status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) == 0U))
-                                ? 1U : 0U);
+    angle_valid = (uint8_t)(((((((
+                                 (((isfinite(snapshot.angle_x_deg) != 0)) ? (((isfinite(snapshot.angle_y_deg) != 0)) ? 1 : 0) : 0)) != 0)) ? ((((
+                                 ((
+                                     (fabsf(snapshot.angle_x_deg) <= MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? ((((
+                                     ((
+                                         (fabsf(snapshot.angle_y_deg) <= MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? ((
+                                         ((snapshot.status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) == 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) != 0) ? 1U : 0U);
 
     /* 主动帧内各参数可能来自不同测量时点，只更新本帧中各自有效的字段。 */
     primask = __get_PRIMASK();
@@ -274,8 +282,10 @@ uint32_t MULTIPARAM_V4_MeasurementProcessDeferred(void)
         g_measurement.water_measurement.current_capacitance = snapshot.water_capacitance_pf;
     }
     if (angle_valid != 0U) {
-        g_measurement.debug_data.angle_x = (int32_t)(snapshot.angle_x_deg * 100.0f);
-        g_measurement.debug_data.angle_y = (int32_t)(snapshot.angle_y_deg * 100.0f);
+        const float_t angle_x_raw = snapshot.angle_x_deg * 100.0f;
+        g_measurement.debug_data.angle_x = (int32_t)angle_x_raw;
+        const float_t angle_y_raw = snapshot.angle_y_deg * 100.0f;
+        g_measurement.debug_data.angle_y = (int32_t)angle_y_raw;
     }
     if (primask == 0U) {
         __enable_irq();
@@ -292,7 +302,7 @@ static uint32_t MULTIPARAM_V4_RefreshInteractiveDebugAfterCoreRead(void)
 {
     uint32_t result = MULTIPARAM_V4_MeasurementRefreshInteractiveDebugData();
 
-    return (result == (uint32_t)STATE_SWITCH) ? STATE_SWITCH : NO_ERROR;
+    return (result == (uint32_t)STATE_SWITCH) ? (uint32_t)STATE_SWITCH : (uint32_t)NO_ERROR;
 }
 
 /*
@@ -324,9 +334,9 @@ static uint8_t MULTIPARAM_V4_IsDensityNotScanned(int32_t raw_frequency)
  * 调用场景：密度测量流程需要一次同步结果时。
  * 关键约束：先读R02确认密度模式；R04/R07无效值按0归一后交给上层继续等待，R06温度无效置NAN。
  */
-static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float *frequency_hz,
-                                                      float *density_kg_m3,
-                                                      float *temperature_c)
+static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float_t *frequency_hz,
+                                                      float_t *density_kg_m3,
+                                                      float_t *temperature_c)
 {
     multiparam_v4_operating_state_t operating_state;
     int32_t frequency_value;
@@ -351,14 +361,10 @@ static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float *frequency_hz,
         /* 先判定R04有效性：无效时跳过频率解码，后续统一按未扫到语义归零等待。 */
         if (MULTIPARAM_V4_IsDensityNotScanned(frequency_value) != 0U) {
             density_not_scanned = 1U;
-            normalized_frequency = 0U;
-            fast_sweep_completed = 0U;
         } else if (MULTIPARAM_V4_DecodeFrequency(frequency_value,
                                                  &normalized_frequency,
                                                  &fast_sweep_completed) == 0U) {
             density_not_scanned = 1U;
-            normalized_frequency = 0U;
-            fast_sweep_completed = 0U;
         } else { /* No action. */ }
     }
     if (result == (uint32_t)NO_ERROR) {
@@ -386,7 +392,7 @@ static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float *frequency_hz,
             if (((isfinite(*temperature_c) == 0)) ||
                 (*temperature_c < MULTIPARAM_V4_TEMPERATURE_MIN_C) ||
                 (*temperature_c > MULTIPARAM_V4_TEMPERATURE_MAX_C)) {
-                *temperature_c = NAN;
+                *temperature_c = (float_t)NAN;
             }
         }
     }
@@ -396,13 +402,10 @@ static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float *frequency_hz,
     /* R04无效时按0处理，R07无效值也按0交给上层继续等待。 */
     if (density_not_scanned != 0U) {
         normalized_frequency = 0U;
-        fast_sweep_completed = 0U;
         *density_kg_m3 = 0.0f;
-    } else {
-        density_not_scanned = 0U;
     }
 
-    *frequency_hz = (float)normalized_frequency;
+    *frequency_hz = (float_t)normalized_frequency;
     primask = __get_PRIMASK();
     __disable_irq();
     g_measurement.debug_data.frequency = normalized_frequency;
@@ -421,9 +424,9 @@ static uint32_t MULTIPARAM_V4_ReadInteractiveDensity(float *frequency_hz,
  * 调用场景：DM4驱动的统一密度读取回调。
  * 关键约束：主动方式消费同一份新鲜快照；未扫到及无效值按0/NAN归一后返回，交给上层等待。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadDensity(float *frequency_hz,
-                                               float *density_kg_m3,
-                                               float *temperature_c)
+uint32_t MULTIPARAM_V4_MeasurementReadDensity(float_t *frequency_hz,
+                                               float_t *density_kg_m3,
+                                               float_t *temperature_c)
 {
     multiparam_v4_snapshot_t snapshot;
     uint8_t density_not_scanned;
@@ -456,20 +459,22 @@ uint32_t MULTIPARAM_V4_MeasurementReadDensity(float *frequency_hz,
     if (((isfinite(snapshot.temperature_c) == 0)) ||
         (snapshot.temperature_c < MULTIPARAM_V4_TEMPERATURE_MIN_C) ||
         (snapshot.temperature_c > MULTIPARAM_V4_TEMPERATURE_MAX_C)) {
-        snapshot.temperature_c = NAN;
+        snapshot.temperature_c = (float_t)NAN;
     }
     /* 密度未扫到或范围外时归0，交给上层等待循环继续轮询。 */
-    if (density_not_scanned != 0U) {
-        snapshot.density_kg_m3 = 0.0f;
-    } else if (((isfinite(snapshot.density_kg_m3) == 0)) ||
-               (snapshot.density_kg_m3 < MULTIPARAM_V4_DENSITY_MIN_KG_M3) ||
-               (snapshot.density_kg_m3 > MULTIPARAM_V4_DENSITY_MAX_KG_M3)) {
-        snapshot.density_kg_m3 = 0.0f;
-    } else { /* No action. */ }
+    if (density_not_scanned == 0U) {
+        /* 仅已扫描时求有限性，保留原短路顺序并隔离标准宏内部的求值动作。 */
+        const bool density_is_finite = (isfinite(snapshot.density_kg_m3) != 0);
+        if ((!density_is_finite) ||
+            (snapshot.density_kg_m3 < MULTIPARAM_V4_DENSITY_MIN_KG_M3) ||
+            (snapshot.density_kg_m3 > MULTIPARAM_V4_DENSITY_MAX_KG_M3)) {
+            snapshot.density_kg_m3 = 0.0f;
+        }
+    }
     /* 未扫到时频率与密度输出0，向调用方表达继续等待语义。 */
     *frequency_hz = (density_not_scanned != 0U)
                         ? 0.0f
-                        : (float)snapshot.measurement_frequency_hz;
+                        : (float_t)snapshot.measurement_frequency_hz;
     *density_kg_m3 = (density_not_scanned != 0U) ? 0.0f : snapshot.density_kg_m3;
     *temperature_c = snapshot.temperature_c;
     return (uint32_t)NO_ERROR;
@@ -565,7 +570,7 @@ uint32_t MULTIPARAM_V4_MeasurementReadLevelFrequency(uint32_t *frequency_hz)
  * 调用场景：SensorService已经确认能力并完成测水使能之后。
  * 关键约束：测水开关适用于两种模式且可与磁零点同时开启，本函数只确保Bit1有效。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float *capacitance_pf)
+uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float_t *capacitance_pf)
 {
     multiparam_v4_snapshot_t snapshot;
     multiparam_v4_operating_state_t operating_state;
@@ -627,11 +632,15 @@ uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float *capacitance_pf)
     if ((isnan(snapshot.water_capacitance_pf) != 0)) {
         return (uint32_t)SENSOR_DATA_STALE;
     }
-    if ((snapshot.water_capacitance_valid == 0U) ||
-        ((isfinite(snapshot.water_capacitance_pf) == 0)) ||
-        (snapshot.water_capacitance_pf < 0.0f) ||
-        (snapshot.water_capacitance_pf > MULTIPARAM_V4_CAPACITANCE_MAX_PF) ||
-        ((snapshot.status_word & MULTIPARAM_V4_STATUS_WATER_ABNORMAL) != 0U)) {
+    if (((((
+            ((
+                (snapshot.water_capacitance_valid == 0U)) ? 1 : ((
+                ((isfinite(snapshot.water_capacitance_pf) == 0))) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (snapshot.water_capacitance_pf < 0.0f)) ? 1 : ((((
+                ((
+                    (snapshot.water_capacitance_pf > MULTIPARAM_V4_CAPACITANCE_MAX_PF)) ? 1 : ((
+                    ((snapshot.status_word & MULTIPARAM_V4_STATUS_WATER_ABNORMAL) != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     *capacitance_pf = snapshot.water_capacitance_pf;
@@ -651,7 +660,7 @@ uint32_t MULTIPARAM_V4_MeasurementReadWaterCapacitance(float *capacitance_pf)
  * 调用场景：业务层已经请求零点霍尔值，交互方式可在本函数内自动准备M功能。
  * 关键约束：磁零点开关适用于两种模式且可与测水同时开启；读取成功后保持M开启。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float *voltage_v)
+uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float_t *voltage_v)
 {
     multiparam_v4_snapshot_t snapshot;
     multiparam_v4_operating_state_t operating_state;
@@ -710,8 +719,9 @@ uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float *voltage_v)
     if ((isnan(snapshot.magnetic_zero_voltage) != 0)) {
         return (uint32_t)SENSOR_DATA_STALE;
     }
-    if ((snapshot.magnetic_zero_valid == 0U) ||
-        ((isfinite(snapshot.magnetic_zero_voltage) == 0))) {
+    if (((
+            (snapshot.magnetic_zero_valid == 0U)) ? 1 : ((
+            ((isfinite(snapshot.magnetic_zero_voltage) == 0))) ? 1 : 0))) {
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     *voltage_v = snapshot.magnetic_zero_voltage;
@@ -729,7 +739,7 @@ uint32_t MULTIPARAM_V4_MeasurementReadMagneticZeroVoltage(float *voltage_v)
  * 调用场景：罐高、回零和部件参数诊断通过DM4驱动调用。
  * 关键约束：任一角度非有限值或超出协议范围时整组返回格式异常，不发布半组新数据。
  */
-uint32_t MULTIPARAM_V4_MeasurementReadGyro(float *angle_x_deg, float *angle_y_deg)
+uint32_t MULTIPARAM_V4_MeasurementReadGyro(float_t *angle_x_deg, float_t *angle_y_deg)
 {
     multiparam_v4_snapshot_t snapshot;
     multiparam_v4_operating_state_t operating_state;
@@ -752,16 +762,21 @@ uint32_t MULTIPARAM_V4_MeasurementReadGyro(float *angle_x_deg, float *angle_y_de
         if (result != (uint32_t)NO_ERROR) {
             return result;
         }
-        if (((isfinite(*angle_x_deg) == 0)) || ((isfinite(*angle_y_deg) == 0)) ||
-            (fabsf(*angle_x_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) ||
-            (fabsf(*angle_y_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) ||
-            ((status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) != 0U)) {
+        if (((((
+                ((((isfinite(*angle_x_deg) == 0))) ? 1 : ((((isfinite(*angle_y_deg) == 0))) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (fabsf(*angle_x_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? 1 : ((((
+                    ((
+                        (fabsf(*angle_y_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? 1 : ((
+                        ((status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
             return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
         }
         primask = __get_PRIMASK();
         __disable_irq();
-        g_measurement.debug_data.angle_x = (int32_t)(*angle_x_deg * 100.0f);
-        g_measurement.debug_data.angle_y = (int32_t)(*angle_y_deg * 100.0f);
+        const float_t angle_x_raw = *angle_x_deg * 100.0f;
+        g_measurement.debug_data.angle_x = (int32_t)angle_x_raw;
+        const float_t angle_y_raw = *angle_y_deg * 100.0f;
+        g_measurement.debug_data.angle_y = (int32_t)angle_y_raw;
         if (primask == 0U) {
             __enable_irq();
         }
@@ -771,13 +786,18 @@ uint32_t MULTIPARAM_V4_MeasurementReadGyro(float *angle_x_deg, float *angle_y_de
     if (result != (uint32_t)NO_ERROR) {
         return result;
     }
-    if ((isnan(snapshot.angle_x_deg) != 0) || (isnan(snapshot.angle_y_deg) != 0)) {
+    if ((((isnan(snapshot.angle_x_deg) != 0)) ? 1 : (((isnan(snapshot.angle_y_deg) != 0)) ? 1 : 0))) {
         return (uint32_t)SENSOR_DATA_STALE;
     }
-    if (((isfinite(snapshot.angle_x_deg) == 0)) || ((isfinite(snapshot.angle_y_deg) == 0)) ||
-        (fabsf(snapshot.angle_x_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) ||
-        (fabsf(snapshot.angle_y_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG) ||
-        ((snapshot.status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) != 0U)) {
+    if (((((
+            ((
+                ((isfinite(snapshot.angle_x_deg) == 0))) ? 1 : ((
+                ((isfinite(snapshot.angle_y_deg) == 0))) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (fabsf(snapshot.angle_x_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? 1 : ((((
+                ((
+                    (fabsf(snapshot.angle_y_deg) > MULTIPARAM_V4_ANGLE_ABS_MAX_DEG)) ? 1 : ((
+                    ((snapshot.status_word & MULTIPARAM_V4_STATUS_GYRO_ABNORMAL) != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return (uint32_t)SENSOR_RESP_FORMAT_ERROR;
     }
     *angle_x_deg = snapshot.angle_x_deg;

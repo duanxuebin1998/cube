@@ -2,13 +2,14 @@
 #ifndef SAFETY_VALUE_HELPERS_H_
 #define SAFETY_VALUE_HELPERS_H_
 
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 /* 仅比较有效对象表示内的字符地址，不排序或相减无关对象指针。 */
-static inline bool SafetyValue_ObjectsOverlap(const unsigned char *first_object,
-    size_t first_size, const unsigned char *second_object, size_t second_size)
+static inline bool SafetyValue_ObjectsOverlap(const uint8_t *first_object,
+    size_t first_size, const uint8_t *second_object, size_t second_size)
 {
     size_t index;
     bool overlaps = false;
@@ -23,8 +24,8 @@ static inline bool SafetyValue_ObjectsOverlap(const unsigned char *first_object,
 
 /* 空指针留给公开入口分类；本函数只判断非空对象是否重叠。 */
 static inline bool SafetyValue_NonNullObjectsOverlap(
-    const unsigned char *first_object, size_t first_size,
-    const unsigned char *second_object, size_t second_size)
+    const uint8_t *first_object, size_t first_size,
+    const uint8_t *second_object, size_t second_size)
 {
     return (first_object != NULL) && (second_object != NULL) &&
            SafetyValue_ObjectsOverlap(first_object, first_size, second_object, second_size);
@@ -32,7 +33,7 @@ static inline bool SafetyValue_NonNullObjectsOverlap(
 
 /* 描述符只用于首次内容访问前的区间预检，不保存被检查对象。 */
 typedef struct {
-    const unsigned char *bytes;
+    const uint8_t *bytes;
     size_t size;
 } SafetyValueObjectDescriptor;
 
@@ -73,7 +74,7 @@ static inline void SafetyValue_WriteU32Le(uint8_t *destination, uint32_t value)
 static inline void SafetyValue_WriteU64Le(uint8_t *destination, uint64_t value)
 {
     SafetyValue_WriteU32Le(destination, (uint32_t)value);
-    SafetyValue_WriteU32Le(destination + 4U, (uint32_t)(value >> 32U));
+    SafetyValue_WriteU32Le(&destination[4U], (uint32_t)(value >> 32U));
 }
 
 /* 追加只推进固定字段宽度；布局、CRC覆盖范围和容量仍由各模块确定。 */

@@ -2,6 +2,7 @@
  * @file service_debug_water_profile.c
  * @brief 水位传感器上下行电容剖面测试，用于维护诊断，不参与正常测量调度。
  */
+#include <math.h>
 #include "service_debug_internal.h"
 #include "measure_water_level.h"
 #include "measure.h"
@@ -24,13 +25,9 @@
 /** 水位传感器剖面测试中的位置与电容配对样本。 */
 typedef struct {
     int32_t position_01mm; /* 采样位置，单位 0.1 mm。 */
-    float capacitance;     /* 对应位置读取到的水位探头电容。 */
+    float_t capacitance;     /* 对应位置读取到的水位探头电容。 */
 } WaterSensorTestPoint;
 
-/* 下行剖面样本缓存，按运动顺序保存固定数量测点。 */
-static WaterSensorTestPoint s_water_sensor_test_down_points[WATER_SENSOR_TEST_POINT_COUNT];
-/* 上行剖面样本缓存，按运动顺序保存固定数量测点。 */
-static WaterSensorTestPoint s_water_sensor_test_up_points[WATER_SENSOR_TEST_POINT_COUNT];
 /**
  * @brief 按指定方向逐点移动并记录位置、电容和水区判定。
  *
@@ -67,7 +64,7 @@ static uint32_t WaterSensorTestScanDirection(const char *phase_name,
                phase_name,
                ((uint_fast32_t)i + 1U),
                (uint_fast32_t)point_count,
-               points[i].position_01mm / 10.0f,
+               (float_t)points[i].position_01mm / 10.0f,
                points[i].capacitance);
     }
 
@@ -92,11 +89,13 @@ static void WaterSensorTestPrintResults(const char *phase_name,
     (void)printf("水位传感器测试\t%s结果开始\r\n", phase_name);
     for (i = 0; i < point_count; ++i)
     {
+        /* 保留整数位置差的计算顺序，再换算为仅供日志显示的毫米值。 */
+        const int32_t position_delta_01mm = points[i].position_01mm - water_pos_01mm;
         (void)printf("水位传感器测试\t%s[%04u] 位置=%.1fmm 变化=%+.1fmm 电容=%.1f\r\n",
                phase_name,
                ((uint_fast32_t)i + 1U),
-               points[i].position_01mm / 10.0f,
-               (points[i].position_01mm - water_pos_01mm) / 10.0f,
+               (float_t)points[i].position_01mm / 10.0f,
+               (float_t)position_delta_01mm / 10.0f,
                points[i].capacitance);
     }
     (void)printf("水位传感器测试\t%s结果结束\r\n", phase_name);
@@ -107,6 +106,12 @@ static void WaterSensorTestPrintResults(const char *phase_name,
  */
 uint32_t WaterSensorCapacitanceProfileTest(void)
 {
+    /* 下行剖面样本缓存，按运动顺序保存固定数量测点。 */
+    static WaterSensorTestPoint s_water_sensor_test_down_points[WATER_SENSOR_TEST_POINT_COUNT];
+
+    /* 上行剖面样本缓存，按运动顺序保存固定数量测点。 */
+    static WaterSensorTestPoint s_water_sensor_test_up_points[WATER_SENSOR_TEST_POINT_COUNT];
+
     uint32_t ret;
     int32_t water_pos_01mm;
 
@@ -121,8 +126,8 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
 
     water_pos_01mm = g_measurement.debug_data.sensor_position;
     (void)printf("水位传感器测试\t找到水位 位置=%.1fmm 水位=%.1fmm\r\n",
-           water_pos_01mm / 10.0f,
-           g_measurement.water_measurement.water_level / 10.0f);
+           (float_t)water_pos_01mm / 10.0f,
+           (float_t)g_measurement.water_measurement.water_level / 10.0f);
 
     ret = MotorCtrl_MoveAndWait(WATER_SENSOR_TEST_PRE_UP_MM,
                                              MOTOR_DIRECTION_UP,
@@ -134,8 +139,8 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
     CHECK_ERROR(ret);
 
     (void)printf("水位传感器测试\t上行避让%.1fmm后开始扫描，当前位置=%.1fmm\r\n",
-           (double)WATER_SENSOR_TEST_PRE_UP_MM,
-           g_measurement.debug_data.sensor_position / 10.0f);
+           (double_t)WATER_SENSOR_TEST_PRE_UP_MM,
+           (float_t)g_measurement.debug_data.sensor_position / 10.0f);
 
     ret = WaterSensorTestScanDirection("下行扫描",
                                        MOTOR_DIRECTION_DOWN,
@@ -168,6 +173,6 @@ uint32_t WaterSensorCapacitanceProfileTest(void)
                                 water_pos_01mm);
 
     (void)printf("水位传感器测试\t结束 当前位置=%.1fmm\r\n",
-           g_measurement.debug_data.sensor_position / 10.0f);
+           (float_t)g_measurement.debug_data.sensor_position / 10.0f);
     return (uint32_t)NO_ERROR;
 }

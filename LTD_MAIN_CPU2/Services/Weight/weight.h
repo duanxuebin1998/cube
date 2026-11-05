@@ -9,11 +9,12 @@
 /* INC_WEIGHT_H_ 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define INC_WEIGHT_H_
 
+#include <stdint.h>
+
 #include "AS5145.h"
 #include "system_parameter.h"
 
 
-#define IMPACT_WEIGHT_THRESHOLD 4000.0 /* 扭力处理参数：冲击 扭力 阈值。 */
 #define WEIGHT_ABSOLUTE_MIN 500 /* 固定绝对重量下限，通用下行保护与探底入口/释放校验共用；非配置参数。 */
 typedef enum {
 	/* 称重采样经过阈值和状态机判定后的业务状态。 */
@@ -21,10 +22,10 @@ typedef enum {
 } Weight_StateTypeDef;
 
 typedef struct {
-	int stable_weight; /* 稳态基准扭力（单位：0.1克） */
-	int current_weight; /* 实时采样扭力（不带滤波处理） */
-	int empty_weight; /* 空载扭力 */
-	int full_weight; /* 满载扭力 */
+	int_fast32_t stable_weight; /* 稳态基准扭力（单位：0.1克） */
+	int_fast32_t current_weight; /* 实时采样扭力（不带滤波处理） */
+	int_fast32_t empty_weight; /* 空载扭力 */
+	int_fast32_t full_weight; /* 满载扭力 */
 } Weight_ParamentTypeDef;
 
 extern Weight_ParamentTypeDef weight_parament;

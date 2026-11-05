@@ -1,6 +1,8 @@
 #ifndef sil__AD5421_H
 /* sil__AD5421_H 是本头文件的包含保护标记；首次展开后置位，防止重复包含造成类型或接口重复定义。 */
 #define sil__AD5421_H
+
+#include <math.h>
 #include "main.h"
 
 /* AD5421 诊断阶段，用于区分总线访问失败和芯片主动报警。 */
@@ -45,11 +47,6 @@ typedef struct {
 #define AD5421_CS_GPIO_PORT   GPIOB /* AD5421 片选 GPIO 端口。 */
 #define AD5421_CS_PIN         GPIO_PIN_6 /* AD5421 片选 GPIO 引脚。 */
 
-/* ============================== */
-/* 寄存器地址宏定义 */
-/* ============================== */
-#define DELAY30US  delay_us(100) /* AD5421 时序使用的短延时宏。 */
-#define SPI2WRITE00 SPI2_ReadWriteByte(0x00) /* SPI2 发送 0x00 并读取返回字节的宏。 */
 
 /* 满量程电流范围 */
 #define STARTFULLSCALE 3.2 /* AD5421 起始满量程电流值，单位 mA。 */
@@ -64,7 +61,6 @@ typedef struct {
 #define READCONTROL 0x82u /* AD5421 读控制寄存器命令。 */
 #define READFAULT 0x85u /* AD5421 读故障寄存器命令。 */
 /* SPI 看门狗开关 */
-#define CUR_SPION_COMMAND 0xC000u /* SPI 看门狗开启，4s */
 #define CUR_SPIOFF_COMMAND 0x1000u /* SPI 看门狗关闭 */
 #define CUR_AUTO_FAULT_READBACK_OFF_COMMAND 0x0800u /* 禁止自动 fault 回读，允许专用寄存器回读 */
 /* 1 s 档为 D15..D13=011；D12=0 开保护，D10=0 保留超时硬件报警。 */
@@ -78,15 +74,6 @@ typedef struct {
 #define AD5421_FAULT_FLAG_STATUS       0x00000010u /* AD5421 故障位标志：AD5421 故障 FLAG 状态。 */
 
 
-/* 电流设置 */
-#define CURRENT_INIT 				3.5 /* AD5421 初始化阶段输出电流，单位 mA。 */
-#define CURRENT_UNDERAOL 			3.6 /* 模拟量低于量程报警时输出电流，单位 mA。 */
-#define CURRENT_GREATERAOH 			21.0 /* 模拟量高于量程报警时输出电流，单位 mA。 */
-#define CURRENT_EQUIPMENT_ERROR 	22.0 /* 设备故障时输出电流，单位 mA。 */
-#define CURRENT_CHECKMODE_MIN 		3.5 /* 校验模式最小输出电流，单位 mA。 */
-#define CURRENT_CHECKMODE_MAX 		24.0 /* 校验模式最大输出电流，单位 mA。 */
-#define CURRENT_CONFIGMODE 			23.0 /* 配置模式输出电流，单位 mA。 */
-#define CURRENT_MEAMODE 			21.5 /* 测量模式默认输出电流，单位 mA。 */
 
 
 /**
@@ -98,16 +85,6 @@ typedef struct {
  * @return 返回整机错误码；NO_ERROR 表示已按上电默认电流完成 AD5421 初始化，其他值标识初始化失败阶段。
  */
 uint32_t Ad5421Init(void);
-/**
- * @brief 按0.01mA目标复位并初始化AD5421。
- *
- * @details 调用场景：AO服务根据禁用、固定或上电电流选择初始输出时调用。
- * @note 关键约束：会访问SPI并等待芯片稳定，不应在中断中调用。
- *
- * @param initial_mA_x100 AD5421 初始化完成后准备输出的起始电流，单位 0.01 mA。
- * @return 返回整机错误码；NO_ERROR 表示 AD5421 已复位、初始化并输出目标电流，其他值标识失败阶段。
- */
-uint32_t AD5421_InitCurrentX100(uint32_t initial_mA_x100);
 uint32_t AD5421_InitCurrentX1000(uint32_t initial_mA_x1000);
 /**
  * @brief 按 mA 值换算并写入 AD5421 输出电流。
@@ -118,7 +95,7 @@ uint32_t AD5421_InitCurrentX1000(uint32_t initial_mA_x1000);
  * @param mA 目标模拟输出电流，单位 mA。
  * @return 返回整机错误码；NO_ERROR 表示目标 mA 已换算并写入 DAC，其他值表示范围或 AD5421 通信失败。
  */
-uint32_t AD5421_SetCurrent(float mA);
+uint32_t AD5421_SetCurrent(float_t mA);
 /**
  * @brief 按 0.01mA 单位设置 AD5421 输出电流。
  *

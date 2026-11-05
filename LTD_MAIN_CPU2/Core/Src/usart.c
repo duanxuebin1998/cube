@@ -47,16 +47,16 @@ int CPU2_DebugUartWrite(const char *data, int length)
         return -1;
     }
     /* USART1采用8N1；正常发送预算为线速耗时加10ms，整段最多等待100ms。 */
-    timeout_ms = (((uint32_t)length * 10000U) + huart1.Init.BaudRate - 1U) / huart1.Init.BaudRate + 10U;
+    timeout_ms = ((((uint32_t)length * 10000U) + huart1.Init.BaudRate - 1U) / huart1.Init.BaudRate) + 10U;
     if (timeout_ms > 100U) { timeout_ms = 100U; }
-    return HAL_UART_Transmit(&huart1, (const uint8_t *)data, (uint16_t)length, timeout_ms) == HAL_OK ? length : -1;
+    return (HAL_UART_Transmit(&huart1, (const uint8_t *)data, (uint16_t)length, timeout_ms) == HAL_OK) ? length : -1;
 }
 
 #ifdef __GNUC__
 #define PUTCHAR_PROTOTYPE int __io_putchar(int ch)
 PUTCHAR_PROTOTYPE {
     const char byte = (char)ch;
-    return CPU2_DebugUartWrite(&byte, 1) == 1 ? ch : EOF;
+    return (CPU2_DebugUartWrite(&byte, 1) == 1) ? ch : EOF;
 }
 #endif
 
@@ -197,7 +197,7 @@ void CPU2_UartRecoveryPollFromTim4Isr(void)
 	uint8_t service_due = 0U;
 
 	for (index = 0U; index < CPU2_UART_RX_PORT_COUNT; index++) {
-		UART_HandleTypeDef *huart = CPU2_UartHandleFromRecoveryIndex(index);
+		const UART_HandleTypeDef *huart = CPU2_UartHandleFromRecoveryIndex(index);
 
 		if (huart == NULL) {
 			continue;
