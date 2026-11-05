@@ -113,7 +113,8 @@ OilLevelRefreshCandidateResult OilLevelRefresh_BuildFrequencyCandidate(
         OilLevelRefreshCandidate *candidate)
 {
     OilLevelRefreshCandidate next;
-    bool fixed;
+    bool fixed = false;
+    OilLevelRefreshCandidateResult method_result = OIL_LEVEL_REFRESH_CANDIDATE_OK;
 
     if (candidate == NULL) {
         return OIL_LEVEL_REFRESH_CANDIDATE_BAD_ARGUMENT;
@@ -121,14 +122,18 @@ OilLevelRefreshCandidateResult OilLevelRefresh_BuildFrequencyCandidate(
     switch (method) {
     /* 与无符号控制值保持原有数值匹配。 */ case (uint32_t)OIL_LEVEL_METHOD_RELATIVE_FREQ:
     case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_RELATIVE_FREQ:
-        fixed = false;
         break;
     case (uint32_t)OIL_LEVEL_METHOD_FIXED_FREQ:
     case (uint32_t)OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ:
         fixed = true;
         break;
     default:
-        return OIL_LEVEL_REFRESH_CANDIDATE_NOT_FREQUENCY_METHOD;
+        method_result = OIL_LEVEL_REFRESH_CANDIDATE_NOT_FREQUENCY_METHOD;
+        break;
+    }
+    /* 非频率方法沿用原优先级拒绝，不继续校验范围或改写候选。 */
+    if (method_result != OIL_LEVEL_REFRESH_CANDIDATE_OK) {
+        return method_result;
     }
     if ((air < 1U) || (air > 6500U) || (oil < 1U) || (oil > 6500U)) {
         return OIL_LEVEL_REFRESH_CANDIDATE_OUT_OF_RANGE;

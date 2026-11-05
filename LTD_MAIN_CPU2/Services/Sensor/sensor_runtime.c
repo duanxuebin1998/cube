@@ -8,6 +8,7 @@
 
 #include "sensor_driver_registry.h"
 #include "system_parameter.h"
+#include "conditional_logic.h"
 
 /* 本次上电探测的最终结果；与FRAM保存的历史sensorType相互独立。 */
 static uint32_t s_sensor_detection_result = (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
@@ -37,9 +38,11 @@ uint32_t SensorRuntime_CommitIdentity(uint32_t sensor_type, uint32_t sensor_id)
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    identity_changed =
-        ((g_deviceParams.sensorType != sensor_type) ||
-         (g_deviceParams.sensorID != sensor_id)) ? 1U : 0U;
+    /* 类型一致时才继续读ID，保留身份变化检测的短路顺序。 */
+    identity_changed =(
+        (((
+             (g_deviceParams.sensorType != sensor_type)) ? 1 : ((
+             (g_deviceParams.sensorID != sensor_id)) ? 1 : 0))) != 0) ? 1U : 0U;
 
     g_deviceParams.sensorType = sensor_type;
     g_deviceParams.sensorID = sensor_id;

@@ -298,9 +298,9 @@ SafetyConfigSnapshotResult SafetyConfigSnapshot_Build(
     }
     if ((source != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)source,
+            (const uint8_t *)source,
             sizeof(*source),
-            (const unsigned char *)out_snapshot,
+            (const uint8_t *)out_snapshot,
             sizeof(*out_snapshot))) {
         return SAFETY_CONFIG_SNAPSHOT_RESULT_INVALID_ARGUMENT;
     }

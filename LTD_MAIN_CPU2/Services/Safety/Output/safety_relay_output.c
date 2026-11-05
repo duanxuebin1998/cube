@@ -3,6 +3,7 @@
  * 兼容边界：高限含等于、低限含等于，只有上一轮活动的级别使用回差。
  * 集成边界：不写硬件、不驱动运行状态；尚不接入产品输出协调器。
  */
+#include <stdint.h>
 #include "../Public/safety_relay_output.h"
 #include "../Internal/safety_value_helpers.h"
 
@@ -24,8 +25,8 @@ static bool SafetyRelayOutput_Overlap(
     const SafetyRelayOutputConfig *config,
     const SafetyRelayOutputValue *output)
 {
-    return SafetyValue_ObjectsOverlap((const unsigned char *)config, sizeof(*config),
-        (const unsigned char *)output, sizeof(*output));
+    return SafetyValue_ObjectsOverlap((const uint8_t *)config, sizeof(*config),
+        (const uint8_t *)output, sizeof(*output));
 }
 
 /*

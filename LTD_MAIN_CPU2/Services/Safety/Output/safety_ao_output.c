@@ -3,6 +3,7 @@
  * 分层边界：不调用普通 AO、存储、通信、日志、硬件或产品调度代码。
  * 验证边界：仅 DAC 换算被普通驱动复用；安全目标尚未接产品调度，不证明物理输出到位。
  */
+#include <stdint.h>
 #include "../Public/safety_ao_output.h"
 #include "../Internal/safety_value_helpers.h"
 #include "../Public/safety_dac_conversion.h"
@@ -16,7 +17,7 @@ _Static_assert(sizeof(SafetyAoOutputConfig) == 8UL,
                "safety AO config size changed");
 _Static_assert(SAFETY_DAC_CURRENT_MAX_MA_X1000 > SAFETY_DAC_CURRENT_MIN_MA_X1000,
                "shared DAC current span must be positive");
-_Static_assert(SAFETY_DAC_FULL_SCALE == UINT16_MAX,
+_Static_assert(SAFETY_DAC_FULL_SCALE == (uint32_t)UINT16_MAX,
                "shared DAC code must fit uint16_t");
 _Static_assert((SAFETY_DAC_CURRENT_MAX_MA_X1000 - SAFETY_DAC_CURRENT_MIN_MA_X1000) <=
                ((UINT32_MAX - ((SAFETY_DAC_CURRENT_MAX_MA_X1000 -
@@ -58,8 +59,8 @@ static uint32_t SafetyAoOutput_ConfigOutputOverlap(
     const SafetyAoOutputConfig *config,
     const uint32_t *out_current_mA_x1000)
 {
-    return (SafetyValue_ObjectsOverlap((const unsigned char *)config, sizeof(*config),
-        (const unsigned char *)out_current_mA_x1000, sizeof(*out_current_mA_x1000))) ? 1U : 0U;
+    return (SafetyValue_ObjectsOverlap((const uint8_t *)config, sizeof(*config),
+        (const uint8_t *)out_current_mA_x1000, sizeof(*out_current_mA_x1000))) ? 1U : 0U;
 }
 
 /*

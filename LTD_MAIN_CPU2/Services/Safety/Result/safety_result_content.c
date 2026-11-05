@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 /* SRCC 域、四项外层字段和四项内层封印字段组成固定 36 字节 CRC 输入。 */
 #define SAFETY_RESULT_CONTENT_CRC_BYTE_COUNT 36UL
@@ -124,15 +125,22 @@ SafetyResultContentResult SafetyResultContent_Build(
  */
 bool SafetyResultContent_IsValid(const SafetyResultContent *content)
 {
-    if ((content == NULL) ||
-        (content->schema_version != SAFETY_RESULT_CONTENT_SCHEMA_VERSION) ||
-        (content->struct_size != SAFETY_RESULT_CONTENT_STRUCT_SIZE) ||
-        (content->closed_gate_epoch == 0U) ||
-        (content->closed_gate_epoch >
-         SAFETY_RESULT_CLOSED_GATE_EPOCH_MAX_NORMAL) ||
-        (content->reserved_zero != 0U) ||
-        (content->content_crc32c_inverse != (~content->content_crc32c)) ||
-        (!SafetyInputSnapshot_IsValid(&content->source_input))) {
+    if (((((
+            ((((
+                ((
+                    (content == NULL)) ? 1 : ((
+                    (content->schema_version != SAFETY_RESULT_CONTENT_SCHEMA_VERSION)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (content->struct_size != SAFETY_RESULT_CONTENT_STRUCT_SIZE)) ? 1 : ((
+                    (content->closed_gate_epoch == 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((((
+                ((
+                    (content->closed_gate_epoch >
+                     SAFETY_RESULT_CLOSED_GATE_EPOCH_MAX_NORMAL)) ? 1 : ((
+                    (content->reserved_zero != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((
+                ((
+                    (content->content_crc32c_inverse != (~content->content_crc32c))) ? 1 : ((
+                    (!SafetyInputSnapshot_IsValid(&content->source_input))) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return false;
     }
 

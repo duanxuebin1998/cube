@@ -6,6 +6,7 @@
 #include "sensor_uart6_owner.h"
 
 #include "main.h"
+#include "conditional_logic.h"
 
 /* 当前UART6软件所有者；只在短临界区内读取或更新。 */
 static volatile SensorUart6Owner s_uart6_owner = SENSOR_UART6_OWNER_NONE;
@@ -30,17 +31,12 @@ uint8_t SensorUart6Owner_Acquire(SensorUart6Owner owner)
         s_uart6_owner = owner;
         s_uart6_owner_depth = 1U;
         acquired = 1U;
-    } else if ((s_uart6_owner == owner) && (s_uart6_owner_depth < UINT16_MAX)) {
+    } else if ((((s_uart6_owner == owner)) ? (((s_uart6_owner_depth < (uint16_t)UINT16_MAX)) ? 1 : 0) : 0)) {
         /* 同一协议栈内部的嵌套调用共享所有权，但每次Acquire都必须对应一次Release。 */
         s_uart6_owner_depth += 1U;
         acquired = 1U;
     } else { /* No action. */ }
-    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-    if (acquired == 0U) {
-        printf("UART6所有权申请拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
-               (unsigned int)owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
-    }
-    */
+    /* 中断路径禁止打印。UART6 所有权申请被拒绝时，调试观察项为请求所有者、实际所有者和嵌套深度。 */
     if (primask == 0U) {
         __enable_irq();
     }
@@ -59,9 +55,9 @@ uint8_t SensorUart6Owner_Release(SensorUart6Owner owner)
 
     primask = __get_PRIMASK();
     __disable_irq();
-    if ((owner != SENSOR_UART6_OWNER_NONE) &&
-        (s_uart6_owner == owner) &&
-        (s_uart6_owner_depth > 0U)) {
+    if (((
+            (owner != SENSOR_UART6_OWNER_NONE)) ? ((((
+            (((s_uart6_owner == owner)) ? (((s_uart6_owner_depth > 0U)) ? 1 : 0) : 0)) != 0)) ? 1 : 0) : 0)) {
         s_uart6_owner_depth -= 1U;
         if (s_uart6_owner_depth == 0U) {
             /* 先清深度再释放所有者，使观察者不会看到“无所有者但仍有嵌套层”的状态。 */
@@ -69,12 +65,7 @@ uint8_t SensorUart6Owner_Release(SensorUart6Owner owner)
         }
         released = 1U;
     }
-    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-    if (released == 0U) {
-        printf("UART6所有权归还拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
-               (unsigned int)owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
-    }
-    */
+    /* 中断路径禁止打印。UART6 所有权归还被拒绝时，调试观察项为请求所有者、实际所有者和嵌套深度。 */
     if (primask == 0U) {
         __enable_irq();
     }
@@ -99,16 +90,11 @@ uint8_t SensorUart6Owner_Transition(SensorUart6Owner current_owner,
     primask = __get_PRIMASK();
     __disable_irq();
     /* 仅最外层持有者可以原子交接，存在嵌套调用时切换会破坏配对释放。 */
-    if ((s_uart6_owner == current_owner) && (s_uart6_owner_depth == 1U)) {
+    if ((((s_uart6_owner == current_owner)) ? (((s_uart6_owner_depth == 1U)) ? 1 : 0) : 0)) {
         s_uart6_owner = next_owner;
         transitioned = 1U;
     }
-    /* 中断调试预留：异常分析；默认禁用，启用条件及打印时序后续确认。
-    if (transitioned == 0U) {
-        printf("UART6所有权交接拒绝：请求=%u，实际所有者=%u，嵌套深度=%u，返回=0\r\n",
-               (unsigned int)next_owner, (unsigned int)s_uart6_owner, (unsigned int)s_uart6_owner_depth);
-    }
-    */
+    /* 中断路径禁止打印。UART6 所有权交接被拒绝时，调试观察项为请求所有者、实际所有者和嵌套深度。 */
     if (primask == 0U) {
         __enable_irq();
     }

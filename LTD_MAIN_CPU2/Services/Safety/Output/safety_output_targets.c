@@ -2,6 +2,7 @@
  * 模块职责：复用 AO 和继电器纯算法，生成一组完整逻辑目标。
  * 实现边界：无内部运行态、硬件操作或普通域依赖，不擅自判断启动/输出权限。
  */
+#include <stdint.h>
 #include "../Public/safety_output_targets.h"
 #include "../Internal/safety_value_helpers.h"
 
@@ -22,8 +23,8 @@ static bool SafetyOutputTargets_Overlap(
     const SafetyOutputTargetsInput *input,
     const SafetyOutputTargets *output)
 {
-    return SafetyValue_ObjectsOverlap((const unsigned char *)input, sizeof(*input),
-        (const unsigned char *)output, sizeof(*output));
+    return SafetyValue_ObjectsOverlap((const uint8_t *)input, sizeof(*input),
+        (const uint8_t *)output, sizeof(*output));
 }
 
 /*

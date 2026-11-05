@@ -3,6 +3,7 @@
  * 目录边界：目录摘要只包含指定 sensor_type 下完成生产准入的条目。
  * 安全边界：结构可解析不代表可生产使用，require_production_admission 必须由 START 路径置位。
  */
+#include <stdint.h>
 #include "Profiles/sensor_safe_profile.h"
 
 #include <string.h>
@@ -23,7 +24,7 @@
 static void SensorSafeProfile_WriteU16(uint8_t *data, uint16_t value)
 {
     data[0] = (uint8_t)(value & 0xFFU);
-    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+    data[1] = (uint8_t)(value >> 8U);
 }
 /*
  * 函数用途：按小端写入 32 位无符号整数。
@@ -35,7 +36,7 @@ static void SensorSafeProfile_WriteU32(uint8_t *data, uint32_t value)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
     data[2] = (uint8_t)((value >> 16U) & 0xFFU);
-    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+    data[3] = (uint8_t)(value >> 24U);
 }
 
 /*
@@ -57,7 +58,7 @@ static uint8_t SensorSafeProfile_KeyEquals(const SensorSafeProfileKey *left,
  * 调用场景：生成规范化目录摘要前验证注册表严格递增。
  * 关键约束：比较顺序固定为传感器类型、Profile、版本、安全功能，不得依赖地址顺序。
  */
-static int SensorSafeProfile_CompareKey(const SensorSafeProfileKey *left,
+static int_fast32_t SensorSafeProfile_CompareKey(const SensorSafeProfileKey *left,
                                           const SensorSafeProfileKey *right)
 {
     if (left->sensor_type != right->sensor_type) {

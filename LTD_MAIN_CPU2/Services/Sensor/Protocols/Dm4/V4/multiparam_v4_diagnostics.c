@@ -18,6 +18,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "conditional_logic.h"
 
 static uint8_t s_identification_probe_mode = 0U;
 
@@ -145,10 +146,7 @@ void MULTIPARAM_V4_RecordQualityAnomaly(uint32_t error_code,
         /* 质量门限可能在线程态事务中达到，显式挂起PendSV保证故障锁存不依赖主循环。 */
         MULTIPARAM_V4_RequestDeferredFromISR();
     }
-    /* 中断调试预留：V4质量异常（包含主动流超时）；默认禁用，启用条件及打印时序后续确认。
-    printf("V4质量异常：错误码=0x%08lX，质量计数增量=%lu，候选长度=%u，累计=%lu，连续质量计数=%lu\r\n",
-           (unsigned long)error_code, (unsigned long)count, (unsigned int)length, (unsigned long)s_diagnostics.abnormal_frames, (unsigned long)s_diagnostics.consecutive_abnormal_frames);
-    */
+    /* 中断路径禁止打印。V4 质量异常包含主动流超时，调试观察项为错误码、质量计数增量、候选长度、累计及连续异常计数。 */
 }
 
 /*
@@ -183,7 +181,7 @@ void MULTIPARAM_V4_PrintActiveProbePacket(const char *operation, uint32_t result
     uint32_t primask = __get_PRIMASK();
 
     __disable_irq();
-    if ((result == (uint32_t)NO_ERROR) && (s_latest_active_frame_valid != 0U)) {
+    if ((((result == (uint32_t)NO_ERROR)) ? (((s_latest_active_frame_valid != 0U)) ? 1 : 0) : 0)) {
         (void)memcpy(frame, s_latest_active_frame, sizeof(frame));
         length = MULTIPARAM_V4_ACTIVE_FRAME_SIZE;
     }
@@ -335,7 +333,7 @@ static void MULTIPARAM_V4_FormatReplyBytes(char *text, size_t text_size)
     for (uint16_t loop_index = 0U;
          loop_index < s_last_transaction_diagnostic.received_length;
          loop_index++) {
-        int_fast32_t written = snprintf(text + used, text_size - used,
+        int_fast32_t written = snprintf(&text[used], text_size - used,
                                (loop_index == 0U) ? "%02X" : " %02X",
                                s_last_transaction_diagnostic.reply[loop_index]);
         if ((written < 0) || ((size_t)written >= (text_size - used))) {
@@ -372,7 +370,7 @@ static void MULTIPARAM_V4_PrintLastTransactionPacketsForScene(
     }
     if (stage == NULL) {
         stage = "未确定";
-    } else if ((result != (uint32_t)NO_ERROR) && (strcmp(stage, "校验通过") == 0)) {
+    } else if ((((result != (uint32_t)NO_ERROR)) ? (((strcmp(stage, "校验通过") == 0)) ? 1 : 0) : 0)) {
         stage = "帧校验通过，业务校验失败";
     } else { /* No action. */ }
     (void)printf("通信包\t协议=V4\t场景=%s\t操作=%s\t指令=%c%02u",
@@ -459,6 +457,18 @@ void MULTIPARAM_V4_PrintLastTransactionPackets(const char *operation,
 }
 
 /*
+ * 函数用途：按32位回绕差比较异常帧和有效快照的先后关系。
+ * 调用场景：已关中断且异常帧有效、错误码匹配之后比较两个节拍快照。
+ * 关键约束：只进行数值比较，不打印、不阻塞、不修改状态，可在中断中调用。
+ */
+static inline bool MULTIPARAM_V4_TickIsAtOrAfter(uint32_t candidate, uint32_t reference)
+{
+    const uint32_t elapsed = candidate - reference;
+    /* 差值在无符号半周内时，候选帧与参考同刻或更晚。 */
+    return elapsed <= (uint32_t)INT32_MAX;
+}
+
+/*
  * 函数用途：在业务异常后按当前通信方式打印最近一次V4原始通信包。
  * 调用场景：液位频率读取失败或频率值被业务层拒绝之后。
  * 关键约束：只在线程态打印，不发送额外请求；主动模式复制原包后再恢复中断。
@@ -490,8 +500,8 @@ void MULTIPARAM_V4_PrintFailurePackets(const char *operation,
     __disable_irq();
     if ((s_last_abnormal_frame.valid != 0U) &&
         (s_last_abnormal_frame.error_code == result) &&
-        ((int32_t)(s_last_abnormal_frame.received_tick -
-                   s_latest_snapshot.received_tick) >= 0)) {
+        MULTIPARAM_V4_TickIsAtOrAfter(s_last_abnormal_frame.received_tick,
+                                     s_latest_snapshot.received_tick)) {
         length = s_last_abnormal_frame.length;
         if (length > MULTIPARAM_V4_ABNORMAL_FRAME_MAX_SIZE) {
             length = MULTIPARAM_V4_ABNORMAL_FRAME_MAX_SIZE;

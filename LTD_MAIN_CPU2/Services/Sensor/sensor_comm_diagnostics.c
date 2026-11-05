@@ -12,6 +12,7 @@
 #include "Wireless/wireless_pairing.h"
 
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /*
  * 函数用途：把当前DM4 V4失败结果与协议层保存的原始通信包一起打印。
@@ -20,10 +21,13 @@
  */
 void SensorComm_PrintFailurePackets(uint32_t result, const char *context)
 {
-    if ((result == (uint32_t)NO_ERROR) || (result == (uint32_t)STATE_SWITCH) ||
-        (SensorRuntime_IsDetectionValid() == 0U) ||
-        (g_deviceParams.sensorType != (uint32_t)DM4_SENSOR) ||
-        (SensorRuntime_GetDm4ProtocolMode() != SENSOR_DM4_PROTOCOL_V4)) {
+    if (((((
+            (((result == (uint32_t)NO_ERROR)) ? 1 : (((result == (uint32_t)STATE_SWITCH)) ? 1 : 0))) != 0)) ? 1 : ((((
+            ((
+                (SensorRuntime_IsDetectionValid() == 0U)) ? 1 : ((((
+                ((
+                    (g_deviceParams.sensorType != (uint32_t)DM4_SENSOR)) ? 1 : ((
+                    (SensorRuntime_GetDm4ProtocolMode() != SENSOR_DM4_PROTOCOL_V4)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0))) {
         return;
     }
 

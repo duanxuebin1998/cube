@@ -15,6 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 
 /**
  * @brief 使液位 AO 样本失效、慢停电机并返回原密度闭环错误码。
@@ -36,7 +37,7 @@ static uint32_t DensityLevel_StopAndReturn(uint32_t error_code, const char *reas
  * @param raw_threshold 设备参数中的密度阈值原始值，单位 0.01 kg/m3；0 表示未配置。
  * @return raw_threshold 为 0 时返回默认死区 0.5 kg/m3；否则把 0.01 kg/m3 原始阈值换算为 kg/m3 浮点死区。
  */
-static float DensityLevel_GetDeadband(uint32_t raw_threshold)
+static float_t DensityLevel_GetDeadband(uint32_t raw_threshold)
 {
     if (raw_threshold == 0U) {
         return DENSITY_LEVEL_DEFAULT_DEADBAND_KGM3;
@@ -62,7 +63,7 @@ uint32_t DensityLevel_GetStableDelayMs(void)
  * @param temperature 实时温度输出指针，成功时写入 ℃ 浮点值。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；NO_ERROR 表示操作成功。
  */
-static uint32_t DensityLevel_ReadCurrent(float *density, float *frequency, float *temperature)
+static uint32_t DensityLevel_ReadCurrent(float_t *density, float_t *frequency, float_t *temperature)
 {
     uint32_t ret;
 
@@ -76,7 +77,7 @@ static uint32_t DensityLevel_ReadCurrent(float *density, float *frequency, float
     }
 
     if ((*density <= 0.0f) || (*density > 3000.0f)) {
-        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("密度找液位\t密度值无效\t密度=%.3f\r\n", (double)*density);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("密度找液位\t密度值无效\t密度=%.3f\r\n", (double_t)*density);
         return (uint32_t)DENSITY_INVALID;
     }
 
@@ -91,10 +92,10 @@ static uint32_t DensityLevel_ReadCurrent(float *density, float *frequency, float
  * @param max_speed_x100 液位闭环允许使用的最大电机速度，单位 0.01 m/min。
  * @return 返回按密度误差计算并钳位后的电机线速度，单位 0.01 m/min；误差位于死区内时返回 0。
  */
-static uint32_t DensityLevel_ComputeSpeedX100(float density_error, float deadband, uint32_t max_speed_x100)
+static uint32_t DensityLevel_ComputeSpeedX100(float_t density_error, float_t deadband, uint32_t max_speed_x100)
 {
-    float abs_error;
-    float speed_f;
+    float_t abs_error;
+    float_t speed_f;
     uint32_t speed_x100;
     uint32_t effective_max_speed = max_speed_x100;
 
@@ -110,16 +111,17 @@ static uint32_t DensityLevel_ComputeSpeedX100(float density_error, float deadban
         return 0U;
     }
 
-    speed_f = (float)DENSITY_LEVEL_MIN_SPEED_X100 +
+    speed_f = (float_t)DENSITY_LEVEL_MIN_SPEED_X100 +
               (DENSITY_LEVEL_KP_SPEED_X100_PER_KGM3 * (abs_error - deadband));
-    if (speed_f < (float)DENSITY_LEVEL_MIN_SPEED_X100) {
-        speed_f = (float)DENSITY_LEVEL_MIN_SPEED_X100;
+    if (speed_f < (float_t)DENSITY_LEVEL_MIN_SPEED_X100) {
+        speed_f = (float_t)DENSITY_LEVEL_MIN_SPEED_X100;
     }
-    if (speed_f > (float)effective_max_speed) {
-        speed_f = (float)effective_max_speed;
+    if (speed_f > (float_t)effective_max_speed) {
+        speed_f = (float_t)effective_max_speed;
     }
 
-    speed_x100 = (uint32_t)(speed_f + 0.5f);
+    const float_t rounded_speed = speed_f + 0.5f;
+    speed_x100 = (uint32_t)rounded_speed;
     if (speed_x100 == 0U) {
         speed_x100 = DENSITY_LEVEL_MIN_SPEED_X100;
     }
@@ -166,9 +168,9 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
     uint32_t invalid_density_count = 0U;
     int_fast32_t active_dir = OIL_LEVEL_DIRECTION_NONE;
     uint32_t active_speed_x100 = 0U;
-    float target_density;
-    float deadband;
-    float follow_deadband;
+    float_t target_density;
+    float_t deadband;
+    float_t follow_deadband;
 
     if (g_deviceParams.oilLevelDensity == 0U) {
         (void)printf("密度找液位\t目标密度未配置\r\n");
@@ -192,15 +194,15 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
 
     (void)printf("密度找液位\t开始闭环\t模式=%s\t目标密度=%.3f\t死区=%.3f\r\n",
            (follow_mode != 0U) ? "跟随" : "查找",
-           (double)target_density,
-           (double)deadband);
+           (double_t)target_density,
+           (double_t)deadband);
 
     start_tick = HAL_GetTick();
     while (1) {
-        float density = 0.0f;
-        float frequency = 0.0f;
-        float temperature = 0.0f;
-        float density_error;
+        float_t density = 0.0f;
+        float_t frequency = 0.0f;
+        float_t temperature = 0.0f;
+        float_t density_error;
         uint32_t speed_x100;
         int_fast32_t dir;
 
@@ -230,13 +232,14 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         invalid_density_count = 0U;
 
         density_error = target_density - density;
-        g_measurement.oil_measurement.current_frequency = (uint32_t)(frequency + 0.5f);
+        const float_t rounded_frequency = frequency + 0.5f;
+        g_measurement.oil_measurement.current_frequency = (uint32_t)rounded_frequency;
 
         (void)printf("密度找液位\t当前密度=%.3f\t目标=%.3f\t偏差=%.3f\t温度=%.3f\r\n",
-               (double)density,
-               (double)target_density,
-               (double)density_error,
-               (double)temperature);
+               (double_t)density,
+               (double_t)target_density,
+               (double_t)density_error,
+               (double_t)temperature);
 
         if (density_error > deadband) {
             dir = MOTOR_DIRECTION_DOWN;
@@ -293,7 +296,7 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         speed_x100 = DensityLevel_ComputeSpeedX100(density_error, deadband, MotorCtrl_GetDefaultSpeedX100());
         (void)printf("密度找液位\t速度闭环\t方向=%s\t速度=%.2f m/min\r\n",
                MotorCtrl_DirectionText(dir),
-               (double)speed_x100 / 100.0);
+               (double_t)speed_x100 / 100.0);
 
         ret = LevelVelocity_StartOrUpdateMotion(dir, speed_x100, &active_dir, &active_speed_x100);
         if (ret != (uint32_t)NO_ERROR) {
@@ -319,8 +322,9 @@ uint32_t DensityLevel_RunClosedLoop(uint32_t follow_mode)
         if (ret != (uint32_t)NO_ERROR) {
             return DensityLevel_StopAndReturn(ret, "丢步检测失败");
         }
-        if ((follow_mode == 0U) &&
-            ((HAL_GetTick() - start_tick) > DENSITY_LEVEL_SEARCH_TIMEOUT_MS)) {
+        if (((
+                (follow_mode == 0U)) ? ((
+                ((HAL_GetTick() - start_tick) > DENSITY_LEVEL_SEARCH_TIMEOUT_MS)) ? 1 : 0) : 0)) {
             return DensityLevel_StopAndReturn((uint32_t)MEASUREMENT_DENSITY_LEVEL_TIMEOUT, "密度闭环超时");
         }
 

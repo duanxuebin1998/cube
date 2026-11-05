@@ -141,25 +141,25 @@ SafetyResolvedTimingSnapshotResult SafetyResolvedTimingSnapshot_Build(
     }
     if ((contract != NULL) && (config != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)contract,
+            (const uint8_t *)contract,
             sizeof(*contract),
-            (const unsigned char *)config,
+            (const uint8_t *)config,
             sizeof(*config))) {
         invalid_object_overlap = true;
     }
     if ((contract != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)contract,
+            (const uint8_t *)contract,
             sizeof(*contract),
-            (const unsigned char *)out_snapshot,
+            (const uint8_t *)out_snapshot,
             sizeof(*out_snapshot))) {
         invalid_object_overlap = true;
     }
     if ((config != NULL) &&
         SafetyValue_ObjectsOverlap(
-            (const unsigned char *)config,
+            (const uint8_t *)config,
             sizeof(*config),
-            (const unsigned char *)out_snapshot,
+            (const uint8_t *)out_snapshot,
             sizeof(*out_snapshot))) {
         invalid_object_overlap = true;
     }

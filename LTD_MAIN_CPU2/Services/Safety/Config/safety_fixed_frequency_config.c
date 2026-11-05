@@ -3,6 +3,7 @@
  * 安全边界：只接受完整性和固定字段均有效的快照，失败时不得发布部分配置。
  * 集成边界：本文件不读取普通参数或运行态，也不执行任何硬件动作。
  */
+#include <stdint.h>
 #include "../Internal/Config/safety_fixed_frequency_config_internal.h"
 #include "../Internal/safety_value_helpers.h"
 
@@ -27,9 +28,9 @@ SafetyFixedFrequencyConfigProjection_Build(
 
     if ((out_config != NULL) && (source_snapshot != NULL)) {
         objects_overlap = (SafetyValue_ObjectsOverlap(
-            (const unsigned char *)source_snapshot,
+            (const uint8_t *)source_snapshot,
             sizeof(*source_snapshot),
-            (const unsigned char *)out_config,
+            (const uint8_t *)out_config,
             sizeof(*out_config))) ? 1U : 0U;
     }
     if ((out_config != NULL) && (objects_overlap == 0U)) {

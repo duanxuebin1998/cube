@@ -23,8 +23,8 @@ static uint8_t SafetyMotionProtection_ObjectsOverlap(
     const SafetyMotionProtectionTerms *terms,
     const SafetyMotionProtectionDistance *distance)
 {
-    return (SafetyValue_ObjectsOverlap((const unsigned char *)terms, sizeof(*terms),
-        (const unsigned char *)distance, sizeof(*distance))) ? 1U : 0U;
+    return (SafetyValue_ObjectsOverlap((const uint8_t *)terms, sizeof(*terms),
+        (const uint8_t *)distance, sizeof(*distance))) ? 1U : 0U;
 }
 
 /*
@@ -36,8 +36,8 @@ static uint8_t SafetyMotionClearanceProjection_ObjectsOverlap(
     const SafetyInputSnapshot *source_input,
     const SafetyMotionProtectionClearance *out_clearance)
 {
-    return (SafetyValue_ObjectsOverlap((const unsigned char *)source_input, sizeof(*source_input),
-        (const unsigned char *)out_clearance, sizeof(*out_clearance))) ? 1U : 0U;
+    return (SafetyValue_ObjectsOverlap((const uint8_t *)source_input, sizeof(*source_input),
+        (const uint8_t *)out_clearance, sizeof(*out_clearance))) ? 1U : 0U;
 }
 
 /*

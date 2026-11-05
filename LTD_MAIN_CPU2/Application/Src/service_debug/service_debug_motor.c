@@ -26,6 +26,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "conditional_logic.h"
 
 #define MOTOR_TEXT_ENCODER_MAX_ANGLE             4096.0f /* 串口 B/BE 编码器换算使用的一圈计数基准。 */
 #define MOTOR_TEXT_ENCODER_POLL_MS               10U /* 串口 B/BE 编码器轮询周期，单位 ms。 */
@@ -227,8 +228,9 @@ static uint8_t Test_ShouldAbortForCommandSwitchNoError(void)
  */
 static uint32_t Test_MotorTextMotorCurrentNoCheck(void)
 {
-    if ((g_deviceParams.motor_current < MOTOR_CURRENT_MIN) ||
-        (g_deviceParams.motor_current > MOTOR_CURRENT_MAX)) {
+    if (((
+            (g_deviceParams.motor_current < MOTOR_CURRENT_MIN)) ? 1 : ((
+            (g_deviceParams.motor_current > MOTOR_CURRENT_MAX)) ? 1 : 0))) {
         return MOTOR_CURRENT_DEFAULT;
     }
 
@@ -333,13 +335,13 @@ static uint8_t Test_MotorTextPrepareNoExit(const char *name)
  * @param ticks_out 用于返回根据当前卷筒模型换算的 TMC5130 目标微步数。
  * @return SYSTEM_CALL_CONDITION_ERROR 表示当前系统状态不允许执行；PARAM_RANGE_ERROR 表示参数超出允许范围；NO_ERROR 表示操作成功。
  */
-static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int32_t *ticks_out)
+static uint32_t Test_MotorTextDistanceToTicksNoCheck(float_t move_mm, int_fast32_t dir, int32_t *ticks_out)
 {
-    double Lcur_mm;
-    double dL_mm;
-    double Ltar_mm;
+    double_t Lcur_mm;
+    double_t dL_mm;
+    double_t Ltar_mm;
     int64_t ticks64;
-    double local_circumference_mm;
+    double_t local_circumference_mm;
     bool use_local_circ;
 
     if (ticks_out == NULL) {
@@ -356,11 +358,11 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
         return (uint32_t)NO_ERROR;
     }
 
-    Lcur_mm = (double)g_measurement.debug_data.cable_length * 0.1;
+    Lcur_mm = (double_t)g_measurement.debug_data.cable_length * 0.1;
     velocity = MotorDriver_ComputeUniformVelocityFromLength(Lcur_mm);
     s_motor_driver.applied_velocity = velocity;
 
-    dL_mm = (double)move_mm;
+    dL_mm = (double_t)move_mm;
     if (dir == MOTOR_DIRECTION_UP) {
         dL_mm = -dL_mm;
     }
@@ -371,19 +373,19 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
                       (local_circumference_mm > 1e-6));
     if (use_local_circ) {
         ticks64 = MotorPosition_RoundToInt64((dL_mm / local_circumference_mm) *
-                                             (double)MotorPosition_TapeTicksPerRev());
+                                             (double_t)MotorPosition_TapeTicksPerRev());
     } else {
-        const double C0 = MotorPosition_TapeC0Mm();
-        const double t = MotorPosition_TapeThicknessMm();
-        double ncur;
-        double ntar;
+        const double_t C0 = MotorPosition_TapeC0Mm();
+        const double_t t = MotorPosition_TapeThicknessMm();
+        double_t ncur;
+        double_t ntar;
         if (C0 <= 0.0) {
             return (uint32_t)PARAM_CONFIG_MISSING;
         }
         ncur = MotorPosition_TapeTurnsFromSignedLength(Lcur_mm, C0, t);
         ntar = MotorPosition_TapeTurnsFromSignedLength(Ltar_mm, C0, t);
         ticks64 = MotorPosition_RoundToInt64((ntar - ncur) *
-                                             (double)MotorPosition_TapeTicksPerRev());
+                                             (double_t)MotorPosition_TapeTicksPerRev());
     }
 
     if (ticks64 > (int64_t)INT32_MAX) {
@@ -404,14 +406,14 @@ static uint32_t Test_MotorTextDistanceToTicksNoCheck(float move_mm, int dir, int
  * @param move_mm 本次相对运动距离，单位 mm。
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  */
-static void Test_MotorTextMoveByNoCheck(float move_mm, int dir)
+static void Test_MotorTextMoveByNoCheck(float_t move_mm, int_fast32_t dir)
 {
     int32_t ticks = 0;
 
     (void)Test_MotorTextDistanceToTicksNoCheck(move_mm, dir, &ticks);
     Test_MotorTextSyncRawTargetNoError();
     s_motor_text_raw_target += ticks;
-    velocity = MotorDriver_ComputeUniformVelocityFromLength((double)g_measurement.debug_data.cable_length * 0.1);
+    velocity = MotorDriver_ComputeUniformVelocityFromLength((double_t)g_measurement.debug_data.cable_length * 0.1);
     s_motor_driver.applied_velocity = velocity;
 
     stpr_enableDriver(&stepper);
@@ -428,9 +430,9 @@ static void Test_MotorTextMoveByNoCheck(float move_mm, int dir)
  * @param target 本次比较、运动或写入的目标值。该值是准备写入 TMC5130 XTARGET 的原始微步位置，不执行失步检测。
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  */
-static void Test_MotorTextMoveToNoCheck(int32_t target, int dir)
+static void Test_MotorTextMoveToNoCheck(int32_t target, int_fast32_t dir)
 {
-    velocity = MotorDriver_ComputeUniformVelocityFromLength((double)g_measurement.debug_data.cable_length * 0.1);
+    velocity = MotorDriver_ComputeUniformVelocityFromLength((double_t)g_measurement.debug_data.cable_length * 0.1);
     s_motor_driver.applied_velocity = velocity;
     s_motor_text_raw_target = target;
 
@@ -519,7 +521,7 @@ static uint32_t Test_MotorTextComputeVelocityForSpeed(uint32_t speed_x100)
     if (applied_speed != 0U) {
         g_measurement.debug_data.motor_speed = applied_speed;
     }
-    computed_velocity = MotorDriver_ComputeUniformVelocityFromLength((double)g_measurement.debug_data.cable_length * 0.1);
+    computed_velocity = MotorDriver_ComputeUniformVelocityFromLength((double_t)g_measurement.debug_data.cable_length * 0.1);
     g_measurement.debug_data.motor_speed = old_speed;
 
     if (computed_velocity == 0U) {
@@ -714,7 +716,7 @@ static uint32_t Test_MotorTextReinitForRestartNoExit(const char *phase_name,
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  */
-static void Test_MotorTextStartJogNoCheck(int dir, uint32_t speed_x100)
+static void Test_MotorTextStartJogNoCheck(int_fast32_t dir, uint32_t speed_x100)
 {
     velocity = Test_MotorTextComputeVelocityForSpeed(speed_x100);
     s_motor_driver.applied_velocity = velocity;
@@ -851,8 +853,8 @@ static uint8_t Test_WaitMotorStoppedNoErrorCheck(const char *phase_name)
 static uint8_t Test_MotorTextRunMoveStageNoExit(const char *phase_name,
                                                 uint32_t loop_index,
                                                 uint8_t move_to_zero,
-                                                float move_mm,
-                                                int dir)
+                                                float_t move_mm,
+                                                int_fast32_t dir)
 {
     if (Test_ShouldAbortForCommandSwitchNoError() != 0U) {
         return 0U;
@@ -894,7 +896,7 @@ static int32_t Test_GetEncoderValue(void)
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  * @return 1 表示编码器已经到达测试目标位置；0 表示编码器尚未到达测试目标位置。
  */
-static uint8_t Test_EncoderTargetReached(int32_t current, int32_t target, int dir)
+static uint8_t Test_EncoderTargetReached(int32_t current, int32_t target, int_fast32_t dir)
 {
     if (dir == MOTOR_DIRECTION_DOWN) {
         return (current >= target) ? 1U : 0U;
@@ -909,21 +911,22 @@ static uint8_t Test_EncoderTargetReached(int32_t current, int32_t target, int di
  * @param distance_mm 距离。
  * @return 返回按编码轮周长四舍五入得到的计数；输入距离非正时返回 0，非零距离最小返回 1。
  */
-static int32_t Test_EncoderDistanceMmToCount(float distance_mm)
+static int32_t Test_EncoderDistanceMmToCount(float_t distance_mm)
 {
-    float encoder_count;
+    float_t encoder_count;
 
-    if ((distance_mm <= 0.0f) || (g_deviceParams.encoder_wheel_circumference_mm == 0U)) {
+    if ((((distance_mm <= 0.0f)) ? 1 : (((g_deviceParams.encoder_wheel_circumference_mm == 0U)) ? 1 : 0))) {
         return 0;
     }
 
     encoder_count = (distance_mm * MOTOR_TEXT_ENCODER_MAX_ANGLE * 1000.0f) /
-                    (float)g_deviceParams.encoder_wheel_circumference_mm;
+                    (float_t)g_deviceParams.encoder_wheel_circumference_mm;
     if (encoder_count < 1.0f) {
         return 1;
     }
 
-    return (int32_t)(encoder_count + 0.5f);
+    const float_t rounded_count = encoder_count + 0.5f;
+    return (int32_t)rounded_count;
 }
 
 /**
@@ -932,13 +935,13 @@ static int32_t Test_EncoderDistanceMmToCount(float distance_mm)
  * @param encoder_count 待按编码轮周长换算为距离的编码器累计计数。
  * @return 计算后的业务数值。
  */
-static float Test_EncoderCountToDistanceMm(int32_t encoder_count)
+static float_t Test_EncoderCountToDistanceMm(int32_t encoder_count)
 {
     if (g_deviceParams.encoder_wheel_circumference_mm == 0U) {
         return 0.0f;
     }
 
-    return ((float)encoder_count * (float)g_deviceParams.encoder_wheel_circumference_mm) /
+    return ((float_t)encoder_count * (float_t)g_deviceParams.encoder_wheel_circumference_mm) /
            (MOTOR_TEXT_ENCODER_MAX_ANGLE * 1000.0f);
 }
 
@@ -949,28 +952,29 @@ static float Test_EncoderCountToDistanceMm(int32_t encoder_count)
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @return 返回按距离和线速度估算并限制后的单段超时时间，单位 ms。
  */
-static uint32_t Test_MotorTextComputeLegTimeoutMs(float distance_mm, uint32_t speed_x100)
+static uint32_t Test_MotorTextComputeLegTimeoutMs(float_t distance_mm, uint32_t speed_x100)
 {
-    double effective_speed_x100;
-    double expected_ms;
-    double timeout_ms;
+    double_t effective_speed_x100;
+    double_t expected_ms;
+    double_t timeout_ms;
 
-    effective_speed_x100 = (double)Test_MotorTextEffectiveSpeedX100(speed_x100);
+    effective_speed_x100 = (double_t)Test_MotorTextEffectiveSpeedX100(speed_x100);
     if (effective_speed_x100 < 1.0) {
         effective_speed_x100 = 1.0;
     }
 
-    expected_ms = ((double)distance_mm * 6000.0) / effective_speed_x100;
-    timeout_ms = (expected_ms * (double)MOTOR_TEXT_ENCODER_TIMEOUT_SCALE) +
-                 (double)MOTOR_TEXT_ENCODER_TIMEOUT_MARGIN_MS;
+    expected_ms = ((double_t)distance_mm * 6000.0) / effective_speed_x100;
+    timeout_ms = (expected_ms * (double_t)MOTOR_TEXT_ENCODER_TIMEOUT_SCALE) +
+                 (double_t)MOTOR_TEXT_ENCODER_TIMEOUT_MARGIN_MS;
 
-    if (timeout_ms < (double)MOTOR_TEXT_ENCODER_TIMEOUT_MIN_MS) {
+    if (timeout_ms < (double_t)MOTOR_TEXT_ENCODER_TIMEOUT_MIN_MS) {
         return MOTOR_TEXT_ENCODER_TIMEOUT_MIN_MS;
     }
-    if (timeout_ms > (double)MOTOR_TEXT_ENCODER_TIMEOUT_MAX_MS) {
+    if (timeout_ms > (double_t)MOTOR_TEXT_ENCODER_TIMEOUT_MAX_MS) {
         return MOTOR_TEXT_ENCODER_TIMEOUT_MAX_MS;
     }
-    return (uint32_t)(timeout_ms + 0.5);
+    const double_t rounded_timeout = timeout_ms + 0.5;
+    return (uint32_t)rounded_timeout;
 }
 
 /**
@@ -1017,7 +1021,7 @@ static void Test_MotorTextSensorCommDuringRun(const char *phase_name,
  */
 static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
                                             int32_t origin_encoder,
-                                            int dir,
+                                            int_fast32_t dir,
                                             uint32_t speed_x100,
                                             uint32_t timeout_ms,
                                             uint8_t enable_sensor_comm,
@@ -1053,7 +1057,7 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
     Test_MotorTextStartJogNoCheck(dir, speed_x100);
     (void)printf("%s\t长距离运动已下发\t模式=点动连续\t速度=%.2fm/min\t速度x100=%lu\t超时=%lums\r\n",
            name,
-           (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
+           (double_t)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
            (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
            (uint32_t)timeout_ms);
     start_tick = HAL_GetTick();
@@ -1114,8 +1118,9 @@ static uint32_t Test_MoveUntilEncoderTarget(int32_t target_encoder,
             continue;
         }
 
-        if (((now_tick - start_tick) > MOTOR_TEXT_ENCODER_START_GRACE_MS) &&
-            (Test_MotorTextConfirmStoppedNoError(name, &stopped_known) != 0U)) {
+        if (((
+                ((now_tick - start_tick) > MOTOR_TEXT_ENCODER_START_GRACE_MS)) ? ((
+                (Test_MotorTextConfirmStoppedNoError(name, &stopped_known) != 0U)) ? 1 : 0) : 0)) {
             restart_error = current_encoder - target_encoder;
             restart_count++;
             (void)printf("%s\t提前停稳重启\t重启=%lu\t当前位置=%ld(%.2fmm)\t固定原点=%ld(0.00mm)\t固定目标=%ld(%.2fmm)\t偏差=%.2fmm\r\n",
@@ -1177,7 +1182,7 @@ void motor_step_up_text(void) {
         if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("%d\t{传感器位置}%.1f", i, (float_t)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
         HAL_Delay(100);
         if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
@@ -1222,7 +1227,7 @@ void motor_step_down_text(void) {
         if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
         }
-        (void)printf("%d\t{传感器位置}%.1f", i, (float)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
+        (void)printf("%d\t{传感器位置}%.1f", i, (float_t)(g_measurement.debug_data.sensor_position) / 10.0f); MotorCtrl_PrintPositionRefs(); (void)printf("\t{扭力值}%d\r\n", weight_parament.current_weight);
         HAL_Delay(100);
         if (Test_ShouldAbortForCommandSwitch() != 0U) {
             return;
@@ -1451,7 +1456,7 @@ void motor_text_manual_stop(void)
  * @param run_distance_mm 单个下行行程的目标距离，单位 mm。
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  */
-void motor_text_manual_once(float run_distance_mm, int dir)
+void motor_text_manual_once(float_t run_distance_mm, int_fast32_t dir)
 {
     const char *phase_name;
     MotorTextErrorSnapshot error_snapshot;
@@ -1499,9 +1504,9 @@ void motor_text_manual_once(float run_distance_mm, int dir)
  *
  * @return 返回刷新当前有效位置源后取得的 sensor_position 快照，单位 mm。
  */
-static float Test_MotorJogSnapshotPositionMm(void)
+static float_t Test_MotorJogSnapshotPositionMm(void)
 {
-    float pos_mm = 0.0f;
+    float_t pos_mm = 0.0f;
 
     MotorCtrl_RefreshPositionFromActiveSource();
     MotorCtrl_SnapshotSensorPositionMm(&pos_mm);
@@ -1516,11 +1521,11 @@ static float Test_MotorJogSnapshotPositionMm(void)
  * @param dir 运动方向。必须使用 MOTOR_DIRECTION_UP 或 MOTOR_DIRECTION_DOWN；函数据此换算符号、目标位置、速度模式或到位条件。
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  */
-void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
+void motor_jog_text(float_t run_distance_mm, int_fast32_t dir, uint32_t speed_x100)
 {
     MotorTextErrorSnapshot error_snapshot;
-    float start_mm;
-    float end_mm;
+    float_t start_mm;
+    float_t end_mm;
     uint32_t ret;
 
     if (Test_MotorTextCheckMotionStart("相对点动启动") != (uint32_t)NO_ERROR) {
@@ -1528,7 +1533,7 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
     }
     error_snapshot = Test_MotorTextCaptureErrorState();
 
-    if ((run_distance_mm <= 0.0f) || ((MotorDriver_IsDirValid(dir) == 0))) {
+    if ((((run_distance_mm <= 0.0f)) ? 1 : ((((MotorDriver_IsDirValid(dir) == 0))) ? 1 : 0))) {
         (void)printf("BJ点动测试\t参数异常\t距离=%.2fmm\t方向=%d\r\n",
                run_distance_mm,
                dir);
@@ -1548,7 +1553,7 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
     (void)printf("BJ点动测试\t开始\t模式=相对\t方向=%s\t距离=%.2fmm\t速度=%.2fm/min\t速度x100=%lu\t起点=%.3fmm\r\n",
            MotorCtrl_DirectionText(dir),
            run_distance_mm,
-           (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
+           (double_t)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
            (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
            start_mm);
 
@@ -1571,12 +1576,12 @@ void motor_jog_text(float run_distance_mm, int dir, uint32_t speed_x100)
  * @param target_mm 目标位置，单位 mm。
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  */
-void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
+void motor_jog_to_position_text(float_t target_mm, uint32_t speed_x100)
 {
     MotorTextErrorSnapshot error_snapshot;
-    float start_mm;
-    float end_mm;
-    float delta_mm;
+    float_t start_mm;
+    float_t end_mm;
+    float_t delta_mm;
     uint32_t ret;
 
     if (Test_MotorTextCheckMotionStart("绝对点动启动") != (uint32_t)NO_ERROR) {
@@ -1598,7 +1603,7 @@ void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
            target_mm,
            start_mm,
            delta_mm,
-           (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
+           (double_t)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
            (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100));
 
     ret = MotorCtrl_JogMoveToPosition(target_mm, speed_x100);
@@ -1618,7 +1623,7 @@ void motor_jog_to_position_text(float target_mm, uint32_t speed_x100)
  * @param run_distance_mm 单个下行行程的目标距离，单位 mm。
  * @param enable_sensor_comm 非零表示每个运动行程后附加一次传感器通信检查，0 表示只测试电机。
  */
-void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
+void motor_text(float_t run_distance_mm, uint8_t enable_sensor_comm)
 {
     uint32_t loop_cnt = 0U;
     MotorTextErrorSnapshot error_snapshot;
@@ -1707,7 +1712,7 @@ void motor_text(float run_distance_mm, uint8_t enable_sensor_comm)
  * @param speed_x100 本次调试运动速度，单位 0.01 m/min；0 表示使用当前默认速度。
  * @param accel_multiplier BE 调试使用的加速度倍率，非法值会限制到允许档位。
  */
-void motor_text_encoder(float run_distance_mm,
+void motor_text_encoder(float_t run_distance_mm,
                         uint8_t enable_sensor_comm,
                         uint32_t speed_x100,
                         uint32_t accel_multiplier)
@@ -1766,7 +1771,7 @@ void motor_text_encoder(float run_distance_mm,
            Test_EncoderCountToDistanceMm(down_target_encoder - origin_encoder),
            (int32_t)run_encoder_count,
            Test_EncoderCountToDistanceMm(run_encoder_count),
-           (double)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
+           (double_t)Test_MotorTextEffectiveSpeedX100(speed_x100) / 100.0,
            (uint32_t)Test_MotorTextEffectiveSpeedX100(speed_x100),
            (uint32_t)accel_mul,
            (uint32_t)leg_timeout_ms,

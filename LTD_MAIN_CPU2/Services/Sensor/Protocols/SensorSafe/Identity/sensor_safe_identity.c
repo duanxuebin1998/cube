@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "Core/sensor_safe_crc32c.h"
+#include "conditional_logic.h"
 
 #define SENSOR_SAFE_IDENTITY_MAGIC       0x49325653UL
 #define SENSOR_SAFE_IDENTITY_VERSION     2U
@@ -58,7 +59,7 @@ static uint32_t SensorSafeIdentity_ReadU32(const uint8_t *data)
 static void SensorSafeIdentity_WriteU16(uint8_t *data, uint16_t value)
 {
     data[0] = (uint8_t)(value & 0xFFU);
-    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+    data[1] = (uint8_t)(value >> 8U);
 }
 
 /*
@@ -71,7 +72,7 @@ static void SensorSafeIdentity_WriteU32(uint8_t *data, uint32_t value)
     data[0] = (uint8_t)(value & 0xFFU);
     data[1] = (uint8_t)((value >> 8U) & 0xFFU);
     data[2] = (uint8_t)((value >> 16U) & 0xFFU);
-    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+    data[3] = (uint8_t)(value >> 24U);
 }
 
 /*
@@ -163,7 +164,7 @@ static void SensorSafeIdentity_Encode(uint32_t generation,
                                         uint32_t high_water,
                                         uint8_t *raw)
 {
-    (void)memset(raw, 0xFF, SENSOR_SAFE_IDENTITY_SLOT_SIZE);
+    (void)memset(raw, 0xFF, (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE);
     SensorSafeIdentity_WriteU32(&raw[0], SENSOR_SAFE_IDENTITY_MAGIC);
     SensorSafeIdentity_WriteU16(&raw[4], SENSOR_SAFE_IDENTITY_VERSION);
     SensorSafeIdentity_WriteU16(&raw[6], SENSOR_SAFE_IDENTITY_RECORD_SIZE);
@@ -189,7 +190,7 @@ static uint8_t SensorSafeIdentity_WriteAndVerify(
     SensorSafeIdentityRecord record;
 
     /* 写入、完整回读和逐字节比较缺一不可，不能只信任底层成功返回值。 */
-    if (ops->write(address, raw, SENSOR_SAFE_IDENTITY_SLOT_SIZE) == 0U) {
+    if (ops->write(address, raw, (size_t)SENSOR_SAFE_IDENTITY_SLOT_SIZE) == 0U) {
         return 0U;
     }
     (void)memset(verify, 0, sizeof(verify));
@@ -197,7 +198,7 @@ static uint8_t SensorSafeIdentity_WriteAndVerify(
         return 0U;
     }
     record = SensorSafeIdentity_DecodeRecord(verify);
-    if ((record.valid == 0U) || (memcmp(raw, verify, sizeof(verify)) != 0)) {
+    if ((((record.valid == 0U)) ? 1 : (((memcmp(raw, verify, sizeof(verify)) != 0)) ? 1 : 0))) {
         return 0U;
     }
     return 1U;
@@ -314,12 +315,13 @@ SensorSafeIdentityResult SensorSafeIdentity_Initialize(
     (void)memset(context, 0, sizeof(*context));
     context->ops = *ops;
     /* 两个固定槽必须都可完整读取，单槽读失败不能降级启动安全会话。 */
-    if ((ops->read(SENSOR_SAFE_IDENTITY_SLOT_A_ADDRESS,
-                   raw_a,
-                   sizeof(raw_a)) == 0U) ||
-        (ops->read(SENSOR_SAFE_IDENTITY_SLOT_B_ADDRESS,
-                   raw_b,
-                   sizeof(raw_b)) == 0U)) {
+    if (((
+            (ops->read(SENSOR_SAFE_IDENTITY_SLOT_A_ADDRESS,
+                               raw_a,
+                               sizeof(raw_a)) == 0U)) ? 1 : ((
+            (ops->read(SENSOR_SAFE_IDENTITY_SLOT_B_ADDRESS,
+                       raw_b,
+                       sizeof(raw_b)) == 0U)) ? 1 : 0))) {
         return SENSOR_SAFE_IDENTITY_STORAGE_ERROR;
     }
     record_a = SensorSafeIdentity_DecodeRecord(raw_a);
