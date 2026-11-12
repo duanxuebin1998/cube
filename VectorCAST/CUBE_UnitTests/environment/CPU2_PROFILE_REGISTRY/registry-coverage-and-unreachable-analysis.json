@@ -1,0 +1,35 @@
+{
+  "state": "REVIEW_PENDING_NATIVE_COVERAGE_MEASUREMENT",
+  "productSource": "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Sensor\\Protocols\\SensorSafe\\Profiles\\sensor_safe_profile.c",
+  "productSourceSha256": "8af04e42a2061a5b82b101b9e739ea8505dc6a0f51b1648d433a409f368b48a1",
+  "ordinaryInputUnreachableCandidate": {
+    "function": "SensorSafeProfile_ValidateContract",
+    "conditionLine": 198,
+    "returnLine": 199,
+    "firstValidationLines": [
+      190,
+      193
+    ],
+    "secondCallLine": 197,
+    "calleeValidationLines": [
+      234,
+      237
+    ],
+    "argument": "contract",
+    "outputArgument": "address of local calculated_crc",
+    "reason": "Both calls validate the same stable const object. Between them only contract fields are read. The second output is a local uint32_t, not an alias into contract. The real CRC helper consumes a local28-byte array and returns no status. Under this single-thread ordinary-input closure the second validation cannot newly fail.",
+    "assumptions": [
+      "No concurrent mutation/data race or external memory fault",
+      "Real CalculateConfigCrc and real CRC implementation, no internal return-value stubs"
+    ],
+    "configurationDisposition": "Retain source and native coverage denominator. Independent review decides an unreachable-path disposition or a separately identified internal fault configuration. No forced stub or new expected value used to claim100percent."
+  },
+  "newRegistryCoverageTargets": {
+    "ordering": "All4 key components ascending/descending and duplicate",
+    "catalogCapacity": "0,1,2,16 and17 allocated entries, no truncation",
+    "admission": "All-candidate exclusion, mixed sensor/candidate filter, valid admitted local fixture, invalid admitted local fixtures",
+    "lookup": "Duplicate, empty, missing each key component, late match, candidate versus required production admission, invalid flag",
+    "dataIntegrity": "Independent28-byte config and4+12*N-byte catalog CRC vectors, sentinels on failure"
+  },
+  "original140Environment": "Unmodified and separate. No cross-environment max/union coverage claim."
+}

@@ -1,0 +1,14 @@
+{
+  "canonicalPath": "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Sensor\\Protocols\\SensorSafe\\Profiles\\sensor_safe_profile.c",
+  "mirrorPath": "D:\\CUBE\\tmp\\cpu2-profile-registry-candidate-20261106\\sensor_safe_profile.c",
+  "canonicalSha256": "8af04e42a2061a5b82b101b9e739ea8505dc6a0f51b1648d433a409f368b48a1",
+  "mirrorSha256": "8af04e42a2061a5b82b101b9e739ea8505dc6a0f51b1648d433a409f368b48a1",
+  "requirement": "Verify equality both before build and after validation, while binding both files.",
+  "providerBoundary": "SensorSafeProfileDm4_GetContracts is an explicit dependency substitute; real DM4 implementation is outside this unit configuration.",
+  "sourceDirectories": [
+    "D:\\CUBE\\tmp\\cpu2-profile-registry-candidate-20261106",
+    "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Sensor\\Protocols\\SensorSafe",
+    "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Sensor\\Protocols\\SensorSafe\\Core"
+  ],
+  "excludedProductSourceDirectory": "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Sensor\\Protocols\\SensorSafe\\Profiles"
+}

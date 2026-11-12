@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 1,
+  "createdAtUtc": "2026-11-05T03:40:39.651074+00:00",
+  "subject": "CPU2",
+  "environment": "CPU2_IDENTITY",
+  "state": "4 legacy scenarios and 118 native comparisons executed and passed; full coverage and gate pending",
+  "toolVersionReadFromLocalInstallation": "26.sp3 (07/19/26)",
+  "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+  "originalScenarioCount": 4,
+  "originalAssertionCount": 10,
+  "nativeExpectedCount": 118,
+  "additionalIoExpectationCount": 108,
+  "inputs": [
+    {
+      "path": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "sha256": "5ea94445d68fdf8ab366aa9b900ec960437b13402374dfe81c34c35e6c41ffa3"
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Identity/sensor_safe_identity.c",
+      "sha256": "5a6878899442d134fabfd82226ef3190d4bb36b6bbfd213459014d01cbe34064"
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Identity/sensor_safe_identity.h",
+      "sha256": "7be028478657420ab5a77c0a827474907825f885bf085e970575edd80861d3a3"
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.c",
+      "sha256": "e2d554cdf653558153d6355599edf7391398eb2202c32e0cf1ce11b2ca93687a"
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h",
+      "sha256": "ddce5c86f1ea25e4e57aa5987161205a6d8a2118aca8677cb767812a677c42a3"
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Services/Utilities/conditional_logic.h",
+      "sha256": "63f3730507e0d51023753341fd5505292a4d7c82de9a00fb73b84a5701493dc5"
+    }
+  ],
+  "candidateInputs": [
+    {
+      "path": "tmp/cpu2-identity-vcast-migration-20261105/CPU2_IDENTITY.env",
+      "sha256": "52f085008b19d2ada2cf524a204ae9b8e3dda4b03d5374b52dd0681e2d06c57d"
+    },
+    {
+      "path": "tmp/cpu2-identity-vcast-migration-20261105/CPU2_IDENTITY.cfg",
+      "sha256": "13793237b972022e7fbc61a5dd7204880a091227e31f21bfa651924bec5b4d99"
+    },
+    {
+      "path": "tmp/cpu2-identity-vcast-migration-20261105/CPU2_IDENTITY.tst",
+      "sha256": "04a24437b1f44bfa1f41c3f187830d00e91c9c1fbecc474956143604feeabdf0"
+    },
+    {
+      "path": "tmp/cpu2-identity-vcast-migration-20261105/cpu2_identity_vcast_ports.c",
+      "sha256": "b36fa940affd21825b7057e74d0472c177a4a27a7885f92fb9d91ba0424eb216"
+    },
+    {
+      "path": "tmp/cpu2-identity-vcast-migration-20261105/cpu2_identity_vcast_ports.h",
+      "sha256": "196f1d15d224a566eb085dde33ff832b7de8ed0e10260ac26cfcf9c15400ecf6"
+    }
+  ],
+  "architecture": {
+    "productUnits": [
+      "sensor_safe_identity",
+      "sensor_safe_crc32c"
+    ],
+    "sequenceAdapterUnit": "cpu2_identity_vcast_ports",
+    "assertionMechanism": "Native TEST.EXPECTED on structure-return fields; adapters contain no expected-value comparison",
+    "storageModel": "One persistent 128-byte RAM store per complete scenario; reset only when entering a scenario",
+    "libraryFunctions": "Real memcpy, memset and memcmp; ENVIRO.STUB:NONE",
+    "nativeEntryScope": "The four sequence adapter functions call the original public product entry points synchronously"
+  },
+  "scenarios": [
+    {
+      "testName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "entry": "Cpu2IdentityLegacy_BlankAndReboot",
+      "setup": "128-byte store is 0xFF; write failure disabled; one store persists across all four calls",
+      "calls": [
+        "Initialize(first, ops)",
+        "NextHostNonce(first, nonce_first)",
+        "Initialize(rebooted, ops)",
+        "NextHostNonce(rebooted, nonce_reboot)"
+      ],
+      "expectedIo": [
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        }
+      ],
+      "legacyAssertionIds": [
+        "IDENTITY-LEGACY-001",
+        "IDENTITY-LEGACY-002",
+        "IDENTITY-LEGACY-003",
+        "IDENTITY-LEGACY-004",
+        "IDENTITY-LEGACY-005",
+        "IDENTITY-LEGACY-006"
+      ]
+    },
+    {
+      "testName": "IDENTITY_LEGACY_WRITE_FAILURE",
+      "legacyFunction": "test_write_failure_closes",
+      "entry": "Cpu2IdentityLegacy_WriteFailure",
+      "setup": "128-byte store is 0xFF; all write callbacks fail before modifying the store",
+      "calls": [
+        "Initialize(context, ops)"
+      ],
+      "expectedIo": [
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4352,
+          "length": 64,
+          "result": 0
+        }
+      ],
+      "legacyAssertionIds": [
+        "IDENTITY-LEGACY-007"
+      ]
+    },
+    {
+      "testName": "IDENTITY_LEGACY_CORRUPTED_STORE",
+      "legacyFunction": "test_corruption_closes",
+      "entry": "Cpu2IdentityLegacy_CorruptedStore",
+      "setup": "128-byte store is 0xFF; A offset 3 = 0x11; B offset 7 = 0x22; write failure disabled",
+      "calls": [
+        "Initialize(context, ops)"
+      ],
+      "expectedIo": [
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        }
+      ],
+      "legacyAssertionIds": [
+        "IDENTITY-LEGACY-008"
+      ]
+    },
+    {
+      "testName": "IDENTITY_LEGACY_SINGLE_VALID_SLOT",
+      "legacyFunction": "test_single_valid_copy_closes",
+      "entry": "Cpu2IdentityLegacy_SingleValidSlot",
+      "setup": "128-byte store is 0xFF; write failure disabled; retain A and erase all 64 bytes of B between two initializations",
+      "calls": [
+        "Initialize(first, ops)",
+        "erase B to 0xFF",
+        "Initialize(rebooted, ops)"
+      ],
+      "expectedIo": [
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 2,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4352,
+          "length": 64,
+          "result": 1
+        },
+        {
+          "operation": 1,
+          "address": 4416,
+          "length": 64,
+          "result": 1
+        }
+      ],
+      "legacyAssertionIds": [
+        "IDENTITY-LEGACY-009",
+        "IDENTITY-LEGACY-010"
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "id": "IDENTITY-LEGACY-001",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 79,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&first, &ops) == SENSOR_SAFE_IDENTITY_OK",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.initialize_first",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_OK",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-002",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 83,
+      "legacyExpression": "SensorSafeIdentity_NextHostNonce(&first, &nonce_a) == SENSOR_SAFE_IDENTITY_OK",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.next_first",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_OK",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-003",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 86,
+      "legacyExpression": "nonce_a == 1U",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.nonce_first",
+      "nativeExpectedValue": "1",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-004",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 88,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&rebooted, &ops) == SENSOR_SAFE_IDENTITY_OK",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.initialize_reboot",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_OK",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-005",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 92,
+      "legacyExpression": "SensorSafeIdentity_NextHostNonce(&rebooted, &nonce_b) == SENSOR_SAFE_IDENTITY_OK",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.next_reboot",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_OK",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-006",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_blank_and_reboot_skip",
+      "legacyLine": 96,
+      "legacyExpression": "nonce_b == (SENSOR_SAFE_IDENTITY_RESERVATION + 1U)",
+      "vectorcastTestName": "IDENTITY_LEGACY_BLANK_REBOOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_BlankAndReboot.return.nonce_reboot",
+      "nativeExpectedValue": "257",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-007",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_write_failure_closes",
+      "legacyLine": 110,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&context, &ops) == SENSOR_SAFE_IDENTITY_STORAGE_ERROR",
+      "vectorcastTestName": "IDENTITY_LEGACY_WRITE_FAILURE",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_WriteFailure.return.initialize_first",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_STORAGE_ERROR",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-008",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_corruption_closes",
+      "legacyLine": 126,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&context, &ops) == SENSOR_SAFE_IDENTITY_RECORD_CONFLICT",
+      "vectorcastTestName": "IDENTITY_LEGACY_CORRUPTED_STORE",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_CorruptedStore.return.initialize_first",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_RECORD_CONFLICT",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-009",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_single_valid_copy_closes",
+      "legacyLine": 142,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&first, &ops) == SENSOR_SAFE_IDENTITY_OK",
+      "vectorcastTestName": "IDENTITY_LEGACY_SINGLE_VALID_SLOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_SingleValidSlot.return.initialize_first",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_OK",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    },
+    {
+      "id": "IDENTITY-LEGACY-010",
+      "legacySource": "LTD_MAIN_CPU2/tests/sensor_safe/test_sensor_safe_identity.c",
+      "legacyFunction": "test_single_valid_copy_closes",
+      "legacyLine": 148,
+      "legacyExpression": "SensorSafeIdentity_Initialize(&rebooted, &ops) == SENSOR_SAFE_IDENTITY_RECORD_CONFLICT",
+      "vectorcastTestName": "IDENTITY_LEGACY_SINGLE_VALID_SLOT",
+      "nativeExpectedIdentifier": "cpu2_identity_vcast_ports.Cpu2IdentityLegacy_SingleValidSlot.return.initialize_reboot",
+      "nativeExpectedValue": "SENSOR_SAFE_IDENTITY_RECORD_CONFLICT",
+      "assertionAuthority": "Unchanged legacy assertion and input headers identified by SHA-256"
+    }
+  ],
+  "newPathCoverageGaps": [
+    {
+      "path": "Initialize argument checks",
+      "status": "not covered by the four legacy scenarios"
+    },
+    {
+      "path": "A-slot or B-slot initial read failure",
+      "status": "not covered; RAM read port only fails for invalid address/oversize"
+    },
+    {
+      "path": "All-zero blank medium and mixed blank media",
+      "status": "not covered; legacy blank medium is all 0xFF"
+    },
+    {
+      "path": "Valid records of different generations and conflicting high-water marks",
+      "status": "not covered"
+    },
+    {
+      "path": "B-only valid slot",
+      "status": "not covered; legacy single-copy scenario retains A"
+    },
+    {
+      "path": "Record CRC, padding, reserved-field, zero-generation and zero-high-water rejection",
+      "status": "not isolated; legacy corruption fails earlier header checks"
+    },
+    {
+      "path": "Secondary write failure, write-back read failure, invalid or valid-but-different readback",
+      "status": "not covered; legacy write failure stops at first A write"
+    },
+    {
+      "path": "NextHostNonce invalid arguments, not-initialized, interval renewal and renewal failure",
+      "status": "not covered"
+    },
+    {
+      "path": "Generation/high-water exhaustion and nonce rollover guard",
+      "status": "not covered"
+    },
+    {
+      "path": "Direct tests of nine pure serialization/selection helpers",
+      "status": "not included in legacy migration candidate"
+    },
+    {
+      "path": "Identity platform FRAM transaction behavior and target-board persistence/timing",
+      "status": "outside this core RAM-port environment"
+    },
+    {
+      "path": "Mutation detection",
+      "status": "not executed; candidate only"
+    },
+    {
+      "path": "SIL requirement mapping and controlled configuration acceptance",
+      "status": "pending review"
+    }
+  ],
+  "deletionGates": [
+    "Import and build in VectorCAST using the identified product inputs",
+    "Pass all ten original native expectations and all additional I/O expectations",
+    "Confirm both product units execute real code and retain separate product/adapter coverage",
+    "Demonstrate preserved failure detection and review requirement mapping",
+    "Replace the old identity test entry in tests/CMakeLists.txt and tools/check_sensor_safe_host_tests.py with the VectorCAST validation entry before deletion",
+    "Promote candidate support files to the permanent VectorCAST tree and update the environment support search path"
+  ],
+  "localManualReferences": [
+    {
+      "path": "C:/VCAST/docs/HTML/VectorCAST_cpp_user_guide.html/Content/source/environment script language.htm",
+      "lines": "38-74",
+      "usedFor": "Multiple ENVIRO.UUT units, real dependencies and coverage configuration"
+    },
+    {
+      "path": "C:/VCAST/docs/HTML/VectorCAST_cpp_user_guide.html/Content/C++ User Guide/Test Script Language.htm",
+      "lines": "82-84",
+      "usedFor": "Native TEST.EXPECTED values"
+    },
+    {
+      "path": "C:/VCAST/examples/DataAPI/Scripts/Unit/TUTORIAL_C.tst",
+      "lines": "28-36",
+      "usedFor": "Native expected fields and arrays in a structure return value"
+    }
+  ],
+  "executionEvidence": "VectorCAST/reports/cpu2-identity-results-20261105.json",
+  "inputIdentityScope": "Original candidate capture before retirement. Current execution inputs are bound in the referenced result record.",
+  "permanentDirectory": "VectorCAST/CUBE_UnitTests/environment/CPU2_IDENTITY"
+}

@@ -1,0 +1,279 @@
+/*
+ * 测试职责：验证 SensorSafe Profile 注册、摘要规范化、DM4 固定负载和生产准入失败关闭。
+ * 证据边界：候选 DM4 可用于纯解析测试，但测试不得把候选摘要当作正式生产常量。
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "Core/sensor_safe_crc32c.h"
+#include "Core/sensor_safe_frame.h"
+#include "Profiles/sensor_safe_profile.h"
+#include "Profiles/sensor_safe_profile_dm4.h"
+
+static int g_failures;
+
+#define CHECK_TRUE(condition)                                                       \
+    do {                                                                            \
+        if (!(condition)) {                                                         \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__,         \
+                          #condition);                                               \
+            g_failures++;                                                           \
+        }                                                                           \
+    } while (0)
+
+/* 构造覆盖正负定点值的 DM4 候选负载对象。 */
+static void TestSensorSafeProfile_InitDm4(SensorSafeDm4Payload *payload)
+{
+    (void)memset(payload, 0, sizeof(*payload));
+    payload->field_valid_mask = SENSOR_SAFE_DM4_FIELD_ALLOWED_MASK;
+    payload->signal_quality = 98U;
+    payload->software_version_x100 = 410U;
+    payload->storage_version_x100 = 205U;
+    payload->dm4_status_raw = 0x00000078UL;
+    payload->magnetic_zero_mv = -1250;
+    payload->level_frequency_hz_x1000 = 123456789UL;
+    payload->water_capacitance_pf_x1000 = 654321UL;
+    payload->temperature_c_x100 = -1234;
+    payload->density_kg_m3_x100 = 99876;
+    payload->dynamic_viscosity_cp_x100 = 12345;
+    payload->kinematic_viscosity_cst_x100 = -2345;
+    payload->supply_voltage_mv = 24000U;
+    payload->angle_x_deg_x100 = -450;
+    payload->angle_y_deg_x100 = 675;
+}
+
+/* 验证候选查找可用而生产查找明确失败关闭。 */
+static void TestSensorSafeProfile_RegistryAdmission(void)
+{
+    const SensorSafeProfileContract *registry;
+    const SensorSafeProfileContract *contract = NULL;
+    SensorSafeProfileKey key;
+    uint32_t config_crc_density = 0U;
+    uint32_t config_crc_level = 0U;
+    uint32_t catalog_crc = 0U;
+    uint16_t catalog_count = 0U;
+    uint8_t empty_catalog[4] = {1U, 0U, 0U, 0U};
+    size_t registry_count = 0U;
+
+    registry = SensorSafeProfile_GetRegistry(&registry_count);
+    CHECK_TRUE(registry != NULL);
+    CHECK_TRUE(registry_count == 2U);
+
+    key.sensor_type = SENSOR_SAFE_DM4_SENSOR_TYPE;
+    key.profile_id = SENSOR_SAFE_DM4_PROFILE_ID;
+    key.profile_version = SENSOR_SAFE_DM4_PROFILE_VERSION;
+    key.safety_function_id = SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY;
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 0U, &contract) == SENSOR_SAFE_OK);
+    CHECK_TRUE(contract != NULL);
+    CHECK_TRUE(contract->production_admitted == 0U);
+    CHECK_TRUE(contract->profile_contract_crc32 == 0U);
+    CHECK_TRUE(contract->profile_config_crc32 == 0U);
+    CHECK_TRUE(contract->safety_param_manifest_version == 0U);
+    CHECK_TRUE(contract->admission_evidence == 0U);
+    CHECK_TRUE(contract->max_sample_counter_delta == 0U);
+    CHECK_TRUE(contract->payload_len == SENSOR_SAFE_DM4_PAYLOAD_LEN);
+    CHECK_TRUE(contract->required_field_mask == SENSOR_SAFE_DM4_DENSITY_REQUIRED_MASK);
+    CHECK_TRUE(SensorSafeProfile_CalculateConfigCrc(contract, &config_crc_density) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(config_crc_density == 0x9F53DE3DUL);
+
+    contract = NULL;
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 1U, &contract) ==
+               SENSOR_SAFE_PROFILE_NOT_ADMITTED);
+    CHECK_TRUE(contract == NULL);
+
+    key.safety_function_id = SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER;
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 0U, &contract) == SENSOR_SAFE_OK);
+    CHECK_TRUE(contract->required_field_mask == SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK);
+    CHECK_TRUE(SensorSafeProfile_CalculateConfigCrc(contract, &config_crc_level) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(config_crc_level == 0x5C9C48CBUL);
+
+    key.profile_version++;
+    contract = NULL;
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 0U, &contract) ==
+               SENSOR_SAFE_BAD_PROFILE);
+    CHECK_TRUE(contract == NULL);
+
+    CHECK_TRUE(SensorSafeProfile_CalculateCatalogCrc(SENSOR_SAFE_DM4_SENSOR_TYPE,
+                                                       &catalog_crc,
+                                                       &catalog_count) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(catalog_count == 0U);
+    CHECK_TRUE(catalog_crc == 0x9522E17FUL);
+    CHECK_TRUE(catalog_crc == SensorSafeCrc32c_Calculate(empty_catalog,
+                                                        sizeof(empty_catalog)));
+}
+
+/* 验证结构化准入只有在全部证据和摘要一致时才允许通过。 */
+static void TestSensorSafeProfile_StructuredAdmission(void)
+{
+    const SensorSafeProfileContract *candidate = NULL;
+    SensorSafeProfileContract admitted;
+    SensorSafeProfileKey key = {
+        SENSOR_SAFE_DM4_SENSOR_TYPE,
+        SENSOR_SAFE_DM4_PROFILE_ID,
+        SENSOR_SAFE_DM4_PROFILE_VERSION,
+        SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY
+    };
+    uint32_t config_crc = 0U;
+
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 0U, &candidate) == SENSOR_SAFE_OK);
+    admitted = *candidate;
+    admitted.profile_contract_crc32 = 0x12345678UL;
+    admitted.max_sample_counter_delta = 1U;
+    admitted.safety_param_manifest_version = 1U;
+    admitted.whole_frame_reject_diag_mask = SENSOR_SAFE_DIAG_ALLOWED_MASK;
+    admitted.admission_evidence = SENSOR_SAFE_ADMISSION_REQUIRED_MASK;
+    admitted.production_admitted = 1U;
+    CHECK_TRUE(SensorSafeProfile_CalculateConfigCrc(&admitted, &config_crc) ==
+               SENSOR_SAFE_OK);
+    admitted.profile_config_crc32 = config_crc;
+    CHECK_TRUE(SensorSafeProfile_ValidateContract(&admitted, 1U) == SENSOR_SAFE_OK);
+
+    admitted.admission_evidence &= ~SENSOR_SAFE_ADMISSION_FTTI_APPROVED;
+    CHECK_TRUE(SensorSafeProfile_ValidateContract(&admitted, 1U) ==
+               SENSOR_SAFE_PROFILE_NOT_ADMITTED);
+    admitted.admission_evidence = SENSOR_SAFE_ADMISSION_REQUIRED_MASK;
+    admitted.profile_config_crc32 ^= 1U;
+    CHECK_TRUE(SensorSafeProfile_ValidateContract(&admitted, 1U) ==
+               SENSOR_SAFE_BAD_PROFILE_CONFIG);
+    admitted.profile_config_crc32 ^= 1U;
+    admitted.max_sample_counter_delta = 0U;
+    CHECK_TRUE(SensorSafeProfile_ValidateContract(&admitted, 1U) ==
+               SENSOR_SAFE_PROFILE_NOT_ADMITTED);
+}
+
+/* 验证 DM4 固定 44 字节负载的逐字段小端往返和严格拒绝。 */
+static void TestSensorSafeProfile_Dm4Payload(void)
+{
+    uint8_t wire[SENSOR_SAFE_DM4_PAYLOAD_LEN];
+    SensorSafeDm4Payload source;
+    SensorSafeDm4Payload decoded;
+
+    TestSensorSafeProfile_InitDm4(&source);
+    CHECK_TRUE(SensorSafeProfileDm4_EncodePayload(&source, wire) == SENSOR_SAFE_OK);
+    CHECK_TRUE(wire[SENSOR_SAFE_DM4_OFFSET_RESERVED0] == 0U);
+    CHECK_TRUE(wire[SENSOR_SAFE_DM4_OFFSET_TEMPERATURE] == 0x2EU);
+    CHECK_TRUE(wire[SENSOR_SAFE_DM4_OFFSET_TEMPERATURE + 1U] == 0xFBU);
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(wire, sizeof(wire), &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded.field_valid_mask == source.field_valid_mask);
+    CHECK_TRUE(decoded.magnetic_zero_mv == source.magnetic_zero_mv);
+    CHECK_TRUE(decoded.temperature_c_x100 == source.temperature_c_x100);
+    CHECK_TRUE(decoded.density_kg_m3_x100 == source.density_kg_m3_x100);
+    CHECK_TRUE(decoded.kinematic_viscosity_cst_x100 ==
+               source.kinematic_viscosity_cst_x100);
+    CHECK_TRUE(decoded.angle_x_deg_x100 == source.angle_x_deg_x100);
+
+    wire[SENSOR_SAFE_DM4_OFFSET_RESERVED0] = 1U;
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(wire, sizeof(wire), &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+    wire[SENSOR_SAFE_DM4_OFFSET_RESERVED0] = 0U;
+    wire[SENSOR_SAFE_DM4_OFFSET_SIGNAL_QUALITY] = 101U;
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(wire, sizeof(wire), &decoded) ==
+               SENSOR_SAFE_DATA_INVALID);
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(wire, sizeof(wire) - 1U, &decoded) ==
+               SENSOR_SAFE_BAD_LENGTH);
+
+    source.field_valid_mask = 0x8000U;
+    CHECK_TRUE(SensorSafeProfileDm4_EncodePayload(&source, wire) ==
+               SENSOR_SAFE_BAD_RESERVED);
+}
+
+/* 验证必需字段门禁、强类型解析入口以及 DM4 固定 92 字节整帧。 */
+static void TestSensorSafeProfile_Dm4Frame(void)
+{
+    uint8_t payload_wire[SENSOR_SAFE_DM4_PAYLOAD_LEN];
+    uint8_t frame_wire[SENSOR_SAFE_DM4_FRAME_LEN];
+    SensorSafeDm4Payload source;
+    SensorSafeDm4Payload decoded_payload;
+    SensorSafeRuntimeReportFields fields;
+    SensorSafeRuntimeReport decoded_frame;
+    const SensorSafeProfileContract *contract = NULL;
+    SensorSafeProfileKey key = {
+        SENSOR_SAFE_DM4_SENSOR_TYPE,
+        SENSOR_SAFE_DM4_PROFILE_ID,
+        SENSOR_SAFE_DM4_PROFILE_VERSION,
+        SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY
+    };
+    uint32_t candidate_config_crc = 0U;
+    size_t frame_len = 0U;
+
+    CHECK_TRUE(SensorSafeProfile_Lookup(&key, 0U, &contract) == SENSOR_SAFE_OK);
+    TestSensorSafeProfile_InitDm4(&source);
+    CHECK_TRUE(SensorSafeProfileDm4_CheckRequiredFields(contract, &source, 0U) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(SensorSafeProfileDm4_CheckRequiredFields(contract, &source, 1U) ==
+               SENSOR_SAFE_PROFILE_NOT_ADMITTED);
+    source.field_valid_mask &= (uint16_t)(~contract->required_field_mask);
+    CHECK_TRUE(SensorSafeProfileDm4_CheckRequiredFields(contract, &source, 0U) ==
+               SENSOR_SAFE_DATA_INVALID);
+
+    TestSensorSafeProfile_InitDm4(&source);
+    CHECK_TRUE(SensorSafeProfileDm4_EncodePayload(&source, payload_wire) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(payload_wire,
+                                                   sizeof(payload_wire),
+                                                   &decoded_payload) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded_payload.density_kg_m3_x100 ==
+               source.density_kg_m3_x100);
+
+    CHECK_TRUE(SensorSafeProfile_CalculateConfigCrc(contract,
+                                                     &candidate_config_crc) ==
+               SENSOR_SAFE_OK);
+    (void)memset(&fields, 0, sizeof(fields));
+    fields.src_id = 0x10U;
+    fields.dst_id = 0x01U;
+    fields.profile_key = key;
+    fields.session_id = 0x1122334455667788ULL;
+    fields.stream_seq = 1U;
+    fields.sample_counter = 42U;
+    fields.data_age_ms = 25U;
+    fields.profile_config_crc32 = candidate_config_crc;
+    fields.safety_param_crc32 = 0x89ABCDEFUL;
+    fields.safety_status = (uint16_t)(SENSOR_SAFE_STATUS_SNAPSHOT_COHERENT |
+                                      SENSOR_SAFE_STATUS_DATA_VALID |
+                                      SENSOR_SAFE_STATUS_MODE_MATCH |
+                                      SENSOR_SAFE_STATUS_STREAM_ACTIVE |
+                                      SENSOR_SAFE_STATUS_CONFIG_MATCH |
+                                      SENSOR_SAFE_STATUS_SELF_TEST_OK |
+                                      SENSOR_SAFE_STATUS_MEASURE_STABLE);
+    fields.profile_payload = payload_wire;
+    fields.profile_payload_len = sizeof(payload_wire);
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame_wire,
+                                             sizeof(frame_wire),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(frame_len == SENSOR_SAFE_DM4_FRAME_LEN);
+    CHECK_TRUE(frame_wire[88] == 0xF7U);
+    CHECK_TRUE(frame_wire[89] == 0x1FU);
+    CHECK_TRUE(frame_wire[90] == 0x06U);
+    CHECK_TRUE(frame_wire[91] == 0xA1U);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame_wire, frame_len, &decoded_frame) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded_frame.fields.profile_payload_len == SENSOR_SAFE_DM4_PAYLOAD_LEN);
+    CHECK_TRUE(SensorSafeProfileDm4_DecodePayload(
+                   decoded_frame.fields.profile_payload,
+                   decoded_frame.fields.profile_payload_len,
+                   &decoded_payload) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded_payload.density_kg_m3_x100 == source.density_kg_m3_x100);
+}
+
+/* 运行全部 SensorSafe Profile 主机测试。 */
+int main(void)
+{
+    TestSensorSafeProfile_RegistryAdmission();
+    TestSensorSafeProfile_StructuredAdmission();
+    TestSensorSafeProfile_Dm4Payload();
+    TestSensorSafeProfile_Dm4Frame();
+
+    if (g_failures != 0) {
+        (void)fprintf(stderr, "sensor safe profile tests failed: %d\n", g_failures);
+        return 1;
+    }
+    (void)puts("sensor safe profile tests passed");
+    return 0;
+}

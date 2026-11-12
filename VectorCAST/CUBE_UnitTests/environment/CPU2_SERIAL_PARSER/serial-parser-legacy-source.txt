@@ -1,0 +1,188 @@
+#include "serial_command_parser.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static unsigned int g_failures = 0U;
+static unsigned int g_checks = 0U;
+
+#define CHECK_TRUE(case_id, condition)                                             \
+    do {                                                                           \
+        g_checks++;                                                                \
+        if (!(condition)) {                                                        \
+            fprintf(stderr, "FAIL %s %s:%d: %s\n",                              \
+                    (case_id), __FILE__, __LINE__, #condition);                    \
+            g_failures++;                                                          \
+        }                                                                          \
+    } while (0)
+
+static void expect_kind(const char *case_id,
+                        const char *command,
+                        SerialCommandKind expected)
+{
+    SerialCommandParseResult result =
+        SerialCommandParser_Parse((const uint8_t *)command);
+
+    g_checks++;
+    if (result.kind != expected) {
+        fprintf(stderr,
+                "FAIL %s command=%s expected_kind=%d actual_kind=%d\n",
+                case_id,
+                (command != NULL) ? command : "<null>",
+                (int)expected,
+                (int)result.kind);
+        g_failures++;
+    }
+}
+
+static void test_formal_commands(void)
+{
+    static const char *const commands[] = {"I", "G", "K", "R", "W", "O", "P", "Q"};
+    size_t index;
+
+    for (index = 0U; index < (sizeof(commands) / sizeof(commands[0])); index++) {
+        SerialCommandParseResult result =
+            SerialCommandParser_Parse((const uint8_t *)commands[index]);
+
+        CHECK_TRUE("UT-CPU2-SERIAL-001", result.kind == SERIAL_COMMAND_KIND_FORMAL);
+        CHECK_TRUE("UT-CPU2-SERIAL-001",
+                   result.formal_command == (uint8_t)commands[index][0]);
+    }
+}
+
+static void test_exact_control_and_query_commands(void)
+{
+    expect_kind("UT-CPU2-SERIAL-002", "STOP", SERIAL_COMMAND_KIND_STOP);
+    expect_kind("UT-CPU2-SERIAL-002", "HELP", SERIAL_COMMAND_KIND_HELP);
+    expect_kind("UT-CPU2-SERIAL-002", "VER?", SERIAL_COMMAND_KIND_VERSION);
+    expect_kind("UT-CPU2-SERIAL-002", "STAT?", SERIAL_COMMAND_KIND_STATUS);
+    expect_kind("UT-CPU2-SERIAL-002", "ERR?", SERIAL_COMMAND_KIND_ERROR);
+    expect_kind("UT-CPU2-SERIAL-002", "PWR?", SERIAL_COMMAND_KIND_POWER_STATUS);
+    expect_kind("UT-CPU2-SERIAL-002", "ENC?", SERIAL_COMMAND_KIND_ENCODER_STATUS);
+    expect_kind("UT-CPU2-SERIAL-002", "PWRTEST", SERIAL_COMMAND_KIND_POWER_TEST);
+}
+
+static void test_valid_test_commands(void)
+{
+    static const char *const commands[] = {
+        "SC", "SPC", "SPS", "SPR", "SPN=DEVICE_NAME",
+        "LF", "LF?", "LF=1", "LF=6500", "LF=5200,15", "LF=1,6500",
+        "A0", "A+10", "A-1000", "B200", "B200S", "B200,1",
+        "BE200", "BE200S", "BE200,1", "BE200,2", "BE200,2,5", "BE200,2,5,S",
+        "BJ+100,1.5", "BJ-100,1.5", "BJP1420,1.5",
+        "V4?", "V4P", "V4I", "V4A", "V4D", "V4S", "V4O", "V4F", "V4G", "V4C",
+        "V4L=0", "V4L=1", "V4M=0", "V4M=1",
+        "V4R=0", "V4R=25", "V4R=65", "V4R=159", "V4R=160",
+        "C", "D", "E", "F", "H", "J", "L", "M", "N",
+        "T0", "T1", "T2", "TA", "TS", "TR", "TV", "TP", "TU",
+        "YM", "YE", "YS", "YC", "YT", "AO320", "AO2400", "AOS", "X"
+    };
+    size_t index;
+
+    for (index = 0U; index < (sizeof(commands) / sizeof(commands[0])); index++) {
+        expect_kind("UT-CPU2-SERIAL-003", commands[index], SERIAL_COMMAND_KIND_TEST);
+    }
+}
+
+static void test_invalid_and_unsupported_commands(void)
+{
+    static const char *const invalid[] = {
+        "Qxxxx", "Ixxxx", "PWR?X", "PWRTESTX", "ENC?X", "T1abc", "YMabc", "Cabc",
+        "A+10abc", "BE200,2,5,garbage", "BJ+100,1.5abc", "AO319", "AO2401", "AO400abc",
+        "V4", "V4X", "V4L", "V4L=2", "V4M=1X", "V4R=", "V4R=26", "V4R=64",
+        "V4R=161", "V4R=65X", "LFX", "LF=", "LF=0", "LF=6501", "LF=5200,0",
+        "LF=5200,6501", "LF=5200,15abc", "A+0", "BE0", "BE200,6.1", "BE200,2,21"
+    };
+    size_t index;
+
+    expect_kind("UT-CPU2-SERIAL-004", NULL, SERIAL_COMMAND_KIND_INVALID);
+    expect_kind("UT-CPU2-SERIAL-004", "", SERIAL_COMMAND_KIND_INVALID);
+    for (index = 0U; index < (sizeof(invalid) / sizeof(invalid[0])); index++) {
+        expect_kind("UT-CPU2-SERIAL-004", invalid[index], SERIAL_COMMAND_KIND_INVALID);
+    }
+    expect_kind("UT-CPU2-SERIAL-004", "UNKNOWN", SERIAL_COMMAND_KIND_UNSUPPORTED);
+}
+
+static void test_receiver_line_endings(void)
+{
+    SerialCommandRxState state;
+    SerialCommandRxEvent event = SERIAL_COMMAND_RX_NONE;
+    const char *command = "STAT?\r\n";
+    size_t index;
+
+    SerialCommandRx_Init(&state);
+    for (index = 0U; command[index] != '\0'; index++) {
+        event = SerialCommandRx_PushByte(&state, (uint8_t)command[index]);
+    }
+    CHECK_TRUE("UT-CPU2-SERIAL-005", event == SERIAL_COMMAND_RX_READY);
+    CHECK_TRUE("UT-CPU2-SERIAL-005", strcmp((const char *)state.buffer, "STAT?") == 0);
+
+    SerialCommandRx_Init(&state);
+    CHECK_TRUE("UT-CPU2-SERIAL-005",
+               SerialCommandRx_PushByte(&state, (uint8_t)'\n') == SERIAL_COMMAND_RX_NONE);
+    CHECK_TRUE("UT-CPU2-SERIAL-005",
+               SerialCommandRx_PushByte(NULL, (uint8_t)'A') == SERIAL_COMMAND_RX_NONE);
+    SerialCommandRx_Init(NULL);
+}
+
+static void test_receiver_capacity_boundary(void)
+{
+    SerialCommandRxState state;
+    SerialCommandRxEvent event = SERIAL_COMMAND_RX_NONE;
+    size_t index;
+
+    SerialCommandRx_Init(&state);
+    for (index = 0U; index < (SERIAL_COMMAND_RX_CAPACITY - 1U); index++) {
+        event = SerialCommandRx_PushByte(&state, (uint8_t)'A');
+        CHECK_TRUE("UT-CPU2-SERIAL-006", event == SERIAL_COMMAND_RX_NONE);
+    }
+    event = SerialCommandRx_PushByte(&state, (uint8_t)'\n');
+    CHECK_TRUE("UT-CPU2-SERIAL-006", event == SERIAL_COMMAND_RX_READY);
+    CHECK_TRUE("UT-CPU2-SERIAL-006",
+               strlen((const char *)state.buffer) == (SERIAL_COMMAND_RX_CAPACITY - 1U));
+}
+
+static void test_receiver_overflow_and_recovery(void)
+{
+    SerialCommandRxState state;
+    SerialCommandRxEvent event = SERIAL_COMMAND_RX_NONE;
+    const char *recovery_command = "HELP\n";
+    size_t index;
+
+    SerialCommandRx_Init(&state);
+    for (index = 0U; index < SERIAL_COMMAND_RX_CAPACITY; index++) {
+        event = SerialCommandRx_PushByte(&state, (uint8_t)'A');
+        CHECK_TRUE("UT-CPU2-SERIAL-007", event == SERIAL_COMMAND_RX_NONE);
+    }
+    event = SerialCommandRx_PushByte(&state, (uint8_t)'\n');
+    CHECK_TRUE("UT-CPU2-SERIAL-007", event == SERIAL_COMMAND_RX_TOO_LONG);
+
+    for (index = 0U; recovery_command[index] != '\0'; index++) {
+        event = SerialCommandRx_PushByte(&state, (uint8_t)recovery_command[index]);
+    }
+    CHECK_TRUE("UT-CPU2-SERIAL-007", event == SERIAL_COMMAND_RX_READY);
+    CHECK_TRUE("UT-CPU2-SERIAL-007",
+               strcmp((const char *)state.buffer, "HELP") == 0);
+}
+
+int main(void)
+{
+    test_formal_commands();
+    test_exact_control_and_query_commands();
+    test_valid_test_commands();
+    test_invalid_and_unsupported_commands();
+    test_receiver_line_endings();
+    test_receiver_capacity_boundary();
+    test_receiver_overflow_and_recovery();
+
+    if (g_failures != 0U) {
+        fprintf(stderr,
+                "serial command parser tests failed: checks=%u failures=%u\n",
+                g_checks,
+                g_failures);
+        return 1;
+    }
+
+    printf("serial command parser tests passed: checks=%u cases=7\n", g_checks);
+    return 0;
+}

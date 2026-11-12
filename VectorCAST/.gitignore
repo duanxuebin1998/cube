@@ -1,0 +1,7 @@
+CUBE_UnitTests/build/
+CUBE_UnitTests/build.vcw
+CUBE_UnitTests/project.db*
+CUBE_UnitTests/lock/
+CUBE_UnitTests/logs/
+reports/
+__pycache__/

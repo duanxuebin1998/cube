@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<manage-config-options version="7">
+  <config>
+    <key>COVERAGE_TYPE</key>
+    <value>STATEMENT+BRANCH</value>
+  </config>
+  <search-directory type="TESTABLE_SOURCE_DIR">D:/CUBE/LTD_MAIN_CPU2/Application/Src/commands</search-directory>
+  <search-directory type="TESTABLE_SOURCE_DIR">D:/CUBE/LTD_MAIN_CPU2/Application/Inc</search-directory>
+  <search-directory type="LIBRARY_INCLUDE_DIR">D:/CUBE/LTD_MAIN_CPU2/Services/Utilities</search-directory>
+  <config>
+    <key>WHITEBOX</key>
+    <value>YES</value>
+  </config>
+</manage-config-options>

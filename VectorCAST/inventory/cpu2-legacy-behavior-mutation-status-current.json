@@ -1,0 +1,3324 @@
+{
+  "state": "TWELVE_OF_ORIGINAL37_NATIVE_DETECTIONS_BOUND_REMAINING25_PENDING",
+  "createdAtUtc": "2026-11-11T05:21:18.360072+00:00",
+  "frozenCatalogue": {
+    "path": "D:\\CUBE\\VectorCAST\\inventory\\cpu2-legacy-behavior-mutation-migration.json",
+    "sha256": "71e6b3e7890c93687043633f7625df84d1324143d655473827a3a7e42184ba93"
+  },
+  "frozenCatalogueUnchanged": true,
+  "originalCount": 37,
+  "historicalDetectionsCarried": 5,
+  "newDetectionsThisBatch": 7,
+  "currentDetected": 12,
+  "pending": 25,
+  "mutations": [
+    {
+      "id": "deadline_zero_duration_accept_must_fail",
+      "family": "deadline",
+      "state": "historical_vectorcast_detected",
+      "normalizedMutantSha256": "fa3608404bb10e7af2e883b996dbc7bc37a57b776303d916966948cb904e0b5c",
+      "evidence": {
+        "path": "VectorCAST/reports/deadline-migration-20261105-r3/migration-validation.json",
+        "sha256": "f0b64fe22ecf96ae6777c849ebe5a8496fda0fa17910316be411150a1df3f41f",
+        "name": "ZERO_DURATION",
+        "originalMutationId": "deadline_zero_duration_accept_must_fail",
+        "state": "detected",
+        "failingTests": [
+          "DEADLINE_ZERO_DURATION",
+          "MIG_DEADLINE_02"
+        ],
+        "requiredFailure": "MIG_DEADLINE_02",
+        "mutatedSourceSha256": "08aca923bb7dc50c9cbaeb7bbef095235c51eaa88d9387e67a2aa5082bb5e9f0",
+        "expectedFailureSet": [
+          "DEADLINE_ZERO_DURATION",
+          "MIG_DEADLINE_02"
+        ],
+        "sourceDifference": "Historical native copy uses CRLF, old checker mutation writes UTF8/LF. Normalized source texts match exactly.",
+        "normalizedSourceMatchesOriginalMutation": true
+      }
+    },
+    {
+      "id": "deadline_reserved_endpoint_accept_must_fail",
+      "family": "deadline",
+      "state": "historical_vectorcast_detected",
+      "normalizedMutantSha256": "b1fc78ef1b3716ab09c3ae21762155a489501668c5e9125d73f11ba885a6b2dd",
+      "evidence": {
+        "path": "VectorCAST/reports/deadline-migration-20261105-r3/migration-validation.json",
+        "sha256": "f0b64fe22ecf96ae6777c849ebe5a8496fda0fa17910316be411150a1df3f41f",
+        "name": "RESERVED_END",
+        "originalMutationId": "deadline_reserved_endpoint_accept_must_fail",
+        "state": "detected",
+        "failingTests": [
+          "DEADLINE_MAX_DURATION",
+          "DEADLINE_RESERVED_END",
+          "MIG_DEADLINE_05"
+        ],
+        "requiredFailure": "MIG_DEADLINE_05",
+        "mutatedSourceSha256": "f136b5569a35b94b9f4b1a7ed8c6ccaec075020895401d34ea4508f4658c98ab",
+        "expectedFailureSet": [
+          "DEADLINE_MAX_DURATION",
+          "DEADLINE_RESERVED_END",
+          "MIG_DEADLINE_05"
+        ],
+        "sourceDifference": "Historical native copy uses CRLF, old checker mutation writes UTF8/LF. Normalized source texts match exactly.",
+        "normalizedSourceMatchesOriginalMutation": true
+      }
+    },
+    {
+      "id": "deadline_reserved_boundary_compare_accept_must_fail",
+      "family": "deadline",
+      "state": "historical_vectorcast_detected",
+      "normalizedMutantSha256": "026318c4d814837f852cd4d2f020ad338efc49344046a6ec806acd054ee1c3f1",
+      "evidence": {
+        "path": "VectorCAST/reports/deadline-migration-20261105-r3/migration-validation.json",
+        "sha256": "f0b64fe22ecf96ae6777c849ebe5a8496fda0fa17910316be411150a1df3f41f",
+        "name": "RESERVED_WINDOW",
+        "originalMutationId": "deadline_reserved_boundary_compare_accept_must_fail",
+        "state": "detected",
+        "failingTests": [
+          "MIG_DEADLINE_15",
+          "WINDOW_RESERVED"
+        ],
+        "requiredFailure": "MIG_DEADLINE_15",
+        "mutatedSourceSha256": "da735b8e5499fd273b33260145af3a3e67873e5c72aeb393d8841460baf7c054",
+        "expectedFailureSet": [
+          "MIG_DEADLINE_15",
+          "WINDOW_RESERVED"
+        ],
+        "sourceDifference": "Historical native copy uses CRLF, old checker mutation writes UTF8/LF. Normalized source texts match exactly.",
+        "normalizedSourceMatchesOriginalMutation": true
+      }
+    },
+    {
+      "id": "result_gate_pending_watermark_drop_must_fail",
+      "family": "result_gate",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "49be7574df98545bb61c86a686ab6707ef1312fffe5cbf9de0ec0af770bc66cb",
+      "evidence": null
+    },
+    {
+      "id": "close_source_clear_before_retirement_must_fail",
+      "family": "result_gate",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "06d54b7de7920ce4fc94da3a99b081e5f4969c352bf9573bb8a0c700deed7914",
+      "evidence": null
+    },
+    {
+      "id": "new_context_preserves_old_floor_must_fail",
+      "family": "result_gate",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "221a3dec808a4f0418fe20ca97069949be34f8bb1d31593cc10132a9dfebb29a",
+      "evidence": null
+    },
+    {
+      "id": "payload_seqlock_odd_marker_omission_must_fail",
+      "family": "result_payload_seqlock",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "ee04e635f57608477f7630822972086b41db3cfcf7e5cb7d21e140ccf559c6eb",
+      "evidence": null
+    },
+    {
+      "id": "payload_seqlock_session_sequence_reset_must_fail",
+      "family": "result_payload_seqlock",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "f4ff206061b90f3f0d38cf4bbc3830fd3d6224a0e13c33c9192f14f1d09e53b7",
+      "evidence": null
+    },
+    {
+      "id": "payload_seqlock_second_sequence_read_bypass_must_fail",
+      "family": "result_payload_seqlock",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "93a4685152ac5cb60d40ed15846296170d379e394c557bb1c37652dd30738b9c",
+      "evidence": null
+    },
+    {
+      "id": "payload_seqlock_second_gate_read_bypass_must_fail",
+      "family": "result_payload_seqlock",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "88929dd1004ad38b39744b6facdaf94624f22b48171267c2b45ed2918de45030",
+      "evidence": null
+    },
+    {
+      "id": "payload_seqlock_terminal_priority_bypass_must_fail",
+      "family": "result_payload_seqlock",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "709584b7e4a374b596987de3251277fe25b927ea1c3c06a122b95f421923fe80",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_second_sequence_read_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "8896082898307c8d056d3d73457c6ba3b15308d316ca106094fd1d4d879135d5",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_second_gate_read_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "e4edf6d9a49cc2a353302248de0dd7ef2caa9eab4fc8d06223f55a3eb70ed474",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_full_payload_projection_omission_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "31bd16e7103b87945195175b2757acf2ff78f2314cd9aedff1728de8baaa442f",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_now_projection_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "671b1ef309b3d5c5cb9c6a2dd749fd5f6f10df72988ec0b0f953c0b2bee39c16",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_payload_invalid_classification_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "4c7460ecb34fad5b302af5e12a8ba10e3feb93824a3263ef4ba323baf24cb493",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_committed_at_binding_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "15192c47d827c0c007f369ee5c21d15704ec54f6adc626b81278112c650a9b2a",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_terminal_priority_bypass_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "e6236643bf80add45ecb211880d6b1620dba654f76c9bcabe39cb1f42178b909",
+      "evidence": null
+    },
+    {
+      "id": "result_snapshot_failure_clear_omission_must_fail",
+      "family": "result_snapshot",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "5a3b8f9a22b55932a648b05778d9e0939129b3baff73c60b4104b0aff8ffa928",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_prepare_alias_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "8aeff427aeb51bc37822d259e9aaec5d33cb7a92ec709de510129d73373bedab",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_validate_alias_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "f6b825bd3b2e345c5451b82a3a7a177a976f9670dd6b30dfe62e2e6abb822288",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_owner_ticket_mismatch_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "a6de8452dab1c256253f8b28f2a39047e7746dd32e01bc432dda0141c0760378",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_outer_crc_tamper_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "d0d0a6f3a05731c455703bd12725d7515767788c26438cc998285c909d8c3f36",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_source_crc_evidence_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "cd6b564e22bb09921c4f96f1fa8ed0a6f4a8078da5327c66a7da5c8edefdae6d",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_deadline_evidence_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "2215e80057505680db49fae997ae88f2844e3d20d66a57c02592b3656ddf7b4b",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_embedded_context_mismatch_accept_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "035e75c27683ba269d9c4a9dbb8059ac9fc46f08bd78a1c6eb5e2522d00b8764",
+      "evidence": null
+    },
+    {
+      "id": "runtime_result_binding_generic_result_completion_bypass_must_fail",
+      "family": "runtime_result_binding",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "6850dc9199db2e49176e4167d0dc131d356bacc7acbda6fa04c46e7710272d27",
+      "evidence": {
+        "id": "runtime_result_binding_generic_result_completion_bypass_must_fail",
+        "state": "vectorcast_detected",
+        "baselineCases": 15,
+        "baselineSuccessPathComparisons": 2088,
+        "mutantNormalCompletedCases": 15,
+        "mutantPassCases": 14,
+        "mutantFailCases": 1,
+        "actualObservedComparisons": 2016,
+        "matchedComparisons": 2012,
+        "failedComparisons": 4,
+        "unexecutedDueToOriginalFailureShortCircuit": 72,
+        "designatedOriginalSourceFailure": {
+          "sourceReturnLabel": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:3",
+          "sourceExpectedReturn": 6,
+          "actualRow": {
+            "matched_value": "[fail]",
+            "matched": "0",
+            "user_code_name": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:3",
+            "user_code_actual_value": "0000000000000000"
+          },
+          "validTicketPrecondition": {
+            "matched_value": "<match>",
+            "matched": "1",
+            "user_code_name": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:2",
+            "user_code_actual_value": "0000000000000000"
+          },
+          "zeroEventActualRowOrNotExecuted": null,
+          "originalFailureShortCircuitPreserved": true,
+          "designatedOriginalReturnViolationObserved": true
+        },
+        "otherThreeFailuresRole": "Unchanged fixture progress checks, not additional source mutation detections.",
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreStateUnchanged": "INCOMPLETE_OR_FAILED",
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-exact-generic-negative-original-core-runtime\\invocation.json",
+          "sha256": "6e597c9a2dc87fb1a151679cfd1c30c71c4b0a23460f2724e166823e3d0c4d50"
+        },
+        "independentAdmission": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-exact-generic-negative-actual-independent-review\\actual-negative-peer.json",
+          "sha256": "45fe6e988c326583c1d67ebce2304a8e827bcfebdc52c5ed02b5793d67d4a93a"
+        },
+        "baselineRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-full15-array-r2-original-core-runtime\\invocation.json",
+          "sha256": "30271a187dd96eee852e1f915bf5e97f6bd894771b6ccaf748f66c548f9a0dbf"
+        },
+        "exactMutantSource": {
+          "id": "runtime_result_binding_generic_result_completion_bypass_must_fail",
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-original-generic-mutation-source\\mutant\\safety_runtime_owner_candidate.c",
+          "sha256": "6850dc9199db2e49176e4167d0dc131d356bacc7acbda6fa04c46e7710272d27"
+        },
+        "unchangedFull15Script": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-full15-array-binding-r2\\OWNER_FULL15.array-bindings-r2.tst",
+          "sha256": "2abec9d8c7d9846935b999cdc0ee3cf798722ebd0f989ebcfa12e135e453cd3f"
+        },
+        "strictSourcePreflight": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-original-generic-strict-source-preflight-r2\\invocation.json",
+          "sha256": "bb04a069fd509395f47022f1da9e9eb59da91826bc80861e54e30f59322c5b4a"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "runtime_owner_runtime_logical_crc_bypass_must_fail",
+      "family": "runtime_result_binding",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "e459580d65b21be4fafd96b0e3fba494137a533452d9494bcf5066fa69729e94",
+      "evidence": null
+    },
+    {
+      "id": "motion_clearance_overlap_guard_omission_must_fail",
+      "family": "motion_clearance",
+      "state": "pending_native_migration",
+      "normalizedMutantSha256": "1fc726fd4443b3499691d5922cbaffe8a64a5f1130288d68e0ec309e98757d89",
+      "evidence": null
+    },
+    {
+      "id": "resource_ledger_stale_generation_accept_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "ecac611d055cbcba4a6f25ee2b8c04cb7ccafaca02a2942c084de9efcb242eee",
+      "evidence": {
+        "id": "resource_ledger_stale_generation_accept_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "ecac611d055cbcba4a6f25ee2b8c04cb7ccafaca02a2942c084de9efcb242eee",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-01-r2\\run.json",
+          "sha256": "453d2be3af04ddef9693756a55a7db8f806bcb67a8c2d8c19341bd36636ff03f"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-01-r2\\native-environment-after-run.zip",
+          "sha256": "d099bd5cc89901445c1ad885cbcfd043767d4a4dbbcd2a6448ce74238b15545a"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 1,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5394,
+        "failingCases": [
+          "VCASTLEDGER_REJECTIONPRESERVESSTATE"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert003",
+            "originalSourceLine": 624,
+            "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+            "site": 91,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].site_id",
+                "command": "0.11.15.1.3.2.1",
+                "expected": 91,
+                "actual": 91,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].parent_id",
+                "command": "0.11.15.1.3.2.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].left",
+                "command": "0.11.15.1.3.2.3",
+                "expected": 4,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].right",
+                "command": "0.11.15.1.3.2.4",
+                "expected": 4,
+                "actual": 4,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+            "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert005",
+            "originalSourceLine": 634,
+            "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+            "site": 93,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].site_id",
+                "command": "0.11.15.1.3.4.1",
+                "expected": 93,
+                "actual": 93,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].parent_id",
+                "command": "0.11.15.1.3.4.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].left",
+                "command": "0.11.15.1.3.4.3",
+                "expected": 4,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].right",
+                "command": "0.11.15.1.3.4.4",
+                "expected": 4,
+                "actual": 4,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+            "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert007",
+            "originalSourceLine": 642,
+            "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+            "site": 95,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].site_id",
+                "command": "0.11.15.1.3.6.1",
+                "expected": 95,
+                "actual": 95,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].parent_id",
+                "command": "0.11.15.1.3.6.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].left",
+                "command": "0.11.15.1.3.6.3",
+                "expected": 4,
+                "actual": 1,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].right",
+                "command": "0.11.15.1.3.6.4",
+                "expected": 4,
+                "actual": 4,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+            "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_begin_acquire_omits_obligation_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "d062835007603f57cc945c71104a599ec4991a79da3da2bdef76a8cf4c4237d8",
+      "evidence": {
+        "id": "resource_ledger_begin_acquire_omits_obligation_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "d062835007603f57cc945c71104a599ec4991a79da3da2bdef76a8cf4c4237d8",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-02-r2\\run.json",
+          "sha256": "821db0cd6cef86700ef126d668f5b304fe85079fcdf1887957bf3e74e95dac42"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\fresh02-current-unchanged-environment.zip",
+          "sha256": "5751cd65de7638ac656b7daff7da444b7c0476d56f46de696a6259ac5e803246"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 9,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5138,
+        "failingCases": [
+          "LEDGER_TERMINAL_ADVANCE_SEQUENCE",
+          "LEG_LEDGER_PHASE_0_FACT_1",
+          "VCASTLEDGER_ALLRESOURCELIFECYCLES",
+          "VCASTLEDGER_IDEMPOTENCE",
+          "VCASTLEDGER_INIT",
+          "VCASTLEDGER_INTEGRITY",
+          "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+          "VCASTLEDGER_UART6ROLES",
+          "VCASTLEDGER_UNKNOWNCLEANUP"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_PhaseFactMatrix::assert003",
+            "case": "LEG_LEDGER_PHASE_0_FACT_1",
+            "originalSourceLine": 572,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_PhaseFact.return.result",
+                "command": "0.11.20.3.3",
+                "expected": "0",
+                "actual": "3",
+                "matched": "0"
+              }
+            ],
+            "matchingOriginalPredicateFailureObserved": true,
+            "tcXml": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\02\\LEDGER_MUT02_R1\\TESTCASES\\DATA\\TC-000008.XML",
+            "tcXmlSha256": "a31771ad5abe475f878237793a64363bc80aaa14d937e222e6d7b3ac09efedf8",
+            "historyXml": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\02\\LEDGER_MUT02_R1\\R-000008.XML",
+            "historyXmlSha256": "cad44ffdd92066f19a2b8855430d913c4eedb32400861cd3280439a3311dd4fa",
+            "testcaseArchiveMember": "TESTCASES/DATA/TC-000008.XML",
+            "historyArchiveMember": "R-000008.XML"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_begin_release_clears_live_early_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+      "evidence": {
+        "id": "resource_ledger_begin_release_clears_live_early_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\run.json",
+          "sha256": "c9bcb7ed5020b00fccacfe295a8cb91237b6a41ccbd64f8a20432e4100058e33"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+          "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 5,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5275,
+        "failingCases": [
+          "LEG_LEDGER_PHASE_2_FACT_3",
+          "VCASTLEDGER_ALLRESOURCELIFECYCLES",
+          "VCASTLEDGER_IDEMPOTENCE",
+          "VCASTLEDGER_UART6ROLES",
+          "VCASTLEDGER_UNKNOWNCLEANUP"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_PhaseFactMatrix::assert003",
+            "originalSourceLine": 572,
+            "case": "LEG_LEDGER_PHASE_2_FACT_3",
+            "site": 84,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_PhaseFact.return.result",
+                "command": "0.11.20.3.3",
+                "expected": 0,
+                "actual": 3,
+                "matched": false
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "1e2818dbee2eae1fc4fc09b744a8c2fdb9b90838791dbcfd3e3d8c401669670a",
+            "historyXmlSha256": "4199b4e16cce6092e703dd6120e83ccd60fc37ae52df7d68c91d193b4caae257"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+            "originalFrozenSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+            "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+              "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+            },
+            "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+            "memberSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          },
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+            "originalFrozenSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+            "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+              "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+            },
+            "exactMember": "types.xml",
+            "memberSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          }
+        ],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_uart_role_target_drop_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+      "evidence": {
+        "id": "resource_ledger_uart_role_target_drop_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\run.json",
+          "sha256": "95128a8b7a07198ffe6ce1dd011c7435532ec2e65c42db63f993d52e4ccb3f06"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+          "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 1,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5389,
+        "failingCases": [
+          "VCASTLEDGER_UART6ROLES"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert025",
+            "originalSourceLine": 849,
+            "case": "VCASTLEDGER_UART6ROLES",
+            "site": 137,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].site_id",
+                "command": "0.11.17.1.3.26.1",
+                "expected": 137,
+                "actual": 137,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].parent_id",
+                "command": "0.11.17.1.3.26.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].left",
+                "command": "0.11.17.1.3.26.3",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].right",
+                "command": "0.11.17.1.3.26.4",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+            "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert026",
+            "originalSourceLine": 853,
+            "case": "VCASTLEDGER_UART6ROLES",
+            "site": 138,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].site_id",
+                "command": "0.11.17.1.3.27.1",
+                "expected": 138,
+                "actual": 138,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].parent_id",
+                "command": "0.11.17.1.3.27.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].left",
+                "command": "0.11.17.1.3.27.3",
+                "expected": 2,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].right",
+                "command": "0.11.17.1.3.27.4",
+                "expected": 2,
+                "actual": 2,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+            "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert029",
+            "originalSourceLine": 870,
+            "case": "VCASTLEDGER_UART6ROLES",
+            "site": 141,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].site_id",
+                "command": "0.11.17.1.3.42.1",
+                "expected": 141,
+                "actual": 141,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].parent_id",
+                "command": "0.11.17.1.3.42.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].left",
+                "command": "0.11.17.1.3.42.3",
+                "expected": 2,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].right",
+                "command": "0.11.17.1.3.42.4",
+                "expected": 2,
+                "actual": 2,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+            "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert032",
+            "originalSourceLine": 886,
+            "case": "VCASTLEDGER_UART6ROLES",
+            "site": 144,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].site_id",
+                "command": "0.11.17.1.3.57.1",
+                "expected": 144,
+                "actual": 144,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].parent_id",
+                "command": "0.11.17.1.3.57.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].left",
+                "command": "0.11.17.1.3.57.3",
+                "expected": 2,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].right",
+                "command": "0.11.17.1.3.57.4",
+                "expected": 2,
+                "actual": 2,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+            "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+            "originalFrozenSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+            "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+              "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+            },
+            "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+            "memberSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          },
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+            "originalFrozenSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+            "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+              "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+            },
+            "exactMember": "types.xml",
+            "memberSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          }
+        ],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_query_generation_mismatch_accept_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+      "evidence": {
+        "id": "resource_ledger_query_generation_mismatch_accept_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\run.json",
+          "sha256": "e3c35caad723c50d5934a05f433d626c054adabb250c451f5663dda8f965e845"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+          "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 1,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5401,
+        "failingCases": [
+          "VCASTLEDGER_INIT"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert014",
+            "originalSourceLine": 119,
+            "case": "VCASTLEDGER_INIT",
+            "site": 17,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].site_id",
+                "command": "0.11.7.1.3.33.1",
+                "expected": 17,
+                "actual": 17,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].parent_id",
+                "command": "0.11.7.1.3.33.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].left",
+                "command": "0.11.7.1.3.33.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].right",
+                "command": "0.11.7.1.3.33.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert015",
+            "originalSourceLine": 124,
+            "case": "VCASTLEDGER_INIT",
+            "site": 18,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].site_id",
+                "command": "0.11.7.1.3.34.1",
+                "expected": 18,
+                "actual": 18,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].parent_id",
+                "command": "0.11.7.1.3.34.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].left",
+                "command": "0.11.7.1.3.34.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].right",
+                "command": "0.11.7.1.3.34.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert016",
+            "originalSourceLine": 129,
+            "case": "VCASTLEDGER_INIT",
+            "site": 19,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].site_id",
+                "command": "0.11.7.1.3.35.1",
+                "expected": 19,
+                "actual": 19,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].parent_id",
+                "command": "0.11.7.1.3.35.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].left",
+                "command": "0.11.7.1.3.35.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].right",
+                "command": "0.11.7.1.3.35.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert017",
+            "originalSourceLine": 134,
+            "case": "VCASTLEDGER_INIT",
+            "site": 20,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].site_id",
+                "command": "0.11.7.1.3.36.1",
+                "expected": 20,
+                "actual": 20,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].parent_id",
+                "command": "0.11.7.1.3.36.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].left",
+                "command": "0.11.7.1.3.36.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].right",
+                "command": "0.11.7.1.3.36.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert018",
+            "originalSourceLine": 139,
+            "case": "VCASTLEDGER_INIT",
+            "site": 21,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].site_id",
+                "command": "0.11.7.1.3.37.1",
+                "expected": 21,
+                "actual": 21,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].parent_id",
+                "command": "0.11.7.1.3.37.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].left",
+                "command": "0.11.7.1.3.37.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].right",
+                "command": "0.11.7.1.3.37.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert021",
+            "originalSourceLine": 153,
+            "case": "VCASTLEDGER_INIT",
+            "site": 24,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].site_id",
+                "command": "0.11.7.1.3.40.1",
+                "expected": 24,
+                "actual": 24,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].parent_id",
+                "command": "0.11.7.1.3.40.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].left",
+                "command": "0.11.7.1.3.40.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].right",
+                "command": "0.11.7.1.3.40.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert026",
+            "originalSourceLine": 173,
+            "case": "VCASTLEDGER_INIT",
+            "site": 29,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].site_id",
+                "command": "0.11.7.1.3.45.1",
+                "expected": 29,
+                "actual": 29,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].parent_id",
+                "command": "0.11.7.1.3.45.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].left",
+                "command": "0.11.7.1.3.45.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].right",
+                "command": "0.11.7.1.3.45.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert027",
+            "originalSourceLine": 178,
+            "case": "VCASTLEDGER_INIT",
+            "site": 30,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].site_id",
+                "command": "0.11.7.1.3.46.1",
+                "expected": 30,
+                "actual": 30,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].parent_id",
+                "command": "0.11.7.1.3.46.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].left",
+                "command": "0.11.7.1.3.46.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].right",
+                "command": "0.11.7.1.3.46.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+            "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+            "originalFrozenSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+            "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+              "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+            },
+            "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+            "memberSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          },
+          {
+            "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+            "originalFrozenSha256": "b24153ce2bcb829145141cb8a044dea7cf55f26a55446e341e68cc45d669fc4e",
+            "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+            "exactHistoricalArchive": {
+              "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+              "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+            },
+            "exactMember": "types.xml",
+            "memberSha256": "b24153ce2bcb829145141cb8a044dea7cf55f26a55446e341e68cc45d669fc4e",
+            "historicalRoleAfterAuthorizedEnvironmentReuse": true
+          }
+        ],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_query_ledger_generation_mismatch_accept_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+      "evidence": {
+        "id": "resource_ledger_query_ledger_generation_mismatch_accept_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-06\\run.json",
+          "sha256": "37e30358a33662710a8744101285783b626386140d908c070bdf0651d7c5f9fa"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-06\\native-environment-after-run.zip",
+          "sha256": "ec00d66f7b7fa57dc5787293e4744c04d22274e12b3386ebbace8272fb82e590"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 1,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5400,
+        "failingCases": [
+          "VCASTLEDGER_INIT"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert014",
+            "originalSourceLine": 119,
+            "case": "VCASTLEDGER_INIT",
+            "site": 17,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].site_id",
+                "command": "0.11.7.1.3.33.1",
+                "expected": 17,
+                "actual": 17,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].parent_id",
+                "command": "0.11.7.1.3.33.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].left",
+                "command": "0.11.7.1.3.33.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[33].right",
+                "command": "0.11.7.1.3.33.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert015",
+            "originalSourceLine": 124,
+            "case": "VCASTLEDGER_INIT",
+            "site": 18,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].site_id",
+                "command": "0.11.7.1.3.34.1",
+                "expected": 18,
+                "actual": 18,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].parent_id",
+                "command": "0.11.7.1.3.34.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].left",
+                "command": "0.11.7.1.3.34.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[34].right",
+                "command": "0.11.7.1.3.34.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert016",
+            "originalSourceLine": 129,
+            "case": "VCASTLEDGER_INIT",
+            "site": 19,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].site_id",
+                "command": "0.11.7.1.3.35.1",
+                "expected": 19,
+                "actual": 19,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].parent_id",
+                "command": "0.11.7.1.3.35.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].left",
+                "command": "0.11.7.1.3.35.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[35].right",
+                "command": "0.11.7.1.3.35.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert017",
+            "originalSourceLine": 134,
+            "case": "VCASTLEDGER_INIT",
+            "site": 20,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].site_id",
+                "command": "0.11.7.1.3.36.1",
+                "expected": 20,
+                "actual": 20,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].parent_id",
+                "command": "0.11.7.1.3.36.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].left",
+                "command": "0.11.7.1.3.36.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[36].right",
+                "command": "0.11.7.1.3.36.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert018",
+            "originalSourceLine": 139,
+            "case": "VCASTLEDGER_INIT",
+            "site": 21,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].site_id",
+                "command": "0.11.7.1.3.37.1",
+                "expected": 21,
+                "actual": 21,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].parent_id",
+                "command": "0.11.7.1.3.37.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].left",
+                "command": "0.11.7.1.3.37.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[37].right",
+                "command": "0.11.7.1.3.37.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert021",
+            "originalSourceLine": 153,
+            "case": "VCASTLEDGER_INIT",
+            "site": 24,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].site_id",
+                "command": "0.11.7.1.3.40.1",
+                "expected": 24,
+                "actual": 24,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].parent_id",
+                "command": "0.11.7.1.3.40.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].left",
+                "command": "0.11.7.1.3.40.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[40].right",
+                "command": "0.11.7.1.3.40.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert026",
+            "originalSourceLine": 173,
+            "case": "VCASTLEDGER_INIT",
+            "site": 29,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].site_id",
+                "command": "0.11.7.1.3.45.1",
+                "expected": 29,
+                "actual": 29,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].parent_id",
+                "command": "0.11.7.1.3.45.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].left",
+                "command": "0.11.7.1.3.45.3",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[45].right",
+                "command": "0.11.7.1.3.45.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": false,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          },
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert027",
+            "originalSourceLine": 178,
+            "case": "VCASTLEDGER_INIT",
+            "site": 30,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].site_id",
+                "command": "0.11.7.1.3.46.1",
+                "expected": 30,
+                "actual": 30,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].parent_id",
+                "command": "0.11.7.1.3.46.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].left",
+                "command": "0.11.7.1.3.46.3",
+                "expected": 1,
+                "actual": 0,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[46].right",
+                "command": "0.11.7.1.3.46.4",
+                "expected": 1,
+                "actual": 1,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+            "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "resource_ledger_query_max_generation_reject_must_fail",
+      "family": "resource_ledger",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "801ee546f0864a19968cba485a8d0e891d0c258a0410bf68462b5a8f278f858c",
+      "evidence": {
+        "id": "resource_ledger_query_max_generation_reject_must_fail",
+        "state": "vectorcast_detected",
+        "exactOriginalMutationSha256": "801ee546f0864a19968cba485a8d0e891d0c258a0410bf68462b5a8f278f858c",
+        "baseline": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+          "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+        },
+        "baselineCases": 57,
+        "baselineComparisons": 5404,
+        "actualRuntime": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-07-r2\\run.json",
+          "sha256": "d392938a19850cf8c27838b7094186ed9ab3baae611cd9d618e890b9d2f7f886"
+        },
+        "actualEnvironmentArchive": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-07-r2\\native-environment-after-run.zip",
+          "sha256": "077201fb757d575347dd22ca279ed2e284f2042753afbbb5e96a08c0881f1efb"
+        },
+        "independentReview": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+          "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+        },
+        "independentRecord": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+          "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+        },
+        "mutantNormalCompletedCases": 57,
+        "mutantFailCases": 2,
+        "actualComparisonResults": 5404,
+        "directNumericComparisonResults": 5402,
+        "userCodeExpressionResultsWithoutOperandCapture": 2,
+        "matchedComparisons": 5402,
+        "failingCases": [
+          "VCASTLEDGER_INIT",
+          "VCASTLEDGER_UART6ROLES"
+        ],
+        "designatedOriginalPredicateFailures": [
+          {
+            "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert025",
+            "originalSourceLine": 168,
+            "case": "VCASTLEDGER_INIT",
+            "site": 28,
+            "atoms": [
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[44].site_id",
+                "command": "0.11.7.1.3.44.1",
+                "expected": 28,
+                "actual": 28,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[44].parent_id",
+                "command": "0.11.7.1.3.44.2",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[44].left",
+                "command": "0.11.7.1.3.44.3",
+                "expected": 0,
+                "actual": 1,
+                "matched": false
+              },
+              {
+                "path": "ledger_observer.VcastLedger_Init.return.events[44].right",
+                "command": "0.11.7.1.3.44.4",
+                "expected": 0,
+                "actual": 0,
+                "matched": true
+              }
+            ],
+            "failureWithMatchingControls": true,
+            "testcaseXmlSha256": "a387807e31452bb2e46750f23f0ed4b1a74c34933676ed1ac41de4fb12b47b1e",
+            "historyXmlSha256": "c125c97cc617b3887db5c155070a2538969fbf4c5e57b880c75246ef6051b430"
+          }
+        ],
+        "allOriginalInputIdentitiesAccountedAtPublication": true,
+        "historicalInputBindingsAfterEnvironmentReuse": [],
+        "nativeExecuteExitCode": 28,
+        "originalCoreExitCode": 1,
+        "originalCoreState": "INCOMPLETE_OR_FAILED",
+        "strictSourceCompile": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+          "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+        },
+        "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+        "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+        "mutantNeverAttachedToMain": true
+      }
+    },
+    {
+      "id": "runtime_tick_alias_reject_result_corruption_must_fail",
+      "family": "runtime_tick_alias",
+      "state": "vectorcast_detected",
+      "normalizedMutantSha256": "2776c8a0b2170ac3312b741b423106e042bb2e92991b7db0b40ac79bc43885b3",
+      "evidence": {
+        "actualAudit": {
+          "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch11-20261107\\runtime-fi-negative-audit\\r2d-formal-attempt\\audit.json",
+          "sha256": "0958068c1b3d172bbabf886da14f1d2b62c2cfc96997231dccf8d56a8e21b72f"
+        },
+        "independentAdmission": {
+          "path": "D:\\CUBE\\tmp\\cpu2-runtime-fi-positive-mutant-actual-independent-20261107\\runtime-alias-original-mutation-detection-independent-final-review.json",
+          "sha256": "8c32cd79c7eca3b64b5e2adf3fb8d734b8f852a209f6a1334f6105ff3bf48fa3"
+        }
+      }
+    }
+  ],
+  "newDetection": {
+    "id": "runtime_result_binding_generic_result_completion_bypass_must_fail",
+    "state": "vectorcast_detected",
+    "baselineCases": 15,
+    "baselineSuccessPathComparisons": 2088,
+    "mutantNormalCompletedCases": 15,
+    "mutantPassCases": 14,
+    "mutantFailCases": 1,
+    "actualObservedComparisons": 2016,
+    "matchedComparisons": 2012,
+    "failedComparisons": 4,
+    "unexecutedDueToOriginalFailureShortCircuit": 72,
+    "designatedOriginalSourceFailure": {
+      "sourceReturnLabel": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:3",
+      "sourceExpectedReturn": 6,
+      "actualRow": {
+        "matched_value": "[fail]",
+        "matched": "0",
+        "user_code_name": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:3",
+        "user_code_actual_value": "0000000000000000"
+      },
+      "validTicketPrecondition": {
+        "matched_value": "<match>",
+        "matched": "1",
+        "user_code_name": "TestSafetyRuntimeOwner_ResultInputEvidenceBinding:2",
+        "user_code_actual_value": "0000000000000000"
+      },
+      "zeroEventActualRowOrNotExecuted": null,
+      "originalFailureShortCircuitPreserved": true,
+      "designatedOriginalReturnViolationObserved": true
+    },
+    "otherThreeFailuresRole": "Unchanged fixture progress checks, not additional source mutation detections.",
+    "nativeExecuteExitCode": 28,
+    "originalCoreExitCode": 1,
+    "originalCoreStateUnchanged": "INCOMPLETE_OR_FAILED",
+    "actualRuntime": {
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-exact-generic-negative-original-core-runtime\\invocation.json",
+      "sha256": "6e597c9a2dc87fb1a151679cfd1c30c71c4b0a23460f2724e166823e3d0c4d50"
+    },
+    "independentAdmission": {
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-exact-generic-negative-actual-independent-review\\actual-negative-peer.json",
+      "sha256": "45fe6e988c326583c1d67ebce2304a8e827bcfebdc52c5ed02b5793d67d4a93a"
+    },
+    "baselineRuntime": {
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-full15-array-r2-original-core-runtime\\invocation.json",
+      "sha256": "30271a187dd96eee852e1f915bf5e97f6bd894771b6ccaf748f66c548f9a0dbf"
+    },
+    "exactMutantSource": {
+      "id": "runtime_result_binding_generic_result_completion_bypass_must_fail",
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-original-generic-mutation-source\\mutant\\safety_runtime_owner_candidate.c",
+      "sha256": "6850dc9199db2e49176e4167d0dc131d356bacc7acbda6fa04c46e7710272d27"
+    },
+    "unchangedFull15Script": {
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-full15-array-binding-r2\\OWNER_FULL15.array-bindings-r2.tst",
+      "sha256": "2abec9d8c7d9846935b999cdc0ee3cf798722ebd0f989ebcfa12e135e453cd3f"
+    },
+    "strictSourcePreflight": {
+      "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\runtime-owner-original-generic-strict-source-preflight-r2\\invocation.json",
+      "sha256": "bb04a069fd509395f47022f1da9e9eb59da91826bc80861e54e30f59322c5b4a"
+    },
+    "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+    "mutantNeverAttachedToMain": true
+  },
+  "existingMain": {
+    "environments": 27,
+    "cases": 3193,
+    "comparisons": 305655,
+    "project": {
+      "path": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests.vcm",
+      "sha256": "ff33981646eb1423eb1a669af9def223ce33408c9df9bb4c8791e02d1672dcc2"
+    },
+    "newFunctionalCasesAddedThisBatch": 0,
+    "positiveOwner15B07449B03238IsolatedPendingRegistration": true,
+    "mutantNeverAttachedToMain": true
+  },
+  "originalNative37And39FormalGateReplacementComplete": false,
+  "hostOwnerNineSeparate": true,
+  "allCpu2PlanComplete": false,
+  "hardwareQacRequirementsVariantsSignaturesComplete": false,
+  "controllerSha256": "ceff511813e33fbf7bf3b0cb866ec501a80becad8f40cd302b623f524c296432",
+  "previousStatus": {
+    "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-detection-publication-r1\\previous-five-detected-status.json",
+    "sha256": "08d1f7b24655e3b6230dce36d607ff21b8c2849a7784653aa6ca1d84d5c41108"
+  },
+  "previousControllerSha256": "158d000cf040c09aae30926fa9edc44298faf7424c1457328e7c0559a4846825",
+  "historicalExistingMainAtPreviousStatus": {
+    "environments": 22,
+    "cases": 2210,
+    "comparisons": 195450,
+    "newFunctionalCasesAddedThisBatch": 0,
+    "mutantNeverAttachedToMain": true
+  },
+  "newDetections": [
+    {
+      "id": "resource_ledger_stale_generation_accept_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "ecac611d055cbcba4a6f25ee2b8c04cb7ccafaca02a2942c084de9efcb242eee",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-01-r2\\run.json",
+        "sha256": "453d2be3af04ddef9693756a55a7db8f806bcb67a8c2d8c19341bd36636ff03f"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-01-r2\\native-environment-after-run.zip",
+        "sha256": "d099bd5cc89901445c1ad885cbcfd043767d4a4dbbcd2a6448ce74238b15545a"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 1,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5394,
+      "failingCases": [
+        "VCASTLEDGER_REJECTIONPRESERVESSTATE"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert003",
+          "originalSourceLine": 624,
+          "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+          "site": 91,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].site_id",
+              "command": "0.11.15.1.3.2.1",
+              "expected": 91,
+              "actual": 91,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].parent_id",
+              "command": "0.11.15.1.3.2.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].left",
+              "command": "0.11.15.1.3.2.3",
+              "expected": 4,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[2].right",
+              "command": "0.11.15.1.3.2.4",
+              "expected": 4,
+              "actual": 4,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+          "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert005",
+          "originalSourceLine": 634,
+          "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+          "site": 93,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].site_id",
+              "command": "0.11.15.1.3.4.1",
+              "expected": 93,
+              "actual": 93,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].parent_id",
+              "command": "0.11.15.1.3.4.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].left",
+              "command": "0.11.15.1.3.4.3",
+              "expected": 4,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[4].right",
+              "command": "0.11.15.1.3.4.4",
+              "expected": 4,
+              "actual": 4,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+          "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_RejectionPreservesState::assert007",
+          "originalSourceLine": 642,
+          "case": "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+          "site": 95,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].site_id",
+              "command": "0.11.15.1.3.6.1",
+              "expected": 95,
+              "actual": 95,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].parent_id",
+              "command": "0.11.15.1.3.6.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].left",
+              "command": "0.11.15.1.3.6.3",
+              "expected": 4,
+              "actual": 1,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_RejectionPreservesState.return.events[6].right",
+              "command": "0.11.15.1.3.6.4",
+              "expected": 4,
+              "actual": 4,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "825be1c8ac18ce51d35ad0021f09a90e1a632281fe311fe29865c94e9865c992",
+          "historyXmlSha256": "c929ffa1d35427a077b44284f081f6e94e194075689724ab6baddfa77a38e6f3"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_begin_acquire_omits_obligation_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "d062835007603f57cc945c71104a599ec4991a79da3da2bdef76a8cf4c4237d8",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-02-r2\\run.json",
+        "sha256": "821db0cd6cef86700ef126d668f5b304fe85079fcdf1887957bf3e74e95dac42"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\fresh02-current-unchanged-environment.zip",
+        "sha256": "5751cd65de7638ac656b7daff7da444b7c0476d56f46de696a6259ac5e803246"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 9,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5138,
+      "failingCases": [
+        "LEDGER_TERMINAL_ADVANCE_SEQUENCE",
+        "LEG_LEDGER_PHASE_0_FACT_1",
+        "VCASTLEDGER_ALLRESOURCELIFECYCLES",
+        "VCASTLEDGER_IDEMPOTENCE",
+        "VCASTLEDGER_INIT",
+        "VCASTLEDGER_INTEGRITY",
+        "VCASTLEDGER_REJECTIONPRESERVESSTATE",
+        "VCASTLEDGER_UART6ROLES",
+        "VCASTLEDGER_UNKNOWNCLEANUP"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_PhaseFactMatrix::assert003",
+          "case": "LEG_LEDGER_PHASE_0_FACT_1",
+          "originalSourceLine": 572,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_PhaseFact.return.result",
+              "command": "0.11.20.3.3",
+              "expected": "0",
+              "actual": "3",
+              "matched": "0"
+            }
+          ],
+          "matchingOriginalPredicateFailureObserved": true,
+          "tcXml": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\02\\LEDGER_MUT02_R1\\TESTCASES\\DATA\\TC-000008.XML",
+          "tcXmlSha256": "a31771ad5abe475f878237793a64363bc80aaa14d937e222e6d7b3ac09efedf8",
+          "historyXml": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\02\\LEDGER_MUT02_R1\\R-000008.XML",
+          "historyXmlSha256": "cad44ffdd92066f19a2b8855430d913c4eedb32400861cd3280439a3311dd4fa",
+          "testcaseArchiveMember": "TESTCASES/DATA/TC-000008.XML",
+          "historyArchiveMember": "R-000008.XML"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_begin_release_clears_live_early_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\run.json",
+        "sha256": "c9bcb7ed5020b00fccacfe295a8cb91237b6a41ccbd64f8a20432e4100058e33"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+        "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 5,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5275,
+      "failingCases": [
+        "LEG_LEDGER_PHASE_2_FACT_3",
+        "VCASTLEDGER_ALLRESOURCELIFECYCLES",
+        "VCASTLEDGER_IDEMPOTENCE",
+        "VCASTLEDGER_UART6ROLES",
+        "VCASTLEDGER_UNKNOWNCLEANUP"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_PhaseFactMatrix::assert003",
+          "originalSourceLine": 572,
+          "case": "LEG_LEDGER_PHASE_2_FACT_3",
+          "site": 84,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_PhaseFact.return.result",
+              "command": "0.11.20.3.3",
+              "expected": 0,
+              "actual": 3,
+              "matched": false
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "1e2818dbee2eae1fc4fc09b744a8c2fdb9b90838791dbcfd3e3d8c401669670a",
+          "historyXmlSha256": "4199b4e16cce6092e703dd6120e83ccd60fc37ae52df7d68c91d193b4caae257"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+          "originalFrozenSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+          "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+            "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+          },
+          "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+          "memberSha256": "2ba3a4bbef845dcc706a8073d305170511bfc3cd40e34a691323e0ce67850efe",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        },
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+          "originalFrozenSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+          "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-03\\native-environment-after-run.zip",
+            "sha256": "99213efa1fd88cb5b259fbe64d25c25f32ff70373de61040d445f3f9c2fed4fe"
+          },
+          "exactMember": "types.xml",
+          "memberSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        }
+      ],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_uart_role_target_drop_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\run.json",
+        "sha256": "95128a8b7a07198ffe6ce1dd011c7435532ec2e65c42db63f993d52e4ccb3f06"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+        "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 1,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5389,
+      "failingCases": [
+        "VCASTLEDGER_UART6ROLES"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert025",
+          "originalSourceLine": 849,
+          "case": "VCASTLEDGER_UART6ROLES",
+          "site": 137,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].site_id",
+              "command": "0.11.17.1.3.26.1",
+              "expected": 137,
+              "actual": 137,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].parent_id",
+              "command": "0.11.17.1.3.26.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].left",
+              "command": "0.11.17.1.3.26.3",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[26].right",
+              "command": "0.11.17.1.3.26.4",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+          "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert026",
+          "originalSourceLine": 853,
+          "case": "VCASTLEDGER_UART6ROLES",
+          "site": 138,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].site_id",
+              "command": "0.11.17.1.3.27.1",
+              "expected": 138,
+              "actual": 138,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].parent_id",
+              "command": "0.11.17.1.3.27.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].left",
+              "command": "0.11.17.1.3.27.3",
+              "expected": 2,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[27].right",
+              "command": "0.11.17.1.3.27.4",
+              "expected": 2,
+              "actual": 2,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+          "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert029",
+          "originalSourceLine": 870,
+          "case": "VCASTLEDGER_UART6ROLES",
+          "site": 141,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].site_id",
+              "command": "0.11.17.1.3.42.1",
+              "expected": 141,
+              "actual": 141,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].parent_id",
+              "command": "0.11.17.1.3.42.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].left",
+              "command": "0.11.17.1.3.42.3",
+              "expected": 2,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[42].right",
+              "command": "0.11.17.1.3.42.4",
+              "expected": 2,
+              "actual": 2,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+          "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Uart6Roles::assert032",
+          "originalSourceLine": 886,
+          "case": "VCASTLEDGER_UART6ROLES",
+          "site": 144,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].site_id",
+              "command": "0.11.17.1.3.57.1",
+              "expected": 144,
+              "actual": 144,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].parent_id",
+              "command": "0.11.17.1.3.57.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].left",
+              "command": "0.11.17.1.3.57.3",
+              "expected": 2,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Uart6Roles.return.events[57].right",
+              "command": "0.11.17.1.3.57.4",
+              "expected": 2,
+              "actual": 2,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "3ba59468b89e8ef8d211ba6c0aa13712ed3c92256f0b28599dccb46443479b07",
+          "historyXmlSha256": "252bff70d96afbf8d8b729ed05b8ebc941c10abe8019d307e3bc9ded44ca1278"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+          "originalFrozenSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+          "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+            "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+          },
+          "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+          "memberSha256": "cb44f6161b53531b459dbc071c2f940e85a2a9ec549eba5acb15640e0e688edc",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        },
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+          "originalFrozenSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+          "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-04\\native-environment-after-run.zip",
+            "sha256": "7a091f7c9f54231f69f2d1d9ad307ab69d19cebc8d8de438a9702ce224d3da61"
+          },
+          "exactMember": "types.xml",
+          "memberSha256": "46759da83ed59ba6def3b96b8b21f23efe62f15ca08a42497eb773651b87a119",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        }
+      ],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_query_generation_mismatch_accept_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\run.json",
+        "sha256": "e3c35caad723c50d5934a05f433d626c054adabb250c451f5663dda8f965e845"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+        "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 1,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5401,
+      "failingCases": [
+        "VCASTLEDGER_INIT"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert014",
+          "originalSourceLine": 119,
+          "case": "VCASTLEDGER_INIT",
+          "site": 17,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].site_id",
+              "command": "0.11.7.1.3.33.1",
+              "expected": 17,
+              "actual": 17,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].parent_id",
+              "command": "0.11.7.1.3.33.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].left",
+              "command": "0.11.7.1.3.33.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].right",
+              "command": "0.11.7.1.3.33.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert015",
+          "originalSourceLine": 124,
+          "case": "VCASTLEDGER_INIT",
+          "site": 18,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].site_id",
+              "command": "0.11.7.1.3.34.1",
+              "expected": 18,
+              "actual": 18,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].parent_id",
+              "command": "0.11.7.1.3.34.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].left",
+              "command": "0.11.7.1.3.34.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].right",
+              "command": "0.11.7.1.3.34.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert016",
+          "originalSourceLine": 129,
+          "case": "VCASTLEDGER_INIT",
+          "site": 19,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].site_id",
+              "command": "0.11.7.1.3.35.1",
+              "expected": 19,
+              "actual": 19,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].parent_id",
+              "command": "0.11.7.1.3.35.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].left",
+              "command": "0.11.7.1.3.35.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].right",
+              "command": "0.11.7.1.3.35.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert017",
+          "originalSourceLine": 134,
+          "case": "VCASTLEDGER_INIT",
+          "site": 20,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].site_id",
+              "command": "0.11.7.1.3.36.1",
+              "expected": 20,
+              "actual": 20,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].parent_id",
+              "command": "0.11.7.1.3.36.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].left",
+              "command": "0.11.7.1.3.36.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].right",
+              "command": "0.11.7.1.3.36.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert018",
+          "originalSourceLine": 139,
+          "case": "VCASTLEDGER_INIT",
+          "site": 21,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].site_id",
+              "command": "0.11.7.1.3.37.1",
+              "expected": 21,
+              "actual": 21,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].parent_id",
+              "command": "0.11.7.1.3.37.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].left",
+              "command": "0.11.7.1.3.37.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].right",
+              "command": "0.11.7.1.3.37.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert021",
+          "originalSourceLine": 153,
+          "case": "VCASTLEDGER_INIT",
+          "site": 24,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].site_id",
+              "command": "0.11.7.1.3.40.1",
+              "expected": 24,
+              "actual": 24,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].parent_id",
+              "command": "0.11.7.1.3.40.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].left",
+              "command": "0.11.7.1.3.40.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].right",
+              "command": "0.11.7.1.3.40.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert026",
+          "originalSourceLine": 173,
+          "case": "VCASTLEDGER_INIT",
+          "site": 29,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].site_id",
+              "command": "0.11.7.1.3.45.1",
+              "expected": 29,
+              "actual": 29,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].parent_id",
+              "command": "0.11.7.1.3.45.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].left",
+              "command": "0.11.7.1.3.45.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].right",
+              "command": "0.11.7.1.3.45.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert027",
+          "originalSourceLine": 178,
+          "case": "VCASTLEDGER_INIT",
+          "site": 30,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].site_id",
+              "command": "0.11.7.1.3.46.1",
+              "expected": 30,
+              "actual": 30,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].parent_id",
+              "command": "0.11.7.1.3.46.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].left",
+              "command": "0.11.7.1.3.46.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].right",
+              "command": "0.11.7.1.3.46.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "c0d979aca2b4312bd9a0d7b0abd6939efe1bdc57f7d2fa0835cb95034a5b7953",
+          "historyXmlSha256": "8a2cd04f1a071d60a64d2eb81b898ea797f94b073deaf82369f614cd7241c6db"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-source\\LTD_MAIN_CPU2\\tests\\safety\\candidate\\safety_resource_ledger_candidate.c",
+          "originalFrozenSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+          "currentLiveSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+            "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+          },
+          "exactMember": "__run_source__/safety_resource_ledger_candidate.c",
+          "memberSha256": "75f8ff642e27972f67f5598ca8447c7d0407e3418af726f647aa483bfd783ab7",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        },
+        {
+          "originalPath": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests\\build\\ledger-mutations-20261111-r1\\rolling\\LEDGER_ROLL_R1\\types.xml",
+          "originalFrozenSha256": "b24153ce2bcb829145141cb8a044dea7cf55f26a55446e341e68cc45d669fc4e",
+          "currentLiveSha256": "1dd824c5fc844b12ed45c34f744724772e72f838b8187518bc9858f5b3b6c277",
+          "exactHistoricalArchive": {
+            "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-05\\native-environment-after-run.zip",
+            "sha256": "ed98155a02beba5161c634760302a4833133850192250eac2bca7b8410c5dd3c"
+          },
+          "exactMember": "types.xml",
+          "memberSha256": "b24153ce2bcb829145141cb8a044dea7cf55f26a55446e341e68cc45d669fc4e",
+          "historicalRoleAfterAuthorizedEnvironmentReuse": true
+        }
+      ],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_query_ledger_generation_mismatch_accept_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "49ecd692f4b9d4a3f43cee5d7b149ccabbea156bfa2d994045e755efc519b73e",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-06\\run.json",
+        "sha256": "37e30358a33662710a8744101285783b626386140d908c070bdf0651d7c5f9fa"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\rolling-run-06\\native-environment-after-run.zip",
+        "sha256": "ec00d66f7b7fa57dc5787293e4744c04d22274e12b3386ebbace8272fb82e590"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 1,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5400,
+      "failingCases": [
+        "VCASTLEDGER_INIT"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert014",
+          "originalSourceLine": 119,
+          "case": "VCASTLEDGER_INIT",
+          "site": 17,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].site_id",
+              "command": "0.11.7.1.3.33.1",
+              "expected": 17,
+              "actual": 17,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].parent_id",
+              "command": "0.11.7.1.3.33.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].left",
+              "command": "0.11.7.1.3.33.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[33].right",
+              "command": "0.11.7.1.3.33.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert015",
+          "originalSourceLine": 124,
+          "case": "VCASTLEDGER_INIT",
+          "site": 18,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].site_id",
+              "command": "0.11.7.1.3.34.1",
+              "expected": 18,
+              "actual": 18,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].parent_id",
+              "command": "0.11.7.1.3.34.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].left",
+              "command": "0.11.7.1.3.34.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[34].right",
+              "command": "0.11.7.1.3.34.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert016",
+          "originalSourceLine": 129,
+          "case": "VCASTLEDGER_INIT",
+          "site": 19,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].site_id",
+              "command": "0.11.7.1.3.35.1",
+              "expected": 19,
+              "actual": 19,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].parent_id",
+              "command": "0.11.7.1.3.35.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].left",
+              "command": "0.11.7.1.3.35.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[35].right",
+              "command": "0.11.7.1.3.35.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert017",
+          "originalSourceLine": 134,
+          "case": "VCASTLEDGER_INIT",
+          "site": 20,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].site_id",
+              "command": "0.11.7.1.3.36.1",
+              "expected": 20,
+              "actual": 20,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].parent_id",
+              "command": "0.11.7.1.3.36.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].left",
+              "command": "0.11.7.1.3.36.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[36].right",
+              "command": "0.11.7.1.3.36.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert018",
+          "originalSourceLine": 139,
+          "case": "VCASTLEDGER_INIT",
+          "site": 21,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].site_id",
+              "command": "0.11.7.1.3.37.1",
+              "expected": 21,
+              "actual": 21,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].parent_id",
+              "command": "0.11.7.1.3.37.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].left",
+              "command": "0.11.7.1.3.37.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[37].right",
+              "command": "0.11.7.1.3.37.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert021",
+          "originalSourceLine": 153,
+          "case": "VCASTLEDGER_INIT",
+          "site": 24,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].site_id",
+              "command": "0.11.7.1.3.40.1",
+              "expected": 24,
+              "actual": 24,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].parent_id",
+              "command": "0.11.7.1.3.40.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].left",
+              "command": "0.11.7.1.3.40.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[40].right",
+              "command": "0.11.7.1.3.40.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert026",
+          "originalSourceLine": 173,
+          "case": "VCASTLEDGER_INIT",
+          "site": 29,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].site_id",
+              "command": "0.11.7.1.3.45.1",
+              "expected": 29,
+              "actual": 29,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].parent_id",
+              "command": "0.11.7.1.3.45.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].left",
+              "command": "0.11.7.1.3.45.3",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[45].right",
+              "command": "0.11.7.1.3.45.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": false,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        },
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert027",
+          "originalSourceLine": 178,
+          "case": "VCASTLEDGER_INIT",
+          "site": 30,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].site_id",
+              "command": "0.11.7.1.3.46.1",
+              "expected": 30,
+              "actual": 30,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].parent_id",
+              "command": "0.11.7.1.3.46.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].left",
+              "command": "0.11.7.1.3.46.3",
+              "expected": 1,
+              "actual": 0,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[46].right",
+              "command": "0.11.7.1.3.46.4",
+              "expected": 1,
+              "actual": 1,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "74ec8397253e6be26f5e7484580a8c25f87fec95ea863677199fc2ff241da4e7",
+          "historyXmlSha256": "73de2447a183c6648251b5b5a5785e355b37f7020a1306277260e514554d7cb3"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    },
+    {
+      "id": "resource_ledger_query_max_generation_reject_must_fail",
+      "state": "vectorcast_detected",
+      "exactOriginalMutationSha256": "801ee546f0864a19968cba485a8d0e891d0c258a0410bf68462b5a8f278f858c",
+      "baseline": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-00-r2\\run.json",
+        "sha256": "b572e81502e8a20793f47fedd8d6f52262dc954ec083cc30b950c3a52532de4f"
+      },
+      "baselineCases": 57,
+      "baselineComparisons": 5404,
+      "actualRuntime": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-07-r2\\run.json",
+        "sha256": "d392938a19850cf8c27838b7094186ed9ab3baae611cd9d618e890b9d2f7f886"
+      },
+      "actualEnvironmentArchive": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\run-07-r2\\native-environment-after-run.zip",
+        "sha256": "077201fb757d575347dd22ca279ed2e284f2042753afbbb5e96a08c0881f1efb"
+      },
+      "independentReview": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+        "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+      },
+      "independentRecord": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\review.json",
+        "sha256": "3dfd0e5ac0f6a51b7f758f4fc0911909bf537cbec9c6a98ef69ef11588561f31"
+      },
+      "mutantNormalCompletedCases": 57,
+      "mutantFailCases": 2,
+      "actualComparisonResults": 5404,
+      "directNumericComparisonResults": 5402,
+      "userCodeExpressionResultsWithoutOperandCapture": 2,
+      "matchedComparisons": 5402,
+      "failingCases": [
+        "VCASTLEDGER_INIT",
+        "VCASTLEDGER_UART6ROLES"
+      ],
+      "designatedOriginalPredicateFailures": [
+        {
+          "originalPredicateId": "LTD_MAIN_CPU2/tests/safety/test_safety_resource_ledger.c::TestSafetyResourceLedger_Init::assert025",
+          "originalSourceLine": 168,
+          "case": "VCASTLEDGER_INIT",
+          "site": 28,
+          "atoms": [
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[44].site_id",
+              "command": "0.11.7.1.3.44.1",
+              "expected": 28,
+              "actual": 28,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[44].parent_id",
+              "command": "0.11.7.1.3.44.2",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[44].left",
+              "command": "0.11.7.1.3.44.3",
+              "expected": 0,
+              "actual": 1,
+              "matched": false
+            },
+            {
+              "path": "ledger_observer.VcastLedger_Init.return.events[44].right",
+              "command": "0.11.7.1.3.44.4",
+              "expected": 0,
+              "actual": 0,
+              "matched": true
+            }
+          ],
+          "failureWithMatchingControls": true,
+          "testcaseXmlSha256": "a387807e31452bb2e46750f23f0ed4b1a74c34933676ed1ac41de4fb12b47b1e",
+          "historyXmlSha256": "c125c97cc617b3887db5c155070a2538969fbf4c5e57b880c75246ef6051b430"
+        }
+      ],
+      "allOriginalInputIdentitiesAccountedAtPublication": true,
+      "historicalInputBindingsAfterEnvironmentReuse": [],
+      "nativeExecuteExitCode": 28,
+      "originalCoreExitCode": 1,
+      "originalCoreState": "INCOMPLETE_OR_FAILED",
+      "strictSourceCompile": {
+        "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-mutations-20261111-r1\\strict-source-r1\\compile.json",
+        "sha256": "87e0e5e25682a93de0d996d911f18da5d2298994803d8d1b9bcaab1b760ad2a3"
+      },
+      "wholeOriginalRetiredDriverCompileOrStrictGateReplacementComplete": false,
+      "sourceAndCompiledContinuousFileLocksEstablishedForThisNegativeRun": false,
+      "mutantNeverAttachedToMain": true
+    }
+  ],
+  "independentSevenReview": {
+    "path": "D:\\CUBE\\VectorCAST\\reports\\cpu2-batch18-20261109\\ledger-seven-independent-review-r1\\recommendation.json",
+    "sha256": "f3a9f052d7a1111e03863e57ebaff414de9761522cde0ed544048c88b9b8c6a5"
+  },
+  "currentMainAtThisPublication": {
+    "path": "D:\\CUBE\\VectorCAST\\CUBE_UnitTests.vcm",
+    "sha256": "0375a2c64c151effa47cb501243db7f37dee2783e1a6b97eaed589535dae757d"
+  },
+  "existingMainIsHistoricalSnapshot": true
+}

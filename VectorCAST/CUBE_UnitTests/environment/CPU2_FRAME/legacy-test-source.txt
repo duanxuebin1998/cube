@@ -1,0 +1,391 @@
+/*
+ * 测试职责：验证 SensorSafe 控制帧、运行公共头、固定控制负载和异常输入拒绝行为。
+ * 覆盖边界：只验证纯帧层，不把候选 Profile 解析成功解释为生产准入。
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "Core/sensor_safe_crc32c.h"
+#include "Core/sensor_safe_frame.h"
+
+static int g_failures;
+
+#define CHECK_TRUE(condition)                                                       \
+    do {                                                                            \
+        if (!(condition)) {                                                         \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__,         \
+                          #condition);                                               \
+            g_failures++;                                                           \
+        }                                                                           \
+    } while (0)
+
+/* 按小端写入 16 位测试值。 */
+static void TestSensorSafe_WriteU16(uint8_t *data, uint16_t value)
+{
+    data[0] = (uint8_t)(value & 0xFFU);
+    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+}
+
+/* 按小端写入 32 位测试值。 */
+static void TestSensorSafe_WriteU32(uint8_t *data, uint32_t value)
+{
+    data[0] = (uint8_t)(value & 0xFFU);
+    data[1] = (uint8_t)((value >> 8U) & 0xFFU);
+    data[2] = (uint8_t)((value >> 16U) & 0xFFU);
+    data[3] = (uint8_t)((value >> 24U) & 0xFFU);
+}
+
+/* 在故障注入修改后重算控制帧 CRC。 */
+static void TestSensorSafe_RefreshControlCrc(uint8_t *frame, size_t frame_len)
+{
+    uint32_t crc = SensorSafeCrc32c_Calculate(&frame[2], frame_len - 6U);
+    TestSensorSafe_WriteU32(&frame[frame_len - SENSOR_SAFE_CRC_LEN], crc);
+}
+
+/* 在故障注入修改后重算运行帧 CRC。 */
+static void TestSensorSafe_RefreshActiveCrc(uint8_t *frame, size_t frame_len)
+{
+    uint32_t crc = SensorSafeCrc32c_Calculate(&frame[2], frame_len - 6U);
+    TestSensorSafe_WriteU32(&frame[frame_len - SENSOR_SAFE_CRC_LEN], crc);
+}
+
+/* 构造并编码合法 HELLO 请求，供多个拒绝路径复用。 */
+static size_t TestSensorSafe_BuildHelloRequest(uint8_t *frame, size_t capacity)
+{
+    SensorSafeHelloRequest hello = {
+        SENSOR_SAFE_PAYLOAD_VERSION,
+        0x01U,
+        0x11223344UL
+    };
+    SensorSafeControlFields fields;
+    uint8_t payload[SENSOR_SAFE_HELLO_REQ_PAYLOAD_LEN];
+    size_t encoded_len = 0U;
+
+    CHECK_TRUE(SensorSafeFrame_EncodeHelloRequestPayload(&hello, payload) ==
+               SENSOR_SAFE_OK);
+    (void)memset(&fields, 0, sizeof(fields));
+    fields.frame_type = SENSOR_SAFE_CTRL_REQ_FRAME_TYPE;
+    fields.src_id = 0x01U;
+    fields.dst_id = 0x10U;
+    fields.command = (uint8_t)SENSOR_SAFE_CMD_HELLO;
+    fields.transaction_seq = 0x1234U;
+    fields.payload = payload;
+    fields.payload_len = sizeof(payload);
+    CHECK_TRUE(SensorSafeFrame_EncodeControl(&fields,
+                                              frame,
+                                              capacity,
+                                              &encoded_len) == SENSOR_SAFE_OK);
+    return encoded_len;
+}
+
+/* 验证 HELLO、START、STOP 的固定负载和精确整帧长度。 */
+static void TestSensorSafe_ControlFrames(void)
+{
+    uint8_t frame[SENSOR_SAFE_CTRL_MAX_FRAME_LEN];
+    uint8_t payload[SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN];
+    SensorSafeControlFields fields;
+    SensorSafeControlFrame decoded;
+    SensorSafeHelloRequest hello_request;
+    SensorSafeHelloResponse hello_response;
+    SensorSafeStartPayload start_payload;
+    size_t encoded_len;
+
+    encoded_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    CHECK_TRUE(encoded_len == SENSOR_SAFE_HELLO_REQ_FRAME_LEN);
+    CHECK_TRUE(frame[2] == SENSOR_SAFE_CTRL_REQ_FRAME_TYPE);
+    CHECK_TRUE(frame[3] == SENSOR_SAFE_HELLO_REQ_FRAME_LEN);
+    CHECK_TRUE(frame[6] == SENSOR_SAFE_WIRE_FORMAT_VERSION);
+    CHECK_TRUE(frame[8] == 0x34U);
+    CHECK_TRUE(frame[9] == 0x12U);
+    CHECK_TRUE(frame[20] == SENSOR_SAFE_PAYLOAD_VERSION);
+    CHECK_TRUE(frame[24] == 0x44U);
+    CHECK_TRUE(frame[28] == 0x4EU);
+    CHECK_TRUE(frame[29] == 0xCFU);
+    CHECK_TRUE(frame[30] == 0xD0U);
+    CHECK_TRUE(frame[31] == 0x1BU);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, encoded_len, &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded.fields.session_id == 0ULL);
+    CHECK_TRUE(decoded.fields.payload_len == SENSOR_SAFE_HELLO_REQ_PAYLOAD_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeHelloRequestPayload(decoded.fields.payload,
+                                                           decoded.fields.payload_len,
+                                                           &hello_request) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(hello_request.host_nonce == 0x11223344UL);
+
+    hello_response.payload_version = SENSOR_SAFE_PAYLOAD_VERSION;
+    hello_response.sensor_type = 0x01U;
+    hello_response.sensor_state = 0x01U;
+    hello_response.device_id = 0x8877665544332211ULL;
+    hello_response.profile_catalog_crc32 = 0xA1B2C3D4UL;
+    CHECK_TRUE(SensorSafeFrame_EncodeHelloResponsePayload(&hello_response, payload) ==
+               SENSOR_SAFE_OK);
+    (void)memset(&fields, 0, sizeof(fields));
+    fields.frame_type = SENSOR_SAFE_CTRL_RSP_FRAME_TYPE;
+    fields.src_id = 0x10U;
+    fields.dst_id = 0x01U;
+    fields.command = (uint8_t)SENSOR_SAFE_CMD_HELLO;
+    fields.transaction_seq = 0x1234U;
+    fields.session_id = 0x1122334455667788ULL;
+    fields.payload = payload;
+    fields.payload_len = SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN;
+    CHECK_TRUE(SensorSafeFrame_EncodeControl(&fields,
+                                              frame,
+                                              sizeof(frame),
+                                              &encoded_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(encoded_len == SENSOR_SAFE_HELLO_RSP_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, encoded_len, &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(SensorSafeFrame_DecodeHelloResponsePayload(decoded.fields.payload,
+                                                            decoded.fields.payload_len,
+                                                            &hello_response) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(hello_response.device_id == 0x8877665544332211ULL);
+
+    start_payload.payload_version = SENSOR_SAFE_PAYLOAD_VERSION;
+    start_payload.profile_id = 0x01U;
+    start_payload.profile_version = 0x01U;
+    start_payload.safety_function_id = 0x02U;
+    start_payload.profile_config_crc32 = 0x10203040UL;
+    start_payload.safety_param_crc32 = 0x50607080UL;
+    CHECK_TRUE(SensorSafeFrame_EncodeStartPayload(&start_payload, payload) ==
+               SENSOR_SAFE_OK);
+    fields.frame_type = SENSOR_SAFE_CTRL_REQ_FRAME_TYPE;
+    fields.command = (uint8_t)SENSOR_SAFE_CMD_START_STREAM;
+    fields.transaction_seq = 0x1235U;
+    fields.session_id = 0x1122334455667788ULL;
+    fields.payload = payload;
+    fields.payload_len = SENSOR_SAFE_START_PAYLOAD_LEN;
+    CHECK_TRUE(SensorSafeFrame_EncodeControl(&fields,
+                                              frame,
+                                              sizeof(frame),
+                                              &encoded_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(encoded_len == SENSOR_SAFE_START_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, encoded_len, &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(SensorSafeFrame_DecodeStartPayload(decoded.fields.payload,
+                                                    decoded.fields.payload_len,
+                                                    &start_payload) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(start_payload.safety_function_id == 0x02U);
+
+    fields.command = (uint8_t)SENSOR_SAFE_CMD_STOP_STREAM;
+    fields.transaction_seq = 0x1236U;
+    fields.payload = NULL;
+    fields.payload_len = 0U;
+    CHECK_TRUE(SensorSafeFrame_EncodeControl(&fields,
+                                              frame,
+                                              sizeof(frame),
+                                              &encoded_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(encoded_len == SENSOR_SAFE_STOP_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, encoded_len, &decoded) ==
+               SENSOR_SAFE_OK);
+
+    fields.frame_type = SENSOR_SAFE_CTRL_RSP_FRAME_TYPE;
+    fields.result_code = (uint8_t)SENSOR_SAFE_WIRE_PROFILE_MISMATCH;
+    fields.command = (uint8_t)SENSOR_SAFE_CMD_START_STREAM;
+    CHECK_TRUE(SensorSafeFrame_EncodeControl(&fields,
+                                              frame,
+                                              sizeof(frame),
+                                              &encoded_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(encoded_len == SENSOR_SAFE_CTRL_MIN_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, encoded_len, &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded.fields.result_code ==
+               (uint8_t)SENSOR_SAFE_WIRE_PROFILE_MISMATCH);
+}
+
+/* 验证控制帧拒绝坏长度、退役线格式 0x01 类型、保留位、错误 CRC 和非法固定字段。 */
+static void TestSensorSafe_ControlRejections(void)
+{
+    uint8_t frame[SENSOR_SAFE_CTRL_MAX_FRAME_LEN];
+    SensorSafeControlFrame decoded;
+    uint8_t peek_len = 0U;
+    size_t frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+
+    CHECK_TRUE(SensorSafeFrame_PeekLength(frame, 4U, &peek_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(peek_len == SENSOR_SAFE_HELLO_REQ_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len - 1U, &decoded) ==
+               SENSOR_SAFE_BAD_LENGTH);
+
+    frame[0] = 0U;
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_SOF);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    frame[2] = 0xA1U;
+    CHECK_TRUE(SensorSafeFrame_PeekLength(frame, 4U, &peek_len) ==
+               SENSOR_SAFE_BAD_FRAME_TYPE);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_FRAME_TYPE);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    frame[SENSOR_SAFE_CTRL_OFFSET_RESERVED0] = 1U;
+    TestSensorSafe_RefreshControlCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    frame[SENSOR_SAFE_CTRL_OFFSET_PAYLOAD + 2U] = 1U;
+    TestSensorSafe_RefreshControlCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    frame[SENSOR_SAFE_CTRL_OFFSET_WIRE_FORMAT_VERSION] = 1U;
+    TestSensorSafe_RefreshControlCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_WIRE_FORMAT_VERSION);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    TestSensorSafe_WriteU16(&frame[SENSOR_SAFE_CTRL_OFFSET_TRANSACTION_SEQ], 0U);
+    TestSensorSafe_RefreshControlCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_TRANSACTION_SEQ);
+
+    frame_len = TestSensorSafe_BuildHelloRequest(frame, sizeof(frame));
+    frame[frame_len - 1U] ^= 0x80U;
+    CHECK_TRUE(SensorSafeFrame_DecodeControl(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_CRC);
+}
+
+/* 初始化一组合法运行公共字段。 */
+static void TestSensorSafe_InitRuntimeReportFields(SensorSafeRuntimeReportFields *fields,
+                                              const uint8_t *payload,
+                                              uint8_t payload_len)
+{
+    (void)memset(fields, 0, sizeof(*fields));
+    fields->src_id = 0x10U;
+    fields->dst_id = 0x01U;
+    fields->profile_key.sensor_type = 0x01U;
+    fields->profile_key.profile_id = 0x01U;
+    fields->profile_key.profile_version = 0x01U;
+    fields->profile_key.safety_function_id = 0x01U;
+    fields->session_id = 0x1122334455667788ULL;
+    fields->stream_seq = 1U;
+    fields->sample_counter = 123U;
+    fields->data_age_ms = 25U;
+    fields->profile_config_crc32 = 0x10203040UL;
+    fields->safety_param_crc32 = 0x50607080UL;
+    fields->safety_status = (uint16_t)(SENSOR_SAFE_STATUS_SNAPSHOT_COHERENT |
+                                       SENSOR_SAFE_STATUS_DATA_VALID |
+                                       SENSOR_SAFE_STATUS_MODE_MATCH |
+                                       SENSOR_SAFE_STATUS_STREAM_ACTIVE |
+                                       SENSOR_SAFE_STATUS_CONFIG_MATCH |
+                                       SENSOR_SAFE_STATUS_SELF_TEST_OK |
+                                       SENSOR_SAFE_STATUS_MEASURE_STABLE);
+    fields->profile_payload = payload;
+    fields->profile_payload_len = payload_len;
+}
+
+/* 验证 44 字节公共头、最大 120 字节帧及运行帧严格拒绝规则。 */
+static void TestSensorSafe_RuntimeReports(void)
+{
+    uint8_t frame[SENSOR_SAFE_MAX_FRAME_LEN];
+    uint8_t payload[SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN];
+    SensorSafeRuntimeReportFields fields;
+    SensorSafeRuntimeReport decoded;
+    uint8_t peek_len = 0U;
+    size_t frame_len = 0U;
+    size_t index;
+
+    for (index = 0U; index < sizeof(payload); index++) {
+        payload[index] = (uint8_t)index;
+    }
+    TestSensorSafe_InitRuntimeReportFields(&fields, payload, sizeof(payload));
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(frame_len == SENSOR_SAFE_RUNTIME_REPORT_MAX_FRAME_LEN);
+    CHECK_TRUE(frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_PROFILE_PAYLOAD] == 0U);
+    CHECK_TRUE(frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_PROFILE_PAYLOAD + 71U] == 71U);
+    CHECK_TRUE(SensorSafeFrame_PeekLength(frame, 4U, &peek_len) == SENSOR_SAFE_OK);
+    CHECK_TRUE(peek_len == SENSOR_SAFE_RUNTIME_REPORT_MAX_FRAME_LEN);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_OK);
+    CHECK_TRUE(decoded.fields.profile_payload_len ==
+               SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN);
+    CHECK_TRUE(decoded.fields.session_id == 0x1122334455667788ULL);
+    CHECK_TRUE(decoded.fields.stream_seq == 1U);
+    CHECK_TRUE(decoded.fields.sample_counter == 123U);
+
+    frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_HEADER_FLAGS] = 1U;
+    TestSensorSafe_RefreshActiveCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    TestSensorSafe_WriteU16(&frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_RESERVED0], 1U);
+    TestSensorSafe_RefreshActiveCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    TestSensorSafe_WriteU16(&frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_SAFETY_STATUS],
+                              0x8000U);
+    TestSensorSafe_RefreshActiveCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    TestSensorSafe_WriteU16(&frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_SAFETY_DIAG],
+                              0x4000U);
+    TestSensorSafe_RefreshActiveCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_RESERVED);
+
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    frame[frame_len - 2U] ^= 1U;
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_CRC);
+
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_OK);
+    frame[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_FRAME_TYPE] = 0xA1U;
+    TestSensorSafe_RefreshActiveCrc(frame, frame_len);
+    CHECK_TRUE(SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &decoded) ==
+               SENSOR_SAFE_BAD_FRAME_TYPE);
+
+    fields.stream_seq = 0U;
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) == SENSOR_SAFE_BAD_SEQUENCE);
+    fields.stream_seq = 1U;
+    fields.dst_id = 0xFFU;
+    CHECK_TRUE(SensorSafeFrame_EncodeRuntimeReport(&fields,
+                                             frame,
+                                             sizeof(frame),
+                                             &frame_len) ==
+               SENSOR_SAFE_IDENTITY_CONFLICT);
+}
+
+/* 运行全部 SensorSafe 帧层主机测试。 */
+int main(void)
+{
+    TestSensorSafe_ControlFrames();
+    TestSensorSafe_ControlRejections();
+    TestSensorSafe_RuntimeReports();
+
+    if (g_failures != 0) {
+        (void)fprintf(stderr, "sensor safe protocol tests failed: %d\n", g_failures);
+        return 1;
+    }
+    (void)puts("sensor safe protocol tests passed");
+    return 0;
+}

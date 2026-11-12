@@ -1,0 +1,1256 @@
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_ProductProjection
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_ProductProjection
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.count:56
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[44]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[45]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[46]
+{{ <<projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[46]>> == <<projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[47]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[48]:5200000
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[49]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[50]:4
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[51]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[52]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[53]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[54]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ProductProjection.return.values[55]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_PositiveProjection
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_PositiveProjection
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.count:71
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[44]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[45]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[46]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[46]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[47]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[50]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[50]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[51]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[52]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[52]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[53]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[54]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[54]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[55]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[56]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[56]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[57]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[58]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[58]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[59]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[60]:5200000
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[61]:1
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[62]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[62]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[63]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[64]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[64]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[65]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[66]
+{{ <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[66]>> == <<projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[67]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[68]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[69]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PositiveProjection.return.values[70]:5200000
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_ArgumentAndOverlapGate
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_ArgumentAndOverlapGate
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.count:57
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[47]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[48]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[49]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[50]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[51]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[52]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[53]:1
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[54]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[55]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ArgumentAndOverlapGate.return.values[56]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_IdentityAndCrcGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_IdentityAndCrcGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.count:102
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[47]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[50]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[51]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[51]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[52]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[53]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[54]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[54]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[55]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[56]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[57]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[57]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[58]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[59]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[60]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[60]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[61]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[62]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[63]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[63]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[64]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[65]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[66]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[66]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[67]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[68]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[69]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[69]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[70]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[71]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[72]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[72]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[73]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[74]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[75]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[75]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[76]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[77]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[78]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[78]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[79]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[80]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[81]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[81]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[82]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[83]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[84]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[84]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[85]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[86]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[87]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[87]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[88]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[89]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[90]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[90]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[91]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[92]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[93]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[93]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[94]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[95]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[96]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[96]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[97]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[98]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[99]
+{{ <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[99]>> == <<projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[100]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_IdentityAndCrcGates.return.values[101]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_PayloadGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_PayloadGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.count:68
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[47]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[48]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[49]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[49]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[50]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[51]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[52]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[53]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[53]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[54]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[55]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[56]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[56]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[57]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[58]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[59]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[59]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[60]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[61]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[62]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[62]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[63]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[64]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[65]
+{{ <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[65]>> == <<projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[66]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_PayloadGates.return.values[67]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_CounterAndGenerationGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_CounterAndGenerationGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.count:73
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[47]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[50]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[51]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[51]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[52]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[53]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[54]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[54]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[55]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[56]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[57]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[57]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[58]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[59]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[60]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[60]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[61]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[62]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[63]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[63]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[64]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[65]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[66]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[66]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[67]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[68]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[69]
+{{ <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[69]>> == <<projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[70]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[71]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_CounterAndGenerationGates.return.values[72]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_ReceiptAndQualityGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_ReceiptAndQualityGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.count:68
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[47]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[50]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[51]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[51]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[52]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[53]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[54]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[55]:4294967294
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[56]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[56]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[57]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[58]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[59]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[59]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[60]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[61]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[62]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[62]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[63]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[64]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[65]
+{{ <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[65]>> == <<projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[66]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_ReceiptAndQualityGates.return.values[67]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_StatusAndDiagnosticGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_StatusAndDiagnosticGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.count:60
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[47]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[50]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[51]
+{{ <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[51]>> == <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[52]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[53]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[54]
+{{ <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[54]>> == <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[55]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[56]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[57]
+{{ <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[57]>> == <<projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[58]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_StatusAndDiagnosticGates.return.values[59]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_SensorInput_TimeAndAgeGates
+TEST.NEW
+TEST.NAME:VcastProjection_SensorInput_TimeAndAgeGates
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.count:66
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[1]:124
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[2]:28
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[3]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[5]:101
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[7]:202
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[9]:153
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[12]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[13]:133
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[14]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[15]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[16]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[17]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[18]:88
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[19]:79
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[20]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[21]:232
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[22]:128
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[23]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[24]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[25]:46
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[26]:9
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[27]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[28]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[29]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[30]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[31]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[32]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[33]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[34]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[35]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[36]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[37]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[38]:0
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[39]:192
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[40]:93
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[41]:156
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[42]:255
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[43]:200
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[44]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[45]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[45]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[46]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[47]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[48]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[48]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[49]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[50]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[51]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[51]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[52]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[53]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[54]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[54]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[55]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[56]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[57]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[57]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[58]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[59]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[60]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[60]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[61]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[62]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[63]
+{{ <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[63]>> == <<projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[64]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_SensorInput_TimeAndAgeGates.return.values[65]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_ProductProjection
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_ProductProjection
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.count:13
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[0]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[1]
+{{ <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[1]>> == <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[2]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[3]
+{{ <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[3]>> == <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[5]
+{{ <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[5]>> == <<projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[6]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[7]:4
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[9]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[11]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ProductProjection.return.values[12]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_PositiveProjection
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_PositiveProjection
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.count:21
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[0]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[1]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[1]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[2]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[3]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[3]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[5]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[5]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[6]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[7]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[7]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[8]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[9]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[9]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[11]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[11]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[12]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[13]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[13]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[14]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[15]
+{{ <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[15]>> == <<projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[17]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[18]:18446744071562067968
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[19]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_PositiveProjection.return.values[20]:2147483647
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_ArgumentAndOverlapGate
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_ArgumentAndOverlapGate
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.count:18
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[0]
+{{ <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[0]>> == <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[2]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[3]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[5]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[6]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[7]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[8]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[9]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[10]:1
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[12]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[13]
+{{ <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[13]>> == <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[14]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[15]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[16]
+{{ <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[16]>> == <<projection_observer.VcastProjection_PositionInput_ArgumentAndOverlapGate.return.values[17]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_IdentityAndSourceGates
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_IdentityAndSourceGates
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.count:33
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[0]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[0]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[3]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[3]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[6]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[6]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[9]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[9]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[12]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[12]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[14]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[15]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[15]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[17]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[18]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[18]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[19]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[20]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[21]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[21]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[22]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[23]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[24]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[24]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[25]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[26]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[27]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[27]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[28]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[29]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[30]
+{{ <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[30]>> == <<projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[31]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_IdentityAndSourceGates.return.values[32]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_MetadataGates
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_MetadataGates
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.count:33
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[0]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[0]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[3]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[3]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[6]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[6]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[9]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[9]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[12]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[12]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[14]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[15]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[15]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[17]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[18]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[18]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[19]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[20]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[21]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[21]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[22]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[23]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[24]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[24]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[25]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[26]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[27]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[27]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[28]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[29]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[30]
+{{ <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[30]>> == <<projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[31]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_MetadataGates.return.values[32]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_PositionInput_TimeGates
+TEST.NEW
+TEST.NAME:VcastProjection_PositionInput_TimeGates
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.count:12
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[0]
+{{ <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[0]>> == <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[3]
+{{ <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[3]>> == <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[6]
+{{ <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[6]>> == <<projection_observer.VcastProjection_PositionInput_TimeGates.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[9]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_PositionInput_TimeGates.return.values[11]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_ProductProjection
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_ProductProjection
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.count:13
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[0]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[1]
+{{ <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[1]>> == <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[2]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[5]
+{{ <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[5]>> == <<projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[6]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[7]:5
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[9]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[11]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ProductProjection.return.values[12]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_PositiveProjection
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_PositiveProjection
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.count:23
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[0]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[1]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[1]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[2]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[5]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[5]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[6]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[7]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[7]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[8]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[11]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[11]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[12]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[13]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[13]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[14]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[15]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[15]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[17]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[17]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[18]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[19]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[19]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[20]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[21]
+{{ <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[21]>> == <<projection_observer.VcastProjection_MotionInput_PositiveProjection.return.values[22]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_ArgumentAndOverlapGate
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_ArgumentAndOverlapGate
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.count:13
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[0]
+{{ <<projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[0]>> == <<projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[2]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[3]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[4]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[5]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[6]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[7]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[8]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[9]:1
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[10]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[11]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ArgumentAndOverlapGate.return.values[12]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_IdentityAndSourceGates
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_IdentityAndSourceGates
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.count:33
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[0]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[0]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[6]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[6]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[12]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[12]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[14]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[15]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[15]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[17]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[18]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[18]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[19]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[20]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[21]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[21]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[22]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[23]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[24]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[24]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[25]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[26]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[27]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[27]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[28]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[29]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[30]
+{{ <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[30]>> == <<projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[31]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_IdentityAndSourceGates.return.values[32]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_GenerationGate
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_GenerationGate
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.count:15
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[0]
+{{ <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[0]>> == <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[6]
+{{ <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[6]>> == <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[12]
+{{ <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[12]>> == <<projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_GenerationGate.return.values[14]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_ReceiptGate
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_ReceiptGate
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.count:36
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[0]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[0]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[6]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[6]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[12]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[12]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[14]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[15]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[15]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[17]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[18]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[18]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[19]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[20]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[21]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[21]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[22]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[23]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[24]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[24]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[25]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[26]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[27]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[27]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[28]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[29]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[30]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[30]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[31]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[32]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[33]
+{{ <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[33]>> == <<projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[34]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ReceiptGate.return.values[35]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_ValidityAndReservedGates
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_ValidityAndReservedGates
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.count:12
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.overflow:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[0]
+{{ <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[0]>> == <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[1]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[6]
+{{ <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[6]>> == <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_ValidityAndReservedGates.return.values[11]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_TimeGate
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_TimeGate
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.count:10
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[0]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[1]
+{{ <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[1]>> == <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[2]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[3]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[4]
+{{ <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[4]>> == <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[5]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[6]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[7]
+{{ <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[7]>> == <<projection_observer.VcastProjection_MotionInput_TimeGate.return.values[8]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_TimeGate.return.values[9]:0
+TEST.END
+TEST.UNIT:projection_observer
+TEST.SUBPROGRAM:VcastProjection_MotionInput_DirectionAndSpeedGate
+TEST.NEW
+TEST.NAME:VcastProjection_MotionInput_DirectionAndSpeedGate
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.count:21
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.overflow:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[0]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[1]:0
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[2]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[3]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[3]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[4]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[5]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[6]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[6]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[7]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[8]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[9]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[9]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[10]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[11]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[12]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[12]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[13]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[14]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[15]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[15]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[16]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[17]:0
+TEST.EXPECTED_USER_CODE:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[18]
+{{ <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[18]>> == <<projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[19]>> }}
+TEST.END_EXPECTED_USER_CODE:
+TEST.EXPECTED:projection_observer.VcastProjection_MotionInput_DirectionAndSpeedGate.return.values[20]:0
+TEST.END

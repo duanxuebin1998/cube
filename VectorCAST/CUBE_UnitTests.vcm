@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="36">
+  <config>
+    <saved-logs>5</saved-logs>
+    <build-directory-naming-strategy>COMPRESSED</build-directory-naming-strategy>
+  </config>
+  <project-id>1793842990</project-id>
+  <factor-config-options>0</factor-config-options>
+  <environment name="CPU2_CONFIG_GENERATION_CANDIDATE" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_CONFIG_GENERATION_CANDIDATE/CPU2_CONFIG_GENERATION_CANDIDATE.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_CONFIG_GENERATION_CANDIDATE</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_CRC32C" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_CRC32C/CPU2_CRC32C.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_CRC32C</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_DEADLINE" type="UNIT">
+    <language>2</language>
+    <is-monitored>0</is-monitored>
+    <config/>
+  </environment>
+  <environment name="CPU2_DENSITY_RELAY_PURE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/density-relay-pure-20261110/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_DM4_V4_B03" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/b03-dm4-v4-20261109/registry-r6</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_ERROR_LOG_PURE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/error-log-pure-20261110/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_FIXED_FREQUENCY" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_FIXED_FREQUENCY/CPU2_FIXED_FREQUENCY.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_FIXED_FREQUENCY</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_FIXED_FREQUENCY_INPUT" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_FIXED_FREQUENCY_INPUT/CPU2_FIXED_FREQUENCY_INPUT.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_FIXED_FREQUENCY_INPUT</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_FRAME" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_FRAME/CPU2_FRAME.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_FRAME</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_IDENTITY" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_IDENTITY/CPU2_IDENTITY.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_IDENTITY</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_INPUT_PROJECTION" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_INPUT_PROJECTION/CPU2_INPUT_PROJECTION.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_INPUT_PROJECTION</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_MOTION_PROTECTION" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_MOTION_PROTECTION/CPU2_MOTION_PROTECTION.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_MOTION_PROTECTION</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_MY_CRC_HOSTPORT" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/my-crc-hostport-qualification-20261107/capacity-form-r5</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_OIL_REFRESH_POLICY" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/oil-refresh-policy-20261108/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_OIL_STRATEGY_N09A" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/oil-strategy-n09a-20261109/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_OUTPUT_FRAM_B07" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/b07-output-fram-20261109/registry-r2</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_OUTPUT_TARGETS" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/output-targets-qualification-20261107/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_OUTPUT_VALUE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/output-value-qualification-20261107/registry-r3</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_POSITION_COORDINATE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/position-coordinate-qualification-20261107</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_PROFILE_REGISTRY" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_PROFILE_REGISTRY/CPU2_PROFILE_REGISTRY.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_PROFILE_REGISTRY</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RESOLVED_TIMING" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/resolved-timing-qualification-20261107/registry-vector-r2</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RESOURCE_LEDGER_CANDIDATE" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_RESOURCE_LEDGER_CANDIDATE/CPU2_RESOURCE_LEDGER_CANDIDATE.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_RESOURCE_LEDGER_CANDIDATE</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RESULT_CONTENT" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_RESULT_CONTENT/CPU2_RESULT_CONTENT.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_RESULT_CONTENT</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RESULT_GATE_FAULT_CLOSE" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_RESULT_GATE_FAULT_CLOSE/CPU2_RESULT_GATE_FAULT_CLOSE.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_RESULT_GATE_FAULT_CLOSE</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RESULT_PAYLOAD_SEQLOCK" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_RESULT_PAYLOAD_SEQLOCK/CPU2_RESULT_PAYLOAD_SEQLOCK.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_RESULT_PAYLOAD_SEQLOCK</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_RUNTIME_OWNER_ORIGINAL_HOST" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/runtime-owner-native-host-20261109/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SAFETY_RUNTIME" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/runtime-public12-qualification-20261107/registry-r3</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SAFETY_SNAPSHOTS" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_SAFETY_SNAPSHOTS/CPU2_SAFETY_SNAPSHOTS.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_SAFETY_SNAPSHOTS</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SENSOR_SAFE_B01_FOUNDATION" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/b01-sensor-safe-foundation-20261109/registry-r2</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SENSOR_SAFE_B02_SERVICE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/b02-sensor-safe-service-20261109/registry-r2</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SENSORSAFE_MONITOR" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_SENSORSAFE_MONITOR/CPU2_SENSORSAFE_MONITOR.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_SENSORSAFE_MONITOR</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SENSORSAFE_PROFILE" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_SENSORSAFE_PROFILE/CPU2_SENSORSAFE_PROFILE.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_SENSORSAFE_PROFILE</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_SERIAL_PARSER" type="UNIT">
+    <language>2</language>
+    <imported-from-env-script>CUBE_UnitTests/environment/CPU2_SERIAL_PARSER/CPU2_SERIAL_PARSER.env</imported-from-env-script>
+    <is-monitored>0</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/environment/CPU2_SERIAL_PARSER</original-environment-directory>
+    </config>
+  </environment>
+  <environment name="CPU2_UART6_OWNER_PURE" type="UNIT">
+    <language>1</language>
+    <is-monitored>1</is-monitored>
+    <config>
+      <original-environment-directory>CUBE_UnitTests/build/uart6-owner-pure-20261110/registry-r1</original-environment-directory>
+    </config>
+  </environment>
+  <group name="unit_test_envs">
+    <environment name="CPU2_CONFIG_GENERATION_CANDIDATE"/>
+    <environment name="CPU2_CRC32C"/>
+    <environment name="CPU2_DEADLINE"/>
+    <environment name="CPU2_DENSITY_RELAY_PURE"/>
+    <environment name="CPU2_DM4_V4_B03"/>
+    <environment name="CPU2_ERROR_LOG_PURE"/>
+    <environment name="CPU2_FIXED_FREQUENCY"/>
+    <environment name="CPU2_FIXED_FREQUENCY_INPUT"/>
+    <environment name="CPU2_FRAME"/>
+    <environment name="CPU2_IDENTITY"/>
+    <environment name="CPU2_INPUT_PROJECTION"/>
+    <environment name="CPU2_MOTION_PROTECTION"/>
+    <environment name="CPU2_MY_CRC_HOSTPORT"/>
+    <environment name="CPU2_OIL_REFRESH_POLICY"/>
+    <environment name="CPU2_OIL_STRATEGY_N09A"/>
+    <environment name="CPU2_OUTPUT_FRAM_B07"/>
+    <environment name="CPU2_OUTPUT_TARGETS"/>
+    <environment name="CPU2_OUTPUT_VALUE"/>
+    <environment name="CPU2_POSITION_COORDINATE"/>
+    <environment name="CPU2_PROFILE_REGISTRY"/>
+    <environment name="CPU2_RESOLVED_TIMING"/>
+    <environment name="CPU2_RESOURCE_LEDGER_CANDIDATE"/>
+    <environment name="CPU2_RESULT_CONTENT"/>
+    <environment name="CPU2_RESULT_GATE_FAULT_CLOSE"/>
+    <environment name="CPU2_RESULT_PAYLOAD_SEQLOCK"/>
+    <environment name="CPU2_RUNTIME_OWNER_ORIGINAL_HOST"/>
+    <environment name="CPU2_SAFETY_RUNTIME"/>
+    <environment name="CPU2_SAFETY_SNAPSHOTS"/>
+    <environment name="CPU2_SENSOR_SAFE_B01_FOUNDATION"/>
+    <environment name="CPU2_SENSOR_SAFE_B02_SERVICE"/>
+    <environment name="CPU2_SENSORSAFE_MONITOR"/>
+    <environment name="CPU2_SENSORSAFE_PROFILE"/>
+    <environment name="CPU2_SERIAL_PARSER"/>
+    <environment name="CPU2_UART6_OWNER_PURE"/>
+  </group>
+  <compiler>
+    <compiler>
+      <name>BUILTIN_MINGW_C</name>
+      <config>
+        <config>
+          <key>VCAST_DEPENDENCY_CACHE_DIR</key>
+          <value>D:/CUBE/VectorCAST/CUBE_UnitTests/build/quickparse-cache</value>
+        </config>
+      </config>
+    </compiler>
+    <testsuite name="CPU2">
+      <group name="unit_test_envs"/>
+      <contextual-environment-configurations>
+        <contextual-environment-configuration name="CPU2_DEADLINE">
+          <config>
+            <config>
+              <key>COVERAGE_TYPE</key>
+              <value>STATEMENT+BRANCH</value>
+            </config>
+            <search-directory type="TESTABLE_SOURCE_DIR">D:\CUBE\LTD_MAIN_CPU2\Services\Safety\Core</search-directory>
+          </config>
+        </contextual-environment-configuration>
+      </contextual-environment-configurations>
+    </testsuite>
+  </compiler>
+</project>

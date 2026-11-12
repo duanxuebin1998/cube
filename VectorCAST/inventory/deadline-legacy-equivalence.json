@@ -1,0 +1,112 @@
+{
+  "legacySource": "LTD_MAIN_CPU2\\tests\\safety\\test_safety_deadline.c",
+  "legacySha256": "85f4c28caaa9dae2686be4ada742c710d4c29734e2b53a33b7eb82b1bf3fd488",
+  "originalInvocationVectors": 17,
+  "mappedVectors": [
+    {
+      "test": "MIG_DEADLINE_01",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 15,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_02",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 21,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_03",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 28,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_04",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 35,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_05",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 42,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_06",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 76,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_07",
+      "function": "SafetyDeadline_Calculate",
+      "legacyLine": 79,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_08",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 96,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_09",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 97,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_10",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 98,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_11",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 99,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_12",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 100,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_13",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 101,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_14",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 102,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_15",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 103,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_16",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 107,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    },
+    {
+      "test": "MIG_DEADLINE_17",
+      "function": "SafetyDeadline_BothTimesAreBefore",
+      "legacyLine": 108,
+      "legacySource": "LTD_MAIN_CPU2/tests/safety/test_safety_deadline.c"
+    }
+  ],
+  "expectedEquivalence": "return codes and output values preserved, with UINT64_MAX output initialization",
+  "legacyEvidence": "VectorCAST/inventory/deadline-legacy-source.txt",
+  "purpose": "Immutable migration input mapping; validation results are recorded separately in reports"
+}

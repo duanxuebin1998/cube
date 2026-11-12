@@ -1,0 +1,170 @@
+{
+  "status": "SOURCE_DERIVED_PENDING_INDEPENDENT_REVIEW",
+  "primarySource": "D:\\CUBE\\LTD_MAIN_CPU2\\Services\\Safety\\Measure\\InterfaceLevel\\safety_motion_protection.c",
+  "primarySourceSha256": "c9806edbf976ffbc98e948b465da6f8e79cec8471d7e86f265c23bac7407e84f",
+  "actualNativeCoverage": "not executed by candidate author",
+  "sourceClosure": [
+    {
+      "unit": "cpu2_motion_observer",
+      "role": "fixture ownership, actual operations, raw scalar and byte observation"
+    },
+    {
+      "unit": "safety_motion_protection",
+      "role": "primary real product implementation, all three public value interfaces"
+    },
+    {
+      "unit": "safety_input_snapshot",
+      "role": "real Build and IsValid, original fixture calls preserved"
+    },
+    {
+      "unit": "sensor_safe_crc32c",
+      "role": "real dependency CRC"
+    },
+    {
+      "unit": "sensor_safe_profile_dm4",
+      "role": "real InputSnapshot translation-unit dependency for DecodePayload and CheckStatus"
+    },
+    {
+      "unit": "sensor_safe_profile",
+      "role": "real DM4 translation-unit dependency for ValidateContract"
+    }
+  ],
+  "dependencyGraph": {
+    "observer": [
+      "SafetyMotionProtection_CalculateRequiredDistance",
+      "SafetyMotionProtection_EvaluateBoundaryClearance",
+      "SafetyMotionClearanceProjection_Evaluate",
+      "SafetyInputSnapshot_Build"
+    ],
+    "safety_motion_protection": [
+      "SafetyInputSnapshot_IsValid"
+    ],
+    "safety_input_snapshot": [
+      "SensorSafeCrc32c_Calculate",
+      "SensorSafeProfileDm4_DecodePayload",
+      "SensorSafeProfileDm4_CheckStatus"
+    ],
+    "sensor_safe_profile_dm4": [
+      "SensorSafeProfile_ValidateContract"
+    ],
+    "sensor_safe_profile": [
+      "SensorSafeProfileDm4_GetContracts",
+      "SensorSafeCrc32c_Calculate"
+    ]
+  },
+  "nmClosure": {
+    "command": [
+      "C:\\VCAST\\MinGW\\bin\\nm.exe",
+      "-g",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\cpu2_motion_observer.o",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\safety_motion_protection.o",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\safety_input_snapshot.o",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\sensor_safe_crc32c.o",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\sensor_safe_profile_dm4.o",
+      "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\sensor_safe_profile.o"
+    ],
+    "toolSha256": "c6d347b4eabb47c7fe4553e8be9b01ce0e1832d3c0b137230a49c9989f1bc161",
+    "exitCode": 0,
+    "output": "D:\\CUBE\\tmp\\cpu2-motion-protection-candidate-20261106\\build\\static-link-symbols.txt",
+    "outputSha256": "faf59c2aad51cdb2f2f72f7065c3f166e20e9164696fdbb339ade77ae71beab8",
+    "remainingStandardCLibrarySymbols": [
+      "memcmp",
+      "memcpy",
+      "memset"
+    ]
+  },
+  "staticUnreachableCandidates": [
+    {
+      "conditionLines": [
+        109,
+        110,
+        111,
+        112
+      ],
+      "returnLine": 113,
+      "reason": "speed_remainder<=999 and horizon_quotient<=floor(UINT64_MAX/1000), so their product is strictly below UINT64_MAX. TryMultiplyU64 cannot return false for these arguments.",
+      "scope": "all defined uint64 inputs to the genuine travel-distance helper, no callee substitution"
+    },
+    {
+      "conditionLines": [
+        115,
+        116,
+        117,
+        118
+      ],
+      "returnLine": 119,
+      "reason": "Both remainders are<=999. Their product is<=998001 and cannot overflow uint64.",
+      "scope": "all defined uint64 inputs to the genuine travel-distance helper, no callee substitution"
+    },
+    {
+      "conditionLines": [
+        335
+      ],
+      "returnLine": 336,
+      "reason": "Stable local source_copy passed genuine IsValid at324. RevalidateFields rebuilds and validates the position range through ValidateAssembly/ValidateValues. min<max and min<=position<=max hold at input source764-769. The real clearance evaluator receives non-NULL independent local output and int32 values, so its only failure conditions are excluded.",
+      "proofPaths": [
+        "safety_input_snapshot.c1035-1148",
+        "safety_input_snapshot.c764-770",
+        "safety_motion_protection.c247-293"
+      ],
+      "scope": "real stable local copy and genuine callee contract"
+    }
+  ],
+  "unreachableDisposition": "Keep actual Native denominator. No exclusions or frozen values changed. Independent review must disposition any residual.",
+  "legacyOperationPreservation": {
+    "protectionExecutionGroups": 11,
+    "clearanceExecutionGroups": 5,
+    "outerCheckSites": 86,
+    "protectionFailureIfSites": 29,
+    "protectionClearanceFailureHelperCalls": 4,
+    "clearanceTestCheckSites": 53,
+    "roundingLoopIterations": 7,
+    "directionLoopIterations": 3,
+    "originalDynamicCalculateRequiredDistanceCalls": 26,
+    "originalDynamicEvaluateBoundaryClearanceCalls": 16,
+    "originalDynamicSnapshotBuildCalls": 9,
+    "originalDynamicClearanceProjectionCalls": 17,
+    "fixtureExtraction": "Only the literal MakeInputAssembly body is extracted. Its original content calls memset only. All genuine SUT Build/Projection calls remain in the original order.",
+    "shortCircuitChange": "The observation fixture records every predicate operand in each execution group. Native combines their required relations. All owned outputs are initialized, so observations remain defined when an earlier predicate fails."
+  },
+  "memoryAndRelations": {
+    "memcmp": "Original calls remain actual libc memcmp operations. Signed int32 results are observed without boolean normalization. Native preserves ==0 relationships and compares no unspecified nonzero magnitude.",
+    "legacyTermsEquality": "All7 individual field pairs retained for each exact/forward/reverse overlap case, with original term constants independently fixed in Native.",
+    "legacyDistanceZero": "Original3 output fields retained. Padding bytes are not included in those original semantic predicates.",
+    "legacyClearanceZero": "Protection helper retains4 field predicates. Projection helper retains24 raw byte predicates.",
+    "unionOverlap": "Original union-backed exact and partial overlap layouts remain intact. Non-NULL typed object pointers are used only for preflight address comparison before any incompatible content access.",
+    "adjacency": "Original projection forward/reverse adjacency retained. New distance forward/reverse adjacency uses separate typed structures with exact offsetof static assertions.",
+    "lifetime": "All contracts, terms, assembly, source snapshots, union backing and output objects are call-owned. Returned observation aggregates contain no borrowed pointer.",
+    "capacity": "256 u64 pairs,64 signed memcmp pairs,512 bytes. Each group resets owned observation and asserts exact raw counts plus overflow0 in Native."
+  },
+  "permissionAndEntryScopes": [
+    {
+      "entry": "product source module",
+      "evidence": "CMakeLists86-88 glob includes Services/*.c in the default target at117-122 and engineering target at200.",
+      "permission": "Source eligibility only. No firmware or hardware execution was performed here."
+    },
+    {
+      "entry": "CalculateRequiredDistance and EvaluateBoundaryClearance",
+      "permission": "Pure arithmetic/coordinate relationships only. Zero inputs are mathematical inputs. Success does not approve parameter origin, physical direction, receipt or motion."
+    },
+    {
+      "entry": "ClearanceProjection_Evaluate",
+      "permission": "Same sealed source copy and coordinate projection only. Current session authority, freshness policy, physical mapping and actuation remain upstream obligations."
+    },
+    {
+      "entry": "candidate VectorCAST environment",
+      "permission": "Host unit execution only after root promotion and independent review. No source edits, candidate firmware activation, hardware commands or production admission are authorized by this candidate."
+    },
+    {
+      "entry": "current runtime source paths",
+      "evidence": "Scoped lexical search of Services, Application and TemporaryDebug found public definitions and the intra-module projection-to-clearance call. No other external motion-protection call was found.",
+      "permission": "Observed source call discovery does not establish a deployed whole-program entry or motion authorization chain."
+    }
+  ],
+  "planAndLedgerInputs": {
+    "docs\\06_SIL\u529f\u80fd\u5b89\u5168\u8ba4\u8bc1\\01_\u8ba1\u5212\u4e0e\u6e05\u5355\\CPU2\u5168\u91cf\u5355\u5143\u4e0e\u96c6\u6210\u6d4b\u8bd5\u53caSIL\u6587\u6863\u5b9e\u65bd\u8ba1\u5212.md": "7c807479b29a54e59f0126fccab0d71804a4b06f575fcb1cb5572b3548b4f25a",
+    "docs\\06_SIL\u529f\u80fd\u5b89\u5168\u8ba4\u8bc1\\01_\u8ba1\u5212\u4e0e\u6e05\u5355\\CPU2\u6d4b\u8bd5\u6267\u884c\u4e0e\u8bc1\u636e\u53f0\u8d26.md": "371eea72440334199b1f9ecf905936bfc9c5ad831c5e9fca044981cecbf908f6",
+    "VectorCAST\\inventory\\cpu2-test-backlog.json": "a50ffe571ef68ef2dc57cdd400e4846c8b0e037fea7bf0aef531054bd4992f94",
+    "VectorCAST\\inventory\\legacy-test-migration.json": "cf593d427d551a9ebe0ee90a5d8dfcbe7f6ce60ba52f6653c258b88b4a021345"
+  }
+}

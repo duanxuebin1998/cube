@@ -216,22 +216,22 @@ CRC、身份、序号、超时、运动停止、输出反馈、恢复记录完�
 
 | 内容 | 源码位置 |
 | --- | --- |
-| CMake 普通 Debug/Release 构建身份 | [CMakeLists.txt:22](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt:22)、[CMakeLists.txt:126](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt:126) |
-| 独立工程目标与工程宏 | [CMakeLists.txt:193](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt:193)、[CMakeLists.txt:231](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt:231) |
+| CMake 普通 Debug/Release 构建身份 | [CMakeLists.txt](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt)（原核对行22、126） |
+| 独立工程目标与工程宏 | [CMakeLists.txt](D:/CUBE/LTD_MAIN_CPU2/CMakeLists.txt)（原核对行193、231） |
 | CubeIDE 构建身份 | [.cproject](D:/CUBE/LTD_MAIN_CPU2/.cproject) 中各 Debug/Release 配置的 definedSymbols |
-| 串口接收规则与接入 | [cpu2_build_config.h:9](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:9)、[serial_command.h:12](D:/CUBE/LTD_MAIN_CPU2/Application/Inc/serial_command.h:12) |
-| 测试及 RAM 模拟目标定义 | [tests/safety/CMakeLists.txt:31](D:/CUBE/LTD_MAIN_CPU2/tests/safety/CMakeLists.txt:31)、[tests/safety/CMakeLists.txt:593](D:/CUBE/LTD_MAIN_CPU2/tests/safety/CMakeLists.txt:593) |
-| 模拟器目标定义 | [sensor_simulator/CMakeLists.txt:19](D:/CUBE/LTD_MAIN_CPU2/tests/safety/sensor_simulator/CMakeLists.txt:19) |
-| 测试宏的存在性判断 | [safety_runtime.c:1256](D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Core/safety_runtime.c:1256) |
-| 基线测试条件 | [test_safety_fram_arbiter.c:3](D:/CUBE/LTD_MAIN_CPU2/tests/safety/test_safety_fram_arbiter.c:3) |
+| 串口接收规则与接入 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)、[serial_command.h](D:/CUBE/LTD_MAIN_CPU2/Application/Inc/serial_command.h)（原核对行9、12） |
+| 测试及 RAM 模拟目标定义 | [tests/safety/CMakeLists.txt](D:/CUBE/LTD_MAIN_CPU2/tests/safety/CMakeLists.txt)（原核对行31、593） |
+| 模拟器目标定义 | [sensor_simulator/CMakeLists.txt](D:/CUBE/LTD_MAIN_CPU2/tests/safety/sensor_simulator/CMakeLists.txt)（原核对行19） |
+| 测试宏的存在性判断 | [safety_runtime.c](D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Core/safety_runtime.c)（原核对行1256） |
+| 基线测试条件 | `test_safety_fram_arbiter.c`（原核对行3，手写驱动已退役，见[旧测试迁移清单](../../../VectorCAST/inventory/legacy-test-migration.json)） |
 | 产品选项和日志的统一定义  | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h) |
-| 固定点监测虚拟数据分支 | [measure_density_single_point.c:179](D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_single_point.c:179) |
-| 密度选择 | [measure_density_commands.c:173](D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_commands.c:173) |
-| 速度补偿 | [cpu2_build_config.h:29](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:29)、[motor_ctrl_driver_param.c:1108](D:/CUBE/LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_driver_param.c:1108) |
-| 临时广播当前值、发送及应答处理 | [cpu2_build_config.h:34](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:34)、[multiparam_v4_interactive.c:145](D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_interactive.c:145)、[multiparam_v4_codec.c:401](D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_codec.c:401) |
-| AT、DSM、UART6 日志 | [cpu2_build_config.h:39](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:39)、[cpu2_build_config.h:44](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:44)、[cpu2_build_config.h:53](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:53) |
-| 上位机日志 | [cpu2_build_config.h:47](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:47)、[cpu2_build_config.h:50](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:50) |
-| 参数、位置、称重日志 | [cpu2_build_config.h:56](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:56)、[cpu2_build_config.h:61](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:61)、[cpu2_build_config.h:66](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h:66) |
+| 固定点监测虚拟数据分支 | [measure_density_single_point.c](D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_single_point.c)（原核对行179） |
+| 密度选择 | [measure_density_commands.c](D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_commands.c)（原核对行173） |
+| 速度补偿 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)、[motor_ctrl_driver_param.c](D:/CUBE/LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_driver_param.c)（原核对行29、1108） |
+| 临时广播当前值、发送及应答处理 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)、[multiparam_v4_interactive.c](D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_interactive.c)、[multiparam_v4_codec.c](D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_codec.c)（原核对行34、145、401） |
+| AT、DSM、UART6 日志 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)（原核对行39、44、53） |
+| 上位机日志 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)（原核对行47、50） |
+| 参数、位置、称重日志 | [cpu2_build_config.h](D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h)（原核对行56、61、66） |
 
 ## 11. 实施记录
 

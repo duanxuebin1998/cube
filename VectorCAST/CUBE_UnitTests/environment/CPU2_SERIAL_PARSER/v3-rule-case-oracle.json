@@ -1,0 +1,2991 @@
+{
+  "state": "STATIC_CANDIDATE_COMPLETE_NATIVE_EXECUTION_PENDING",
+  "preparedAt": "2026-11-05T08:08:47.007411+00:00",
+  "classification": "Manual/rule reconstruction, separate from raw ATG acceptance.",
+  "predeclaredOracle": {
+    "path": "VectorCAST\\reports\\cpu2-batch2-20261105\\atg-pilot\\predeclared-v3-oracle-v2.json",
+    "sha256": "0c1f3e0cd85263704e69f5621fde1e1a0624551302790d92f66271e6703efc81",
+    "predeclaredUtc": "2026-11-05T07:13:21.621946+00:00",
+    "version": 2,
+    "calibrations": 43,
+    "calibrationSha256": "d7871dd708c63d36727c3d846450f8e97a1178f34a337e08de996acc35e6b676",
+    "canonicalCalibrationEncoding": "UTF-8 JSON, sort_keys=True, ensure_ascii=True, separators comma/colon"
+  },
+  "predeclaredInputFingerprintAudit": [
+    {
+      "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+      "predeclaredSha256": "546e9caa5f00b1fb6dd2f660d9646386aef27b5038227f3b0834c178bf4fe9a5",
+      "currentSha256": "546e9caa5f00b1fb6dd2f660d9646386aef27b5038227f3b0834c178bf4fe9a5",
+      "matches": true
+    },
+    {
+      "path": "LTD_MAIN_CPU2/Application/Inc/serial_command_parser.h",
+      "predeclaredSha256": "fc5b179deb9e375b3ff5824db7a4e63752035177e1036f3124fc21a9b570b1bb",
+      "currentSha256": "fc5b179deb9e375b3ff5824db7a4e63752035177e1036f3124fc21a9b570b1bb",
+      "matches": true
+    },
+    {
+      "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+      "predeclaredSha256": "f6ad8d782c90dd708d6fdc1544b1b22bfbe8d08c108420cf952670879310287b",
+      "currentSha256": "f6ad8d782c90dd708d6fdc1544b1b22bfbe8d08c108420cf952670879310287b",
+      "matches": true
+    },
+    {
+      "path": "VectorCAST/reports/cpu2-batch2-20261105/atg-pilot/plan.json",
+      "predeclaredSha256": "576d5a45e8c5c4f12d767520e9c3dc5c69bf3233de99fe5c19cd3dc6382f08a8",
+      "currentSha256": "2f8e66a8e30f1c00a8a69d1c6f4746e0fd3186eaef0ab9dd0a6d29b46852741c",
+      "matches": false
+    },
+    {
+      "path": "VectorCAST/reports/cpu2-batch2-20261105/atg-help/atg-help.log",
+      "predeclaredSha256": "474da64ff5aac1dc2a35a1d12690361c4d56815383a69acda7dcd8c8da9797b1",
+      "currentSha256": "474da64ff5aac1dc2a35a1d12690361c4d56815383a69acda7dcd8c8da9797b1",
+      "matches": true
+    }
+  ],
+  "historicalPlanDifference": "The predeclared plan fingerprint is retained. Current plan identity is recorded independently; parser/header/protocol identities must match the predeclaration.",
+  "counts": {
+    "existingDefinitions": 147,
+    "existingTopLevelCases": 129,
+    "existingNativeComparisons": 270,
+    "newPrivateCases": 43,
+    "newPublicCases": 43,
+    "newNativeComparisons": 129,
+    "mergedDefinitions": 233,
+    "anticipatedMergedTopLevelCases": 215,
+    "anticipatedMergedNativeComparisons": 399
+  },
+  "oldBaselineBytesAndSemanticConfigurationPreserved": true,
+  "rawAtgAccounting": {
+    "rawDraftDefinitions": 26,
+    "acceptedUnchangedDrafts": 0,
+    "ruleReconstructedNewCases": 86,
+    "rawDraftSource": "Root independent pilot review; this generator did not read raw draft inputs or observed results."
+  },
+  "oracleLevelCounts": {
+    "protocol-supported-domain-and-source-interface-derived": 20,
+    "source-derived-lexical-edge": 21,
+    "protocol-domain-inference-and-source-lexical-derived": 2
+  },
+  "nativeParameterEvidence": {
+    "SerialCommandParser_ParseV3": {
+      "parameter": {
+        "name": "command",
+        "index": "1",
+        "typeid": "900002",
+        "orig_type": "const uint8_t*",
+        "orig_declaration": "const unsigned char *@NAME@"
+      },
+      "nativePointerType": {
+        "typeid": "900002",
+        "typetype": "STR_ING",
+        "pointer_type": "900001",
+        "string_type_type": "ACCE_SS",
+        "typemark": "uint8_t*"
+      },
+      "testability": {
+        "index": "14",
+        "name": "SerialCommandParser_ParseV3",
+        "parameterized": "SerialCommandParser_ParseV3(const uint8_t*)uint8_t",
+        "canonical": "",
+        "mangled": "SerialCommandParser_ParseV3",
+        "is_virtual_function": "0",
+        "class_member": "FALSE",
+        "testable": "TRUE"
+      }
+    },
+    "SerialCommandParser_Parse": {
+      "parameter": {
+        "name": "command",
+        "index": "1",
+        "typeid": "900002",
+        "orig_type": "const uint8_t*",
+        "orig_declaration": "const unsigned char *@NAME@"
+      },
+      "nativePointerType": {
+        "typeid": "900002",
+        "typetype": "STR_ING",
+        "pointer_type": "900001",
+        "string_type_type": "ACCE_SS",
+        "typemark": "uint8_t*"
+      },
+      "testability": {
+        "index": "15",
+        "name": "SerialCommandParser_Parse",
+        "parameterized": "SerialCommandParser_Parse(const uint8_t*)SerialCommandParseResult",
+        "canonical": "",
+        "mangled": "SerialCommandParser_Parse",
+        "is_virtual_function": "0",
+        "class_member": "FALSE",
+        "testable": "TRUE"
+      }
+    },
+    "publicReturn": {
+      "record": {
+        "typeid": "900010",
+        "typetype": "REC_ORD",
+        "ada_scope": "__T383712440",
+        "typemark": "SerialCommandParseResult",
+        "store_class": "1"
+      },
+      "kindField": {
+        "index": "1",
+        "name": "kind",
+        "typeid": "900011",
+        "const_qualified": "0",
+        "is_static_field": "0"
+      },
+      "kindType": {
+        "typeid": "900011",
+        "typetype": "ENUMERATION",
+        "typemark": "SerialCommandKind"
+      },
+      "enumValues": {
+        "SERIAL_COMMAND_KIND_UNSUPPORTED": 0,
+        "SERIAL_COMMAND_KIND_INVALID": 1,
+        "SERIAL_COMMAND_KIND_FORMAL": 2,
+        "SERIAL_COMMAND_KIND_TEST": 3,
+        "SERIAL_COMMAND_KIND_STOP": 4,
+        "SERIAL_COMMAND_KIND_HELP": 5,
+        "SERIAL_COMMAND_KIND_VERSION": 6,
+        "SERIAL_COMMAND_KIND_STATUS": 7,
+        "SERIAL_COMMAND_KIND_ERROR": 8,
+        "SERIAL_COMMAND_KIND_POWER_STATUS": 9,
+        "SERIAL_COMMAND_KIND_ENCODER_STATUS": 10,
+        "SERIAL_COMMAND_KIND_POWER_TEST": 11,
+        "SERIAL_COMMAND_KIND_INTERFACE_LEVEL_START": 12
+      },
+      "formalCommandField": {
+        "index": "2",
+        "name": "formal_command",
+        "typeid": "900001",
+        "const_qualified": "0",
+        "is_static_field": "0"
+      }
+    }
+  },
+  "nativeEvidenceInputs": {
+    "VectorCAST\\CUBE_UnitTests\\build\\atg-pilot-20261105\\serial-clone\\CPU2_SERIAL_PARSER\\param.xml": "65c8738e4baf9484a34987f613ae694fc75a9dd233399d83df14017cf27dc577",
+    "VectorCAST\\CUBE_UnitTests\\build\\atg-pilot-20261105\\serial-clone\\CPU2_SERIAL_PARSER\\types.xml": "4534d87e212c657aec3b915b811e84929dd9edb5834f15c8eb525c1c806c6a18",
+    "VectorCAST\\CUBE_UnitTests\\build\\atg-pilot-20261105\\serial-clone\\CPU2_SERIAL_PARSER\\B0000009.PTH.xml": "8dee0e69b7ecc053f4d4276970f0195d9480c69538afd1875134b0c2bcc7f624",
+    "VectorCAST\\reports\\cpu2-batch2-20261105\\atg-pilot\\clone-baseline\\exported.tst": "51fb3115b28a61f5fe2f16be96f4643ec0dfdbe9bb52ee06bfa5466451dd4f7d",
+    "VectorCAST\\scripts\\validate_vectorcast_environment.py": "82fa6f0d5d00fd257988338edaa4e5b997bb6647a0502b0ef656cc3b1300c953",
+    "LTD_MAIN_CPU2\\Application\\Src\\commands\\serial_command_parser.c": "546e9caa5f00b1fb6dd2f660d9646386aef27b5038227f3b0834c178bf4fe9a5",
+    "LTD_MAIN_CPU2\\Application\\Inc\\serial_command_parser.h": "fc5b179deb9e375b3ff5824db7a4e63752035177e1036f3124fc21a9b570b1bb",
+    "docs\\01_协议与寄存器\\CPU2通信与解耦\\CPU2串口调试命令协议卷.md": "f6ad8d782c90dd708d6fdc1544b1b22bfbe8d08c108420cf952670879310287b",
+    "VectorCAST\\reports\\cpu2-batch2-20261105\\atg-pilot\\plan.json": "2f8e66a8e30f1c00a8a69d1c6f4746e0fd3186eaef0ab9dd0a6d29b46852741c",
+    "VectorCAST\\reports\\cpu2-batch2-20261105\\atg-pilot\\generation-results.json": "969cbb47a2dabf9c1fe7bea88c6c179e2623abe5b9ae1db4ab05174a4a2f9cf7"
+  },
+  "cases": [
+    {
+      "calibrationIndex": 1,
+      "input": "V3?",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_001_PRIVATE",
+        "RULE_V3_001_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56333f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 2,
+      "input": "V3P",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_002_PRIVATE",
+        "RULE_V3_002_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56335000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 3,
+      "input": "V3D",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_003_PRIVATE",
+        "RULE_V3_003_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56334400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 4,
+      "input": "V3L",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_004_PRIVATE",
+        "RULE_V3_004_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56334c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 5,
+      "input": "V3A",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_005_PRIVATE",
+        "RULE_V3_005_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56334100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 6,
+      "input": "V3R=0",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_006_PRIVATE",
+        "RULE_V3_006_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 7,
+      "input": "V3R=4",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_007_PRIVATE",
+        "RULE_V3_007_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d340000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 8,
+      "input": "V3R=6",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_008_PRIVATE",
+        "RULE_V3_008_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d360000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 9,
+      "input": "V3R=7",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_009_PRIVATE",
+        "RULE_V3_009_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d370000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 10,
+      "input": "V3R=8",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_010_PRIVATE",
+        "RULE_V3_010_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d380000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 11,
+      "input": "V3R=9",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_011_PRIVATE",
+        "RULE_V3_011_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d390000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 12,
+      "input": "V3R=17",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_012_PRIVATE",
+        "RULE_V3_012_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 6,
+      "bufferHex": "5633523d313700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 13,
+      "input": "V3R=18",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_013_PRIVATE",
+        "RULE_V3_013_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 6,
+      "bufferHex": "5633523d313800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 14,
+      "input": "V3R=22",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_014_PRIVATE",
+        "RULE_V3_014_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 6,
+      "bufferHex": "5633523d323200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 15,
+      "input": "V3R=00022",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_015_PRIVATE",
+        "RULE_V3_015_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633523d303030323200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 16,
+      "input": "V3R=1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_016_PRIVATE",
+        "RULE_V3_016_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 5,
+      "bufferHex": "5633523d310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 17,
+      "input": "V3R=255",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_017_PRIVATE",
+        "RULE_V3_017_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 7,
+      "bufferHex": "5633523d323535000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 18,
+      "input": "V3R=256",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_018_PRIVATE",
+        "RULE_V3_018_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 7,
+      "bufferHex": "5633523d323536000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-domain-inference-and-source-lexical-derived",
+      "protocolBasisStatus": "inferred-exclusion-from-documented-read-set",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 19,
+      "input": "V3R=-1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_019_PRIVATE",
+        "RULE_V3_019_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 6,
+      "bufferHex": "5633523d2d3100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-domain-inference-and-source-lexical-derived",
+      "protocolBasisStatus": "inferred-exclusion-from-documented-read-set",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 20,
+      "input": "V3R=",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_020_PRIVATE",
+        "RULE_V3_020_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 4,
+      "bufferHex": "5633523d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 21,
+      "input": "V3R=22x",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_021_PRIVATE",
+        "RULE_V3_021_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 7,
+      "bufferHex": "5633523d323278000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 22,
+      "input": "V3W=20,0",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_022_PRIVATE",
+        "RULE_V3_022_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 8,
+      "bufferHex": "5633573d32302c300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 23,
+      "input": "V3W=114,-1.5",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_023_PRIVATE",
+        "RULE_V3_023_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 12,
+      "bufferHex": "5633573d3131342c2d312e3500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 24,
+      "input": "V3W=20,.5",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_024_PRIVATE",
+        "RULE_V3_024_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c2e3500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 25,
+      "input": "V3W=20,-.5",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_025_PRIVATE",
+        "RULE_V3_025_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 10,
+      "bufferHex": "5633573d32302c2d2e35000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 26,
+      "input": "V3W=20,1.",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_026_PRIVATE",
+        "RULE_V3_026_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c312e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 27,
+      "input": "V3W=00020,-0",
+      "predeclaredExpectedPrivateReturn": 1,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_TEST",
+      "publicKindValue": 3,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_027_PRIVATE",
+        "RULE_V3_027_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 12,
+      "bufferHex": "5633573d30303032302c2d3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 28,
+      "input": "V3W=19,1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_028_PRIVATE",
+        "RULE_V3_028_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 8,
+      "bufferHex": "5633573d31392c310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 29,
+      "input": "V3W=115,1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_029_PRIVATE",
+        "RULE_V3_029_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d3131352c3100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "protocol-supported-domain-and-source-interface-derived",
+      "protocolBasisStatus": "supported-by-documented-command-name-or-parameter-domain",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 30,
+      "input": "V3W=20",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_030_PRIVATE",
+        "RULE_V3_030_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 6,
+      "bufferHex": "5633573d323000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 31,
+      "input": "V3W=20,",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_031_PRIVATE",
+        "RULE_V3_031_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 7,
+      "bufferHex": "5633573d32302c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 32,
+      "input": "V3W=20,-",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_032_PRIVATE",
+        "RULE_V3_032_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 8,
+      "bufferHex": "5633573d32302c2d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 33,
+      "input": "V3W=20,.",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_033_PRIVATE",
+        "RULE_V3_033_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 8,
+      "bufferHex": "5633573d32302c2e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 34,
+      "input": "V3W=20,-.",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_034_PRIVATE",
+        "RULE_V3_034_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c2d2e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 35,
+      "input": "V3W=20,+1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_035_PRIVATE",
+        "RULE_V3_035_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c2b3100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 36,
+      "input": "V3W=20,1e2",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_036_PRIVATE",
+        "RULE_V3_036_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 10,
+      "bufferHex": "5633573d32302c316532000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 37,
+      "input": "V3W=20,1x",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_037_PRIVATE",
+        "RULE_V3_037_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c317800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 38,
+      "input": "V3W=20,1.2.3",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_038_PRIVATE",
+        "RULE_V3_038_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 12,
+      "bufferHex": "5633573d32302c312e322e3300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 39,
+      "input": "V3Pextra",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_039_PRIVATE",
+        "RULE_V3_039_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 8,
+      "bufferHex": "56335065787472610000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 40,
+      "input": "V3",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_040_PRIVATE",
+        "RULE_V3_040_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 2,
+      "bufferHex": "56330000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 41,
+      "input": "V3X",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_041_PRIVATE",
+        "RULE_V3_041_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 3,
+      "bufferHex": "56335800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 42,
+      "input": "V3W=20, 1",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_042_PRIVATE",
+        "RULE_V3_042_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 9,
+      "bufferHex": "5633573d32302c203100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    },
+    {
+      "calibrationIndex": 43,
+      "input": "V3W=20,NaN",
+      "predeclaredExpectedPrivateReturn": 0,
+      "publicKindSymbol": "SERIAL_COMMAND_KIND_INVALID",
+      "publicKindValue": 1,
+      "publicFormalCommand": 0,
+      "caseNames": [
+        "RULE_V3_043_PRIVATE",
+        "RULE_V3_043_PUBLIC"
+      ],
+      "allocationBytes": 64,
+      "firstNulIndex": 10,
+      "bufferHex": "5633573d32302c4e614e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "allAllocatedBytesExplicitlyInitialized": true,
+      "oracleLevel": "source-derived-lexical-edge",
+      "protocolBasisStatus": "family-documented-lexical-example-not-explicit",
+      "protocolSources": [
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            164,
+            169
+          ]
+        },
+        {
+          "path": "docs/01_协议与寄存器/CPU2通信与解耦/CPU2串口调试命令协议卷.md",
+          "lines": [
+            306,
+            307
+          ]
+        }
+      ],
+      "sourceDerivedBasis": [
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            470,
+            537
+          ],
+          "scope": "Private boolean and lexical grammar edges"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            554,
+            564
+          ],
+          "scope": "formal_command initial value zero"
+        },
+        {
+          "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command_parser.c",
+          "lines": [
+            661,
+            664
+          ],
+          "scope": "Public kind conversion only, preserving formal_command"
+        }
+      ],
+      "requirementReviewStatus": "pending-independent-requirement-review",
+      "approvedRequirement": false,
+      "generationClassification": "manual-rule-reconstruction-from-predeclared-calibration",
+      "rawAtgDraftUsed": false,
+      "observedProductOutputUsedAsExpected": false
+    }
+  ],
+  "supplementSha256": "c24726bbc011609e0a365e34ead36fdb955ec106b25a0a3debc76b25674eec0f",
+  "mergedSha256": "8f2501507b805836f300eb6341437d259796e57a5a9bc3d510f505bc75c88913",
+  "staticChecks": [
+    "All43 fixed private results agree with an independent declarative grammar calculation.",
+    "Native private return unsignedchar and public kind enumTEST3/INVALID1 are verified.",
+    "All86 buffers allocate64 and explicitly assign indices0..63, including firstNUL and all padding.",
+    "All129 expectations are native expected fields, with no stub, ignore or user-code judgment.",
+    "Original147 definitions/129 top-level cases remain byte-identical and semantically identical in the merged script."
+  ],
+  "residuals": [
+    "Installed import/execution and product coverage delta remain pending root clone run.",
+    "All43 calibration-derived semantic oracles retain pending independent requirement review.",
+    "Lexical acceptance does not prove a V3 write is permitted by the downstream device or parameter type."
+  ],
+  "newNativeExecutions": 0
+}

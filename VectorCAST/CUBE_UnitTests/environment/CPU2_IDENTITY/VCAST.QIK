@@ -1,0 +1,20 @@
+--  QuickParse File Version: QP_ALL_DEFINED_ENTITIES  --
+HOME_DIRECTORY D:/CUBE/vectorcast/cube_unittests/environment/cpu2_identity
+BEGIN_RECORD cpu2_identity_vcast_ports.c
+CHECKSUM  3552323856
+BLACKLIST FALSE
+DEFINED_OBJECTS
+   Cpu2IdentityLegacy_BlankAndReboot
+   Cpu2IdentityLegacy_CorruptedStore
+   Cpu2IdentityLegacy_SingleValidSlot
+   Cpu2IdentityLegacy_WriteFailure
+   __debugbreak
+   wcsnlen_s
+CALLED_OBJECTS
+   SensorSafeIdentity_Initialize
+   SensorSafeIdentity_NextHostNonce
+STATIC_MEMBERS_DECLARED
+STATIC_MEMBERS_NEEDED
+GLOBAL_OBJECTS_NEEDED
+GLOBAL_OBJECTS_DEFINED
+END_RECORD cpu2_identity_vcast_ports.c

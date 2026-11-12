@@ -1,0 +1,175 @@
+{
+  "archiveDate": "2026-11-03",
+  "sourceDirectory": "C:/Users/admin/Downloads",
+  "extraction": "Windows tar.exe (RAR read); original filenames retained",
+  "files": [
+    {
+      "board": "DM4电源板V6.0",
+      "kind": "原始压缩包",
+      "path": "原始压缩包/DM4电源板V6.0.rar",
+      "bytes": 651560,
+      "sha256": "DA3A57D2D3C8E54C9CC9FEE627F1AF691C685E594B32A48741762FCEFFB7F163"
+    },
+    {
+      "board": "DM4电源板V6.0",
+      "kind": ".xlsx",
+      "path": "DM4电源板V6.0/DM4-1.DM4电源板V6.0焊接BOM单2026.8.10.xlsx",
+      "bytes": 16892,
+      "sha256": "6EA9E7A21A210B29A994481EF1F95FCA367645384254B9BDB0F8432C06E08842"
+    },
+    {
+      "board": "DM4电源板V6.0",
+      "kind": ".PcbDoc",
+      "path": "DM4电源板V6.0/DM4电源板V6.0.PcbDoc",
+      "bytes": 792064,
+      "sha256": "B5FA2070389B54665008AC8A825F92942C6C82B52D3BEDC7ED3166123A8467F7"
+    },
+    {
+      "board": "DM4电源板V6.0",
+      "kind": ".pdf",
+      "path": "DM4电源板V6.0/DM4电源板V6.0.pdf",
+      "bytes": 44203,
+      "sha256": "0CD301DBDC95EB5E56EF039D47ECA747484CC9F6952452DB4D80238F532D0DCF"
+    },
+    {
+      "board": "DM4电源板V6.0",
+      "kind": ".PrjPcb",
+      "path": "DM4电源板V6.0/DM4电源板V6.0.PrjPcb",
+      "bytes": 40535,
+      "sha256": "3B2BFD7A7A36A457346D5C4AA3FBF64BA556D0E895D6CD533E81D5C82EDA4CCC"
+    },
+    {
+      "board": "DM4电源板V6.0",
+      "kind": ".SchDoc",
+      "path": "DM4电源板V6.0/DM4电源板V6.0.SchDoc",
+      "bytes": 171520,
+      "sha256": "2E3B6BD543E68AF13E1A1F9A9103B0858E36BF426E9C17BF582A1580A23CAB62"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": "原始压缩包",
+      "path": "原始压缩包/DM4驱动板V6.02.rar",
+      "bytes": 812953,
+      "sha256": "8648E4D5D07ACE91CB401BE5BE911C1AC56CF34E41F52C755C9E5BD20DD258E9"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": ".xlsx",
+      "path": "DM4驱动板V6.02/DM4-2.DM4驱动板V6.02焊接BOM单2026.10.14.xlsx",
+      "bytes": 18687,
+      "sha256": "993DE37D17CCEB8F78D2331A609BDD8A42F99BF8287205C1BF6079815B0EE20F"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": ".PcbDoc",
+      "path": "DM4驱动板V6.02/DM4驱动板V6.02.PcbDoc",
+      "bytes": 1123840,
+      "sha256": "8619CB16CA100F6BBB4411054AFBC613585D7C7EC83E4CA71EF4BD4E91861FB3"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": ".pdf",
+      "path": "DM4驱动板V6.02/DM4驱动板V6.02.pdf",
+      "bytes": 446904,
+      "sha256": "83D874B7A382E3BF69F54EB29F4504E1BFFBDF94E1667AF0A581578B54BE3F2B"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": ".PrjPcb",
+      "path": "DM4驱动板V6.02/DM4驱动板V6.02.PrjPcb",
+      "bytes": 40550,
+      "sha256": "491B74C5C29EA93E7D09A1A9E8CC6BD5AF7AB762D78C711ED55014953EC73CAE"
+    },
+    {
+      "board": "DM4驱动板V6.02",
+      "kind": ".SchDoc",
+      "path": "DM4驱动板V6.02/DM4驱动板V6.02.SchDoc",
+      "bytes": 439296,
+      "sha256": "FACADEF44F68075887937A1C44D6E6AB351FB7746C2C5B112D14E1C1FAAF0C49"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": "原始压缩包",
+      "path": "原始压缩包/DM4采集板V6.02.rar",
+      "bytes": 758165,
+      "sha256": "5700FC853967F3B8BD5536A775D7FFC82B0FBF04E2BE0D33523D47D869E8A164"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": ".xlsx",
+      "path": "DM4采集板V6.02/DM4-3.DM4采集板V6.02焊接BOM单2026.10.24.xlsx",
+      "bytes": 18214,
+      "sha256": "E0596079235E10A24C42A269860012F3A52E13A6C5AE669CDB776DDEBFF8E9BA"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": ".PcbDoc",
+      "path": "DM4采集板V6.02/DM4采集板V6.02.PcbDoc",
+      "bytes": 1028608,
+      "sha256": "03F4F1E3F772987EF82EB64CC07D3FA14753C83858CD6A59605FA6BE02B3793A"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": ".pdf",
+      "path": "DM4采集板V6.02/DM4采集板V6.02.pdf",
+      "bytes": 350652,
+      "sha256": "5C04CBCAEF99F93CC585056C56C84A8FA715E25FB805D35349B7A8305D5692D1"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": ".PrjPcb",
+      "path": "DM4采集板V6.02/DM4采集板V6.02.PrjPcb",
+      "bytes": 40635,
+      "sha256": "81C107B2146E4E5B39FB18C035E899CCE82D4237D0A9FDE0E73E53EDD5CD27D7"
+    },
+    {
+      "board": "DM4采集板V6.02",
+      "kind": ".SchDoc",
+      "path": "DM4采集板V6.02/DM4采集板V6.02.SchDoc",
+      "bytes": 414208,
+      "sha256": "7DAFC8AAB69B92BFDFB192C789E596E0BCFEC577F33B39521CF3D1D175FC5DA3"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": "原始压缩包",
+      "path": "原始压缩包/DM4测水连接板V6.0.rar",
+      "bytes": 662548,
+      "sha256": "59B7B3EDBA0EE795665C480233954E76C213F8B3857360ACD4DD91DEB56CDAE5"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": ".xlsx",
+      "path": "DM4测水连接板V6.0/DM4-4.DM4测水连接板V6.0焊接BOM单2026.8.10.xlsx",
+      "bytes": 16055,
+      "sha256": "1AA474A5455C874586311EE0D9005784BD675B15DA764EA20C28E447FD14E2EE"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": ".PcbDoc",
+      "path": "DM4测水连接板V6.0/DM4测水连接板V6.0.PcbDoc",
+      "bytes": 866304,
+      "sha256": "B757E8062404C51E657528AC9EF6C8071010CD5103581C57196B687F1D9ADDAD"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": ".pdf",
+      "path": "DM4测水连接板V6.0/DM4测水连接板V6.0.pdf",
+      "bytes": 136849,
+      "sha256": "A3B9A09F14604AE73CD8032136CB0B48E99A796F5FD80A61337A4F133C0E12E4"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": ".PrjPcb",
+      "path": "DM4测水连接板V6.0/DM4测水连接板V6.0.PrjPcb",
+      "bytes": 40506,
+      "sha256": "0C7CF7DB5C49889EB63E8632A014B11ED515E6B5B31295916DDD69ECB3E87EAD"
+    },
+    {
+      "board": "DM4测水连接板V6.0",
+      "kind": ".SchDoc",
+      "path": "DM4测水连接板V6.0/DM4测水连接板V6.0.SchDoc",
+      "bytes": 117248,
+      "sha256": "2A564C09FDDC5251B9A9BFACD198F6274EEBE7B69B8639E566C78AE396FC2B4D"
+    }
+  ]
+}

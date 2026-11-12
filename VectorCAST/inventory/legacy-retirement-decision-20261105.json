@@ -1,0 +1,10 @@
+{
+  "decision": "User subsequently directed immediate deletion of all CPU2 legacy unit-test drivers.",
+  "priorApprovedProposal": "VectorCAST/inventory/deadline-gate-migration-proposal.json",
+  "priorProposalSha256": "d9190ddaa512a81f1378aa206885d34d448997ff60e2c821bf7818e77f90bafd",
+  "priorProposalDisposition": "36/38 transition not implemented; superseded by immediate all-driver retirement.",
+  "frozenMatrixChanged": false,
+  "checkerChanged": false,
+  "legacyNativeGateStatus": "unavailable_pending_VectorCAST_replacement",
+  "recordedAt": "2026-11-05T03:57:05.723105+00:00"
+}

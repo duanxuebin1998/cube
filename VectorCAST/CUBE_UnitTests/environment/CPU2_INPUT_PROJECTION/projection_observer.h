@@ -1,0 +1,34 @@
+#ifndef LEGACY_NATIVE_OBSERVER_H_
+#define LEGACY_NATIVE_OBSERVER_H_
+#include <stdint.h>
+#define LEGACY_OBSERVATION_CAPACITY 1024U
+typedef struct {
+    uint32_t count;
+    uint32_t overflow;
+    uint64_t values[LEGACY_OBSERVATION_CAPACITY];
+} LegacyObservation;
+LegacyObservation VcastProjection_SensorInput_ProductProjection(void);
+LegacyObservation VcastProjection_SensorInput_PositiveProjection(void);
+LegacyObservation VcastProjection_SensorInput_ArgumentAndOverlapGate(void);
+LegacyObservation VcastProjection_SensorInput_IdentityAndCrcGates(void);
+LegacyObservation VcastProjection_SensorInput_PayloadGates(void);
+LegacyObservation VcastProjection_SensorInput_CounterAndGenerationGates(void);
+LegacyObservation VcastProjection_SensorInput_ReceiptAndQualityGates(void);
+LegacyObservation VcastProjection_SensorInput_StatusAndDiagnosticGates(void);
+LegacyObservation VcastProjection_SensorInput_TimeAndAgeGates(void);
+LegacyObservation VcastProjection_PositionInput_ProductProjection(void);
+LegacyObservation VcastProjection_PositionInput_PositiveProjection(void);
+LegacyObservation VcastProjection_PositionInput_ArgumentAndOverlapGate(void);
+LegacyObservation VcastProjection_PositionInput_IdentityAndSourceGates(void);
+LegacyObservation VcastProjection_PositionInput_MetadataGates(void);
+LegacyObservation VcastProjection_PositionInput_TimeGates(void);
+LegacyObservation VcastProjection_MotionInput_ProductProjection(void);
+LegacyObservation VcastProjection_MotionInput_PositiveProjection(void);
+LegacyObservation VcastProjection_MotionInput_ArgumentAndOverlapGate(void);
+LegacyObservation VcastProjection_MotionInput_IdentityAndSourceGates(void);
+LegacyObservation VcastProjection_MotionInput_GenerationGate(void);
+LegacyObservation VcastProjection_MotionInput_ReceiptGate(void);
+LegacyObservation VcastProjection_MotionInput_ValidityAndReservedGates(void);
+LegacyObservation VcastProjection_MotionInput_TimeGate(void);
+LegacyObservation VcastProjection_MotionInput_DirectionAndSpeedGate(void);
+#endif /* LEGACY_NATIVE_OBSERVER_H_ */

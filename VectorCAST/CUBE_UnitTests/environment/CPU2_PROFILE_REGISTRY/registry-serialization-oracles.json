@@ -1,0 +1,620 @@
+{
+  "method": "Independent MSB-first reflected Castagnoli CRC32C",
+  "standardCheck": "E3069283",
+  "emptyCatalogCheck": "9522E17F",
+  "legacyConfigCheck": "9F53DE3D",
+  "catalogs": [
+    {
+      "case": "REG_CATALOG_EMPTY_NULL",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_EMPTY_STORAGE",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_CANDIDATE_ONLY",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_ONE_ADMITTED",
+      "bytesHex": "010001000101022c0100c41f09882765",
+      "expectedCrc": 2680199304,
+      "expectedCount": 1,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_TWO_ADMITTED",
+      "bytesHex": "010002000101022c0100c41f098827650101022c02007c1cff1ee8a6",
+      "expectedCrc": 743464554,
+      "expectedCount": 2,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_FILTER_SENSOR",
+      "bytesHex": "010001000101022c0100c41f09882765",
+      "expectedCrc": 2680199304,
+      "expectedCount": 1,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_NO_SENSOR_MATCH",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_MIXED_CANDIDATE",
+      "bytesHex": "010001000101022c02007c1cff1ee8a6",
+      "expectedCrc": 788994205,
+      "expectedCount": 1,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_ASCENDING_SENSOR_TYPE",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_ASCENDING_PROFILE_ID",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_ASCENDING_PROFILE_VERSION",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_ASCENDING_SAFETY_FUNCTION_ID",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_COUNT16_CANDIDATE",
+      "bytesHex": "01000000",
+      "expectedCrc": 2502091135,
+      "expectedCount": 0,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    },
+    {
+      "case": "REG_CATALOG_COUNT16_ADMITTED",
+      "bytesHex": "010010000101022c0100c41f098827650102022c0100c41f1804d4130103022c0100c41f17807a3e0104022c0100c41f3a1c33fe0105022c0100c41f35989dd30106022c0100c41f24146ea50107022c0100c41f2b90c0880108022c0100c41f8f5a11200109022c0100c41f80debf0d010a022c0100c41f91524c7b010b022c0100c41f9ed6e256010c022c0100c41fb34aab96010d022c0100c41fbcce05bb010e022c0100c41fad42f6cd010f022c0100c41fa2c658e00110022c0100c41f14a1b999",
+      "expectedCrc": 3747960179,
+      "expectedCount": 16,
+      "method": "MSB-first0x1EDC6F41 with input/output reflection"
+    }
+  ],
+  "admittedEntries": [
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 1,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 1697089545,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010102012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 1697089545
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 2,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 332661784,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010202012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 332661784
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 3,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 1048215575,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010302012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 1048215575
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 4,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 4264762426,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010402012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 4264762426
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 5,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 3550320693,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010502012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 3550320693
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 6,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 2775454756,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010602012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 2775454756
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 7,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 2294321195,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010702012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 2294321195
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 8,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 538008207,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010802012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 538008207
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 9,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 230678144,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010902012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 230678144
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 10,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 2068599441,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010a02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 2068599441
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 11,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 1457706654,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010b02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 1457706654
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 12,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 2527808179,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010c02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 2527808179
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 13,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 3137719996,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010d02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 3137719996
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 14,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 3455468205,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010e02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 3455468205
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 15,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 3763914402,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02010f02012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 3763914402
+    },
+    {
+      "entry": {
+        "key": {
+          "sensor_type": 1,
+          "profile_id": 16,
+          "profile_version": 2,
+          "safety_function_id": 1
+        },
+        "payload_len": 44,
+        "required_field_mask": 8132,
+        "timing": {
+          "report_period_ms": 500,
+          "min_inter_report_ms": 450,
+          "max_inter_report_ms": 550,
+          "first_report_timeout_ms": 150,
+          "stop_window_ms": 150,
+          "bus_idle_guard_ms": 5,
+          "silence_confirm_ms": 700,
+          "max_data_age_ms": 750
+        },
+        "max_sample_counter_delta": 10,
+        "profile_contract_crc32": 305419896,
+        "profile_config_crc32": 2579079444,
+        "whole_frame_reject_diag_mask": 0,
+        "safety_param_manifest_version": 1,
+        "admission_evidence": 255,
+        "production_admitted": 1,
+        "name_present": 1
+      },
+      "configBytesHex": "02011002012cc41ff401c2012602960096000500bc02ee0278563412",
+      "expectedConfigCrc": 2579079444
+    }
+  ]
+}

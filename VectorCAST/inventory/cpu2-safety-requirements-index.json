@@ -1,0 +1,821 @@
+{
+  "subject": "CPU2 safety requirement traceability input index",
+  "recordedAtUtc": "2026-11-06T05:53:34.352808+00:00",
+  "source": "docs/06_SIL功能安全认证/07_北德SIL认证文件/2-13 软件安全需求规范 SWSR_DSM_V1.0.docx",
+  "sourceSha256": "9881993344272266be8bcb1944f8914db4b92e9cd5c68bec81d8fba3451dad10",
+  "method": "Explicit [R] paragraphs and exact diagnostic-table identifiers",
+  "requirementCount": 41,
+  "interpretation": "Identifiers and text are indexed. Applicability, test sufficiency and approval remain separate review activities.",
+  "requirements": [
+    {
+      "id": "SWSR-DSM-010",
+      "statementsAndOrigins": [
+        {
+          "statement": "SIL 配置仅允许使用经批准的 CPU1 端点、DM4 运行数据 Profile 及界位对应的唯一 safety_function_id。Profile 规定安全数据字段及诊断规则。功能标识或必需字段集未批准、身份或协议不匹配、会话建立失败时，不得形成安全结果，也不得改用普通协议继续安全测量。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 48
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-011",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPU1 仅在合法 START_STREAM 成功后按 DM4 运行数据 Profile周期上报同一采样的完整快照；未活动、复位、故障或 STOP_STREAM 后应保持静默。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 49
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-012",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPU2 应整帧验收端点身份、协议、会话、序号、采样计数、数据年龄、Profile、safety_function_id、配置摘要、有效字段、状态、诊断和 CRC；任一检查条件失败时应拒绝整帧并撤销可信快照。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 50
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-020",
+      "statementsAndOrigins": [
+        {
+          "statement": "界位安全测量应采用独立安全路径；不得直接调用现有普通测量实现，也不得以普通测量作为故障后的降级路径。正常持续跟踪时，界位变化至输出更新的响应时间不得超过 1 s，软件应尽快处理，不设置人为等待时间。对外声明的最大跟随速度为 20 mm/s；软件设计应支持高于该值的跟随能力，不以 20 mm/s 设置程序限速。在设备规定的整个工作温度范围内，界位测量与电流输出的综合误差不得超过本机量程跨度（上限减下限）的 0.03%。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 52
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-021",
+      "statementsAndOrigins": [
+        {
+          "statement": "新的安全开始命令须通过配置、Profile、功能标识、电源、位置、运动及所需输出检查，再按命令邮箱、电机、UART6 顺序取得资源，才可建立会话并运动。SIL 检查四路继电器；电流开启时还须满足 SWSR-DSM-025，初始化失败同时禁止普通和 SIL 测量；关闭时跳过电流检查。失败提示原因，不自动改参数。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 53
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-022",
+      "statementsAndOrigins": [
+        {
+          "statement": "搜索和跟踪仅使用当前会话内完整验收且未过期的可信快照，并监督位置、限位、失步、运行时间和停止确认。电机 SPI 访问应在有限时间内返回，沿用驱动错误码和停机处理；具体超时由 HSI 确定。应区分驱动器故障与通信失败，核对驱动状态、运动命令和位置；失败不得继续使用原位置和结果。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 54
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-023",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPU2 应原子发布安全结果快照，至少包含界位位置、有效性、稳定性、代际、时间、配置身份、样本序号、状态和首次故障；仅安全核心可写，非安全功能只可读取一致副本。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 55
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-024",
+      "statementsAndOrigins": [
+        {
+          "statement": "故障判定后立即撤销结果、锁存首次故障、禁止新运动并请求四路报警；电流开启且软件可控时请求 22.0 mA。随后完成停止、STOP_STREAM、CPU1 静默及输出诊断确认。全程自故障发生起≤2 s，包含检测；不得等待普通刷新或受阻尼、保持旧值、日志拖延。电流关闭仅免除电流动作。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 56
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-025",
+      "statementsAndOrigins": [
+        {
+          "statement": "共用既有输出服务，正常值来自有效稳定的安全结果；4 mA/20 mA 对应本机量程下限/上限，四路按报警组合、阈值和回差动作。电流开启时 SIL 准入要求：来源为“安全界位”、关闭固定电流、退出仿真维护、故障不保持旧值、初始/故障电流均为 22.0 mA、量程有效且与现场一致。修正和阻尼限值待定。不符即拒绝，不改参数。未就绪时四路报警，开启的电流为 22.0 mA，不因此锁存故障。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 57
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-030",
+      "statementsAndOrigins": [
+        {
+          "statement": "软件应管理空闲、安全进入、界位搜索、持续跟踪、安全退出和安全故障状态，并为每个状态规定允许操作、超时和转换条件。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 59
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-031",
+      "statementsAndOrigins": [
+        {
+          "statement": "上电、复位或普通运行期间，安全结果应无效且不得自动建立传感器安全通信协议会话；只有收到合法界位安全命令并通过入口检查后，方可执行 HELLO 和 START_STREAM。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 60
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-032",
+      "statementsAndOrigins": [
+        {
+          "statement": "持续跟踪应保持运行，直至收到取消、普通命令切换请求或检测到故障。取消和正常切换应进入安全退出，不得被记录为安全故障；退出完成前不得启动普通测量。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 61
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-033",
+      "statementsAndOrigins": [
+        {
+          "statement": "故障后保持锁存、报警和结果无效。新的安全开始命令同时请求复位和测量；先检查故障消除、诊断、SIL 参数及所需输出，失败继续报警且不运动，通过后复位并建立新会话、取新样本和搜索，稳定后恢复正常输出。无关命令、普通命令和自动重试不得复位；保留故障记录，不设单独复位或人工复验。普通模式保留原受限自动恢复。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 62
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-040",
+      "statementsAndOrigins": [
+        {
+          "statement": "诊断控制事务、唯一活动端点、运行帧完整性、会话、序号、重放和独立超时；失败时拒绝整帧并撤销可信快照。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 16,
+            "otherCells": [
+              "控制、接收和独立超时",
+              "2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-041",
+      "statementsAndOrigins": [
+        {
+          "statement": "诊断 DM4 运行数据 Profile、safety_function_id、必需字段、有效位、状态、范围、质量、样本计数和数据年龄。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 17,
+            "otherCells": [
+              "数据接收和使用前",
+              "2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-042",
+      "statementsAndOrigins": [
+        {
+          "statement": "诊断运动、位置、限位、更新停滞和停止确认；异常时执行 SWSR-DSM-022 至 024。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 18,
+            "otherCells": [
+              "运动前、中、后",
+              "2-1、2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-043",
+      "statementsAndOrigins": [
+        {
+          "statement": "监督 CPU2 本地电源及 CPU1 传感器侧供电诊断；异常时禁止运动并执行安全故障响应。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 19,
+            "otherCells": [
+              "启动和周期运行",
+              "2-1、2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-044",
+      "statementsAndOrigins": [
+        {
+          "statement": "校验配置版本、长度、完整性、测量、量程、继电器及电流参数。FRAM 使用 A/B 副本和 CRC32，写后完整读回；无有效副本或 SIL 参数不符合时拒绝进入。SIL 运行中拒绝相关参数写入，停止后保存校验并在下次开始时重新检查。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 20,
+            "otherCells": [
+              "启动和进入前",
+              "1-7、2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-045",
+      "statementsAndOrigins": [
+        {
+          "statement": "完整程序存储器、RAM 和栈自检由后续芯片自检库实现，预留启动、周期调用及故障处理接口；库、项目和周期按 HSR、FMEDA 确定。MPU 配置保留后续评估，现有参数和安全数据完整性检查继续保留。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 21,
+            "otherCells": [
+              "安全数据按现行要求；完整自检库集成后按批准周期",
+              "2-1、FMEDA"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-046",
+      "statementsAndOrigins": [
+        {
+          "statement": "监督通信、测量、诊断、运动、结果和所需输出的实际进展；停滞时执行安全故障处理。CPU2 看门狗刷新策略本阶段保留接口，后续单独评估。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 22,
+            "otherCells": [
+              "安全监督周期",
+              "2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-047",
+      "statementsAndOrigins": [
+        {
+          "statement": "诊断安全结果的代际、时标、有效性、稳定性、配置身份和首次故障一致性；失败时使结果无效。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 23,
+            "otherCells": [
+              "发布和读取前",
+              "SWSR-DSM-023"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-048",
+      "statementsAndOrigins": [
+        {
+          "statement": "电流开启时检查初始化、目标值、AD5421 写入、控制寄存器回读和 READFAULT 内置诊断。初始化失败禁止普通与 SIL 测量；SIL 运行中访问失败、回读不一致、故障或超时执行安全故障响应。关闭时不以 AO 诊断阻止测量。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 24,
+            "otherCells": [
+              "输出前及周期运行",
+              "1-7、2-1、2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-049",
+      "statementsAndOrigins": [
+        {
+          "statement": "复用继电器服务核对命令及 NC/NO 反馈：普通模式检查已启用通道，SIL 检查四路。过滤切换波动，超期不一致或黏连时锁存错误、报警并停止测量。消抖和确认时间由 HSI 确定。",
+          "origin": {
+            "kind": "diagnostic_table_row",
+            "zeroBasedTableRowIndex": 25,
+            "otherCells": [
+              "输出后及周期运行",
+              "1-7、2-1、2-5"
+            ]
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-050",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全相关软件应按批准的安全生命周期和 V 模型开发，保持需求、设计、代码与验证的双向追溯。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 140
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-051",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全功能与非安全功能应采用模块化结构和受控接口隔离，并验证安全相关模块的完整调用范围和非干扰。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 141
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-052",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全相关 C 代码应遵循批准的编码规范；偏离项应评审并补充验证。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 142
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-053",
+      "statementsAndOrigins": [
+        {
+          "statement": "软件应采用防御式编程，并使异常输入、超时和异常路径转入规定的安全故障处理。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 143
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-054",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全相关代码应执行静态分析、代码审查和复杂度检查，发现的问题应记录、处理并复核。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 144
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-055",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全相关软件应执行基于需求的单元、集成、软硬件集成和回归测试，并满足批准的验证计划及覆盖准则。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 145
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-060",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全相关软件应仅通过经批准 HSI 规定的驱动和接口访问安全相关硬件；接口失败时应执行规定的安全故障响应。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 147
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-061",
+      "statementsAndOrigins": [
+        {
+          "statement": "上电、复位、掉电检测及故障时应使结果无效、禁止运动；全部入口条件通过后方可运动。保留必要等待、步骤内有限重试和错误码。电流开启时须完成初始化及通信保护配置回读；关闭时跳过该项。首次上电电流、接管期限及初始化未完成时的保护由 HSI 单独规定。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 148
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-062",
+      "statementsAndOrigins": [
+        {
+          "statement": "中断处理应有界、非阻塞且优先级受控；安全共享数据应采用原子访问或一致性快照。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 149
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-063",
+      "statementsAndOrigins": [
+        {
+          "statement": "保留 CPU2 片内及外部看门狗接口，本阶段不调整其刷新实现；后续结合启动与运行进展、失控路径及 2 s 故障总预算单独评估，确定刷新条件和验证项目。AD5421 通信保护按 SWSR-DSM-064 单独设计。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 150
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-064",
+      "statementsAndOrigins": [
+        {
+          "statement": "电流输出开启时，普通和 SIL 模式均应启用 AD5421 通信超时保护并回读核对。按 1 s 档设计，正常通信留出余量，最终经设备测试确定；关闭时不要求启用。芯片及回路有电且保护生效时，通信中断允许约 24 mA 硬件报警。SIL 检测、报警及其他安全动作纳入 2 s 总预算；通信恢复不得自行解除 SIL 故障，按 SWSR-DSM-033 处理。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 151
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-065",
+      "statementsAndOrigins": [
+        {
+          "statement": "DO1～DO4 均为安全输出，现场使用 COM-NO 端子；正常无报警时闭合，未就绪或安全故障时断开。CPU2 逐路控制 GPIO，并核对命令与 NC/NO 触点反馈。控制电平、反馈组合、消抖时间及动作确认期限由 HSI 规定。任一路反馈无效、不一致、黏连或超时，执行 SWSR-DSM-024。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 152
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-070",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPU2 按 HSI 执行 HELLO、START_STREAM 和 STOP_STREAM。安全流建立后仅由唯一活动 CPU1 端点主动上报；CPU2 不发送运行轮询。取消或故障退出时，CPU2 执行 STOP_STREAM 并确认停止上报。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 155
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-071",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPU3 复用现有页面及通道，读取与输出一致的完整结果。正常显示/上传有效稳定值；搜索或未就绪显示状态和“--”或不可用、上传无效；故障增加原因及错误码。旧值和 0 不代替无效标识。请求由 CPU2 校验，SIL 运行中拒绝安全参数修改；断线、失配、同步不完整或过期时标为不可用。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 156
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-072",
+      "statementsAndOrigins": [
+        {
+          "statement": "CPUW 仅提供非安全辅助信息，不参与安全结果有效性判定，也不作为安全运动的必需输入。普通传感器协议、DM4 普通协议和维护协议不得形成安全结果，不得作为安全测量故障后的替代路径。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 157
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-080",
+      "statementsAndOrigins": [
+        {
+          "statement": "故障注入和直接硬件测试入口只允许存在于专用测试构建中，并应受测试状态机约束。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 159
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-081",
+      "statementsAndOrigins": [
+        {
+          "statement": "软件应提供只读的状态、故障、时标和进展观测信息，以支持状态转换、故障响应和 FTTI 验证。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 160
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    },
+    {
+      "id": "SWSR-DSM-082",
+      "statementsAndOrigins": [
+        {
+          "statement": "安全发布构建不得包含可达的故障注入或直接硬件测试入口；构建标识和配置检查应证明测试能力未进入发布配置。",
+          "origin": {
+            "kind": "normative_paragraph",
+            "zeroBasedParagraphIndex": 161
+          }
+        }
+      ],
+      "multipleDifferentStatements": false,
+      "cpu2Applicability": "REVIEW_PENDING",
+      "caseLevelTrace": "REVIEW_PENDING",
+      "approvalEvidence": "Not established by text extraction",
+      "verificationStatus": "NOT_DETERMINED_BY_THIS_INDEX"
+    }
+  ],
+  "componentMappingCandidates": [
+    {
+      "requirement": "SWSR-DSM-010",
+      "components": [
+        "Profile registry and admission"
+      ],
+      "aspect": "Consumer rejection of unadmitted or inconsistent contracts",
+      "remaining": "Approved endpoint/Profile/function baseline and complete start path"
+    },
+    {
+      "requirement": "SWSR-DSM-012",
+      "components": [
+        "Frame",
+        "DM4 Profile",
+        "Monitor"
+      ],
+      "aspect": "Component checks of complete-frame metadata, payload and snapshot invalidation",
+      "remaining": "Combined production receive path and all acceptance conditions"
+    },
+    {
+      "requirement": "SWSR-DSM-022",
+      "components": [
+        "Monitor",
+        "Input snapshot"
+      ],
+      "aspect": "Snapshot freshness, session identity and coherent input",
+      "remaining": "Motion, position, limits, SPI deadlines and stop confirmation"
+    },
+    {
+      "requirement": "SWSR-DSM-023",
+      "components": [
+        "Monitor",
+        "Result content"
+      ],
+      "aspect": "Snapshot fields, generation and integrity checks",
+      "remaining": "Publication ownership, concurrency/interleaving and consistent external readers"
+    },
+    {
+      "requirement": "SWSR-DSM-024",
+      "components": [
+        "Monitor invalidation"
+      ],
+      "aspect": "Local invalidation and retained failure reason",
+      "remaining": "Motion inhibition, physical outputs, STOP_STREAM, silence and complete2second response"
+    },
+    {
+      "requirement": "SWSR-DSM-040",
+      "components": [
+        "Frame",
+        "Monitor"
+      ],
+      "aspect": "Receive checks and independent numeric timeout boundaries",
+      "remaining": "Control transactions, unique endpoint and integrated timeout supervision"
+    },
+    {
+      "requirement": "SWSR-DSM-041",
+      "components": [
+        "DM4 Profile",
+        "Input snapshot",
+        "Monitor"
+      ],
+      "aspect": "Data shape, status, counters and age",
+      "remaining": "Complete live acquisition and use path"
+    },
+    {
+      "requirement": "SWSR-DSM-044",
+      "components": [
+        "Configuration snapshot and source"
+      ],
+      "aspect": "In-memory configuration identity and semantic validation",
+      "remaining": "FRAM copies/readback, SIL parameter write exclusion and restart checks"
+    }
+  ]
+}

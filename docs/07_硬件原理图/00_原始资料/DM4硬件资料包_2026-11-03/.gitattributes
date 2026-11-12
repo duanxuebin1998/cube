@@ -1,0 +1,2 @@
+# Preserve original CAD project bytes referenced by the SHA-256 manifest.
+*.PrjPcb binary

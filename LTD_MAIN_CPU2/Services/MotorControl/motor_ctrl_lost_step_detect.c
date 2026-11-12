@@ -22,6 +22,7 @@ static int_fast32_t s_legacy_window_write_index = 0; /* 常规丢步检测采样环形缓冲
 static int_fast32_t s_legacy_window_sample_count = 0; /* 常规丢步检测缓冲区当前已有的有效样本数。 */
 static uint32_t s_legacy_window_check_tick = 0; /* 常规丢步检测最近一次执行窗口统计的 HAL 毫秒节拍。 */
 static uint32_t s_legacy_window_alarm_tick = 0; /* 常规丢步告警最近一次上报的 HAL 毫秒节拍。 */
+static uint8_t s_legacy_window_alarm_valid = 0U; /* 0: no previous alarm */
 
 /* 方式5按指令方向累计有效前进量和期望位移，避免换向抵消及往返抖动虚增。 */
 typedef struct {
@@ -45,6 +46,7 @@ typedef struct {
     int_fast32_t samples; /* 滚动窗口中已有的有效快照数。 */
     int8_t last_command_dir; /* 上一调用后生效的MOTOR_DIRECTION_UP/DOWN。 */
     uint8_t tracking_active; /* 非0表示方式5累计基线已经建立。 */
+    uint8_t alarm_valid; /* 0: no previous alarm */
 } Method5LostStepState;
 
 static Method5LostStepState s_method5_lost_step;
@@ -187,6 +189,7 @@ void MotorCtrl_LostStepInit(void)
     s_legacy_window_sample_count = 0;
     s_legacy_window_check_tick = 0;
     s_legacy_window_alarm_tick = 0;
+    s_legacy_window_alarm_valid = 0U;
 
     for (int_fast32_t i = 0; i < LOST_STEP_WINDOW; i++) {
         pos_buf[i]  = 0;
@@ -246,7 +249,7 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
     uint32_t tick_old = s_legacy_window_ticks[oldest_idx];
     uint32_t tick_new = s_legacy_window_ticks[newest_idx];
 
-    if (tick_new <= tick_old) {
+    if (tick_new == tick_old) {
         return (uint32_t)NO_ERROR;
     }
 
@@ -300,8 +303,10 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
         }
 
         if (encoder_delta_01mm < encoder_min_delta_01mm) {
-            if ((now - s_legacy_window_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
+            if ((s_legacy_window_alarm_valid == 0U) ||
+                ((now - s_legacy_window_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS)) {
                 s_legacy_window_alarm_tick = now;
+                s_legacy_window_alarm_valid = 1U;
                 /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("编码轮未跟随报警 | 最近%.1f s电机尺带变化=%.1fmm | 编码轮尺带变化=%.1fmm | 最小跟随=%.1fmm\r\n",
                        dt_s,
                        (double_t)motor_delta_01mm * 0.1,
@@ -317,8 +322,10 @@ uint32_t MotorCtrl_CheckLostStepAutoTiming(int32_t currentPos)
             (g_measurement.debug_data.cable_length < (s_bottom_reference_01mm - 1000))) ? 1 : 0) : 0)) {
 
         if (avg_speed_mm_s < speed_threshold_mm_s) {
-            if ((now - s_legacy_window_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
+            if ((s_legacy_window_alarm_valid == 0U) ||
+                ((now - s_legacy_window_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS)) {
                 s_legacy_window_alarm_tick = now;
+                s_legacy_window_alarm_valid = 1U;
 
                 (void)printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s平均速度=%.3f mm/s < 阈值=%.3f mm/s | 设定=%.3f mm/s\r\n",
                        (float_t)currentPos / 10.0f,
@@ -463,8 +470,10 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                 encoder_min_progress_01mm = 10U;
             }
             if ((encoder_progress_01mm < encoder_min_progress_01mm) &&
-                ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS)) {
+                ((s_method5_lost_step.alarm_valid == 0U) ||
+                 ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS))) {
                 s_method5_lost_step.last_alarm_tick = now;
+                s_method5_lost_step.alarm_valid = 1U;
                 (void)printf("编码轮未跟随报警 | 最近%.1f s电机有效前进=%.1fmm | 编码轮有效前进=%.1fmm | 最小跟随=%.1fmm | 速度源=方式5有效指令\r\n",
                        dt_s,
                        (double_t)motor_progress_01mm * 0.1,
@@ -479,8 +488,10 @@ uint32_t MotorCtrl_CheckLostStepAutoTimingWithSpeed(int32_t currentPos,
                 (g_measurement.debug_data.cable_length > 1000)) ? ((
                 (g_measurement.debug_data.cable_length < (s_bottom_reference_01mm - 1000))) ? 1 : 0) : 0)) {
             if (avg_speed_mm_s < speed_threshold_mm_s) {
-                if ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS) {
+                if ((s_method5_lost_step.alarm_valid == 0U) ||
+                    ((now - s_method5_lost_step.last_alarm_tick) >= (uint32_t)LOST_STEP_SUPPRESS_MS)) {
                     s_method5_lost_step.last_alarm_tick = now;
+                    s_method5_lost_step.alarm_valid = 1U;
                     (void)printf("电机丢步报警 | 当前位置=%.1f mm | 最近%.1f s有效前进=%.1f mm | 平均速度=%.3f mm/s < 阈值=%.3f mm/s | 有效指令=%.3f mm/s | 期望位移=%.3f mm\r\n",
                            (double_t)currentPos / 10.0,
                            dt_s,

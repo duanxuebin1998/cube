@@ -1,0 +1,49 @@
+#ifndef CPU2_RESULT_GATE_FAULT_CLOSE_OBSERVER_H_
+#define CPU2_RESULT_GATE_FAULT_CLOSE_OBSERVER_H_
+#include <stdint.h>
+#include "safety_config_source_integrity.h"
+#include "safety_test_config_fixture.h"
+#include "safety_test_input_fixture.h"
+#include "safety_fixed_frequency_config_internal.h"
+#include "safety_fixed_frequency_input_internal.h"
+#include "safety_result_gate_candidate.h"
+#include "safety_result_invalidate_candidate.h"
+#include "safety_result_update_publish_candidate.h"
+#include "safety_runtime_fault_result_close_candidate.h"
+#include "safety_runtime_ingress_candidate.h"
+#include "safety_runtime_owner_candidate.h"
+#include "safety_runtime_result_binding_candidate.h"
+#include "safety_runtime_result_port_candidate.h"
+#include "Core/sensor_safe_crc32c.h"
+typedef struct {
+    uint32_t value_count;
+    uint32_t compare_count;
+    uint32_t byte_count;
+    uint32_t overflow;
+    uint64_t left[1474];
+    uint64_t right[1474];
+    int32_t comparison[228];
+    int32_t comparison_right[228];
+    uint8_t bytes[768];
+} Cpu2ReleaseObservation;
+Cpu2ReleaseObservation Cpu2Release_Case_001(void);
+Cpu2ReleaseObservation Cpu2Release_Case_002(void);
+Cpu2ReleaseObservation Cpu2Release_Case_003(void);
+Cpu2ReleaseObservation Cpu2Release_Case_004(void);
+Cpu2ReleaseObservation Cpu2Release_Case_005(void);
+Cpu2ReleaseObservation Cpu2Release_Case_006(void);
+Cpu2ReleaseObservation Cpu2Release_Case_007(void);
+Cpu2ReleaseObservation Cpu2Release_Case_008(void);
+Cpu2ReleaseObservation Cpu2Release_Case_009(void);
+Cpu2ReleaseObservation Cpu2Release_Case_010(void);
+Cpu2ReleaseObservation Cpu2Release_Case_011(void);
+Cpu2ReleaseObservation Cpu2Release_Case_012(void);
+Cpu2ReleaseObservation Cpu2Release_Case_013(void);
+Cpu2ReleaseObservation Cpu2Release_Case_014(void);
+Cpu2ReleaseObservation Cpu2Release_Case_015(void);
+Cpu2ReleaseObservation Cpu2Release_Case_016(void);
+Cpu2ReleaseObservation Cpu2Release_Case_017(void);
+Cpu2ReleaseObservation Cpu2Release_Case_018(void);
+Cpu2ReleaseObservation Cpu2Release_Case_019(void);
+Cpu2ReleaseObservation Cpu2Release_Case_020(void);
+#endif

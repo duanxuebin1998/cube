@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manage-config-options version="7">
+  <config>
+    <key>COVERAGE_TYPE</key>
+    <value>STATEMENT+BRANCH</value>
+  </config>
+  <search-directory type="TESTABLE_SOURCE_DIR">D:\CUBE\LTD_MAIN_CPU2\Services\Sensor\Protocols\SensorSafe\Core</search-directory>
+  <search-directory type="TESTABLE_SOURCE_DIR">D:\CUBE\LTD_MAIN_CPU2\Services\Sensor\Protocols\SensorSafe</search-directory>
+</manage-config-options>

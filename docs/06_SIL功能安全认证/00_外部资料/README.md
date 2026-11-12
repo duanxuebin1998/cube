@@ -1,6 +1,6 @@
 # 外部资料索引
 
-更新日期：2026-07-03
+更新日期：2026-11-10
 
 ## 目录用途
 
@@ -28,7 +28,7 @@
 | 官方公开下载核查 | 已记录 IEC Webstore 和国家标准全文公开系统页面的公开下载状态 | `01_标准与流程/官方预览与公开说明/README.md` |
 | 传感器安全通信相关标准 | 已整理 IEC 61508、IEC 61784-3、IEC 62280、IEC 61511、IEC 62061、ISO 13849-1、IEC 62443 和 EMC 相关标准适用矩阵 | `01_标准与流程/传感器安全通信相关标准适用矩阵.md` |
 | MISRA/CERT 与静态分析 | 已归档 MISRA Compliance、MISRA C:2012 Amendment 4 等公开资料；主规则需从官方渠道授权获取 | `02_编码规范与静态分析/README.md` |
-| STM32 与 X-CUBE-STL | 已归档用户提供的 ST 官方 SIL 资料和 X-CUBE-STL-F4 V2.0.0 包内文档 | `03_STM32与X-CUBE-STL/README.md` |
+| STM32 与 X-CUBE-STL | 已归档 ST 官方 SIL 资料、DM4 用 STM32G0 安全手册 UM2455，以及 X-CUBE-STL-F4 V2.0.0 包内文档；AN5204/AN5205 仍待申请 | [ST 资料入口](03_STM32与X-CUBE-STL/README.md) |
 | 认证机构流程 | 保留 TÜV、exida、DNV 等官方入口和沟通准备项 | `04_认证机构与流程/README.md` |
 | 官方获取或受控资料 | 只记录官方获取路径，不绕过访问控制 | `05_需购买或NDA资料/README.md` |
 | 外部案例 | 已归档用户提供的 Endress+Hauser NMS81 功能安全资料 | `06_案例参考/README.md` |
