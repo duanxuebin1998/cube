@@ -27,10 +27,10 @@
 
 | 主题 | 当前结论 | 依据 |
 | --- | --- | --- |
-| 共享协议版本 | 当前已提交源码共享协议为40，版本组合为CPU2 V1.50.2.1 / CPU3 V1.46.0.0，双端必须严格相等。协议39追加继电器安全界位来源，协议40追加AO安全界位来源及共享故障语义；命令17和安全生产准入仍关闭 | `LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.h`、`LTD_DISPLAY_CPU3/Application/system_param/system_parameter.h`、`CPU2_CPU3协议变更记录.md` |
+| 共享协议版本 | 当前已提交源码共享协议为40，版本组合为CPU2 V1.50.4.0 / CPU3 V1.46.0.0，双端必须严格相等。协议39追加继电器安全界位来源，协议40追加AO安全界位来源及共享故障语义；命令17和安全生产准入仍关闭 | `LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.h`、`LTD_DISPLAY_CPU3/Application/system_param/system_parameter.h`、`CPU2_CPU3协议变更记录.md` |
 | CPU3 外部 COM 快速发现 | 已完成 `0xF8/0x47` V3 简化方案设计，限定为三路外部 COM 只读发现；CPU3 固件、上位机和真实 RS485 台架均尚未实施，不改变当前版本及共享协议 | `CPU3外部COM安全快速设备发现协议设计.md` |
 | LTD 对外协议 | 只维护一套标准Modbus协议，沿用地址宏/枚举和`HoldingRegisterArray[]`、`InputRegisterArray[]`直映射格式；CPU3读已确认快照，FC10等待CPU2合法ACK，七个命令前置参数以ACK确认本次值并后台刷新完整快照；协议35统一DM4类型解释，协议36增加液位定时矫正，协议37调整探底阈值语义，协议38收口继电器最终动作屏蔽语义，历史记录按CPU2程序版本选故障表 | `LTD共享Modbus协议/LTD共享Modbus协议卷.md` |
-| CPU2 参数存储 | `DEVICE_PARAM_VERSION = 3`，当前已提交版本头为`V1.50.2.1`；协议40不改变`DeviceParameters`结构、CRC范围或参数FRAM A/B槽。协议35的DM4类型迁移、协议33 AO迁移、协议34编码轮周长0归一化和既有迁移规则继续生效 | `LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c`、`../00_构建与版本/CPU2参数存储升级清单.md` |
+| CPU2 参数存储 | `DEVICE_PARAM_VERSION = 3`，当前已提交版本头为`V1.50.4.0`；协议40不改变`DeviceParameters`结构、CRC范围或参数FRAM A/B槽。协议35的DM4类型迁移、协议33 AO迁移、协议34编码轮周长0归一化和既有迁移规则继续生效 | `LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c`、`../00_构建与版本/CPU2参数存储升级清单.md` |
 | CPU3 本地显示/通信参数 | `CPU3_PARAM_VERSION = 0x0008`；V7到V8的参数负载布局不变，迁移完整保留显示、SI和三路串口参数，以独立存储版本隔离新增俄文编号与旧双语固件；语言值0/1语义不变，新增2=俄文，非法值回退英文。禁止在未备份并准备重新配置的情况下把已写入V8的设备直接降级到仅识别V7的旧固件：旧固件会把V8识别为未知版本，并将CPU3本地显示、SI及三路串口参数恢复为默认值 | `LTD_DISPLAY_CPU3/Application/system_param/cpu3_comm_display_params.c`、`LTD共享Modbus协议/LTD共享Modbus协议卷.md` |
 | 读取部件参数与 DSM 调试区 | 共享协议为 9 起支持；`debug_data.water_capacitance_x10` 为水位电容快照，蓝牙 RSSI 通过 `WirelessPairingStatus` 尾部输入寄存器发布 | `../00_构建与版本/版本改动与测试/2026-06-13_CPU2_V1.15.0.0_CPU3_V1.14.0.0_读取部件参数蓝牙RSSI与CPU3菜单显示优化_改动与测试方案.md` |
 | DSM CPU1 传统传感器协议 | V5.4 正文、15 个版本/快照矩阵和20组golden frames已同步为静态复查基准；CPU2 V1.36.4.0已落地命令级定长事务和严格帧校验，V1.38.0.0已接入`Cv/CV` RAM版本上下文、CK和CM。模式ACK内部语义、多维护线实机和UART6时序仍未闭环 | `传感器通信协议/DSM传感器协议/README.md`、`../03_问题分析与整改/未处理/2026-07-18_DSM传感器协议适配复查.md` |
