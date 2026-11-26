@@ -1,0 +1,12 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/main.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/math.h", "line": 39, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/stdio.h", "line": 37, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/stdlib.h", "line": 38, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Application/Inc/fault_manager.h", "line": 35, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/usart.h", "line": 36, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h", "line": 30, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.h", "line": 34, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Weight/weight.h", "line": 40, "is_system": false}]
+}

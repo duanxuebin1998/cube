@@ -1,0 +1,5 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Identity/sensor_safe_identity_platform.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Identity/sensor_safe_identity.h", "line": 8, "is_system": false}]
+}

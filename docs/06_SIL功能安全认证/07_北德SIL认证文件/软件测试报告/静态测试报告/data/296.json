@@ -1,0 +1,45 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Utilities/cube_register_access.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdbool.h", "line": 5, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 6, "is_system": false}],
+"entities": [
+{"type": "function",
+"name": "CubeRegister_Read32(unsigned long volatile const*)",
+"line": 9,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "2.000", "STAV2": "2.000", "STAV3": "2.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "1", "STFDT": "1", "STFN1": "1", "STFN2": "1", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "1", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "1", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,3.2,1], "color": "BLACK"}]},
+{"type": "function",
+"name": "CubeRegister_Write32(unsigned long volatile*, unsigned long)",
+"line": 27,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "3.000", "STAV2": "3.000", "STAV3": "3.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "2", "STFDT": "1", "STFN1": "1", "STFN2": "2", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "0", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "2", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,2.2,1], "color": "BLACK"},
+{"edge": [2.2,1,4.2,1], "color": "BLACK"}]},
+{"type": "function",
+"name": "CubeRegister_SetBits32(unsigned long volatile*, unsigned long)",
+"line": 21,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "3.000", "STAV2": "3.000", "STAV3": "3.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "2", "STFDT": "1", "STFN1": "1", "STFN2": "2", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "0", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "2", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,2.2,1], "color": "BLACK"},
+{"edge": [2.2,1,4.2,1], "color": "BLACK"}]},
+{"type": "function",
+"name": "CubeRegister_ClearBits32(unsigned long volatile*, unsigned long)",
+"line": 15,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "3.000", "STAV2": "3.000", "STAV3": "3.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "2", "STFDT": "1", "STFN1": "1", "STFN2": "2", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "0", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "2", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,2.2,1], "color": "BLACK"},
+{"edge": [2.2,1,4.2,1], "color": "BLACK"}]},
+{"type": "function",
+"name": "CubeRegister_HasAllBits32(unsigned long volatile const*, unsigned long)",
+"line": 33,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "4.000", "STAV2": "4.000", "STAV3": "4.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "2", "STFDT": "1", "STFN1": "1", "STFN2": "3", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "1", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "2", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,3.2,1], "color": "BLACK"}]}]
+}

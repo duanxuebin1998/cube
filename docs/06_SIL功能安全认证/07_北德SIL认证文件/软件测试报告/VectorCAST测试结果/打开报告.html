@@ -1,0 +1,183 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VectorCAST 软件测试结果 · 第3版</title><style>
+:root { color-scheme: light; color: #172434; background: #f4f6f8; }
+body { font-family: "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif; line-height: 1.6;
+       max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 28px; margin: 0; } h2 { font-size: 19px; margin: 24px 0 8px; }
+header, section { background: white; border: 1px solid #d5dce4; border-radius: 8px; padding: 16px 20px; margin: 0 0 16px; }
+header p { margin: 8px 0; } section h2 { margin-top: 0; } a { color: #06488d; }
+p { margin: 8px 0 12px; } nav a { display: inline-block; margin-right: 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { background: #eaf0f7; text-align: left; }
+th, td { padding: 7px 9px; border-bottom: 1px solid #e0e4eb; vertical-align: top; }
+td:nth-child(2), td:nth-child(3) { white-space: nowrap; text-align: right; }
+td:first-child { overflow-wrap: anywhere; } td a { text-underline-offset: 2px; }
+tbody tr:nth-child(even) { background: #f7f9fb; }
+.warn { color: #85370e; font-weight: 600; }
+@media (max-width: 580px) {
+  body { padding: 12px 8px; } header, section { padding: 12px; }
+  h1 { font-size: 22px; } th, td { padding: 5px; } table { font-size: 12px; }
+}
+</style></head><body>
+<header><h1>VectorCAST 软件测试结果 · 第3版</h1><p>主工程设有 123 个环境，14,530 / 14,540 条用例通过，1,002,883 / 1,002,883 项比较通过。</p><p class="warn">CPU2_SENSOR_SAFE_B02_SERVICE 有 10 条用例未通过。</p>
+<p>补测分组共 9,667 条。原 CPU2_OUTPUT_VALUE 环境另外纳入 6 条补测。</p>
+<nav><a href="VectorCAST%E4%B8%BB%E5%B7%A5%E7%A8%8B%E6%B1%87%E6%80%BB.html">主工程原生汇总报告</a><a href="#main">主工程环境明细</a><a href="#integration">软件集成测试</a></nav></header>
+<section id="main"><h2>主工程环境明细（123 份）</h2>
+<table><thead><tr><th scope="col">环境与报告</th><th scope="col">用例通过</th><th scope="col">比较通过</th></tr></thead><tbody>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_ANALOG_RELAY_DEFAULT_R2.html">CPU2_ANALOG_RELAY_DEFAULT_R2</a></td><td>1,442 / 1,442</td><td>40,636 / 40,636</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_AS5145_SSI_DECODE_DEFAULT_R1.html">CPU2_AS5145_SSI_DECODE_DEFAULT_R1</a></td><td>50 / 50</td><td>349 / 349</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_BENCH_STOP_TRANSACTION_CURRENT_R3.html">CPU2_BENCH_STOP_TRANSACTION_CURRENT_R3</a></td><td>12 / 12</td><td>144 / 144</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CONFIG_GENERATION_CANDIDATE.html">CPU2_CONFIG_GENERATION_CANDIDATE</a></td><td>3 / 3</td><td>115 / 115</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CONFIG_REVISION.html">CPU2_CONFIG_REVISION</a></td><td>16 / 16</td><td>93 / 93</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CONTROL_HEADER_BOUNDARIES.html">CPU2_CONTROL_HEADER_BOUNDARIES</a></td><td>12 / 12</td><td>78 / 78</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CRC32C.html">CPU2_CRC32C</a></td><td>9 / 9</td><td>9 / 9</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT01_DEADLINE_ORDERED.html">CPU2_CT01_DEADLINE_ORDERED</a></td><td>20 / 20</td><td>280 / 280</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT020522_FIXED_TIMING.html">CPU2_CT020522_FIXED_TIMING</a></td><td>53 / 53</td><td>1,206 / 1,206</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT032330_MOTION_SENSOR.html">CPU2_CT032330_MOTION_SENSOR</a></td><td>29 / 29</td><td>783 / 783</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT04_SNAPSHOT_ORDERED.html">CPU2_CT04_SNAPSHOT_ORDERED</a></td><td>41 / 41</td><td>570 / 570</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT08_SESSION_CONFIG_ORDERED.html">CPU2_CT08_SESSION_CONFIG_ORDERED</a></td><td>19 / 19</td><td>474 / 474</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT0920_INTERFACE_SEQLOCK.html">CPU2_CT0920_INTERFACE_SEQLOCK</a></td><td>27 / 27</td><td>891 / 891</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT1011_RUNTIME_OWNER.html">CPU2_CT1011_RUNTIME_OWNER</a></td><td>51 / 51</td><td>3,723 / 3,723</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT1219_RESULT_PORT.html">CPU2_CT1219_RESULT_PORT</a></td><td>25 / 25</td><td>925 / 925</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT1314_RESULT_PUBLISH.html">CPU2_CT1314_RESULT_PUBLISH</a></td><td>16 / 16</td><td>304 / 304</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT15_SNAPSHOT_ORDERED.html">CPU2_CT15_SNAPSHOT_ORDERED</a></td><td>12 / 12</td><td>324 / 324</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT1627_CONTENT_ADMISSION.html">CPU2_CT1627_CONTENT_ADMISSION</a></td><td>15 / 15</td><td>285 / 285</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT1718_STABLE_GATE.html">CPU2_CT1718_STABLE_GATE</a></td><td>35 / 35</td><td>1,505 / 1,505</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT2133_SNAPSHOT_AO.html">CPU2_CT2133_SNAPSHOT_AO</a></td><td>12 / 12</td><td>204 / 204</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT24_ORDERED.html">CPU2_CT24_ORDERED</a></td><td>15 / 15</td><td>495 / 495</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT24_REPRESENTATION.html">CPU2_CT24_REPRESENTATION</a></td><td>4 / 4</td><td>169 / 169</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT25_POSITION_BINDING_ORDERED.html">CPU2_CT25_POSITION_BINDING_ORDERED</a></td><td>9 / 9</td><td>189 / 189</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT26_ORDERED.html">CPU2_CT26_ORDERED</a></td><td>9 / 9</td><td>254 / 254</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT28_ADMISSION_ORDERED.html">CPU2_CT28_ADMISSION_ORDERED</a></td><td>4 / 4</td><td>60 / 60</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT29_TRANSACTION_SEQUENCE.html">CPU2_CT29_TRANSACTION_SEQUENCE</a></td><td>13 / 13</td><td>377 / 377</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT3132_INPUT_PROJECTION.html">CPU2_CT3132_INPUT_PROJECTION</a></td><td>33 / 33</td><td>487 / 487</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT343536_OUTPUT.html">CPU2_CT343536_OUTPUT</a></td><td>28 / 28</td><td>644 / 644</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT37_ORDERED.html">CPU2_CT37_ORDERED</a></td><td>9 / 9</td><td>189 / 189</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_CT67_TIMING_ORDERED.html">CPU2_CT67_TIMING_ORDERED</a></td><td>13 / 13</td><td>221 / 221</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_DEADLINE.html">CPU2_DEADLINE</a></td><td>34 / 34</td><td>48 / 48</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_DEBUG_SERVICE3_R8.html">CPU2_DEBUG_SERVICE3_R8</a></td><td>142 / 142</td><td>15,489 / 15,489</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_DENSITY_RELAY_PURE.html">CPU2_DENSITY_RELAY_PURE</a></td><td>40 / 40</td><td>55 / 55</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_DENSITY_TANKHEIGHT_DEFAULT_R1.html">CPU2_DENSITY_TANKHEIGHT_DEFAULT_R1</a></td><td>218 / 218</td><td>14,284 / 14,284</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_DM4_V4_B03.html">CPU2_DM4_V4_B03</a></td><td>258 / 258</td><td>1,692 / 1,692</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_ENTRY5_DEFAULT_R1.html">CPU2_ENTRY5_DEFAULT_R1</a></td><td>537 / 537</td><td>34,655 / 34,655</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_ENTRY5_ENGINEERING_R1.html">CPU2_ENTRY5_ENGINEERING_R1</a></td><td>570 / 570</td><td>48,116 / 48,116</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_ERROR_LOG_PURE.html">CPU2_ERROR_LOG_PURE</a></td><td>680 / 680</td><td>6,178 / 6,178</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_ASYNC_R1.html">CPU2_FAULT_ASYNC_R1</a></td><td>54 / 54</td><td>926 / 926</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_MANAGER_HEADER_MACROS.html">CPU2_FAULT_MANAGER_HEADER_MACROS</a></td><td>27 / 27</td><td>216 / 216</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_RECOVERY_CLASS_R1.html">CPU2_FAULT_RECOVERY_CLASS_R1</a></td><td>382 / 382</td><td>1,910 / 1,910</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_RECOVERY_DISPATCH_R1.html">CPU2_FAULT_RECOVERY_DISPATCH_R1</a></td><td>12 / 12</td><td>192 / 192</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_RECOVERY_DYNAMIC_R1.html">CPU2_FAULT_RECOVERY_DYNAMIC_R1</a></td><td>24 / 24</td><td>360 / 360</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FAULT_STOP_FAIL_R1.html">CPU2_FAULT_STOP_FAIL_R1</a></td><td>16 / 16</td><td>272 / 272</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FIXED_FREQUENCY.html">CPU2_FIXED_FREQUENCY</a></td><td>20 / 20</td><td>525 / 525</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FIXED_FREQUENCY_INPUT.html">CPU2_FIXED_FREQUENCY_INPUT</a></td><td>14 / 14</td><td>748 / 748</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_FRAME.html">CPU2_FRAME</a></td><td>216 / 216</td><td>1,850 / 1,850</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_HART_WIRELESS_DEFAULT_R2.html">CPU2_HART_WIRELESS_DEFAULT_R2</a></td><td>102 / 102</td><td>15,005 / 15,005</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_IDENTITY.html">CPU2_IDENTITY</a></td><td>102 / 102</td><td>1,407 / 1,407</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_INPUT_PROJECTION.html">CPU2_INPUT_PROJECTION</a></td><td>24 / 24</td><td>814 / 814</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MAINTENANCE_WEIGHT_R1.html">CPU2_MAINTENANCE_WEIGHT_R1</a></td><td>144 / 144</td><td>81,423 / 81,423</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MEASUREMENT_LEVEL_ZERO_R1.html">CPU2_MEASUREMENT_LEVEL_ZERO_R1</a></td><td>522 / 522</td><td>21,368 / 21,368</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MODBUS_HEADER_CONTRACT.html">CPU2_MODBUS_HEADER_CONTRACT</a></td><td>312 / 312</td><td>622 / 622</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MODBUS_THREE_DEFAULT_R1.html">CPU2_MODBUS_THREE_DEFAULT_R1</a></td><td>145 / 145</td><td>4,223 / 4,223</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MODBUS_THREE_ENGINEERING_R1.html">CPU2_MODBUS_THREE_ENGINEERING_R1</a></td><td>145 / 145</td><td>4,223 / 4,223</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MONITOR_WIRE.html">CPU2_MONITOR_WIRE</a></td><td>27 / 27</td><td>491 / 491</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MOTION_PROTECTION.html">CPU2_MOTION_PROTECTION</a></td><td>20 / 20</td><td>628 / 628</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MOTOR_LOST_FIX_R1.html">CPU2_MOTOR_LOST_FIX_R1</a></td><td>116 / 116</td><td>1,309 / 1,309</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MOTOR_LOST_STEP_R1.html">CPU2_MOTOR_LOST_STEP_R1</a></td><td>28 / 28</td><td>112 / 112</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MOTOR_LOST_WINDOW_R1.html">CPU2_MOTOR_LOST_WINDOW_R1</a></td><td>58 / 58</td><td>483 / 483</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MOTOR_TAPE_SOLVER_R3.html">CPU2_MOTOR_TAPE_SOLVER_R3</a></td><td>92 / 92</td><td>813 / 813</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_MY_CRC_HOSTPORT.html">CPU2_MY_CRC_HOSTPORT</a></td><td>339 / 339</td><td>9,655 / 9,655</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_N01_SENSOR_RUNTIME_R2.html">CPU2_N01_SENSOR_RUNTIME_R2</a></td><td>29 / 29</td><td>178 / 178</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_N03_MOTOR_MATH_UNIT_R1.html">CPU2_N03_MOTOR_MATH_UNIT_R1</a></td><td>476 / 476</td><td>4,946 / 4,946</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_N04_FIXED_FREQ_R1.html">CPU2_N04_FIXED_FREQ_R1</a></td><td>17 / 17</td><td>92 / 92</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_N04_FIXED_FREQ_R2.html">CPU2_N04_FIXED_FREQ_R2</a></td><td>18 / 18</td><td>97 / 97</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_CALIBRATION_R1.html">CPU2_OIL_CALIBRATION_R1</a></td><td>12 / 12</td><td>120 / 120</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_LOOP_GUARD.html">CPU2_OIL_LOOP_GUARD</a></td><td>6 / 6</td><td>66 / 66</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_REFRESH_POLICY.html">CPU2_OIL_REFRESH_POLICY</a></td><td>152 / 152</td><td>1,344 / 1,344</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_RUNTIME_FIX_R1.html">CPU2_OIL_RUNTIME_FIX_R1</a></td><td>48 / 48</td><td>755 / 755</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_RUNTIME_UNIT_R2.html">CPU2_OIL_RUNTIME_UNIT_R2</a></td><td>63 / 63</td><td>3,173 / 3,173</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_SEARCH_REFERENCE_R1.html">CPU2_OIL_SEARCH_REFERENCE_R1</a></td><td>394 / 394</td><td>2,901 / 2,901</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OIL_STRATEGY_N09A.html">CPU2_OIL_STRATEGY_N09A</a></td><td>7 / 7</td><td>31 / 31</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OUTPUT_FRAM_B07.html">CPU2_OUTPUT_FRAM_B07</a></td><td>449 / 449</td><td>6,794 / 6,794</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OUTPUT_TARGETS.html">CPU2_OUTPUT_TARGETS</a></td><td>188 / 188</td><td>73,525 / 73,525</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_OUTPUT_VALUE.html">CPU2_OUTPUT_VALUE</a></td><td>187 / 187</td><td>20,127 / 20,127</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_PART_DIAGNOSTICS_R1.html">CPU2_PART_DIAGNOSTICS_R1</a></td><td>29 / 29</td><td>580 / 580</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_POSITION_BINDING_MIGRATION_R1.html">CPU2_POSITION_BINDING_MIGRATION_R1</a></td><td>52 / 52</td><td>63,361 / 63,361</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_POSITION_COORDINATE.html">CPU2_POSITION_COORDINATE</a></td><td>230 / 230</td><td>3,211 / 3,211</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_POWER_FRAM_INT_R1.html">CPU2_POWER_FRAM_INT_R1</a></td><td>110 / 110</td><td>17,089 / 17,089</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_POWER_MONITOR_STACK8M_R2.html">CPU2_POWER_MONITOR_STACK8M_R2</a></td><td>162 / 162</td><td>39,226 / 39,226</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_PREEMPTION_ADMISSION_MIGRATION_R1.html">CPU2_PREEMPTION_ADMISSION_MIGRATION_R1</a></td><td>96 / 96</td><td>58,298 / 58,298</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_PROFILE_REGISTRY.html">CPU2_PROFILE_REGISTRY</a></td><td>120 / 120</td><td>446 / 446</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_REGISTER_HEADER_BITS.html">CPU2_REGISTER_HEADER_BITS</a></td><td>7 / 7</td><td>56 / 56</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RESOLVED_TIMING.html">CPU2_RESOLVED_TIMING</a></td><td>108 / 108</td><td>4,089 / 4,089</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RESOURCE_LEDGER_CANDIDATE.html">CPU2_RESOURCE_LEDGER_CANDIDATE</a></td><td>57 / 57</td><td>5,404 / 5,404</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RESULT_CONTENT.html">CPU2_RESULT_CONTENT</a></td><td>27 / 27</td><td>3,116 / 3,116</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RESULT_GATE_FAULT_CLOSE.html">CPU2_RESULT_GATE_FAULT_CLOSE</a></td><td>20 / 20</td><td>9,767 / 9,767</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RESULT_PAYLOAD_SEQLOCK.html">CPU2_RESULT_PAYLOAD_SEQLOCK</a></td><td>160 / 160</td><td>73,418 / 73,418</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RUNTIME_BINDING_EXTERNAL42_R1.html">CPU2_RUNTIME_BINDING_EXTERNAL42_R1</a></td><td>1 / 1</td><td>17,780 / 17,780</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RUNTIME_CONFIG_HEADER_MCDC.html">CPU2_RUNTIME_CONFIG_HEADER_MCDC</a></td><td>19 / 19</td><td>57 / 57</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_RUNTIME_OWNER_ORIGINAL_HOST.html">CPU2_RUNTIME_OWNER_ORIGINAL_HOST</a></td><td>15 / 15</td><td>2,088 / 2,088</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SAFETY_RUNTIME.html">CPU2_SAFETY_RUNTIME</a></td><td>46 / 46</td><td>59,428 / 59,428</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SAFETY_SNAPSHOTS.html">CPU2_SAFETY_SNAPSHOTS</a></td><td>209 / 209</td><td>1,452 / 1,452</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SAFETY_VALUE_HEADER9.html">CPU2_SAFETY_VALUE_HEADER9</a></td><td>70 / 70</td><td>263 / 263</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSORSAFE_MONITOR.html">CPU2_SENSORSAFE_MONITOR</a></td><td>107 / 107</td><td>24,036 / 24,036</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSORSAFE_PROFILE.html">CPU2_SENSORSAFE_PROFILE</a></td><td>140 / 140</td><td>1,163 / 1,163</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSOR_REGISTRY_R1.html">CPU2_SENSOR_REGISTRY_R1</a></td><td>126 / 126</td><td>1,425 / 1,425</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSOR_SAFE_B01_FOUNDATION.html">CPU2_SENSOR_SAFE_B01_FOUNDATION</a></td><td>246 / 246</td><td>6,213 / 6,213</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSOR_SAFE_B02_SERVICE.html">CPU2_SENSOR_SAFE_B02_SERVICE</a></td><td class="warn">239 / 249</td><td>2,750 / 2,750</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SENSOR_SERVICE_DETECTOR_R1.html">CPU2_SENSOR_SERVICE_DETECTOR_R1</a></td><td>343 / 343</td><td>22,689 / 22,689</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SERIAL_PARSER.html">CPU2_SERIAL_PARSER</a></td><td>217 / 217</td><td>403 / 403</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SYSTEM_PARAMETER_DEFAULT_R1.html">CPU2_SYSTEM_PARAMETER_DEFAULT_R1</a></td><td>298 / 298</td><td>10,256 / 10,256</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_SYSTEM_PARAMETER_HEADER_CONTRACT.html">CPU2_SYSTEM_PARAMETER_HEADER_CONTRACT</a></td><td>89 / 89</td><td>274 / 274</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_TARGETS_FAILURE_PATHS.html">CPU2_TARGETS_FAILURE_PATHS</a></td><td>3 / 3</td><td>48 / 48</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_TMC5130_DEFAULT_R1.html">CPU2_TMC5130_DEFAULT_R1</a></td><td>315 / 315</td><td>48,041 / 48,041</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_UART6_OWNER_PURE.html">CPU2_UART6_OWNER_PURE</a></td><td>180 / 180</td><td>3,600 / 3,600</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_UART6_PROTOCOLS_DEFAULT_R1.html">CPU2_UART6_PROTOCOLS_DEFAULT_R1</a></td><td>345 / 345</td><td>18,560 / 18,560</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_UART6_PROTOCOLS_ENGINEERING_R1.html">CPU2_UART6_PROTOCOLS_ENGINEERING_R1</a></td><td>37 / 37</td><td>574 / 574</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_UART6_RX_HEADER_BOUNDARIES.html">CPU2_UART6_RX_HEADER_BOUNDARIES</a></td><td>21 / 21</td><td>210 / 210</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_V632_FIRST_REPORT_R1.html">CPU2_V632_FIRST_REPORT_R1</a></td><td>29 / 29</td><td>232 / 232</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_CALIBRATION_R1.html">CPU2_WATER_CALIBRATION_R1</a></td><td>12 / 12</td><td>168 / 168</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_COMMON_GAP_R1.html">CPU2_WATER_COMMON_GAP_R1</a></td><td>45 / 45</td><td>560 / 560</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_FAST_ALIGN_R1.html">CPU2_WATER_FAST_ALIGN_R1</a></td><td>12 / 12</td><td>156 / 156</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_FAST_SEARCH_R1.html">CPU2_WATER_FAST_SEARCH_R1</a></td><td>27 / 27</td><td>591 / 591</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_FAST_WINDOW_R1.html">CPU2_WATER_FAST_WINDOW_R1</a></td><td>39 / 39</td><td>963 / 963</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_FOLLOW_R1.html">CPU2_WATER_FOLLOW_R1</a></td><td>19 / 19</td><td>513 / 513</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_REAL_FAULT_R1.html">CPU2_WATER_REAL_FAULT_R1</a></td><td>4 / 4</td><td>60 / 60</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_SENSOR_UNIT_R1.html">CPU2_WATER_SENSOR_UNIT_R1</a></td><td>20 / 20</td><td>260 / 260</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WATER_SLOW_SEARCH_R1.html">CPU2_WATER_SLOW_SEARCH_R1</a></td><td>28 / 28</td><td>1,232 / 1,232</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WEIGHT64_DEBUG0_R1.html">CPU2_WEIGHT64_DEBUG0_R1</a></td><td>193 / 193</td><td>20,537 / 20,537</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WEIGHT64_R1.html">CPU2_WEIGHT64_R1</a></td><td>193 / 193</td><td>20,163 / 20,163</td></tr>
+<tr><td><a href="%E4%B8%BB%E5%B7%A5%E7%A8%8B/CPU2_WEIGHT_R1.html">CPU2_WEIGHT_R1</a></td><td>163 / 163</td><td>17,853 / 17,853</td></tr>
+</tbody></table></section>
+<section id="integration"><h2>软件集成测试（28 份）</h2>
+<table><thead><tr><th scope="col">环境与报告</th><th scope="col">用例通过</th><th scope="col">比较通过</th></tr></thead><tbody>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_FIXED_FREQUENCY_INPUT%20-%20fixed-input-mcdc-20261125-r1%20-%2019%E4%BE%8B.html">CPU2_FIXED_FREQUENCY_INPUT - fixed-input-mcdc-20261125-r1 - 19例</a></td><td>19 / 19</td><td>793 / 793</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_LOST_WATER_INT_R1%20-%20motor-lost-water-integration-r1%20-%2012%E4%BE%8B.html">CPU2_LOST_WATER_INT_R1 - motor-lost-water-integration-r1 - 12例</a></td><td>12 / 12</td><td>204 / 204</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_MODBUS_THREE_DEFAULT_R1%20-%20modbus-position-integration-20261124-r1%20-%20131%E4%BE%8B.html">CPU2_MODBUS_THREE_DEFAULT_R1 - modbus-position-integration-20261124-r1 - 131例</a></td><td>131 / 131</td><td>3,953 / 3,953</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_MODBUS_THREE_DEFAULT_R1%20-%20modbus-residual-review-20261124-r2%20-%20146%E4%BE%8B.html">CPU2_MODBUS_THREE_DEFAULT_R1 - modbus-residual-review-20261124-r2 - 146例</a></td><td>146 / 146</td><td>5,759 / 5,759</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_MODBUS_THREE_ENGINEERING_R1%20-%20modbus-position-integration-20261124-r1%20-%20131%E4%BE%8B.html">CPU2_MODBUS_THREE_ENGINEERING_R1 - modbus-position-integration-20261124-r1 - 131例</a></td><td>131 / 131</td><td>3,953 / 3,953</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_MODBUS_THREE_ENGINEERING_R1%20-%20modbus-residual-review-20261124-r2%20-%20146%E4%BE%8B.html">CPU2_MODBUS_THREE_ENGINEERING_R1 - modbus-residual-review-20261124-r2 - 146例</a></td><td>146 / 146</td><td>5,759 / 5,759</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_MOTOR_ENCODER_DEFAULT_R2%20-%20motor-encoder-joint-p0-execution-r2%20-%20133%E4%BE%8B.html">CPU2_MOTOR_ENCODER_DEFAULT_R2 - motor-encoder-joint-p0-execution-r2 - 133例</a></td><td>133 / 133</td><td>14,717 / 14,717</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_N01_SENSOR_DIAG_R1%20-%20n01-sensor-diagnostics-owned-job-canonical-validation-r1%20-%2014%E4%BE%8B.html">CPU2_N01_SENSOR_DIAG_R1 - n01-sensor-diagnostics-owned-job-canonical-validation-r1 - 14例</a></td><td>14 / 14</td><td>140 / 140</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_N03_MOTOR_MATH_UNIT_R1%20-%20position-poll-20261124-r1%20-%20265%E4%BE%8B.html">CPU2_N03_MOTOR_MATH_UNIT_R1 - position-poll-20261124-r1 - 265例</a></td><td>265 / 265</td><td>1,890 / 1,890</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_N04_FIXED_SEARCH_INT_R1%20-%20n04-fixed-search-integration-owned-job-canonical-validation-r1%20-%2010%E4%BE%8B.html">CPU2_N04_FIXED_SEARCH_INT_R1 - n04-fixed-search-integration-owned-job-canonical-validation-r1 - 10例</a></td><td>10 / 10</td><td>70 / 70</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_OIL_COMMON_POSITION_INT_R1%20-%20oil-common-position-gap7-reuse-r1%20-%20128%E4%BE%8B.html">CPU2_OIL_COMMON_POSITION_INT_R1 - oil-common-position-gap7-reuse-r1 - 128例</a></td><td>128 / 128</td><td>14,743 / 14,743</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_OIL_LOST_INT_R1%20-%20oil-lost-integration-r1%20-%2012%E4%BE%8B.html">CPU2_OIL_LOST_INT_R1 - oil-lost-integration-r1 - 12例</a></td><td>12 / 12</td><td>216 / 216</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_OUTPUT_BINDING_LINKED%20-%20%E8%BE%93%E5%87%BA%E7%9B%AE%E6%A0%87%E8%81%94%E6%B5%8B%20-%2036%E4%BE%8B.html">CPU2_OUTPUT_BINDING_LINKED - 输出目标联测 - 36例</a></td><td>36 / 36</td><td>360 / 360</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_OUTPUT_FRAM_B07%20-%20%E8%BE%93%E5%87%BA%E8%AE%BF%E9%97%AE%E4%B8%8EFRAM_B07%E5%A4%8D%E9%AA%8C%20-%20449%E4%BE%8B.html">CPU2_OUTPUT_FRAM_B07 - 输出访问与FRAM_B07复验 - 449例</a></td><td>449 / 449</td><td>6,794 / 6,794</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_OUTPUT_TARGETS%20-%20%E8%BE%93%E5%87%BA%E7%9B%AE%E6%A0%87%E7%BB%84%E5%90%88%20-%20188%E4%BE%8B.html">CPU2_OUTPUT_TARGETS - 输出目标组合 - 188例</a></td><td>188 / 188</td><td>73,525 / 73,525</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_POWER_FRAM_INT_R1%20-%20fram-real-save-chain-20261125-r1%20-%204%E4%BE%8B%20-%20native%20-%20263.html">CPU2_POWER_FRAM_INT_R1 - fram-real-save-chain-20261125-r1 - 4例 - native - 263</a></td><td class="warn">0 / 4</td><td>50 / 104</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_POWER_FRAM_INT_R1%20-%20fram-real-save-chain-20261125-r1%20-%204%E4%BE%8B%20-%20native-r2%20-%20262.html">CPU2_POWER_FRAM_INT_R1 - fram-real-save-chain-20261125-r1 - 4例 - native-r2 - 262</a></td><td>4 / 4</td><td>105 / 105</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_POWER_FRAM_INT_R1%20-%20power-fram-context-20261123-r1%20-%2025%E4%BE%8B.html">CPU2_POWER_FRAM_INT_R1 - power-fram-context-20261123-r1 - 25例</a></td><td>25 / 25</td><td>15,640 / 15,640</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_POWER_FRAM_INT_R1%20-%20power-fram-mcdc-20261125-r1%20-%2025%E4%BE%8B.html">CPU2_POWER_FRAM_INT_R1 - power-fram-mcdc-20261125-r1 - 25例</a></td><td>25 / 25</td><td>15,640 / 15,640</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_POWER_FRAM_INT_R1%20-%20power-fram18-execution-r3%20-%2018%E4%BE%8B.html">CPU2_POWER_FRAM_INT_R1 - power-fram18-execution-r3 - 18例</a></td><td>18 / 18</td><td>15,558 / 15,558</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_RESULT_CONTENT%20-%20%E7%BB%93%E6%9E%9C%E5%86%85%E5%AE%B9%E5%8F%8C%E5%B1%82%E6%A0%A1%E9%AA%8C%E8%81%94%E6%B5%8B%20-%2037%E4%BE%8B.html">CPU2_RESULT_CONTENT - 结果内容双层校验联测 - 37例</a></td><td>37 / 37</td><td>3,126 / 3,126</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_RESULT_SNAPSHOT_LINKED%20-%20%E7%BB%93%E6%9E%9C%E5%BF%AB%E7%85%A7%E8%AF%BB%E5%8F%96%20-%2015%E4%BE%8B.html">CPU2_RESULT_SNAPSHOT_LINKED - 结果快照读取 - 15例</a></td><td>15 / 15</td><td>120 / 120</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_SERVICE_ZERO_PAYLOAD%20-%20service-zero-payload-20261123-r1%20-%206%E4%BE%8B.html">CPU2_SERVICE_ZERO_PAYLOAD - service-zero-payload-20261123-r1 - 6例</a></td><td class="warn">4 / 6</td><td>100 / 102</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_SSC1_FLOW%20-%20SSC1%E5%8F%91%E5%B8%83%E6%97%B6%E9%99%90%E5%A4%8D%E9%AA%8C%20-%2029%E4%BE%8B.html">CPU2_SSC1_FLOW - SSC1发布时限复验 - 29例</a></td><td>29 / 29</td><td>580 / 580</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_SSC1_FLOW%20-%20monitor-bench-flow-integration-20261123-r1%20-%2020%E4%BE%8B.html">CPU2_SSC1_FLOW - monitor-bench-flow-integration-20261123-r1 - 20例</a></td><td>20 / 20</td><td>400 / 400</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_SYSTEM_PARAMETER_DEFAULT_R1%20-%20param-load-ab-20261124-r1%20-%20274%E4%BE%8B.html">CPU2_SYSTEM_PARAMETER_DEFAULT_R1 - param-load-ab-20261124-r1 - 274例</a></td><td>274 / 274</td><td>10,016 / 10,016</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_WATER_RECOVERY_INT_R1%20-%20%E6%B0%B4%E4%BD%8D%E6%81%A2%E5%A4%8D%E8%81%94%E6%B5%8B%20-%207%E4%BE%8B.html">CPU2_WATER_RECOVERY_INT_R1 - 水位恢复联测 - 7例</a></td><td>7 / 7</td><td>322 / 322</td></tr>
+<tr><td><a href="%E8%BD%AF%E4%BB%B6%E9%9B%86%E6%88%90/CPU2_WATER_SYNC_INT_R1%20-%20%E6%B0%B4%E4%BD%8D%E5%91%BD%E4%BB%A4%E4%B8%8E%E5%90%8C%E6%AD%A5%E8%81%94%E6%B5%8B%20-%2020%E4%BE%8B.html">CPU2_WATER_SYNC_INT_R1 - 水位命令与同步联测 - 20例</a></td><td>20 / 20</td><td>460 / 460</td></tr>
+</tbody></table></section>
+</body></html>

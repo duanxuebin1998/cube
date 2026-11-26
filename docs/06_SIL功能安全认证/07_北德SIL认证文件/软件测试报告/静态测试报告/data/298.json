@@ -1,0 +1,9 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Utilities/density_analysis_calculation.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/main.h", "line": 4, "is_system": false}],
+"entities": [
+{"type": "class",
+"name": "OilCategoryofDensity20",
+"line": 9}]
+}

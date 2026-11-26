@@ -1,0 +1,8 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_internal.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/math.h", "line": 10, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/V4/multiparam_v4_communication.h", "line": 13, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dm4/dm4_status.h", "line": 14, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h", "line": 12, "is_system": false}]
+}

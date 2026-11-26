@@ -1,0 +1,7 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Application/Inc/fault_manager.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/string.h", "line": 14, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 13, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Utilities/error_log.h", "line": 15, "is_system": false}]
+}

@@ -1,0 +1,32 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Core/Src/stm32f4xx_hal_msp.c",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/main.h", "line": 22, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/045_prlgcc.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/100_qac_builtins.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/150_builtins_all.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/170_arm_neon.h", "line": 0, "is_system": false}],
+"metrics": {"COMF": "10.333", "STBME": "0.182", "STBMO": "0.176", "STBMS": "0.185", "STBUG": "0", "STCDN": "6.674", "STDEV": "0.099", "STDIF": "5.496", "STECT": "0", "STEFF": "594", "STFCO": "55", "STFNC": "1", "STHAL": "48", "STM20": "7", "STM21": "19", "STM22": "3", "STM28": "31", "STM33": "6", "STOPN": "7", "STOPT": "9", "STSCT": "0", "STSHN": "149", "STTDE": "1.448", "STTDO": "1.292", "STTDS": "1.384", "STTLN": "6", "STTOT": "27", "STTPP": "83", "STVAR": "5", "STVOL": "108", "STZIP": "54", "VOCF": "1.625"},
+"entities": [
+{"type": "function",
+"name": "HAL_MspInit",
+"line": 63,
+"metrics": {"NPATH": "1", "STAKI": "2", "STAV1": "2.538", "STAV2": "3.000", "STAV3": "3.667", "STBAK": "0", "STCAL": "1", "STCYC": "1", "STELF": "0", "STFDN": "9", "STFDT": "6", "STFN1": "13", "STFN2": "20", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "2", "STLIN": "14", "STLOP": "0", "STM07": "1", "STM19": "0", "STM29": "1", "STMCC": "0 (1:1)", "STMIF": "1", "STPAR": "0", "STPBG": "0", "STPDN": "0.333", "STPTH": "1", "STRET": "1", "STST1": "13", "STST2": "11", "STST3": "9", "STSUB": "1", "STUNR": "0", "STUNV": "0", "STXLN": "3"},
+"relationships": [
+{"type": "CALL",
+"entity": "HAL_NVIC_SetPriority",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Core/Src/stm32f4xx_hal_msp.c",
+"line": 75,
+"info": ""},
+{"type": "REFERS_TO",
+"entity": "HAL_NVIC_SetPriority",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Core/Src/stm32f4xx_hal_msp.c",
+"line": 75,
+"info": "ReadFrom"}],
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,4.2,1], "color": "BLACK"},
+{"edge": [4.2,1,7.2,1], "color": "BLACK"},
+{"edge": [7.2,1,8.2,1], "color": "BLACK"},
+{"edge": [8.2,1,10.2,1], "color": "BLACK"}]}]
+}

@@ -1,0 +1,45 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Modbus/hostcommu.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 5, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/main.h", "line": 6, "is_system": false}],
+"entities": [
+{"type": "function",
+"name": "RS485_SET_RECV_MODE()",
+"line": 10,
+"metrics": {"NPATH": "1", "STAKI": "2", "STAV1": "5.000", "STAV2": "5.000", "STAV3": "5.000", "STBAK": "0", "STCAL": "1", "STCYC": "1", "STELF": "0", "STFDN": "4", "STFDT": "1", "STFN1": "1", "STFN2": "4", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "0", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "0", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "1", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"relationships": [
+{"type": "CALL",
+"entity": "HAL_GPIO_WritePin",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Modbus/hostcommu.h",
+"line": 12,
+"info": ""},
+{"type": "REFERS_TO",
+"entity": "HAL_GPIO_WritePin",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Modbus/hostcommu.h",
+"line": 12,
+"info": "ReadFrom"}],
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,2.2,1], "color": "BLACK"},
+{"edge": [2.2,1,4.2,1], "color": "BLACK"}]},
+{"type": "function",
+"name": "RS485_SET_SEND_MODE()",
+"line": 16,
+"metrics": {"NPATH": "1", "STAKI": "2", "STAV1": "5.000", "STAV2": "5.000", "STAV3": "5.000", "STBAK": "0", "STCAL": "1", "STCYC": "1", "STELF": "0", "STFDN": "4", "STFDT": "1", "STFN1": "1", "STFN2": "4", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "0", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "0", "STPBG": "0", "STPDN": "1.000", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "1", "STUNR": "0", "STUNV": "0", "STXLN": "1"},
+"relationships": [
+{"type": "CALL",
+"entity": "HAL_GPIO_WritePin",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Modbus/hostcommu.h",
+"line": 18,
+"info": ""},
+{"type": "REFERS_TO",
+"entity": "HAL_GPIO_WritePin",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Modbus/hostcommu.h",
+"line": 18,
+"info": "ReadFrom"}],
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,2.2,1], "color": "BLACK"},
+{"edge": [2.2,1,4.2,1], "color": "BLACK"}]}]
+}

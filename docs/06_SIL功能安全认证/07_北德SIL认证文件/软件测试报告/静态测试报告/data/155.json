@@ -1,0 +1,10 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash_ramfunc.c",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h", "line": 47, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/045_prlgcc.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/100_qac_builtins.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/150_builtins_all.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/170_arm_neon.h", "line": 0, "is_system": false}],
+"metrics": {"COMF": "2.333", "STBME": "0.435", "STBMO": "0.378", "STBMS": "0.418", "STBUG": "0", "STCDN": "2.828", "STDEV": "0.850", "STDIF": "6.301", "STECT": "0", "STEFF": "5097", "STFCO": "0", "STFNC": "0", "STHAL": "175", "STM20": "55", "STM21": "96", "STM22": "12", "STM28": "28", "STM33": "2", "STOPN": "25", "STOPT": "15", "STSCT": "0", "STSHN": "568", "STTDE": "1.916", "STTDO": "1.727", "STTDS": "1.842", "STTLN": "0", "STTOT": "152", "STTPP": "172", "STVAR": "25", "STVOL": "809", "STZIP": "171", "VOCF": "3.775"}
+}

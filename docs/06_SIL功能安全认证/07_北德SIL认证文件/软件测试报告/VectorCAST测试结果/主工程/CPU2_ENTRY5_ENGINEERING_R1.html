@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<!-- VectorCAST Report header -->
+<html lang="en">
+  <head>
+    <title>Testcase Management Report</title>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <style>
+    /*! normalize.css v8.0.0 | MIT License | github.com/necolas/normalize.css */
+html{line-height:1.15;-webkit-text-size-adjust:100%}
+body{margin:0}
+h1{font-size:2em;margin:.67em 0}
+hr{box-sizing:content-box;height:0;overflow:visible}
+pre{font-family:monospace,monospace;font-size:1em}
+a{background-color:transparent}
+abbr[title]{border-bottom:none;text-decoration:underline;text-decoration:underline dotted}
+b,strong{font-weight:bolder}
+code,kbd,samp{font-family:monospace,monospace;font-size:1em}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}
+sub{bottom:-.25em}
+sup{top:-.5em}
+img{border-style:none}
+button,input,optgroup,select,textarea{font-family:inherit;font-size:100%;line-height:1.15;margin:0}
+button,input{overflow:visible}
+button,select{text-transform:none}
+[type=button],[type=reset],[type=submit],button{-webkit-appearance:button}
+[type=button]::-moz-focus-inner,[type=reset]::-moz-focus-inner,[type=submit]::-moz-focus-inner,button::-moz-focus-inner{border-style:none;padding:0}
+[type=button]:-moz-focusring,[type=reset]:-moz-focusring,[type=submit]:-moz-focusring,button:-moz-focusring{outline:1px dotted ButtonText}
+fieldset{padding:.35em .75em .625em}
+legend{box-sizing:border-box;color:inherit;display:table;max-width:100%;padding:0;white-space:normal}
+progress{vertical-align:baseline}
+textarea{overflow:auto}
+[type=checkbox],[type=radio]{box-sizing:border-box;padding:0}
+[type=number]::-webkit-inner-spin-button,[type=number]::-webkit-outer-spin-button{height:auto}
+[type=search]{-webkit-appearance:textfield;outline-offset:-2px}
+[type=search]::-webkit-search-decoration{-webkit-appearance:none}
+::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}
+details{display:block}
+summary{display:list-item}
+template{display:none}
+[hidden]{display:none}
+ html {box-sizing:border-box;position:relative;height:100%;width:100%;}
+*, *:before, *:after {box-sizing:inherit;}
+body {position:relative;height:100%;width:100%;font-size:10pt;font-family:helvetica, Arial, sans-serif;color:#3a3e3f;}
+.alternate-font {font-family:"Arial Unicode MS", Arial, sans-serif;}
+#page {position:relative;width:100%;height:100%;overflow:hidden;}
+#title-bar {position:absolute;top:0px;left:0em;right:0px;height:1.8em;background-color:#b1b6ba;white-space:nowrap;box-shadow:1px 1px 5px black;z-index:100;}
+#report-title {font-size:3em;text-align:center;font-weight:bold;background-color:white;padding:0.5em;margin-bottom:0.75em;border:1px solid #e5e5e5;}
+.contents-block {position:absolute;top:1.8em;left:0em;width:22em;bottom:0em;overflow:auto;background-color:#dadee1;border-right:1px solid silver;padding-left:0.75em;padding-right:0.5em;}
+.testcase .report-block, .testcase .report-block-coverage {padding-bottom:2em;border-bottom:3px double #e5e5e5;}
+.testcase .report-block:last-child, .testcase .report-block-coverage:last-child {border-bottom:0px solid white;}
+.report-body {position:absolute;top:1.8em;left:22em;right:0em;bottom:0em;padding-left:2em;padding-right:2em;overflow:auto;padding-bottom:1.5em;background-color:#dadee1;}
+.report-body.no-toc {left:0em;}
+.report-body > .report-block, .report-body > .report-block-coverage, .report-body > .report-block-scroll, .report-body > .testcase {border:1px solid #e5e5e5;margin-bottom:2em;padding-bottom:1em;padding-right:2em;background-color:white;padding-left:2em;padding-top:0.1em;margin-top:1em;}
+.report-body > .report-block-scroll {overflow-x:visible;background-color:inherit;}
+.title-bar-heading {display:none;position:absolute;text-align:center;width:100%;color:white;font-size:3em;bottom:0px;margin-bottom:0.3em;}
+.title-bar-logo {display:inline-block;height:100%;}
+.title-bar-logo img {width:120px;margin-left:0.5em;margin-top:-16px;}
+.contents-block ul {padding-left:1.5em;list-style-type:none;line-height:1.5;}
+li.collapsible-toc > input ~ ul {display:none;}
+li.collapsible-toc > input:checked ~ ul {display:block;}
+li.collapsible-toc > input {display:none;}
+li.collapsible-toc > label {cursor:pointer;}
+li.collapsible-toc > label.collapse {display:none;}
+li.collapsible-toc > label.expand {display:inline;}
+li.collapsible-toc > input:checked ~ label.expand {display:none;}
+li.collapsible-toc > input:checked ~ label.collapse {display:inline;}
+.contents-block ul.toc-level1 {padding-left:1em;}
+.contents-block ul.toc-level1 > li {margin-top:0.75em;}
+.contents-block li {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.tc-passed:before, .tc-failed:before, .tc-none:before{display:inline-block;margin-right:0.25em;width:0.5em;text-align:center;}
+.tc-passed:before {content:"✓";color:darkgreen;}
+.tc-failed:before {content:"✗";color:#b70032;}
+.tc-none:before {content:"•";}
+.tc-item {margin-top:0.75em;margin-left:-1em;}
+table {margin-top:0.5em;margin-bottom:1em;border-collapse:collapse;min-width:40em;}
+.expansion_row_icon_minus, .expansion_file_icon_minus, .expansion_all_icon_minus{display:none !important;}
+.sfp-table{margin:0;border-bottom:1px solid gray;min-width:50em;}
+.sfp-table th{padding:0 !important;border-bottom:solid 1px grey;font-size:15px;padding-left:2px !important;padding-right:2px !important;position:sticky;top:0;box-shadow:inset 0 -1px 0 gray;background-color:#f3f4f5;}
+.sfp-table td{padding:0;border-right:solid 1px grey;border-bottom:0;}
+.sfp-table td:last-child {border-right:0;padding-left:5px !important;}
+.code-coverage-wrapper{overflow-x:auto;}
+.sfp-table tr:hover, .highlight:hover{background-color:#f3f4f5;}
+table.table-hover tbody tr:hover {background-color:#dadee1;}
+th, td {text-align:left;padding:0.25em;padding-right:1em;border-bottom:1px solid #e5e5e5;}
+table thead th {border-bottom:2px solid silver;border-top:0;border-left:0;border-right:0;}
+.top-align {vertical-align:top;}
+.pull-right {display:none;}
+h1, h2 {border-bottom:3px solid silver;}
+h1, h2, h3, h4 {margin-top:1em;margin-bottom:0.25em;}
+h1 {font-size:3.5em;}
+h2 {font-size:2.5em;}
+h3 {font-size:2em;}
+h4 {font-size:1.25em;border-bottom:0;margin-bottom:0;}
+h5 {font-size:1em;font-weight:bold;margin-top:0.5em;margin-bottom:0.25em;}
+pre {padding:1em;padding-left:1.5em;border:1px solid #e5e5e5;background-color:#dadee1;min-width:40em;width:auto;clear:both;display:inline-block;margin-top:0.25em;}
+ul.unstyled {list-style-type:none;margin-top:0.25em;padding-left:0px;}
+ul {line-height:1.3;}
+p {margin-top:0.5em;margin-bottom:1em;max-width:50em;}
+pre p {max-width:inherit;}
+a, a:visited {color:inherit;text-decoration:none;}
+a:hover {text-decoration:underline;text-decoration-color:#b70032;-webkit-text-decoration-color:#b70032;-moz-text-decoration-color:#b70032;cursor:pointer;}
+pre.aggregate-coverage {padding-left:0px;padding-right:0px;margin-top:1em;}
+pre.aggregate-coverage span {width:100%;display:inline-block;padding-left:1em;padding-right:1em;line-height:1.3;}
+.sfp-code {padding:0;background-color:transparent;border:0;margin:0;white-space:pre;}
+.sfp-span {width:auto ! important;padding-left:0 ! important;padding-right:0 ! important;}
+.sfp-span-color {width:100% !important;padding-left:1px !important;padding-right:1px !important;}
+.sfp_number {text-align:right;width:1px;white-space:nowrap;padding-right:2px !important;font-family:monospace;}
+.sfp_coverage {text-align:center;white-space:nowrap;width:1em;font-family:monospace;}
+.sfp_color {padding-left:0 !important;padding-right:0 !important;width:1em;min-width:1em;font-family:monospace;}
+.sfp_cursor {cursor:pointer;}
+.sfp_cond {padding-left:3px !important;padding-right:3px !important;text-align:left;}
+.sfp_branch {padding-left:5px !important;padding-right:5px !important;}
+.up_arrow {position:absolute;left:65px;}
+.collapse_icon {float:right;height:24px;width:24px;display:inline-block;color:black;font-size:24px;line-height:24px;text-align:center;border-radius:50%;cursor:pointer;}
+.underline {color:#a0a0a0;}
+.temp_description {font-style:italic;}
+.ips {display:none;}
+.bg-success, .success, span.full-cvg, td.full-cvg {background-color:#c8f0c8;}
+span.ann-cvg, span.annpart-cvg, td.ann-cvg, td.annpart-cvg {background-color:#cacaff;}
+.bg-danger, .danger, span.no-cvg, td.no-cvg {background-color:#facaca;}
+.bg-warning, .warning, span.part-cvg, td.part-cvg {background-color:#f5f5c8;}
+.fit-content {width:max-content;}
+.rel-pos {position:relative;}
+.report-block > .bs-callout.test-timeline, .mcdc-condition {padding-left:0px;}
+.report-block.single-test {padding-left:2em;padding-right:2em;width:100%;height:100%;overflow:auto;}
+.test-action-header + h4.event{margin-top:0.5em;}
+.test-auto-header {background-color:LightGray;}
+.event.bs-callout > .bs-callout, .mcdc-condition {margin-bottom:2em;border-left:2px solid silver;}
+.event.bs-callout {margin-top:1.5em;}
+.bs-callout, .mcdc-condition {padding-left:1.5em;}
+.bs-callout.bs-callout-success {border-left:2px solid green;margin-left:0px;}
+.bs-callout.bs-callout-success .bs-callout.bs-callout-success {border-left:none;margin-left:0px;}
+.bs-callout.bs-callout-danger {border-left:2px solid #b70032;margin-left:0px;}
+.bs-callout.bs-callout-warning {border-left:2px solid wheat;padding-left:1.5em;margin-left:0px;}
+.event.bs-callout .bs-callout.bs-callout-warning {border-left:2px solid wheat;padding-left:1.5em;margin-left:0px;}
+.bs-callout.bs-callout-danger .bs-callout.bs-callout-danger {margin-left:1.5em;border-left:2px solid #b70032;padding-left:1.5em;}
+.bs-callout-info {margin-top:1em;}
+.text-muted {font-size:0.9em;}
+.test-action-header {border-top:3px solid silver;border-bottom:1px solid #e5e5e5;min-width:42em;white-space:nowrap;margin-bottom:0.5em;padding-top:0.25em;padding-bottom:0.25em;margin-top:2em;background-color:#dadee1;margin-left:-1.5em;padding-left:1.5em;}
+.test-action-header h4 {margin-top:0px;}
+.test-action-header:first-child{margin-top:0px;}
+.test-timeline > .event.bs-callout:first-child{margin-top:1em;}
+.event > .bs-callout {margin-left:2px !important;}
+.function-row {font-size:10px;}
+.function-cell {border-bottom:none;}
+.coupling-heading {border-bottom:2px solid silver;}
+.no-hover:hover {background-color:inherit !important;}
+.table-separator {border-bottom:none }
+.coupling-heading-name {font-size:1em;font-weight:bold;}
+.coupling-name {font-size:1em;font-style:italic;}
+.testcase-notes {white-space:pre;overflow-wrap:normal;}
+.mcdc-condition {margin-bottom:3em;}
+.mcdc-table {margin-top:0px;}
+.mcdc-rows-table {margin-top:2em;min-width:auto;}
+.mcdc-rows-table td{border:1px solid #e5e5e5;}
+.mcdc-condition.full-cvg {border-left-color:green;border-left-width:2px;}
+.mcdc-condition.part-cvg {border-left-color:wheat;border-left-width:2px;}
+.mcdc-condition.no-cvg {border-left-color:#b70032;border-left-width:2px;}
+.mcdc-all-pairs {text-align:right;}
+.i0 {padding-left:0.25em;min-width:11em }
+.i1 {padding-left:1.25em;min-width:11em }
+.i2 {padding-left:2.25em;}
+.i3 {padding-left:3.25em;}
+.i4 {padding-left:4.25em;}
+.i5 {padding-left:5.25em;}
+.i6 {padding-left:6.25em;}
+.i7 {padding-left:7.25em;}
+.i8 {padding-left:8.25em;}
+.i9 {padding-left:9.25em;}
+.i10 {padding-left:10.25em;}
+.i11 {padding-left:11.25em;}
+.i12 {padding-left:12.25em;}
+.i13 {padding-left:13.25em;}
+.i14 {padding-left:14.25em;}
+.i15 {padding-left:15.25em;}
+.i16 {padding-left:16.25em;}
+.i17 {padding-left:17.25em;}
+.i18 {padding-left:18.25em;}
+.i19 {padding-left:19.25em;}
+.i20 {padding-left:20.25em;}
+.right {float:right;}
+.req-notes-list {white-space:pre;}
+.uncovered_func_calls-list {white-space:pre;}
+.bold-text {font-weight:bold;}
+.static-cell {}
+.static-cell-right {text-align:right;}
+.static-doc {width:100%;}
+.static-title-bar {height:1.9em;width:100%;font-size:1.7em;border-bottom:1px solid #e5e5e5;margin:0;padding-top:8px;font-weight:bold;}
+.static-id {float:left;width:100px;}
+.static-title {float:left;}
+.static-doctext {width:auto;background-color:#efefef;border:1px solid #e5e5e5;min-width:40em;}
+.static-doctext pre {padding:0;margin:0.2em 0 0.2em 1em;border:none;}
+.static-doctext p {padding:0;margin:0.2em 0 0.2em 1em;}
+.static-doctext h2 {font-size:1.5em;}
+.static-doctext h3 {font-size:1.3em;}
+.missing_control_flow {max-width:40em;}
+.preformatted {font-family:monospace;white-space:pre;}
+.probe_point_notes {font-family:monospace;width:15%;}
+.col_unit {word-break:break-all;width:30%;}
+.col_subprogram {word-break:break-all;width:30%;}
+.col_complexity {white-space:nowrap;}
+.col_metric {white-space:nowrap;}
+.col_nowrap {white-space:nowrap;}
+.col_wrap {word-break:break-all;}
+.subtitle {font-size:1.3em;}
+.row {}
+.col-30 {-webkit-box-flex:0;-ms-flex:0 0 30%;flex:0 0 30%;max-width:30%;}
+.col-70 {-webkit-box-flex:0;-ms-flex:0 0 70%;flex:0 0 70%;max-width:70%;}
+td.linenos .normal {color:inherit;background-color:transparent;padding-left:5px;padding-right:5px;}
+td.linenos .special {color:#000000;background-color:#ffffc0;padding-left:5px;padding-right:5px;}
+span.linenos.special {color:#000000;background-color:#ffffc0;padding-left:5px;padding-right:5px;}
+.hll {background-color:#ffffcc }
+.c {color:#008000 }
+.err {border:1px solid #FF0000 }
+.k {color:#0000ff }
+.ch {color:#008000 }
+.cm {color:#008000 }
+.cp {color:#0000ff }
+.cpf {color:#008000 }
+.c1 {color:#008000 }
+.cs {color:#008000 }
+.ge {font-style:italic }
+.gh {font-weight:bold }
+.gp {font-weight:bold }
+.gs {font-weight:bold }
+.gu {font-weight:bold }
+.kc {color:#0000ff }
+.kd {color:#0000ff }
+.kn {color:#0000ff }
+.kp {color:#0000ff }
+.kr {color:#0000ff }
+.kt {color:#2b91af }
+.s {color:#a31515 }
+.nc {color:#2b91af }
+.ow {color:#0000ff }
+.sa {color:#a31515 }
+.sb {color:#a31515 }
+.sc {color:#a31515 }
+.dl {color:#a31515 }
+.sd {color:#a31515 }
+.s2 {color:#a31515 }
+.se {color:#a31515 }
+.sh {color:#a31515 }
+.si {color:#a31515 }
+.sx {color:#a31515 }
+.sr {color:#a31515 }
+.s1 {color:#a31515 }
+.ss {color:#a31515 }
+.style-select {display:inline-block;height:100%;float:right;padding-top:0.2em;padding-right:2em;}
+.style-select-title {font-size:1.1em;padding-right:0.5em;background-color:#b1b6ba;color:#3a3e3f;}
+.style-select-list {font-size:1.1em;outline:none;margin:0;border:none;background-color:#b1b6ba;color:#3a3e3f;}
+.vcastqt .style-select {display:none;}
+.dark .report-body > .testcase, .dark .report-body > .report-block, .dark #report-title, .dark .report-body > .report-block-coverage {background-color:#3a3f46;color:#dadee1;}
+.dark .contents-block, .dark .report-block {background-color:#3a3f46;color:#dadee1;}
+.dark .test-auto-header, .dark .test-action-header {background-color:#474747;}
+.dark .bs-callout.bs-callout-danger {border-left-width:3px;}
+.dark .bs-callout.bs-callout-success {border-left-width:3px;}
+.dark .bs-callout.bs-callout-warning {border-left-width:3px;}
+.dark .danger {background-color:#950b0b;}
+.dark .success {background-color:#057505;}
+.dark .warning {background-color:#836705;}
+.dark .bg-success, .dark .success, .dark span.full-cvg, .dark td.full-cvg {background-color:#057505;}
+.dark .bg-danger, .dark .danger, .dark span.no-cvg, .dark td.no-cvg {background-color:#950b0b;}
+.dark .bg-warning, .dark .warning, .dark span.part-cvg, .dark td.part-cvg {background-color:#836705;}
+.dark span.ann-cvg, .dark span.annpart-cvg, .dark td.ann-cvg, .dark td.annpart-cvg {background-color:#9966ff;}
+.dark pre {background-color:#6b6b6b;}
+.dark .report-body {background-color:#6b6b6b;}
+.dark th, .dark td {border-bottom:1px solid #6b6b6b;}
+.dark .mcdc-rows-table td {border:1px solid #6b6b6b;}
+.dark table.table-hover tbody tr:hover {background-color:#6b6b6b;}
+.dark .sfp-table tr:hover, .highlight:hover{background-color:#6b6b6b;}
+.dark .tc-passed:before {color:#057505;}
+.dark .tc-failed:before {color:#b70032;}
+.dark .sfp-table th {background-color:#6b6b6b;}
+.dark .sfp-table td{border-bottom:0;}
+.dark .hll {background-color:#ffffcc }
+.dark .err {border:1px solid #FF9999 }
+.dark .c {color:#00ff00 }
+.dark .ch {color:#00ff00 }
+.dark .cm {color:#00ff00 }
+.dark .cpf {color:#00ff00 }
+.dark .c1 {color:#00ff00 }
+.dark .cs {color:#00ff00 }
+.dark .k {color:#9999ff }
+.dark .cp {color:#9999ff }
+.dark .kc {color:#9999ff }
+.dark .kd {color:#9999ff }
+.dark .kn {color:#9999ff }
+.dark .kp {color:#9999ff }
+.dark .kr {color:#9999ff }
+.dark .ow {color:#9999ff }
+.dark .kt {color:#98d4e6 }
+.dark .nc {color:#98d4e6 }
+.dark .s {color:#ed7878 }
+.dark .sa {color:#ed7878 }
+.dark .sb {color:#ed7878 }
+.dark .sc {color:#ed7878 }
+.dark .dl {color:#ed7878 }
+.dark .sd {color:#ed7878 }
+.dark .s2 {color:#ed7878 }
+.dark .se {color:#ed7878 }
+.dark .sh {color:#ed7878 }
+.dark .si {color:#ed7878 }
+.dark .sx {color:#ed7878 }
+.dark .sr {color:#ed7878 }
+.dark .s1 {color:#ed7878 }
+.dark .ss {color:#ed7878 }
+.intense .report-body > .testcase, .intense .report-body > .report-block, .intense #report-title, .intense .report-body > .report-block-coverage {background-color:black;color:white;}
+.intense .contents-block, .intense .report-block {background-color:black;color:white;}
+.intense .test-auto-header, .intense .test-action-header {background-color:#474747;}
+.intense .bs-callout.bs-callout-danger {border-left-width:4px;}
+.intense .bs-callout.bs-callout-success {border-left-width:4px;}
+.intense .bs-callout.bs-callout-warning {border-left-width:4px;}
+.intense .danger {background-color:#8b0000;}
+.intense .success {background-color:#228b22;}
+.intense .warning {background-color:#ffd700;color:#000000;}
+.intense .bg-success, .intense .success, .intense span.full-cvg, .intense td.full-cvg {background-color:#228b22;}
+.intense .bg-danger, .intense .danger, .intense span.no-cvg, .intense td.no-cvg {background-color:#8b0000;}
+.intense .bg-warning, .intense .warning, .intense span.part-cvg, .intense td.part-cvg {background-color:#ffd700;color:#000000;}
+.intense span.ann-cvg, .intense span.annpart-cvg, .intense td.ann-cvg, .intense td.annpart-cvg {background-color:#07ebff;}
+.intense pre {font-weight:bold;background-color:#6b6b6b;}
+.intense .report-body {background-color:#6b6b6b;}
+.intense table.table-hover tbody tr:hover {background-color:#6b6b6b;}
+.intense .sfp-table tr:hover, .highlight:hover{background-color:#6b6b6b;}
+.intense th, .intense td {border-bottom:1px solid #6b6b6b;}
+.intense .mcdc-rows-table td {border:1px solid #6b6b6b;}
+.intense .tc-passed:before {font-weight:bold;color:#228b22;}
+.intense .tc-failed:before {font-weight:bold;color:#b70032;}
+.intense .sfp-table th {background-color:#6b6b6b;}
+.intense .sfp-table td{border-bottom:0;}
+.intense .hll {background-color:#ffffcc }
+.intense .err {border:1px solid #FF9999 }
+.intense .c {color:#00ff00 }
+.intense .ch {color:#00ff00 }
+.intense .cm {color:#00ff00 }
+.intense .cpf {color:#00ff00 }
+.intense .c1 {color:#00ff00 }
+.intense .cs {color:#00ff00 }
+.intense .k {color:#9999ff }
+.intense .cp {color:#9999ff }
+.intense .kc {color:#9999ff }
+.intense .kd {color:#9999ff }
+.intense .kn {color:#9999ff }
+.intense .kp {color:#9999ff }
+.intense .kr {color:#9999ff }
+.intense .ow {color:#9999ff }
+.intense .kt {color:#98d4e6 }
+.intense .nc {color:#98d4e6 }
+.intense .s {color:#ed7878 }
+.intense .sa {color:#ed7878 }
+.intense .sb {color:#ed7878 }
+.intense .sc {color:#ed7878 }
+.intense .dl {color:#ed7878 }
+.intense .sd {color:#ed7878 }
+.intense .s2 {color:#ed7878 }
+.intense .se {color:#ed7878 }
+.intense .sh {color:#ed7878 }
+.intense .si {color:#ed7878 }
+.intense .sx {color:#ed7878 }
+.intense .sr {color:#ed7878 }
+.intense .s1 {color:#ed7878 }
+.intense .ss {color:#ed7878 }
+@media print{html, body {height:auto;overflow:auto;color:black;}
+.contents-block {display:none;}
+#title-bar {position:initial;height:20pt;}
+#main-scroller {background-color:white;margin:0;padding:0;position:initial;left:auto;top:auto;}
+pre {background-color:white;font-size:10pt;border:none;border-left:1px solid #e5e5e5;font-size:9pt;}
+.report-body > .testcase, .report-body > .report-block, .report-body > .report-block-coverage {border:none;padding-bottom:0in;}
+.report-body > .testcase {page-break-before:always }
+#report-title {border:none;font-size:3em;text-align:left;font-weight:bold;padding-bottom:0px;border-bottom:3px solid silver;}
+h1, h2, h3, h4 {padding-top:0;margin-top:0.2in;}
+html, body, .report-body {background-color:white;font-size:1vw;}
+}
+
+    </style>
+    <script>
+     let currentStyleIndex = 0;var style_class = ["", "dark", "intense"];function changeStyle(new_style) {var newStyleIndex = new_style.selectedIndex;if (newStyleIndex != currentStyleIndex) {if (style_class[currentStyleIndex] != "") {document.documentElement.classList.remove(style_class[currentStyleIndex]);}
+if (style_class[newStyleIndex] != "") {document.documentElement.classList.add(style_class[newStyleIndex]);}
+currentStyleIndex = newStyleIndex;}
+}
+
+    </script>
+  </head>
+  <body>
+    <div id='page'>
+<!-- ReportTitle -->
+      <div id="title-bar">
+        <div class="title-bar-logo">
+          <img alt="Vector" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAxNi4wLjAsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiA2LjAwIEJ1aWxkIDApICAtLT4NCjwhRE9DVFlQRSBzdmcgUFVCTElDICItLy9XM0MvL0RURCBTVkcgMS4xLy9FTiIgImh0dHA6Ly93d3cudzMub3JnL0dyYXBoaWNzL1NWRy8xLjEvRFREL3N2ZzExLmR0ZCI+DQo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IldPUlQtX3gyRl9CSUxETUFSS0Vfc1JHQiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayINCgkgeD0iMHB4IiB5PSIwcHgiIHdpZHRoPSI0MTUuMTc5cHgiIGhlaWdodD0iMTk3LjU3MnB4IiB2aWV3Qm94PSIwIDAgNDE1LjE3OSAxOTcuNTcyIiBlbmFibGUtYmFja2dyb3VuZD0ibmV3IDAgMCA0MTUuMTc5IDE5Ny41NzIiDQoJIHhtbDpzcGFjZT0icHJlc2VydmUiPg0KPHBvbHlnb24gaWQ9IkJpbGRtYXJrZV8xODNfeDJGXzBfeDJGXzUwIiBmaWxsPSIjQjcwMDMyIiBwb2ludHM9IjI5Mi4yODgsMTE1LjI1IDI5Mi4yODgsMTMxLjcxNSAzNDkuMzIyLDk4Ljc4NiAyOTIuMjg4LDY1Ljg1NyANCgkyOTIuMjg4LDgyLjMyMSAzMjAuODA1LDk4Ljc4NiAiLz4NCjxwb2x5Z29uIHBvaW50cz0iOTAuNTU0LDg0LjUyOSA5OC43ODcsODQuNTI5IDgyLjMyMiwxMTMuMDQ3IDY1Ljg1Nyw4NC41MjkgNzQuMDg5LDg0LjUyOSA4Mi4zMjIsOTguNzg4ICIvPg0KPHBhdGggZD0iTTIxNy43NTQsODMuODE5Yy04LjI2OSwwLTE0Ljk3Miw2LjcwMy0xNC45NzIsMTQuOTcyYzAsOC4yNjksNi43MDMsMTQuOTcxLDE0Ljk3MiwxNC45NzENCgljOC4yNjksMCwxNC45NzItNi43MDMsMTQuOTcyLTE0Ljk3MUMyMzIuNzI2LDkwLjUyMiwyMjYuMDIzLDgzLjgxOSwyMTcuNzU0LDgzLjgxOXogTTIxNy43NTUsMTA2LjY2OA0KCWMtNC4zNTEsMC03Ljg3OC0zLjUyNy03Ljg3OC03Ljg3OGMwLTQuMzUxLDMuNTI3LTcuODc3LDcuODc4LTcuODc3YzQuMzUxLDAsNy44NzgsMy41MjcsNy44NzgsNy44NzcNCglDMjI1LjYzMywxMDMuMTQyLDIyMi4xMDUsMTA2LjY2OCwyMTcuNzU1LDEwNi42Njh6Ii8+DQo8cGF0aCBkPSJNMTU1LjEyMSwxMDYuNjY4Yy00LjM1MSwwLTcuODc4LTMuNTI3LTcuODc4LTcuODc4YzAtNC4zNTEsMy41MjctNy44NzcsNy44NzgtNy44NzdjMi4xNzQsMCw0LjE0MywwLjg4MSw1LjU2OCwyLjMwNQ0KCWw1LjAxNi01LjAxNmMtMi43MDktMi43MDgtNi40NTEtNC4zODMtMTAuNTg0LTQuMzgzYy04LjI2OSwwLTE0Ljk3Miw2LjcwMy0xNC45NzIsMTQuOTcyYzAsOC4yNjksNi43MDMsMTQuOTcxLDE0Ljk3MiwxNC45NzENCgljNC4xMzYsMCw3Ljg3OS0xLjY3NiwxMC41ODktNC4zODdsLTUuMDE2LTUuMDE2QzE1OS4yNjgsMTA1Ljc4NiwxNTcuMjk3LDEwNi42NjgsMTU1LjEyMSwxMDYuNjY4eiIvPg0KPHBvbHlnb24gcG9pbnRzPSIxNzEuNDQ2LDkwLjk0NiAxODEuMDcxLDkwLjk0NiAxODEuMDcxLDExMy4wNDcgMTg4LjIwMSwxMTMuMDQ3IDE4OC4yMDEsOTAuOTQ2IDE5Ny44MjUsOTAuOTQ2IDE5Ny44MjUsODQuNTI5IA0KCTE3MS40NDYsODQuNTI5ICIvPg0KPHBvbHlnb24gcG9pbnRzPSIxMDguMDY5LDExMy4wNDcgMTMwLjE3LDExMy4wNDcgMTMwLjE3LDEwNi42MyAxMTUuMTk4LDEwNi42MyAxMTUuMTk4LDEwMS42NCAxMjYuODkxLDEwMS42NCAxMjYuODkxLDk1LjM2NiANCgkxMTUuMTk4LDk1LjM2NiAxMTUuMTk4LDkwLjk0NiAxMzAuMTcsOTAuOTQ2IDEzMC4xNyw4NC41MjkgMTA4LjA2OSw4NC41MjkgIi8+DQo8cGF0aCBkPSJNMjcwLjE4Nyw5NC4wNDdjMC01LjI1LTQuMjU1LTkuNTE4LTkuNTA1LTkuNTE4aC0xNy41ODd2MjguNTE4aDcuMTI5di05LjQ4Mmg2LjI0NGw1LjQ4Nyw5LjQ4Mmg4LjIzMWwtNS44OTktMTAuMjMxDQoJQzI2Ny43NDgsMTAxLjM5NSwyNzAuMTg3LDk4LjAyLDI3MC4xODcsOTQuMDQ3eiBNMjYwLjAyMyw5Ny4yMmgtOS43OTh2LTYuMzQ2aDkuNzk2YzEuNjg5LDAuMDc0LDMuMDM3LDEuNDY2LDMuMDM3LDMuMTczDQoJQzI2My4wNTgsOTUuNzUzLDI2MS43MTEsOTcuMTQ1LDI2MC4wMjMsOTcuMjJ6Ii8+DQo8L3N2Zz4NCg==">
+        </div>
+        <div class="style-select">
+          <span class="style-select-title">Style</span>
+          <select id="select-style" class="style-select-list" onchange="changeStyle(this)">
+            <option value="0">Normal</option>
+            <option value="1">Dark</option>
+            <option value="2">High Contrast</option>
+          </select>
+        </div>
+      </div>
+
+<!-- TableOfContents -->
+      <div class='contents-block'>
+        <a id="TableOfContents"></a>
+        <h3 class="toc-title-small">Contents</h3>
+        <ul class="toc-level1">
+          <li class=""><a href="#ConfigurationData">Configuration Data</a></li>
+          <li class=""><a href="#OverallResults">Overall Results</a></li>
+          <li class=""><a href="#TestcaseManagement">Testcase Management</a></li>
+          <li class=""><a href="#Metrics">Metrics</a></li>
+        </ul>
+      </div><!-- Report body -->
+      <div class="report-body" id="main-scroller">
+        <div id="report-title">Testcase Management Report</div>
+<!-- ConfigData -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="ConfigurationData"></a>Configuration Data</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-small'>
+            <tr><th>Environment Name</th><td>CPU2_ENTRY5_ENGINEERING_R1</td></tr>
+            <tr><th>Date of Report Creation</th><td>25 NOV 2026</td></tr>
+            <tr><th>Time of Report Creation</th><td>4:24:28 PM</td></tr>
+          </table>
+        </div><!-- OverallResults -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="OverallResults"></a>Overall Results</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-small'>
+            <tr class="success">
+              <th>Testcases</th>
+              <td id="overall-results-testcases">570 / 570 PASS</td>
+            </tr>
+            <tr class="success">
+              <th>Expecteds</th>
+              <td id="overall-results-expecteds">48116 / 48116 PASS</td>
+            </tr>
+          
+        <tr class="warning">
+            <th>Statement Coverage</th>
+            <td id="overall-results-statements">1728 / 3034 (56%)</td>
+        </tr>
+          
+        <tr class="warning">
+            <th>Branch Coverage</th>
+            <td id="overall-results-branches">988 / 1885 (52%)</td>
+        </tr>
+          </table>
+        </div>
+<!-- TestCaseManagement -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="TestcaseManagement"></a>Testcase Management</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-condensed table-hover table-bordered'>
+            <thead class="thead-default">
+              <tr>
+                <th>Unit</th><th>Subprogram</th><th>Test Cases</th><th>Execution Date and Time</th><th>Pass/Fail</th>
+              </tr>
+            </thead>
+            <tbody class="top-align">
+              <tr><td>&lt;&lt;COMPOUND&gt;&gt;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class=""><th>TOTALS</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th></tr>
+              <tr><td>&lt;&lt;INIT&gt;&gt;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class=""><th>TOTALS</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th></tr>
+              <tr><td>app_main</td><td>App_IsEncoderErrorCode</td><td class="success">E50001</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_AttemptOrdinaryActivityFaultStop</td><td class="success">E50234</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 154 / 154</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReportOrdinaryActivityResult</td><td class="success">E50002</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50003</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50004</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50005</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50006</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50007</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_BeginOrdinaryActivity</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReadCurrentOrdinaryActivity</td><td class="success">E50421</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50422</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_CanStartOrdinaryWork</td><td class="success">E50457</td><td class="success">16 NOV 2026  1:19:58 PM</td><td class="success">PASS 158 / 158</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50458</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 158 / 158</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50459</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 158 / 158</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50460</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 158 / 158</td></tr>
+              <tr><td>&nbsp;</td><td>App_CaptureInterfaceTime</td><td class="success">E50207</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50208</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50209</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50210</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50211</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50212</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50213</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50214</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50215</td><td class="success">16 NOV 2026  1:19:59 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_CaptureInterfaceMonotonicClock</td><td class="success">E50008</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50216</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50217</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50218</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50219</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50220</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50221</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50222</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50223</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50224</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_UpdateInterfaceTime</td><td class="success">E50225</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50226</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50227</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50228</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50229</td><td class="success">16 NOV 2026  1:20:00 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50230</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50231</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50232</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50233</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceSensorContract</td><td class="success">E50009</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50010</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50011</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50012</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceSensor</td><td class="success">E50013</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReleaseInterfaceUart6ForRestore</td><td class="success">E50423</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_PrepareInterfaceSensorPort</td><td class="success">E50424</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceSimulatedSensor</td><td class="success">E50425</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50426</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceDm4Simulator</td><td class="success">E50427</td><td class="success">16 NOV 2026  1:20:01 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_UpdateInterfaceDm4Simulator</td><td class="success">E50428</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_StopInterfaceDm4Simulator</td><td class="success">E50429</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceUart6Contract</td><td class="success">E50014</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50015</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50016</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50017</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50018</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50019</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50020</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50021</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceUart6</td><td class="success">E50022</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_ConfigureInterfaceCandidateUart6</td><td class="success">E50430</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50431</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_CheckInterfaceSensorReceiveTime</td><td class="success">E50023</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50024</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_HandleInterfaceSensorFrame</td><td class="success">E50025</td><td class="success">16 NOV 2026  1:20:02 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReportInterfaceSensorReceiveError</td><td class="success">E50026</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReadInterfaceSensor</td><td class="success">E50027</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50028</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>App_ProcessInterfaceSensor</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_ReadInterfaceStartBlocker</td><td class="success">E50432</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50433</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>App_RequestInterfaceLevelStart</td><td class="success">E50029</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_IsInterfaceLevelActive</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_RequestInterfaceLevelCancel</td><td class="success">E50434</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_QueueInterfaceLevelCancel</td><td class="success">E50435</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_HasPendingInterfaceLevelCancel</td><td class="success">E50436</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_TryProcessInterfaceStop</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_ProcessInterfaceRuntimeIdle</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_EndOrdinaryActivity</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>App_FinishOrdinaryCycle</td><td class="success">E50437</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_ExecuteMeasureCommand</td><td class="success">E50438</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_HandleIdleGlobalError</td><td class="success">E50239</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50240</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50241</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50242</td><td class="success">16 NOV 2026  1:20:03 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50243</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50244</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>App_Init</td><td class="success">E50439</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50637</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50638</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50639</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50640</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50641</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50642</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50643</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50644</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50645</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50646</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50647</td><td class="success">16 NOV 2026  1:20:04 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50648</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50649</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50650</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>App_MainLoop</td><td class="success">E50461</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50462</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50651</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50652</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50653</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50654</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50655</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50656</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">ORDEXIT24_IDLE_ERROR</td><td class="success">24 NOV 2026  9:22:31 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">ORDEXIT24_IDLE_TAKEOVER</td><td class="success">24 NOV 2026  9:22:49 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr class="success"><th>TOTALS</th><th>39</th><th>110</th><th>&nbsp;</th><th>PASS 110 / 110</th></tr>
+              <tr><td>serial_command</td><td>SerialCommand_IsReadOnlyTest</td><td class="success">E50035</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50036</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_MapFormalCommand</td><td class="success">E50037</td><td class="success">16 NOV 2026  1:20:05 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintHelp</td><td class="success">E50038</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintVersion</td><td class="success">E50039</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_IsRecoveryText</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ReadRecoveryNumber</td><td class="success">E50518</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50519</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50520</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50521</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50522</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50523</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50524</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ProcessRecovery</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_InterfaceStateName</td><td class="success">E50440</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintStatus</td><td class="success">E50441</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintError</td><td class="success">E50041</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_GetPersistResultName</td><td class="success">E50042</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_GetPowerLossResultName</td><td class="success">E50043</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintPowerStatus</td><td class="success">E50044</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrintEncoderStatus</td><td class="success">E50045</td><td class="success">16 NOV 2026  1:20:06 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_RunPowerTest</td><td class="success">E50046</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_RxByteFromIsr</td><td class="success">E50442</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50443</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50444</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50445</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50446</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50447</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_DeferReadOnlyReadyLocked</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ProcessReady</td><td class="success">E50048</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ReplyInterfaceStart</td><td class="success">E50051</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50448</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50449</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50450</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50451</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ReadOrdinaryReceiveAdmission</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_CloseOrdinaryReadyForHandoverLocked</td><td class="success">E50452</td><td class="success">16 NOV 2026  1:20:07 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_IsClosedControlFrame</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_RejectClosedControlFrame</td><td class="success">E50453</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_InterfaceReadyMaySwitchOrdinary</td><td class="success">E50454</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PrecheckInterfaceReady</td><td class="success">E50455</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_PeekInterfaceStop</td><td class="success">E50456</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_TryProcessInterfaceStop</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_TryProcessInterfaceReady</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_Process</td><td class="success">E50054</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_DispatchParsed</td><td class="success">E50055</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_FORMAL_ACCEPTED</td><td class="success">24 NOV 2026  10:36:02 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_FORMAL_BUSY</td><td class="success">24 NOV 2026  10:36:23 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_STOP_ACCEPTED</td><td class="success">24 NOV 2026  10:36:43 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_STOP_BUSY</td><td class="success">24 NOV 2026  10:37:02 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_FORMAL_SAFETY_ACTIVE</td><td class="success">24 NOV 2026  10:37:22 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">SERORD24_STOP_OWNER_ACCEPTED</td><td class="success">24 NOV 2026  10:37:43 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ProcessDeferredReports</td><td class="success">E50385</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 232 / 232</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50507</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 309 / 309</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50508</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 309 / 309</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50509</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 386 / 386</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50510</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 386 / 386</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50511</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 309 / 309</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50512</td><td class="success">16 NOV 2026  1:20:08 PM</td><td class="success">PASS 386 / 386</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50513</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 386 / 386</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50514</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 309 / 309</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50515</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 463 / 463</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50516</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 463 / 463</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50517</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 463 / 463</td></tr>
+              <tr><td>&nbsp;</td><td>SerialCommand_ReportTooLong</td><td class="success">E50056</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr class="success"><th>TOTALS</th><th>32</th><th>58</th><th>&nbsp;</th><th>PASS 58 / 58</th></tr>
+              <tr><td>service_debug_command</td><td>Test_CommRecordResult</td><td class="success">E50057</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50058</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>Test_ProcessCommandSwitchRequested</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_ProcessCommandWarnFailure</td><td class="success">E50059</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50060</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50061</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_EnterDebugDisplayState</td><td class="success">E50062</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_RestoreDebugDisplayState</td><td class="success">E50063</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ClampBeMultiplier</td><td class="success">E50064</td><td class="success">16 NOV 2026  1:20:09 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50065</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50066</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50067</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50068</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50069</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ClampBeSpeedMMin</td><td class="success">E50070</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50071</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50072</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ParseJogSpeedX100</td><td class="success">E50073</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50247</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50248</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50249</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50250</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50251</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50252</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50253</td><td class="success">16 NOV 2026  1:20:10 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50254</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50255</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50256</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50257</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50258</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50259</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50260</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50261</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50262</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50263</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50264</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleJogMotorTest</td><td class="success">E50074</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_RunAoOutputPoint</td><td class="success">E50075</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_FinishAoOutputTest</td><td class="success">E50076</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50077</td><td class="success">16 NOV 2026  1:20:11 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleAoOutputTest</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ParseBeOptions</td><td class="success">E50078</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50265</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50266</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50267</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50268</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50269</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50270</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50271</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50272</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50273</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50274</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50275</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50276</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50277</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50278</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50279</td><td class="success">16 NOV 2026  1:20:12 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50280</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50281</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50282</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>Test_EnsureMotorPositionSourceBeforeFollow</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_RunMeasureZeroOnce</td><td class="success">E50079</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_RunMeasureAndFollowOilLevelOnce</td><td class="success">E50080</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_CheckBusinessMeasurementStart</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ParseMotionDistance</td><td class="success">E50283</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50284</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50285</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50286</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50287</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50288</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50289</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50290</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50291</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50292</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50293</td><td class="success">16 NOV 2026  1:20:13 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50294</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50295</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50296</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50297</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50298</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50299</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50300</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>ServiceDebug_ProcessSerialCommand</td><td class="success">E50301</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50305</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50309</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50331</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50332</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50333</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50334</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50335</td><td class="success">16 NOV 2026  1:20:14 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50336</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50351</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50463</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50464</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50465</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50466</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50467</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50468</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50469</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50470</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50471</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50472</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50473</td><td class="success">16 NOV 2026  1:20:15 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50474</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50475</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50476</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50477</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50478</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50479</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50480</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50481</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50482</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50483</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50484</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50485</td><td class="success">16 NOV 2026  1:20:16 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50486</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50487</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50488</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50489</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50490</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50491</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50492</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50493</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50494</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50495</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50496</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50497</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50498</td><td class="success">16 NOV 2026  1:20:17 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50499</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50500</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50501</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50502</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50503</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50504</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50505</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50506</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_SensorCommPrintResult</td><td class="success">E50081</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50082</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>Sensor_CommCheckAndLog</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_SensorCommCheckAndPrintOnly</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MULTIPARAM_V3_Test_AllParams</td><td class="success">E50083</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>SensorWireless_CommTest</td><td class="success">E50084</td><td class="success">16 NOV 2026  1:20:18 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_main</td><td class="success">E50085</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr class="success"><th>TOTALS</th><th>25</th><th>137</th><th>&nbsp;</th><th>PASS 137 / 137</th></tr>
+              <tr><td>service_debug_motor</td><td>Test_MotorTextCheckMotionStart</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextCaptureErrorState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextRestoreErrorState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_ShouldAbortForCommandSwitch</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextClearIgnoredError</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextExit</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextFinishAoRejectedEncoder</td><td class="success">E50086</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50087</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_ShouldAbortForCommandSwitchNoError</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextMotorCurrentNoCheck</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextSyncRawTargetNoError</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextRawInit</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextRecoverDriverAfterCommandSwitch</td><td class="success">E50088</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50089</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextPrepareNoExit</td><td class="success">E50090</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextDistanceToTicksNoCheck</td><td class="success">E50091</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50092</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50093</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50094</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50095</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50096</td><td class="success">16 NOV 2026  1:20:19 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50097</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50098</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextMoveByNoCheck</td><td class="success">E50099</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50100</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50101</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextMoveToNoCheck</td><td class="success">E50102</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50103</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50104</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextClampMultiplier</td><td class="success">E50105</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50106</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50107</td><td class="success">16 NOV 2026  1:20:20 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50108</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50109</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextClampSpeedX100</td><td class="success">E50110</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50111</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50112</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50113</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50114</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50115</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50116</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50117</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextEffectiveSpeedX100</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextComputeVelocityForSpeed</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextScaleRampValue</td><td class="success">E50118</td><td class="success">16 NOV 2026  1:20:21 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50119</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50120</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50121</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50122</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50123</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50124</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextCaptureRampNoError</td><td class="success">E50125</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50126</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextApplyRampNoError</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextRestoreRampNoError</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextReinitForRestartNoExit</td><td class="success">E50127</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50128</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextStartJogNoCheck</td><td class="success">E50129</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50130</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50131</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50132</td><td class="success">16 NOV 2026  1:20:22 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextIsStoppedNoError</td><td class="success">E50133</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextConfirmStoppedNoError</td><td class="success">E50134</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50135</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 80 / 80</td></tr>
+              <tr><td>&nbsp;</td><td>Test_WaitMotorStoppedNoErrorCheck</td><td class="success">E50417</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50418</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextRunMoveStageNoExit</td><td class="success">E50419</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50420</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_GetEncoderValue</td><td class="success">E50136</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_EncoderTargetReached</td><td class="success">E50137</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50138</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50139</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50140</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_EncoderDistanceMmToCount</td><td class="success">E50141</td><td class="success">16 NOV 2026  1:20:23 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50142</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50143</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_EncoderCountToDistanceMm</td><td class="success">E50144</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextComputeLegTimeoutMs</td><td class="success">E50145</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50146</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50147</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorTextSensorCommDuringRun</td><td class="success">E50148</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50149</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MoveUntilEncoderTarget</td><td class="success">E50150</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50151</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50152</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50153</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50154</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50155</td><td class="success">16 NOV 2026  1:20:24 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50156</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50157</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50158</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50159</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50160</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 81 / 81</td></tr>
+              <tr><td>&nbsp;</td><td>motor_step_up_text</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>motor_step_down_text</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>motor_step_text</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>motor_text_manual_stop</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>motor_text_manual_once</td><td class="success">E50161</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50162</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50163</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50164</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50165</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50166</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50397</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50398</td><td class="success">16 NOV 2026  1:20:25 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50399</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_MotorJogSnapshotPositionMm</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>motor_jog_text</td><td class="success">E50167</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50168</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50169</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50170</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50171</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50172</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50400</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50401</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50402</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>motor_jog_to_position_text</td><td class="success">E50403</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50404</td><td class="success">16 NOV 2026  1:20:26 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50405</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>motor_text</td><td class="success">E50173</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50174</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50175</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50176</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50406</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50407</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50408</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>motor_text_encoder</td><td class="success">E50177</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50178</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50179</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50409</td><td class="success">16 NOV 2026  1:20:27 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50410</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50411</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>Test_TMC5130_IsValidGstat</td><td class="success">E50180</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50181</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>Test_TMC5130_SPI_Static</td><td class="success">E50414</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50415</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50416</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr class="success"><th>TOTALS</th><th>49</th><th>118</th><th>&nbsp;</th><th>PASS 118 / 118</th></tr>
+              <tr><td>service_debug_sensor_protocol</td><td>TestCommand_V4CommunicationModeName</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_V4MeasurementModeName</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_V4RawToFloat</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_PrintV4ActiveSnapshot</td><td class="success">E50412</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_PrintV4Diagnostics</td><td class="success">E50413</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_PrintV4Help</td><td class="success">E50182</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_RequireSensorProtocol</td><td class="success">E50183</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50184</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_ReadV3Parameter</td><td class="success">E50185</td><td class="success">16 NOV 2026  1:20:28 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50186</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50187</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50188</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50189</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50190</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50191</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_V3ParamIsInteger</td><td class="success">E50192</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50193</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50194</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50195</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50196</td><td class="success">16 NOV 2026  1:20:29 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50197</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50198</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50199</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50200</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50201</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_VerifyV3Write</td><td class="success">E50202</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50203</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 78 / 78</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleV3Write</td><td class="success">E50204</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_PrintV3Help</td><td class="success">E50205</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 77 / 77</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleV3</td><td class="success">E50357</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50358</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50359</td><td class="success">16 NOV 2026  1:20:30 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50360</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50361</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50525</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50526</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50527</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50528</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50529</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50530</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50531</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50532</td><td class="success">16 NOV 2026  1:20:31 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50533</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50534</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50535</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50536</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50537</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50538</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50539</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50540</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50541</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50542</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50543</td><td class="success">16 NOV 2026  1:20:32 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50544</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50545</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50546</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50547</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50548</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50549</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50550</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50551</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50552</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50553</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50554</td><td class="success">16 NOV 2026  1:20:33 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50555</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50556</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50557</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50558</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50559</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50560</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50561</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50562</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleV4Write</td><td class="success">E50206</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>TestCommand_HandleV4</td><td class="success">E50362</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50363</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50364</td><td class="success">16 NOV 2026  1:20:34 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50365</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50366</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50367</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50368</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50369</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50370</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50371</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50372</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50373</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50374</td><td class="success">16 NOV 2026  1:20:35 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50375</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50376</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50377</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50378</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50379</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50380</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50381</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50382</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50383</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50384</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50563</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50564</td><td class="success">16 NOV 2026  1:20:36 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50565</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50566</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50567</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50568</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50569</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50570</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50571</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50572</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50573</td><td class="success">16 NOV 2026  1:20:37 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50574</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50575</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50576</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50577</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50578</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50579</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50580</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50581</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50582</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50583</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50584</td><td class="success">16 NOV 2026  1:20:38 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50585</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50586</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50587</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50588</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50589</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50590</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50591</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50592</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50593</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50594</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50595</td><td class="success">16 NOV 2026  1:20:39 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50596</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50597</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50598</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50599</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50600</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50601</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50602</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50603</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50604</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50605</td><td class="success">16 NOV 2026  1:20:40 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50606</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50607</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50608</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50609</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50610</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50611</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50612</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50613</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50614</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50615</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">E50616</td><td class="success">16 NOV 2026  1:20:41 PM</td><td class="success">PASS 79 / 79</td></tr>
+              <tr class="success"><th>TOTALS</th><th>15</th><th>147</th><th>&nbsp;</th><th>PASS 147 / 147</th></tr>
+            </tbody>
+          </table>
+        </div>
+<!-- Metrics -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="Metrics"></a>Metrics</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <h3 id="coverage_type">IEC-61508 (Industrial) SIL 3</h3>
+          <table class='table table-small table-hover table-bordered'>
+            <thead class="thead-default">
+              <tr>
+                <th class="col_unit">File</th><th class="col_subprogram">Subprogram</th><th class="col_complexity">Complexity</th><th class="col_metric">Statements</th><th class="col_metric">Branches</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col_unit">app_main.c</td><td class="col_subprogram">App_IsEncoderErrorCode</td><td class="col_complexity">2</td><td class="success col_metric">1 / 1 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_AttemptOrdinaryActivityFaultStop</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReportOrdinaryActivityResult</td><td class="col_complexity">15</td><td class="warning col_metric">32 / 40 (80%)</td><td class="warning col_metric">18 / 25 (72%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_BeginOrdinaryActivity</td><td class="col_complexity">5</td><td class="success col_metric">11 / 11 (100%)</td><td class="warning col_metric">8 / 9 (88%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReadCurrentOrdinaryActivity</td><td class="col_complexity">3</td><td class="success col_metric">10 / 10 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_CanStartOrdinaryWork</td><td class="col_complexity">5</td><td class="success col_metric">8 / 8 (100%)</td><td class="warning col_metric">7 / 9 (77%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_CaptureInterfaceTime</td><td class="col_complexity">6</td><td class="success col_metric">20 / 20 (100%)</td><td class="success col_metric">11 / 11 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_CaptureInterfaceMonotonicClock</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_UpdateInterfaceTime</td><td class="col_complexity">3</td><td class="success col_metric">10 / 10 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceSensorContract</td><td class="col_complexity">6</td><td class="warning col_metric">2 / 13 (15%)</td><td class="warning col_metric">2 / 11 (18%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceSensor</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReleaseInterfaceUart6ForRestore</td><td class="col_complexity">2</td><td class="warning col_metric">4 / 5 (80%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_PrepareInterfaceSensorPort</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceSimulatedSensor</td><td class="col_complexity">6</td><td class="warning col_metric">6 / 23 (26%)</td><td class="warning col_metric">4 / 11 (36%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceDm4Simulator</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_UpdateInterfaceDm4Simulator</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_StopInterfaceDm4Simulator</td><td class="col_complexity">2</td><td class="success col_metric">2 / 2 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceUart6Contract</td><td class="col_complexity">7</td><td class="warning col_metric">2 / 14 (14%)</td><td class="warning col_metric">2 / 13 (15%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceUart6</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ConfigureInterfaceCandidateUart6</td><td class="col_complexity">2</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_CheckInterfaceSensorReceiveTime</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_HandleInterfaceSensorFrame</td><td class="col_complexity">9</td><td class="warning col_metric">3 / 23 (13%)</td><td class="warning col_metric">2 / 17 (11%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReportInterfaceSensorReceiveError</td><td class="col_complexity">4</td><td class="warning col_metric">3 / 10 (30%)</td><td class="warning col_metric">2 / 7 (28%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReadInterfaceSensor</td><td class="col_complexity">6</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">8 / 11 (72%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ProcessInterfaceSensor</td><td class="col_complexity">21</td><td class="warning col_metric">6 / 57 (10%)</td><td class="warning col_metric">2 / 43 (4%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ReadInterfaceStartBlocker</td><td class="col_complexity">8</td><td class="warning col_metric">7 / 21 (33%)</td><td class="warning col_metric">4 / 15 (26%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_RequestInterfaceLevelStart</td><td class="col_complexity">7</td><td class="warning col_metric">2 / 20 (10%)</td><td class="warning col_metric">2 / 13 (15%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_IsInterfaceLevelActive</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_RequestInterfaceLevelCancel</td><td class="col_complexity">5</td><td class="warning col_metric">4 / 10 (40%)</td><td class="warning col_metric">4 / 11 (36%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_QueueInterfaceLevelCancel</td><td class="col_complexity">2</td><td class="warning col_metric">6 / 7 (85%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_HasPendingInterfaceLevelCancel</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_TryProcessInterfaceStop</td><td class="col_complexity">3</td><td class="warning col_metric">8 / 10 (80%)</td><td class="warning col_metric">3 / 5 (60%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ProcessInterfaceRuntimeIdle</td><td class="col_complexity">7</td><td class="warning col_metric">6 / 14 (42%)</td><td class="warning col_metric">3 / 13 (23%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_EndOrdinaryActivity</td><td class="col_complexity">6</td><td class="success col_metric">14 / 14 (100%)</td><td class="warning col_metric">10 / 11 (90%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_FinishOrdinaryCycle</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_ExecuteMeasureCommand</td><td class="col_complexity">5</td><td class="warning col_metric">17 / 18 (94%)</td><td class="warning col_metric">8 / 9 (88%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_HandleIdleGlobalError</td><td class="col_complexity">19</td><td class="warning col_metric">25 / 28 (89%)</td><td class="warning col_metric">30 / 37 (81%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_Init</td><td class="col_complexity">28</td><td class="warning col_metric">83 / 84 (98%)</td><td class="warning col_metric">47 / 55 (85%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">App_MainLoop</td><td class="col_complexity">39</td><td class="warning col_metric">80 / 112 (71%)</td><td class="warning col_metric">37 / 77 (48%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">39</th><th class="col_complexity">250</th><th class="warning col_metric">406 / 625 (64%)</th><th class="warning col_metric">259 / 465 (55%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">serial_command.c</td><td class="col_subprogram">SerialCommand_IsReadOnlyTest</td><td class="col_complexity">14</td><td class="warning col_metric">16 / 18 (88%)</td><td class="warning col_metric">15 / 27 (55%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_MapFormalCommand</td><td class="col_complexity">9</td><td class="warning col_metric">8 / 29 (27%)</td><td class="warning col_metric">3 / 10 (30%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintHelp</td><td class="col_complexity">1</td><td class="success col_metric">8 / 8 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintVersion</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_IsRecoveryText</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ReadRecoveryNumber</td><td class="col_complexity">4</td><td class="warning col_metric">14 / 15 (93%)</td><td class="warning col_metric">6 / 7 (85%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ProcessRecovery</td><td class="col_complexity">8</td><td class="warning col_metric">2 / 27 (7%)</td><td class="warning col_metric">2 / 17 (11%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_InterfaceStateName</td><td class="col_complexity">9</td><td class="warning col_metric">3 / 19 (15%)</td><td class="warning col_metric">2 / 10 (20%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintStatus</td><td class="col_complexity">6</td><td class="warning col_metric">16 / 27 (59%)</td><td class="warning col_metric">5 / 11 (45%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintError</td><td class="col_complexity">1</td><td class="success col_metric">2 / 2 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_GetPersistResultName</td><td class="col_complexity">4</td><td class="warning col_metric">5 / 12 (41%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_GetPowerLossResultName</td><td class="col_complexity">4</td><td class="warning col_metric">5 / 12 (41%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintPowerStatus</td><td class="col_complexity">2</td><td class="warning col_metric">3 / 4 (75%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrintEncoderStatus</td><td class="col_complexity">10</td><td class="warning col_metric">4 / 16 (25%)</td><td class="warning col_metric">3 / 19 (15%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_RunPowerTest</td><td class="col_complexity">3</td><td class="warning col_metric">3 / 6 (50%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_RxByteFromIsr</td><td class="col_complexity">5</td><td class="warning col_metric">6 / 12 (50%)</td><td class="warning col_metric">6 / 11 (54%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_DeferReadOnlyReadyLocked</td><td class="col_complexity">6</td><td class="warning col_metric">3 / 11 (27%)</td><td class="warning col_metric">3 / 11 (27%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ProcessReady</td><td class="col_complexity">5</td><td class="warning col_metric">10 / 16 (62%)</td><td class="warning col_metric">6 / 9 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ReplyInterfaceStart</td><td class="col_complexity">6</td><td class="success col_metric">12 / 12 (100%)</td><td class="success col_metric">11 / 11 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ReadOrdinaryReceiveAdmission</td><td class="col_complexity">1</td><td class="success col_metric">5 / 5 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_CloseOrdinaryReadyForHandoverLocked</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 4 (50%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_IsClosedControlFrame</td><td class="col_complexity">2</td><td class="success col_metric">3 / 3 (100%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_RejectClosedControlFrame</td><td class="col_complexity">3</td><td class="warning col_metric">2 / 7 (28%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_InterfaceReadyMaySwitchOrdinary</td><td class="col_complexity">5</td><td class="warning col_metric">2 / 12 (16%)</td><td class="warning col_metric">2 / 9 (22%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PrecheckInterfaceReady</td><td class="col_complexity">9</td><td class="warning col_metric">3 / 29 (10%)</td><td class="warning col_metric">2 / 17 (11%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_PeekInterfaceStop</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 5 (40%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_TryProcessInterfaceStop</td><td class="col_complexity">3</td><td class="warning col_metric">3 / 13 (23%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_TryProcessInterfaceReady</td><td class="col_complexity">4</td><td class="warning col_metric">8 / 15 (53%)</td><td class="warning col_metric">4 / 7 (57%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_Process</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_DispatchParsed</td><td class="col_complexity">30</td><td class="warning col_metric">45 / 98 (45%)</td><td class="warning col_metric">27 / 54 (50%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ProcessDeferredReports</td><td class="col_complexity">8</td><td class="warning col_metric">8 / 16 (50%)</td><td class="warning col_metric">5 / 15 (33%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SerialCommand_ReportTooLong</td><td class="col_complexity">1</td><td class="success col_metric">2 / 2 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">32</th><th class="col_complexity">170</th><th class="warning col_metric">208 / 458 (45%)</th><th class="warning col_metric">131 / 297 (44%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">service_debug_command.c</td><td class="col_subprogram">Test_CommRecordResult</td><td class="col_complexity">2</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_ProcessCommandSwitchRequested</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_ProcessCommandWarnFailure</td><td class="col_complexity">3</td><td class="success col_metric">3 / 3 (100%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_EnterDebugDisplayState</td><td class="col_complexity">3</td><td class="success col_metric">6 / 6 (100%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_RestoreDebugDisplayState</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ClampBeMultiplier</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ClampBeSpeedMMin</td><td class="col_complexity">2</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ParseJogSpeedX100</td><td class="col_complexity">5</td><td class="success col_metric">13 / 13 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleJogMotorTest</td><td class="col_complexity">9</td><td class="warning col_metric">11 / 32 (34%)</td><td class="warning col_metric">5 / 17 (29%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_RunAoOutputPoint</td><td class="col_complexity">13</td><td class="warning col_metric">20 / 30 (66%)</td><td class="warning col_metric">12 / 25 (48%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_FinishAoOutputTest</td><td class="col_complexity">5</td><td class="warning col_metric">9 / 14 (64%)</td><td class="warning col_metric">6 / 9 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleAoOutputTest</td><td class="col_complexity">12</td><td class="warning col_metric">4 / 38 (10%)</td><td class="warning col_metric">2 / 23 (8%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ParseBeOptions</td><td class="col_complexity">14</td><td class="warning col_metric">38 / 44 (86%)</td><td class="warning col_metric">22 / 27 (81%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_EnsureMotorPositionSourceBeforeFollow</td><td class="col_complexity">6</td><td class="warning col_metric">6 / 15 (40%)</td><td class="warning col_metric">4 / 11 (36%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_RunMeasureZeroOnce</td><td class="col_complexity">5</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">4 / 8 (50%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_RunMeasureAndFollowOilLevelOnce</td><td class="col_complexity">19</td><td class="warning col_metric">21 / 44 (47%)</td><td class="warning col_metric">12 / 32 (37%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_CheckBusinessMeasurementStart</td><td class="col_complexity">5</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">6 / 9 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ParseMotionDistance</td><td class="col_complexity">2</td><td class="success col_metric">6 / 6 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">ServiceDebug_ProcessSerialCommand</td><td class="col_complexity">116</td><td class="warning col_metric">155 / 367 (42%)</td><td class="warning col_metric">91 / 214 (42%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_SensorCommPrintResult</td><td class="col_complexity">3</td><td class="warning col_metric">6 / 7 (85%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Sensor_CommCheckAndLog</td><td class="col_complexity">8</td><td class="warning col_metric">8 / 30 (26%)</td><td class="warning col_metric">4 / 15 (26%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_SensorCommCheckAndPrintOnly</td><td class="col_complexity">1</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MULTIPARAM_V3_Test_AllParams</td><td class="col_complexity">7</td><td class="warning col_metric">16 / 22 (72%)</td><td class="warning col_metric">7 / 13 (53%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">SensorWireless_CommTest</td><td class="col_complexity">13</td><td class="warning col_metric">19 / 38 (50%)</td><td class="warning col_metric">7 / 25 (28%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_main</td><td class="col_complexity">1</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">25</th><th class="col_complexity">262</th><th class="warning col_metric">391 / 765 (51%)</th><th class="warning col_metric">226 / 476 (47%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">service_debug_motor.c</td><td class="col_subprogram">Test_MotorTextCheckMotionStart</td><td class="col_complexity">4</td><td class="warning col_metric">6 / 9 (66%)</td><td class="warning col_metric">4 / 7 (57%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextCaptureErrorState</td><td class="col_complexity">1</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextRestoreErrorState</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_ShouldAbortForCommandSwitch</td><td class="col_complexity">2</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextClearIgnoredError</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextExit</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextFinishAoRejectedEncoder</td><td class="col_complexity">3</td><td class="warning col_metric">3 / 10 (30%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_ShouldAbortForCommandSwitchNoError</td><td class="col_complexity">3</td><td class="success col_metric">7 / 7 (100%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextMotorCurrentNoCheck</td><td class="col_complexity">4</td><td class="warning col_metric">3 / 5 (60%)</td><td class="warning col_metric">3 / 7 (42%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextSyncRawTargetNoError</td><td class="col_complexity">2</td><td class="success col_metric">6 / 6 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextRawInit</td><td class="col_complexity">2</td><td class="success col_metric">10 / 10 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextRecoverDriverAfterCommandSwitch</td><td class="col_complexity">4</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">5 / 7 (71%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextPrepareNoExit</td><td class="col_complexity">2</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextDistanceToTicksNoCheck</td><td class="col_complexity">10</td><td class="warning col_metric">6 / 33 (18%)</td><td class="warning col_metric">6 / 21 (28%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextMoveByNoCheck</td><td class="col_complexity">2</td><td class="success col_metric">12 / 12 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextMoveToNoCheck</td><td class="col_complexity">2</td><td class="success col_metric">9 / 9 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextClampMultiplier</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextClampSpeedX100</td><td class="col_complexity">4</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextEffectiveSpeedX100</td><td class="col_complexity">4</td><td class="success col_metric">10 / 10 (100%)</td><td class="warning col_metric">5 / 7 (71%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextComputeVelocityForSpeed</td><td class="col_complexity">3</td><td class="warning col_metric">8 / 9 (88%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextScaleRampValue</td><td class="col_complexity">4</td><td class="success col_metric">9 / 9 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextCaptureRampNoError</td><td class="col_complexity">7</td><td class="success col_metric">23 / 23 (100%)</td><td class="warning col_metric">8 / 13 (61%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextApplyRampNoError</td><td class="col_complexity">5</td><td class="success col_metric">11 / 11 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextRestoreRampNoError</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 7 (28%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextReinitForRestartNoExit</td><td class="col_complexity">5</td><td class="warning col_metric">12 / 16 (75%)</td><td class="warning col_metric">6 / 8 (75%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextStartJogNoCheck</td><td class="col_complexity">3</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextIsStoppedNoError</td><td class="col_complexity">5</td><td class="success col_metric">9 / 9 (100%)</td><td class="warning col_metric">7 / 9 (77%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextConfirmStoppedNoError</td><td class="col_complexity">8</td><td class="warning col_metric">15 / 19 (78%)</td><td class="warning col_metric">10 / 15 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_WaitMotorStoppedNoErrorCheck</td><td class="col_complexity">6</td><td class="warning col_metric">13 / 18 (72%)</td><td class="warning col_metric">6 / 10 (60%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextRunMoveStageNoExit</td><td class="col_complexity">4</td><td class="warning col_metric">9 / 11 (81%)</td><td class="warning col_metric">5 / 7 (71%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_GetEncoderValue</td><td class="col_complexity">1</td><td class="success col_metric">2 / 2 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_EncoderTargetReached</td><td class="col_complexity">4</td><td class="success col_metric">3 / 3 (100%)</td><td class="warning col_metric">6 / 7 (85%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_EncoderDistanceMmToCount</td><td class="col_complexity">5</td><td class="warning col_metric">4 / 9 (44%)</td><td class="warning col_metric">5 / 9 (55%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_EncoderCountToDistanceMm</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextComputeLegTimeoutMs</td><td class="col_complexity">4</td><td class="warning col_metric">10 / 11 (90%)</td><td class="warning col_metric">6 / 7 (85%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorTextSensorCommDuringRun</td><td class="col_complexity">3</td><td class="warning col_metric">7 / 8 (87%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MoveUntilEncoderTarget</td><td class="col_complexity">17</td><td class="warning col_metric">7 / 62 (11%)</td><td class="warning col_metric">4 / 32 (12%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_step_up_text</td><td class="col_complexity">8</td><td class="warning col_metric">9 / 30 (30%)</td><td class="warning col_metric">4 / 15 (26%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_step_down_text</td><td class="col_complexity">8</td><td class="warning col_metric">9 / 31 (29%)</td><td class="warning col_metric">4 / 15 (26%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_step_text</td><td class="col_complexity">38</td><td class="warning col_metric">10 / 134 (7%)</td><td class="warning col_metric">4 / 75 (5%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_text_manual_stop</td><td class="col_complexity">1</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_text_manual_once</td><td class="col_complexity">6</td><td class="warning col_metric">12 / 26 (46%)</td><td class="warning col_metric">7 / 11 (63%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_MotorJogSnapshotPositionMm</td><td class="col_complexity">1</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_jog_text</td><td class="col_complexity">6</td><td class="warning col_metric">8 / 22 (36%)</td><td class="warning col_metric">6 / 11 (54%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_jog_to_position_text</td><td class="col_complexity">3</td><td class="warning col_metric">13 / 17 (76%)</td><td class="warning col_metric">3 / 5 (60%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_text</td><td class="col_complexity">13</td><td class="warning col_metric">13 / 50 (26%)</td><td class="warning col_metric">5 / 24 (20%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">motor_text_encoder</td><td class="col_complexity">16</td><td class="warning col_metric">15 / 76 (19%)</td><td class="warning col_metric">5 / 30 (16%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_TMC5130_IsValidGstat</td><td class="col_complexity">2</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">Test_TMC5130_SPI_Static</td><td class="col_complexity">12</td><td class="warning col_metric">38 / 45 (84%)</td><td class="warning col_metric">16 / 23 (69%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">49</th><th class="col_complexity">259</th><th class="warning col_metric">405 / 836 (48%)</th><th class="warning col_metric">221 / 466 (47%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">service_debug_sensor_protocol.c</td><td class="col_subprogram">TestCommand_V4CommunicationModeName</td><td class="col_complexity">3</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">3 / 4 (75%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_V4MeasurementModeName</td><td class="col_complexity">3</td><td class="warning col_metric">8 / 11 (72%)</td><td class="warning col_metric">3 / 4 (75%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_V4RawToFloat</td><td class="col_complexity">1</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_PrintV4ActiveSnapshot</td><td class="col_complexity">3</td><td class="success col_metric">9 / 9 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_PrintV4Diagnostics</td><td class="col_complexity">9</td><td class="warning col_metric">16 / 22 (72%)</td><td class="warning col_metric">6 / 17 (35%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_PrintV4Help</td><td class="col_complexity">1</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_RequireSensorProtocol</td><td class="col_complexity">5</td><td class="warning col_metric">9 / 15 (60%)</td><td class="warning col_metric">7 / 9 (77%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_ReadV3Parameter</td><td class="col_complexity">13</td><td class="success col_metric">43 / 43 (100%)</td><td class="success col_metric">17 / 17 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_V3ParamIsInteger</td><td class="col_complexity">2</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_VerifyV3Write</td><td class="col_complexity">2</td><td class="success col_metric">11 / 11 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleV3Write</td><td class="col_complexity">14</td><td class="warning col_metric">39 / 43 (90%)</td><td class="warning col_metric">24 / 29 (82%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_PrintV3Help</td><td class="col_complexity">1</td><td class="success col_metric">2 / 2 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleV3</td><td class="col_complexity">12</td><td class="warning col_metric">39 / 40 (97%)</td><td class="warning col_metric">22 / 23 (95%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleV4Write</td><td class="col_complexity">9</td><td class="warning col_metric">35 / 39 (89%)</td><td class="warning col_metric">13 / 17 (76%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">TestCommand_HandleV4</td><td class="col_complexity">28</td><td class="warning col_metric">91 / 96 (94%)</td><td class="warning col_metric">42 / 47 (89%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">15</th><th class="col_complexity">106</th><th class="warning col_metric">318 / 350 (90%)</th><th class="warning col_metric">151 / 181 (83%)</th>
+              </tr>
+              <tr>
+                <th class="col_unit">GRAND TOTALS</th><th class="col_subprogram">160</th><th class="col_complexity">1047</th><th class="warning col_metric">1728 / 3034 (56%)</th><th class="warning col_metric">988 / 1885 (52%)</th>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+<!-- VectorCAST Report footer -->
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_client.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_bus.h", "line": 8, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_monitor.h", "line": 9, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_transport.h", "line": 10, "is_system": false}]
+}

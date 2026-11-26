@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Measure/safety_motion_protection_internal.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 9, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Input/safety_input_snapshot_internal.h", "line": 11, "is_system": false}]
+}

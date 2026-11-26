@@ -1,0 +1,11 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_def.h", "line": 28, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma_ex.h", "line": 639, "is_system": false}],
+"entities": [
+{"type": "class",
+"name": "__DMA_HandleTypeDef",
+"line": 138,
+"metrics": {"STCBO": "0", "STLCM": "0", "STNOC": "0", "STRFC": "0", "STWMC": "0"}}]
+}

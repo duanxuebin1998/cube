@@ -1,0 +1,7 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 11, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_output_access.h", "line": 13, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/cpu2_build_config.h", "line": 12, "is_system": false}]
+}

@@ -1,0 +1,8 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/Dsm/dsm_sensor_communication.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/math.h", "line": 11, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stddef.h", "line": 13, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 14, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/sensor_transport_config.h", "line": 15, "is_system": false}]
+}

@@ -1,0 +1,5 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_transport.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_context_types.h", "line": 9, "is_system": false}]
+}

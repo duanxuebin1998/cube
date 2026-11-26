@@ -1,0 +1,7 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Platform/sensor_safe_uart6.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdbool.h", "line": 8, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_service.h", "line": 10, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Runtime/sensor_safe_transport.h", "line": 9, "is_system": false}]
+}

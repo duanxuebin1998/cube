@@ -1,0 +1,13 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_fixed_frequency.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 9, "is_system": false}],
+"entities": [
+{"type": "function",
+"name": "SafetyFixedFrequency_IsDirectionValid(SafetyFixedFrequencyDirection)",
+"line": 32,
+"metrics": {"NPATH": "1", "STAKI": "1", "STAV1": "7.000", "STAV2": "7.000", "STAV3": "7.000", "STBAK": "0", "STCAL": "0", "STCYC": "1", "STELF": "0", "STFDN": "4", "STFDT": "1", "STFN1": "1", "STFN2": "6", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "0", "STLIN": "0", "STLOP": "0", "STM07": "1", "STM19": "1", "STMCC": "0 (1:1)", "STMIF": "0", "STPAR": "1", "STPBG": "0", "STPDN": "0.333", "STPTH": "1", "STRET": "0", "STST1": "1", "STST2": "1", "STST3": "1", "STSUB": "0", "STUNR": "0", "STUNV": "0", "STXLN": "3"},
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,3.2,1], "color": "BLACK"}]}]
+}

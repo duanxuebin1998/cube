@@ -1,0 +1,18 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/stm32f4xx_hal_conf.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc.h", "line": 295, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_cortex.h", "line": 291, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_crc.h", "line": 307, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dac.h", "line": 319, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h", "line": 287, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_exti.h", "line": 283, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash.h", "line": 335, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_gpio.h", "line": 279, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_iwdg.h", "line": 375, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr.h", "line": 383, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h", "line": 275, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_spi.h", "line": 403, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim.h", "line": 407, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h", "line": 411, "is_system": false}]
+}

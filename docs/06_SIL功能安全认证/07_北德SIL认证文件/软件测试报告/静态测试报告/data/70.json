@@ -1,0 +1,14 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/BSP/Peripherals/inc/TMC5130.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdbool.h", "line": 7, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/BSP/Peripherals/inc/TMC5130_Constants.h", "line": 9, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/BSP/Peripherals/inc/TMC5130_Pins.h", "line": 10, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/BSP/Peripherals/inc/TMC5130_Register.h", "line": 11, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Core/Inc/main.h", "line": 6, "is_system": false}],
+"entities": [
+{"type": "class",
+"name": "TMC5130DiagnosticSnapshot",
+"line": 46,
+"metrics": {"STCBO": "0", "STLCM": "0", "STNOC": "0", "STRFC": "0", "STWMC": "0"}}]
+}

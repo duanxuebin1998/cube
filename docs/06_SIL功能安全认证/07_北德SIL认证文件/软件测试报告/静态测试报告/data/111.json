@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Drivers/CMSIS/Include/cmsis_compiler.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 28, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/CMSIS/Include/cmsis_gcc.h", "line": 54, "is_system": false}]
+}

@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/sensor_driver.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/math.h", "line": 10, "is_system": false},
+{"path": "C:/progra~1/arm/gnutoo~1/lib/gcc/arm-none-eabi/15.2.1/include/stdint.h", "line": 12, "is_system": false}]
+}

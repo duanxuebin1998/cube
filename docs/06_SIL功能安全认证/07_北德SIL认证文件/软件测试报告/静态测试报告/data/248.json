@@ -1,0 +1,14 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_context_types.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Core/sensor_safe_endpoint.h", "line": 9, "is_system": false}],
+"entities": [
+{"type": "class",
+"name": "SensorSafeBusContext",
+"line": 88,
+"metrics": {"STCBO": "0", "STLCM": "0", "STNOC": "0", "STRFC": "0", "STWMC": "0"}},
+{"type": "class",
+"name": "SensorSafeMonitorContext",
+"line": 35,
+"metrics": {"STCBO": "0", "STLCM": "0", "STNOC": "0", "STRFC": "0", "STWMC": "0"}}]
+}

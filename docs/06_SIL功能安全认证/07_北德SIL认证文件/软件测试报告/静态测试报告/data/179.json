@@ -1,0 +1,10 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl.c",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_internal.h", "line": 10, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/045_prlgcc.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/100_qac_builtins.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/150_builtins_all.h", "line": 0, "is_system": false},
+{"path": "D:/CUBE/outputs/qac-first-analysis-20261020/cpu2-debug/qac-project/prqa/configs/Initial/config/DATA/GNU_GCC-gcc/Stub/prlforceinclude/170_arm_neon.h", "line": 0, "is_system": false}],
+"metrics": {"COMF": "1.333", "STBME": "0.060", "STBMO": "0.067", "STBMS": "0.066", "STBUG": "0", "STCDN": "0.642", "STDEV": "0.232", "STDIF": "4.012", "STECT": "3", "STEFF": "1391", "STFCO": "0", "STFNC": "0", "STHAL": "128", "STM20": "27", "STM21": "42", "STM22": "3", "STM28": "4", "STM33": "0", "STOPN": "23", "STOPT": "8", "STSCT": "0", "STSHN": "393", "STTDE": "1.016", "STTDO": "0.894", "STTDS": "0.964", "STTLN": "15", "STTOT": "70", "STTPP": "33", "STVAR": "18", "STVOL": "347", "STZIP": "124", "VOCF": "2.226"}
+}

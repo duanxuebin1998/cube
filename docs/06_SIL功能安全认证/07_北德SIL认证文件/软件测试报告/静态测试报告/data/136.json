@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_def.h", "line": 27, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc_ex.h", "line": 31, "is_system": false}]
+}

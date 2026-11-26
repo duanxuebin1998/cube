@@ -1,0 +1,34 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Core/safety_runtime_internal.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_runtime.h", "line": 8, "is_system": false}],
+"entities": [
+{"type": "function",
+"name": "SafetyRuntime_IsConfigValid(SafetyRuntimeConfig const*)",
+"line": 19,
+"metrics": {"NPATH": "16", "STAKI": "4", "STAV1": "3.500", "STAV2": "4.667", "STAV3": "5.600", "STBAK": "0", "STCAL": "1", "STCYC": "3", "STELF": "0", "STFDN": "13", "STFDT": "1", "STFN1": "1", "STFN2": "27", "STGTO": "0", "STKDN": "0.000", "STKNT": "0", "STLCT": "1", "STLIN": "0", "STLOP": "6", "STM07": "1", "STM19": "1", "STMCC": "6 (3:9)", "STMIF": "1", "STPAR": "1", "STPBG": "1", "STPDN": "0.308", "STPTH": "4", "STRET": "0", "STST1": "8", "STST2": "6", "STST3": "5", "STSUB": "1", "STUNR": "0", "STUNV": "0", "STXLN": "13"},
+"relationships": [
+{"type": "CALL",
+"entity": "SafetyFixedFrequency_ValidateConfig",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Core/safety_runtime_internal.h",
+"line": 24,
+"info": ""},
+{"type": "REFERS_TO",
+"entity": "SafetyFixedFrequency_ValidateConfig",
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Core/safety_runtime_internal.h",
+"line": 24,
+"info": "ReadFrom"}],
+"plot": [
+{"edge": [0.2,1,1.2,1], "color": "BLACK"},
+{"edge": [1.2,1,1.7,0], "color": "BLACK"},
+{"edge": [1.7,0,2.2,0], "color": "BLACK"},
+{"edge": [1.2,1,3.2,1], "color": "BLACK"},
+{"edge": [2.2,0,2.7,0], "color": "BLACK"},
+{"edge": [2.7,0,3.2,1], "color": "BLACK"},
+{"edge": [3.2,1,3.7,0], "color": "BLACK"},
+{"edge": [3.7,0,4.2,0], "color": "BLACK"},
+{"edge": [3.2,1,5.2,1], "color": "BLACK"},
+{"edge": [4.2,0,4.7,0], "color": "BLACK"},
+{"edge": [4.7,0,5.2,1], "color": "BLACK"},
+{"edge": [5.2,1,7.2,1], "color": "BLACK"}]}]
+}

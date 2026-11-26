@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<!-- VectorCAST Report header -->
+<html lang="en">
+  <head>
+    <title>Testcase Management Report</title>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <style>
+    /*! normalize.css v8.0.0 | MIT License | github.com/necolas/normalize.css */
+html{line-height:1.15;-webkit-text-size-adjust:100%}
+body{margin:0}
+h1{font-size:2em;margin:.67em 0}
+hr{box-sizing:content-box;height:0;overflow:visible}
+pre{font-family:monospace,monospace;font-size:1em}
+a{background-color:transparent}
+abbr[title]{border-bottom:none;text-decoration:underline;text-decoration:underline dotted}
+b,strong{font-weight:bolder}
+code,kbd,samp{font-family:monospace,monospace;font-size:1em}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}
+sub{bottom:-.25em}
+sup{top:-.5em}
+img{border-style:none}
+button,input,optgroup,select,textarea{font-family:inherit;font-size:100%;line-height:1.15;margin:0}
+button,input{overflow:visible}
+button,select{text-transform:none}
+[type=button],[type=reset],[type=submit],button{-webkit-appearance:button}
+[type=button]::-moz-focus-inner,[type=reset]::-moz-focus-inner,[type=submit]::-moz-focus-inner,button::-moz-focus-inner{border-style:none;padding:0}
+[type=button]:-moz-focusring,[type=reset]:-moz-focusring,[type=submit]:-moz-focusring,button:-moz-focusring{outline:1px dotted ButtonText}
+fieldset{padding:.35em .75em .625em}
+legend{box-sizing:border-box;color:inherit;display:table;max-width:100%;padding:0;white-space:normal}
+progress{vertical-align:baseline}
+textarea{overflow:auto}
+[type=checkbox],[type=radio]{box-sizing:border-box;padding:0}
+[type=number]::-webkit-inner-spin-button,[type=number]::-webkit-outer-spin-button{height:auto}
+[type=search]{-webkit-appearance:textfield;outline-offset:-2px}
+[type=search]::-webkit-search-decoration{-webkit-appearance:none}
+::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}
+details{display:block}
+summary{display:list-item}
+template{display:none}
+[hidden]{display:none}
+ html {box-sizing:border-box;position:relative;height:100%;width:100%;}
+*, *:before, *:after {box-sizing:inherit;}
+body {position:relative;height:100%;width:100%;font-size:10pt;font-family:helvetica, Arial, sans-serif;color:#3a3e3f;}
+.alternate-font {font-family:"Arial Unicode MS", Arial, sans-serif;}
+#page {position:relative;width:100%;height:100%;overflow:hidden;}
+#title-bar {position:absolute;top:0px;left:0em;right:0px;height:1.8em;background-color:#b1b6ba;white-space:nowrap;box-shadow:1px 1px 5px black;z-index:100;}
+#report-title {font-size:3em;text-align:center;font-weight:bold;background-color:white;padding:0.5em;margin-bottom:0.75em;border:1px solid #e5e5e5;}
+.contents-block {position:absolute;top:1.8em;left:0em;width:22em;bottom:0em;overflow:auto;background-color:#dadee1;border-right:1px solid silver;padding-left:0.75em;padding-right:0.5em;}
+.testcase .report-block, .testcase .report-block-coverage {padding-bottom:2em;border-bottom:3px double #e5e5e5;}
+.testcase .report-block:last-child, .testcase .report-block-coverage:last-child {border-bottom:0px solid white;}
+.report-body {position:absolute;top:1.8em;left:22em;right:0em;bottom:0em;padding-left:2em;padding-right:2em;overflow:auto;padding-bottom:1.5em;background-color:#dadee1;}
+.report-body.no-toc {left:0em;}
+.report-body > .report-block, .report-body > .report-block-coverage, .report-body > .report-block-scroll, .report-body > .testcase {border:1px solid #e5e5e5;margin-bottom:2em;padding-bottom:1em;padding-right:2em;background-color:white;padding-left:2em;padding-top:0.1em;margin-top:1em;}
+.report-body > .report-block-scroll {overflow-x:visible;background-color:inherit;}
+.title-bar-heading {display:none;position:absolute;text-align:center;width:100%;color:white;font-size:3em;bottom:0px;margin-bottom:0.3em;}
+.title-bar-logo {display:inline-block;height:100%;}
+.title-bar-logo img {width:120px;margin-left:0.5em;margin-top:-16px;}
+.contents-block ul {padding-left:1.5em;list-style-type:none;line-height:1.5;}
+li.collapsible-toc > input ~ ul {display:none;}
+li.collapsible-toc > input:checked ~ ul {display:block;}
+li.collapsible-toc > input {display:none;}
+li.collapsible-toc > label {cursor:pointer;}
+li.collapsible-toc > label.collapse {display:none;}
+li.collapsible-toc > label.expand {display:inline;}
+li.collapsible-toc > input:checked ~ label.expand {display:none;}
+li.collapsible-toc > input:checked ~ label.collapse {display:inline;}
+.contents-block ul.toc-level1 {padding-left:1em;}
+.contents-block ul.toc-level1 > li {margin-top:0.75em;}
+.contents-block li {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.tc-passed:before, .tc-failed:before, .tc-none:before{display:inline-block;margin-right:0.25em;width:0.5em;text-align:center;}
+.tc-passed:before {content:"✓";color:darkgreen;}
+.tc-failed:before {content:"✗";color:#b70032;}
+.tc-none:before {content:"•";}
+.tc-item {margin-top:0.75em;margin-left:-1em;}
+table {margin-top:0.5em;margin-bottom:1em;border-collapse:collapse;min-width:40em;}
+.expansion_row_icon_minus, .expansion_file_icon_minus, .expansion_all_icon_minus{display:none !important;}
+.sfp-table{margin:0;border-bottom:1px solid gray;min-width:50em;}
+.sfp-table th{padding:0 !important;border-bottom:solid 1px grey;font-size:15px;padding-left:2px !important;padding-right:2px !important;position:sticky;top:0;box-shadow:inset 0 -1px 0 gray;background-color:#f3f4f5;}
+.sfp-table td{padding:0;border-right:solid 1px grey;border-bottom:0;}
+.sfp-table td:last-child {border-right:0;padding-left:5px !important;}
+.code-coverage-wrapper{overflow-x:auto;}
+.sfp-table tr:hover, .highlight:hover{background-color:#f3f4f5;}
+table.table-hover tbody tr:hover {background-color:#dadee1;}
+th, td {text-align:left;padding:0.25em;padding-right:1em;border-bottom:1px solid #e5e5e5;}
+table thead th {border-bottom:2px solid silver;border-top:0;border-left:0;border-right:0;}
+.top-align {vertical-align:top;}
+.pull-right {display:none;}
+h1, h2 {border-bottom:3px solid silver;}
+h1, h2, h3, h4 {margin-top:1em;margin-bottom:0.25em;}
+h1 {font-size:3.5em;}
+h2 {font-size:2.5em;}
+h3 {font-size:2em;}
+h4 {font-size:1.25em;border-bottom:0;margin-bottom:0;}
+h5 {font-size:1em;font-weight:bold;margin-top:0.5em;margin-bottom:0.25em;}
+pre {padding:1em;padding-left:1.5em;border:1px solid #e5e5e5;background-color:#dadee1;min-width:40em;width:auto;clear:both;display:inline-block;margin-top:0.25em;}
+ul.unstyled {list-style-type:none;margin-top:0.25em;padding-left:0px;}
+ul {line-height:1.3;}
+p {margin-top:0.5em;margin-bottom:1em;max-width:50em;}
+pre p {max-width:inherit;}
+a, a:visited {color:inherit;text-decoration:none;}
+a:hover {text-decoration:underline;text-decoration-color:#b70032;-webkit-text-decoration-color:#b70032;-moz-text-decoration-color:#b70032;cursor:pointer;}
+pre.aggregate-coverage {padding-left:0px;padding-right:0px;margin-top:1em;}
+pre.aggregate-coverage span {width:100%;display:inline-block;padding-left:1em;padding-right:1em;line-height:1.3;}
+.sfp-code {padding:0;background-color:transparent;border:0;margin:0;white-space:pre;}
+.sfp-span {width:auto ! important;padding-left:0 ! important;padding-right:0 ! important;}
+.sfp-span-color {width:100% !important;padding-left:1px !important;padding-right:1px !important;}
+.sfp_number {text-align:right;width:1px;white-space:nowrap;padding-right:2px !important;font-family:monospace;}
+.sfp_coverage {text-align:center;white-space:nowrap;width:1em;font-family:monospace;}
+.sfp_color {padding-left:0 !important;padding-right:0 !important;width:1em;min-width:1em;font-family:monospace;}
+.sfp_cursor {cursor:pointer;}
+.sfp_cond {padding-left:3px !important;padding-right:3px !important;text-align:left;}
+.sfp_branch {padding-left:5px !important;padding-right:5px !important;}
+.up_arrow {position:absolute;left:65px;}
+.collapse_icon {float:right;height:24px;width:24px;display:inline-block;color:black;font-size:24px;line-height:24px;text-align:center;border-radius:50%;cursor:pointer;}
+.underline {color:#a0a0a0;}
+.temp_description {font-style:italic;}
+.ips {display:none;}
+.bg-success, .success, span.full-cvg, td.full-cvg {background-color:#c8f0c8;}
+span.ann-cvg, span.annpart-cvg, td.ann-cvg, td.annpart-cvg {background-color:#cacaff;}
+.bg-danger, .danger, span.no-cvg, td.no-cvg {background-color:#facaca;}
+.bg-warning, .warning, span.part-cvg, td.part-cvg {background-color:#f5f5c8;}
+.fit-content {width:max-content;}
+.rel-pos {position:relative;}
+.report-block > .bs-callout.test-timeline, .mcdc-condition {padding-left:0px;}
+.report-block.single-test {padding-left:2em;padding-right:2em;width:100%;height:100%;overflow:auto;}
+.test-action-header + h4.event{margin-top:0.5em;}
+.test-auto-header {background-color:LightGray;}
+.event.bs-callout > .bs-callout, .mcdc-condition {margin-bottom:2em;border-left:2px solid silver;}
+.event.bs-callout {margin-top:1.5em;}
+.bs-callout, .mcdc-condition {padding-left:1.5em;}
+.bs-callout.bs-callout-success {border-left:2px solid green;margin-left:0px;}
+.bs-callout.bs-callout-success .bs-callout.bs-callout-success {border-left:none;margin-left:0px;}
+.bs-callout.bs-callout-danger {border-left:2px solid #b70032;margin-left:0px;}
+.bs-callout.bs-callout-warning {border-left:2px solid wheat;padding-left:1.5em;margin-left:0px;}
+.event.bs-callout .bs-callout.bs-callout-warning {border-left:2px solid wheat;padding-left:1.5em;margin-left:0px;}
+.bs-callout.bs-callout-danger .bs-callout.bs-callout-danger {margin-left:1.5em;border-left:2px solid #b70032;padding-left:1.5em;}
+.bs-callout-info {margin-top:1em;}
+.text-muted {font-size:0.9em;}
+.test-action-header {border-top:3px solid silver;border-bottom:1px solid #e5e5e5;min-width:42em;white-space:nowrap;margin-bottom:0.5em;padding-top:0.25em;padding-bottom:0.25em;margin-top:2em;background-color:#dadee1;margin-left:-1.5em;padding-left:1.5em;}
+.test-action-header h4 {margin-top:0px;}
+.test-action-header:first-child{margin-top:0px;}
+.test-timeline > .event.bs-callout:first-child{margin-top:1em;}
+.event > .bs-callout {margin-left:2px !important;}
+.function-row {font-size:10px;}
+.function-cell {border-bottom:none;}
+.coupling-heading {border-bottom:2px solid silver;}
+.no-hover:hover {background-color:inherit !important;}
+.table-separator {border-bottom:none }
+.coupling-heading-name {font-size:1em;font-weight:bold;}
+.coupling-name {font-size:1em;font-style:italic;}
+.testcase-notes {white-space:pre;overflow-wrap:normal;}
+.mcdc-condition {margin-bottom:3em;}
+.mcdc-table {margin-top:0px;}
+.mcdc-rows-table {margin-top:2em;min-width:auto;}
+.mcdc-rows-table td{border:1px solid #e5e5e5;}
+.mcdc-condition.full-cvg {border-left-color:green;border-left-width:2px;}
+.mcdc-condition.part-cvg {border-left-color:wheat;border-left-width:2px;}
+.mcdc-condition.no-cvg {border-left-color:#b70032;border-left-width:2px;}
+.mcdc-all-pairs {text-align:right;}
+.i0 {padding-left:0.25em;min-width:11em }
+.i1 {padding-left:1.25em;min-width:11em }
+.i2 {padding-left:2.25em;}
+.i3 {padding-left:3.25em;}
+.i4 {padding-left:4.25em;}
+.i5 {padding-left:5.25em;}
+.i6 {padding-left:6.25em;}
+.i7 {padding-left:7.25em;}
+.i8 {padding-left:8.25em;}
+.i9 {padding-left:9.25em;}
+.i10 {padding-left:10.25em;}
+.i11 {padding-left:11.25em;}
+.i12 {padding-left:12.25em;}
+.i13 {padding-left:13.25em;}
+.i14 {padding-left:14.25em;}
+.i15 {padding-left:15.25em;}
+.i16 {padding-left:16.25em;}
+.i17 {padding-left:17.25em;}
+.i18 {padding-left:18.25em;}
+.i19 {padding-left:19.25em;}
+.i20 {padding-left:20.25em;}
+.right {float:right;}
+.req-notes-list {white-space:pre;}
+.uncovered_func_calls-list {white-space:pre;}
+.bold-text {font-weight:bold;}
+.static-cell {}
+.static-cell-right {text-align:right;}
+.static-doc {width:100%;}
+.static-title-bar {height:1.9em;width:100%;font-size:1.7em;border-bottom:1px solid #e5e5e5;margin:0;padding-top:8px;font-weight:bold;}
+.static-id {float:left;width:100px;}
+.static-title {float:left;}
+.static-doctext {width:auto;background-color:#efefef;border:1px solid #e5e5e5;min-width:40em;}
+.static-doctext pre {padding:0;margin:0.2em 0 0.2em 1em;border:none;}
+.static-doctext p {padding:0;margin:0.2em 0 0.2em 1em;}
+.static-doctext h2 {font-size:1.5em;}
+.static-doctext h3 {font-size:1.3em;}
+.missing_control_flow {max-width:40em;}
+.preformatted {font-family:monospace;white-space:pre;}
+.probe_point_notes {font-family:monospace;width:15%;}
+.col_unit {word-break:break-all;width:30%;}
+.col_subprogram {word-break:break-all;width:30%;}
+.col_complexity {white-space:nowrap;}
+.col_metric {white-space:nowrap;}
+.col_nowrap {white-space:nowrap;}
+.col_wrap {word-break:break-all;}
+.subtitle {font-size:1.3em;}
+.row {}
+.col-30 {-webkit-box-flex:0;-ms-flex:0 0 30%;flex:0 0 30%;max-width:30%;}
+.col-70 {-webkit-box-flex:0;-ms-flex:0 0 70%;flex:0 0 70%;max-width:70%;}
+td.linenos .normal {color:inherit;background-color:transparent;padding-left:5px;padding-right:5px;}
+td.linenos .special {color:#000000;background-color:#ffffc0;padding-left:5px;padding-right:5px;}
+span.linenos.special {color:#000000;background-color:#ffffc0;padding-left:5px;padding-right:5px;}
+.hll {background-color:#ffffcc }
+.c {color:#008000 }
+.err {border:1px solid #FF0000 }
+.k {color:#0000ff }
+.ch {color:#008000 }
+.cm {color:#008000 }
+.cp {color:#0000ff }
+.cpf {color:#008000 }
+.c1 {color:#008000 }
+.cs {color:#008000 }
+.ge {font-style:italic }
+.gh {font-weight:bold }
+.gp {font-weight:bold }
+.gs {font-weight:bold }
+.gu {font-weight:bold }
+.kc {color:#0000ff }
+.kd {color:#0000ff }
+.kn {color:#0000ff }
+.kp {color:#0000ff }
+.kr {color:#0000ff }
+.kt {color:#2b91af }
+.s {color:#a31515 }
+.nc {color:#2b91af }
+.ow {color:#0000ff }
+.sa {color:#a31515 }
+.sb {color:#a31515 }
+.sc {color:#a31515 }
+.dl {color:#a31515 }
+.sd {color:#a31515 }
+.s2 {color:#a31515 }
+.se {color:#a31515 }
+.sh {color:#a31515 }
+.si {color:#a31515 }
+.sx {color:#a31515 }
+.sr {color:#a31515 }
+.s1 {color:#a31515 }
+.ss {color:#a31515 }
+.style-select {display:inline-block;height:100%;float:right;padding-top:0.2em;padding-right:2em;}
+.style-select-title {font-size:1.1em;padding-right:0.5em;background-color:#b1b6ba;color:#3a3e3f;}
+.style-select-list {font-size:1.1em;outline:none;margin:0;border:none;background-color:#b1b6ba;color:#3a3e3f;}
+.vcastqt .style-select {display:none;}
+.dark .report-body > .testcase, .dark .report-body > .report-block, .dark #report-title, .dark .report-body > .report-block-coverage {background-color:#3a3f46;color:#dadee1;}
+.dark .contents-block, .dark .report-block {background-color:#3a3f46;color:#dadee1;}
+.dark .test-auto-header, .dark .test-action-header {background-color:#474747;}
+.dark .bs-callout.bs-callout-danger {border-left-width:3px;}
+.dark .bs-callout.bs-callout-success {border-left-width:3px;}
+.dark .bs-callout.bs-callout-warning {border-left-width:3px;}
+.dark .danger {background-color:#950b0b;}
+.dark .success {background-color:#057505;}
+.dark .warning {background-color:#836705;}
+.dark .bg-success, .dark .success, .dark span.full-cvg, .dark td.full-cvg {background-color:#057505;}
+.dark .bg-danger, .dark .danger, .dark span.no-cvg, .dark td.no-cvg {background-color:#950b0b;}
+.dark .bg-warning, .dark .warning, .dark span.part-cvg, .dark td.part-cvg {background-color:#836705;}
+.dark span.ann-cvg, .dark span.annpart-cvg, .dark td.ann-cvg, .dark td.annpart-cvg {background-color:#9966ff;}
+.dark pre {background-color:#6b6b6b;}
+.dark .report-body {background-color:#6b6b6b;}
+.dark th, .dark td {border-bottom:1px solid #6b6b6b;}
+.dark .mcdc-rows-table td {border:1px solid #6b6b6b;}
+.dark table.table-hover tbody tr:hover {background-color:#6b6b6b;}
+.dark .sfp-table tr:hover, .highlight:hover{background-color:#6b6b6b;}
+.dark .tc-passed:before {color:#057505;}
+.dark .tc-failed:before {color:#b70032;}
+.dark .sfp-table th {background-color:#6b6b6b;}
+.dark .sfp-table td{border-bottom:0;}
+.dark .hll {background-color:#ffffcc }
+.dark .err {border:1px solid #FF9999 }
+.dark .c {color:#00ff00 }
+.dark .ch {color:#00ff00 }
+.dark .cm {color:#00ff00 }
+.dark .cpf {color:#00ff00 }
+.dark .c1 {color:#00ff00 }
+.dark .cs {color:#00ff00 }
+.dark .k {color:#9999ff }
+.dark .cp {color:#9999ff }
+.dark .kc {color:#9999ff }
+.dark .kd {color:#9999ff }
+.dark .kn {color:#9999ff }
+.dark .kp {color:#9999ff }
+.dark .kr {color:#9999ff }
+.dark .ow {color:#9999ff }
+.dark .kt {color:#98d4e6 }
+.dark .nc {color:#98d4e6 }
+.dark .s {color:#ed7878 }
+.dark .sa {color:#ed7878 }
+.dark .sb {color:#ed7878 }
+.dark .sc {color:#ed7878 }
+.dark .dl {color:#ed7878 }
+.dark .sd {color:#ed7878 }
+.dark .s2 {color:#ed7878 }
+.dark .se {color:#ed7878 }
+.dark .sh {color:#ed7878 }
+.dark .si {color:#ed7878 }
+.dark .sx {color:#ed7878 }
+.dark .sr {color:#ed7878 }
+.dark .s1 {color:#ed7878 }
+.dark .ss {color:#ed7878 }
+.intense .report-body > .testcase, .intense .report-body > .report-block, .intense #report-title, .intense .report-body > .report-block-coverage {background-color:black;color:white;}
+.intense .contents-block, .intense .report-block {background-color:black;color:white;}
+.intense .test-auto-header, .intense .test-action-header {background-color:#474747;}
+.intense .bs-callout.bs-callout-danger {border-left-width:4px;}
+.intense .bs-callout.bs-callout-success {border-left-width:4px;}
+.intense .bs-callout.bs-callout-warning {border-left-width:4px;}
+.intense .danger {background-color:#8b0000;}
+.intense .success {background-color:#228b22;}
+.intense .warning {background-color:#ffd700;color:#000000;}
+.intense .bg-success, .intense .success, .intense span.full-cvg, .intense td.full-cvg {background-color:#228b22;}
+.intense .bg-danger, .intense .danger, .intense span.no-cvg, .intense td.no-cvg {background-color:#8b0000;}
+.intense .bg-warning, .intense .warning, .intense span.part-cvg, .intense td.part-cvg {background-color:#ffd700;color:#000000;}
+.intense span.ann-cvg, .intense span.annpart-cvg, .intense td.ann-cvg, .intense td.annpart-cvg {background-color:#07ebff;}
+.intense pre {font-weight:bold;background-color:#6b6b6b;}
+.intense .report-body {background-color:#6b6b6b;}
+.intense table.table-hover tbody tr:hover {background-color:#6b6b6b;}
+.intense .sfp-table tr:hover, .highlight:hover{background-color:#6b6b6b;}
+.intense th, .intense td {border-bottom:1px solid #6b6b6b;}
+.intense .mcdc-rows-table td {border:1px solid #6b6b6b;}
+.intense .tc-passed:before {font-weight:bold;color:#228b22;}
+.intense .tc-failed:before {font-weight:bold;color:#b70032;}
+.intense .sfp-table th {background-color:#6b6b6b;}
+.intense .sfp-table td{border-bottom:0;}
+.intense .hll {background-color:#ffffcc }
+.intense .err {border:1px solid #FF9999 }
+.intense .c {color:#00ff00 }
+.intense .ch {color:#00ff00 }
+.intense .cm {color:#00ff00 }
+.intense .cpf {color:#00ff00 }
+.intense .c1 {color:#00ff00 }
+.intense .cs {color:#00ff00 }
+.intense .k {color:#9999ff }
+.intense .cp {color:#9999ff }
+.intense .kc {color:#9999ff }
+.intense .kd {color:#9999ff }
+.intense .kn {color:#9999ff }
+.intense .kp {color:#9999ff }
+.intense .kr {color:#9999ff }
+.intense .ow {color:#9999ff }
+.intense .kt {color:#98d4e6 }
+.intense .nc {color:#98d4e6 }
+.intense .s {color:#ed7878 }
+.intense .sa {color:#ed7878 }
+.intense .sb {color:#ed7878 }
+.intense .sc {color:#ed7878 }
+.intense .dl {color:#ed7878 }
+.intense .sd {color:#ed7878 }
+.intense .s2 {color:#ed7878 }
+.intense .se {color:#ed7878 }
+.intense .sh {color:#ed7878 }
+.intense .si {color:#ed7878 }
+.intense .sx {color:#ed7878 }
+.intense .sr {color:#ed7878 }
+.intense .s1 {color:#ed7878 }
+.intense .ss {color:#ed7878 }
+@media print{html, body {height:auto;overflow:auto;color:black;}
+.contents-block {display:none;}
+#title-bar {position:initial;height:20pt;}
+#main-scroller {background-color:white;margin:0;padding:0;position:initial;left:auto;top:auto;}
+pre {background-color:white;font-size:10pt;border:none;border-left:1px solid #e5e5e5;font-size:9pt;}
+.report-body > .testcase, .report-body > .report-block, .report-body > .report-block-coverage {border:none;padding-bottom:0in;}
+.report-body > .testcase {page-break-before:always }
+#report-title {border:none;font-size:3em;text-align:left;font-weight:bold;padding-bottom:0px;border-bottom:3px solid silver;}
+h1, h2, h3, h4 {padding-top:0;margin-top:0.2in;}
+html, body, .report-body {background-color:white;font-size:1vw;}
+}
+
+    </style>
+    <script>
+     let currentStyleIndex = 0;var style_class = ["", "dark", "intense"];function changeStyle(new_style) {var newStyleIndex = new_style.selectedIndex;if (newStyleIndex != currentStyleIndex) {if (style_class[currentStyleIndex] != "") {document.documentElement.classList.remove(style_class[currentStyleIndex]);}
+if (style_class[newStyleIndex] != "") {document.documentElement.classList.add(style_class[newStyleIndex]);}
+currentStyleIndex = newStyleIndex;}
+}
+
+    </script>
+  </head>
+  <body>
+    <div id='page'>
+<!-- ReportTitle -->
+      <div id="title-bar">
+        <div class="title-bar-logo">
+          <img alt="Vector" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4NCjwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAxNi4wLjAsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiA2LjAwIEJ1aWxkIDApICAtLT4NCjwhRE9DVFlQRSBzdmcgUFVCTElDICItLy9XM0MvL0RURCBTVkcgMS4xLy9FTiIgImh0dHA6Ly93d3cudzMub3JnL0dyYXBoaWNzL1NWRy8xLjEvRFREL3N2ZzExLmR0ZCI+DQo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IldPUlQtX3gyRl9CSUxETUFSS0Vfc1JHQiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayINCgkgeD0iMHB4IiB5PSIwcHgiIHdpZHRoPSI0MTUuMTc5cHgiIGhlaWdodD0iMTk3LjU3MnB4IiB2aWV3Qm94PSIwIDAgNDE1LjE3OSAxOTcuNTcyIiBlbmFibGUtYmFja2dyb3VuZD0ibmV3IDAgMCA0MTUuMTc5IDE5Ny41NzIiDQoJIHhtbDpzcGFjZT0icHJlc2VydmUiPg0KPHBvbHlnb24gaWQ9IkJpbGRtYXJrZV8xODNfeDJGXzBfeDJGXzUwIiBmaWxsPSIjQjcwMDMyIiBwb2ludHM9IjI5Mi4yODgsMTE1LjI1IDI5Mi4yODgsMTMxLjcxNSAzNDkuMzIyLDk4Ljc4NiAyOTIuMjg4LDY1Ljg1NyANCgkyOTIuMjg4LDgyLjMyMSAzMjAuODA1LDk4Ljc4NiAiLz4NCjxwb2x5Z29uIHBvaW50cz0iOTAuNTU0LDg0LjUyOSA5OC43ODcsODQuNTI5IDgyLjMyMiwxMTMuMDQ3IDY1Ljg1Nyw4NC41MjkgNzQuMDg5LDg0LjUyOSA4Mi4zMjIsOTguNzg4ICIvPg0KPHBhdGggZD0iTTIxNy43NTQsODMuODE5Yy04LjI2OSwwLTE0Ljk3Miw2LjcwMy0xNC45NzIsMTQuOTcyYzAsOC4yNjksNi43MDMsMTQuOTcxLDE0Ljk3MiwxNC45NzENCgljOC4yNjksMCwxNC45NzItNi43MDMsMTQuOTcyLTE0Ljk3MUMyMzIuNzI2LDkwLjUyMiwyMjYuMDIzLDgzLjgxOSwyMTcuNzU0LDgzLjgxOXogTTIxNy43NTUsMTA2LjY2OA0KCWMtNC4zNTEsMC03Ljg3OC0zLjUyNy03Ljg3OC03Ljg3OGMwLTQuMzUxLDMuNTI3LTcuODc3LDcuODc4LTcuODc3YzQuMzUxLDAsNy44NzgsMy41MjcsNy44NzgsNy44NzcNCglDMjI1LjYzMywxMDMuMTQyLDIyMi4xMDUsMTA2LjY2OCwyMTcuNzU1LDEwNi42Njh6Ii8+DQo8cGF0aCBkPSJNMTU1LjEyMSwxMDYuNjY4Yy00LjM1MSwwLTcuODc4LTMuNTI3LTcuODc4LTcuODc4YzAtNC4zNTEsMy41MjctNy44NzcsNy44NzgtNy44NzdjMi4xNzQsMCw0LjE0MywwLjg4MSw1LjU2OCwyLjMwNQ0KCWw1LjAxNi01LjAxNmMtMi43MDktMi43MDgtNi40NTEtNC4zODMtMTAuNTg0LTQuMzgzYy04LjI2OSwwLTE0Ljk3Miw2LjcwMy0xNC45NzIsMTQuOTcyYzAsOC4yNjksNi43MDMsMTQuOTcxLDE0Ljk3MiwxNC45NzENCgljNC4xMzYsMCw3Ljg3OS0xLjY3NiwxMC41ODktNC4zODdsLTUuMDE2LTUuMDE2QzE1OS4yNjgsMTA1Ljc4NiwxNTcuMjk3LDEwNi42NjgsMTU1LjEyMSwxMDYuNjY4eiIvPg0KPHBvbHlnb24gcG9pbnRzPSIxNzEuNDQ2LDkwLjk0NiAxODEuMDcxLDkwLjk0NiAxODEuMDcxLDExMy4wNDcgMTg4LjIwMSwxMTMuMDQ3IDE4OC4yMDEsOTAuOTQ2IDE5Ny44MjUsOTAuOTQ2IDE5Ny44MjUsODQuNTI5IA0KCTE3MS40NDYsODQuNTI5ICIvPg0KPHBvbHlnb24gcG9pbnRzPSIxMDguMDY5LDExMy4wNDcgMTMwLjE3LDExMy4wNDcgMTMwLjE3LDEwNi42MyAxMTUuMTk4LDEwNi42MyAxMTUuMTk4LDEwMS42NCAxMjYuODkxLDEwMS42NCAxMjYuODkxLDk1LjM2NiANCgkxMTUuMTk4LDk1LjM2NiAxMTUuMTk4LDkwLjk0NiAxMzAuMTcsOTAuOTQ2IDEzMC4xNyw4NC41MjkgMTA4LjA2OSw4NC41MjkgIi8+DQo8cGF0aCBkPSJNMjcwLjE4Nyw5NC4wNDdjMC01LjI1LTQuMjU1LTkuNTE4LTkuNTA1LTkuNTE4aC0xNy41ODd2MjguNTE4aDcuMTI5di05LjQ4Mmg2LjI0NGw1LjQ4Nyw5LjQ4Mmg4LjIzMWwtNS44OTktMTAuMjMxDQoJQzI2Ny43NDgsMTAxLjM5NSwyNzAuMTg3LDk4LjAyLDI3MC4xODcsOTQuMDQ3eiBNMjYwLjAyMyw5Ny4yMmgtOS43OTh2LTYuMzQ2aDkuNzk2YzEuNjg5LDAuMDc0LDMuMDM3LDEuNDY2LDMuMDM3LDMuMTczDQoJQzI2My4wNTgsOTUuNzUzLDI2MS43MTEsOTcuMTQ1LDI2MC4wMjMsOTcuMjJ6Ii8+DQo8L3N2Zz4NCg==">
+        </div>
+        <div class="style-select">
+          <span class="style-select-title">Style</span>
+          <select id="select-style" class="style-select-list" onchange="changeStyle(this)">
+            <option value="0">Normal</option>
+            <option value="1">Dark</option>
+            <option value="2">High Contrast</option>
+          </select>
+        </div>
+      </div>
+
+<!-- TableOfContents -->
+      <div class='contents-block'>
+        <a id="TableOfContents"></a>
+        <h3 class="toc-title-small">Contents</h3>
+        <ul class="toc-level1">
+          <li class=""><a href="#ConfigurationData">Configuration Data</a></li>
+          <li class=""><a href="#OverallResults">Overall Results</a></li>
+          <li class=""><a href="#TestcaseManagement">Testcase Management</a></li>
+          <li class=""><a href="#Metrics">Metrics</a></li>
+        </ul>
+      </div><!-- Report body -->
+      <div class="report-body" id="main-scroller">
+        <div id="report-title">Testcase Management Report</div>
+<!-- ConfigData -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="ConfigurationData"></a>Configuration Data</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-small'>
+            <tr><th>Environment Name</th><td>CPU2_N03_MOTOR_MATH_UNIT_R1</td></tr>
+            <tr><th>Date of Report Creation</th><td>25 NOV 2026</td></tr>
+            <tr><th>Time of Report Creation</th><td>4:25:43 PM</td></tr>
+          </table>
+        </div><!-- OverallResults -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="OverallResults"></a>Overall Results</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-small'>
+            <tr class="success">
+              <th>Testcases</th>
+              <td id="overall-results-testcases">476 / 476 PASS</td>
+            </tr>
+            <tr class="success">
+              <th>Expecteds</th>
+              <td id="overall-results-expecteds">4946 / 4946 PASS</td>
+            </tr>
+          
+        <tr class="warning">
+            <th>Statement Coverage</th>
+            <td id="overall-results-statements">965 / 1550 (62%)</td>
+        </tr>
+          
+        <tr class="warning">
+            <th>Branch Coverage</th>
+            <td id="overall-results-branches">651 / 1068 (60%)</td>
+        </tr>
+          </table>
+        </div>
+<!-- TestCaseManagement -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="TestcaseManagement"></a>Testcase Management</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <table class='table table-condensed table-hover table-bordered'>
+            <thead class="thead-default">
+              <tr>
+                <th>Unit</th><th>Subprogram</th><th>Test Cases</th><th>Execution Date and Time</th><th>Pass/Fail</th>
+              </tr>
+            </thead>
+            <tbody class="top-align">
+              <tr><td>&lt;&lt;COMPOUND&gt;&gt;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class=""><th>TOTALS</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th></tr>
+              <tr><td>&lt;&lt;INIT&gt;&gt;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class=""><th>TOTALS</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th><th>&nbsp;</th></tr>
+              <tr><td>motor_ctrl_driver_param</td><td>MotorCtrl_GetDefaultSpeedX100</td><td class="success">N03_EXTRA_030</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_031</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_032</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_033</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_034</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_035</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_036</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_ClampSpeedX100</td><td class="success">N03_PRE_041</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_042</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_043</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_044</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_045</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_046</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_047</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_048</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_InvalidateDriverInit</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_IsDriverInitValid</td><td class="success">N03_PRE_075</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_076</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_077</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_078</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_BootSafeStop</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_CheckMotionReady</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_CheckMotionReadyForceDebug</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ReinitIfMotionNotReady</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_CheckMotionReadyInternal</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ClearInitResetFlag</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_CheckInitPowerReadyWithRetry</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_CheckHealth</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_SetSpeedInternal</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ReadTargetPositionOpen</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_AlignTargetToActual</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_SetCurrentInMutation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_SetCurrent</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_InitInOperation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_Init</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_IsDriverMoving</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_CheckDriverGstat</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_SetSpeedQuiet</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_GetSpeedSetpointMMin</td><td class="success">N03_EXTRA_037</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_038</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_039</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_040</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_041</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_UpdateVelocityFromParams</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_IsDirValid</td><td class="success">N03_PRE_055</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_056</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_057</td><td class="success">24 NOV 2026  12:21:54 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_058</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_059</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_StopAndMarkStopped</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_StopIfCommandSwitchRequested</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ReadMovingState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ReadStoppingState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_InferDisplayStateFromDriver</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ComputeUniformVelocityFromLength</td><td class="success">N03_PRE_072</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_073</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_074</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_RefreshVelocityDuringRun</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ApplyOptionalSpeed</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_BeginTemporarySpeed</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_EndTemporarySpeed</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ReturnAfterTemporarySpeed</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_SyncPositionOrCheckHealth</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_GetSpeedSetpointX100</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ClampSpeedSetpointX100</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ClampCurrentSetting</td><td class="success">N03_PRE_049</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_050</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_051</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_052</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_053</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_054</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_VmaxToUstepsPerSec</td><td class="success">N03_PRE_066</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_068</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_070</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_VmaxToOutputRevPerSec</td><td class="success">N03_PRE_067</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_069</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_071</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_VmaxToMotorRevPerSec</td><td class="success">N03_EXTRA_042</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_043</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_044</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_045</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ClampVelocityU64</td><td class="success">N03_PRE_060</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_061</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_062</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_063</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_064</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_065</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_UstepsPerSecToVmax</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_ComputeBaseVelocityFromParams</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_GetVelocityReferenceLengthMm</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorDriver_GetDefaultSpeedSetpointX100</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class="success"><th>TOTALS</th><th>48</th><th>54</th><th>&nbsp;</th><th>PASS 54 / 54</th></tr>
+              <tr><td>motor_ctrl_position_model</td><td>MotorCtrl_ApplyPosSourceWithLease</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_ApplyPositionSourceParams</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_IsPositionSourceMotor</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_UpdateDrumStateFromXActual</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_RefreshDebugDrumState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_RefreshPositionFromActiveSource</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_PrintPositionRefs</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_PrintPositionCompare</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_PrintMotorCountStatus</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_PollRuntimePosition</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_SwitchPositionSourceToEncoder</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_SwitchToMotorInOperation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_SelectMotorPositionSource</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_CalibrateCurrentTapeCircumference</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_PersistRegistersFromDriver</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_ResetDrumReferenceInMutation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_ResetDrumReferenceForZeroCalibration</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_GetLocalCircumferenceFromParams</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_SetCircumWithLease</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_SetLocalCircumferenceToParams</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeTicksPerRev</td><td class="success">N03_PRE_001</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_LOCAL_FORWARD</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_GLOBAL_FORWARD</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_LOCAL_REVERSE</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_ENCODER_MODE_PRESERVES</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_NULL_DRUM_PRESERVES</td><td class="success">24 NOV 2026  12:21:55 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_ENCODER_TIE_NEGATIVE</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_ENCODER_TIE_POSITIVE</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_ENCODER_HIGH_CLAMP</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_ENCODER_LOW_CLAMP</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_PERSIST_ZERO_CIRCUMFERENCE</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 1 / 1</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_PERSIST_250MM</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 1 / 1</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_PERSIST_SUB_TICK</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 1 / 1</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">POS24_NULL_HW_PRESERVES</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 5 / 5</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_INITIAL_READ_FAIL</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_FIRST_READING_NO_PRIOR</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_EXACT_TWO_TURNS</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_ZERO_REREAD_NONZERO</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_ZERO_WITH_HEALTHY_CHOP</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_ZERO_ALL_ZERO</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_ZERO_CHOP_READ_FAIL</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_ZERO_RETRY_FAILED_HEALTHY_CHOP</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_JUMP_REREAD_FAILED</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_JUMP_REREAD_RETURNS_TO_CACHE</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_JUMP_CONFIRM_EXACT_96000</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_JUMP_DISAGREE_96001</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">XACT24_SIGNED_EXTREMES</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_READ_A_PREFERRED</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BAD_MAGIC_FALLBACK_B</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BAD_VERSION_FALLBACK_B</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BAD_CRC_FALLBACK_B</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_A_TIMEOUT_B_FALLBACK</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_B_RECOVERED_REPAIR_BOTH_FAIL</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BOTH_REJECT_PRESERVE</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BOTH_WRITE_VERIFY</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_A_WRITE_FAIL_B_OK</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_B_WRITE_FAIL_A_OK</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_XACTUAL_READBACK_MISMATCH</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BASE_LENGTH_READBACK_MISMATCH</td><td class="success">24 NOV 2026  12:21:56 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_BASE_STEP_READBACK_MISMATCH</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_CRC_MAGIC_READBACK_REJECT</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_VERSION_OR_READBACK_TIMEOUT</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_SAVED_MARKER_AFTER_ONE_VERIFIED</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFR24_SAVED_MARKER_PRESERVED_ON_TWO_FAILURES</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 8 / 8</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_NULL_DEVICE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_DRIVER_UNINITIALIZED</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_A_RESTORE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_B_RESTORE_AND_REPAIR</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_HOLD_WRITE_FAIL</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_ACTUAL_WRITE_FAIL</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_TARGET_WRITE_FAIL</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_A_RESTORE_REPAIR_FAILS</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_B_REPAIR_PRECEDES_FAILED_HOLD</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_NO_VALID_SLOT_CAN_SAVE_ZERO</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRST24_NO_VALID_SLOT_SAVE_FAILS</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_DENIED_SWITCH_CODE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_DENIED_COMM_CODE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_ENCODER_REVERTS_OWN_FAULT</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_ENCODER_PRESERVES_UNRELATED_FAULT</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_MOTOR_REMEASURES_POSITION</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_MOTOR_FAILED_REFRESH_PRESERVES_POSITION</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_STALE_RELEASE_SWITCH_CODE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_STALE_RELEASE_COMM_CODE</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_PUBLIC_OPERATION_DENIED</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_PUBLIC_UNINITIALIZED</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_PUBLIC_FIRST_READ_FAILED</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPROLL24_PUBLIC_STALE_RETURN_KEEPS_FIRST_ERROR</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 13 / 13</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_NORMAL_250MM</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_LOWER_LIMIT_50MM</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_UPPER_LIMIT_5000MM</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_BELOW_MIN_RETURN_THEN_ROLLBACK</td><td class="success">24 NOV 2026  12:21:57 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_ABOVE_MAX_RETURN_THEN_ROLLBACK</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_FORWARD_SWITCH_ROLLBACK</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_RETURN_SWITCH_ROLLBACK</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_FINAL_POSITION_READ_FAIL_ROLLBACK</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCAL24_PARAM_SAVE_FAILURE_NO_SNAPSHOT</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_MUTATION_DENIED</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_MUTATION_STALE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_DRIVER_NOT_READY</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_FIRST_READ_FAIL</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_MOTOR_PERSISTED_BASE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_MOTOR_CURRENT_BASE_FALLBACK</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_ENCODER_PERSISTED_BASE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_ENCODER_CLEARS_ABSENT_BASE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_SECOND_READ_FAIL_SKIPS_SAVE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPBOOT24_RELEASE_FAILED_AFTER_APPLY</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_NULL_DRIVER</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_UNINITIALIZED_DRIVER</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_READ_FAIL_PRESERVES</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_POSITIVE_BELOW</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_POSITIVE_EXACT</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_POSITIVE_ABOVE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_NEGATIVE_BELOW</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_NEGATIVE_EXACT</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_NEGATIVE_ABOVE</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_FORCED_EQUAL_THROUGH_PUBLIC</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_FORCED_READ_FAIL</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_ONE_SLOT_FAILED</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_TWO_WRITES_FAIL_THEN_RETRY</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_ZERO_CIRC_SAME_STEP</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_ZERO_CIRC_ONE_STEP</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPG24_SIGNED_FULL_RANGE_DELTA</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_BOOT_STOP_NOT_CONFIRMED</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_UNINITIALIZED</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_TIME_49_50_50</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_TICK_WRAP_49_50</td><td class="success">24 NOV 2026  12:21:58 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_IDLE_CLEARS_STALE_FLAGS</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_IDLE_SYNC_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_STATUS_READ_FAIL_SYNC_OK</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_STATUS_READ_FAIL_SYNC_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_VELOCITY_GRACE_500</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_VELOCITY_GRACE_SYNC_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_VELOCITY_STALL_AT_501</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_VELOCITY_STOP_COMMAND_FAIL</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_TARGET_WAIT_NOT_MOVING</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_TARGET_WAIT_SYNC_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_POSITION_STOP_CLEANS_FLAGS</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_POSITION_STOP_SYNC_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_POSITION_STOP_UNKNOWN_DISPLAY</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_MOVING_INFER_DIRECTION</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_MOVING_INVALID_INFERENCE</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_MOVING_RETAINS_DIRECTION_SYNC_FAILURE</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_REAL_SYNC_MOTOR_UPDATES_POSITION_AND_FRAM</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPPOLL24_REAL_SYNC_ENCODER_KEEPS_POSITION_AND_SAVES</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_MUTATION_DENIED</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_STALE_AFTER_GRANT</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_INVALID_CIRC_CLEARS_BASE</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_UNINIT_CLEARS_ENCODER_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_UNINIT_RETAINS_UNRELATED_ERROR</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_REGISTER_RESET_FAILURE</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_PARAM_SAVE_FAIL</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_FULL_RESET_AND_SNAPSHOT</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_FAILED_POSITION_READS_SKIP_SNAPSHOT</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_FINAL_POSITION_READ_FAIL</td><td class="success">24 NOV 2026  12:21:59 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_RELEASE_FAILED_AFTER_RESET</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_RELEASE_FAIL_RETAINS_ORIGINAL_ERROR</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPZERO24_BOTH_SLOTS_FAIL</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_ENCODER_ERROR</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_UNTRUSTED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_NOT_READY</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_MUTATION_DENIED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_MUTATION_EXPIRED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_SAVED_WHILE_DRIVER_UNINIT</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_SAVED_WHILE_DRUM_READ_FAILS</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_SAVED_AND_DRUM_REFRESHED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_FALLBACK_LOCAL_CIRCUMFERENCE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_WRITE_FAILURE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_MUTATION_LOST_DURING_SAVE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPENC24_RELEASE_FAILURE_TAKES_PRECEDENCE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_DENIED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_OWN_TICKET_STALE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_BORROWED_TICKET_STALE</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_INVALID_MODE_AND_CIRC</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_ENCODER_COORDS_HELD</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_MOTOR_DRIVER_NOT_READY</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_MOTOR_APPLY_TRUSTED_DRUM</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_MOTOR_APPLY_FALLBACK_CIRC</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_MOTOR_APPLY_CACHED_DRUM</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_RELEASE_FAILURE_AFTER_APPLY</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_ACTIVE_MOTOR_REFRESH</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_ACTIVE_MOTOR_READ_FAILED</td><td class="success">24 NOV 2026  12:22:00 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_ACTIVE_ENCODER_REFRESH</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_DEBUG_REFRESH_PRESERVES_ENCODER_COORDS</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPAPPLY24_DRUM_NULL_OUTPUT</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_DENIED</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_STALE</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_BELOW_MIN</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_MIN</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_MAX</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_ABOVE_MAX</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_ROUND</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_SET_RELEASE_FAILED</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_DRIVER_UNINIT</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_ENCODER_MODE</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_BELOW_MINIMUM_TRAVEL</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_MINIMUM_TRAVEL</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_FORWARD_SIGN_ERROR</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_REVERSE_SIGN_ERROR</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CIRC_BELOW_MIN</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CIRC_ABOVE_MAX</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_DENIED</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_STALE</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_SAVE_FAILED</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_RELEASE_FAILED</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_SNAPSHOT_MIN</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_SNAPSHOT_MAX</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPLOCAL24_CAL_REVERSE_REFERENCE</td><td class="success">24 NOV 2026  12:22:01 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_REFS_MOTOR</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_REFS_ENCODER</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_REFS_CACHE</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_COMPARE_LINEAR</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_COMPARE_MODEL</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_COMPARE_READ_FAILED</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_UP_AGREES</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_DOWN_DISAGREES</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_STOPPED_AGREES</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_TARGET_FAIL</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_SPEED_FAIL</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_RAMP_FAIL</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPDIAG24_STATUS_GSTAT_FAIL</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 15 / 15</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_BELOW_THRESHOLD</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_AT_THRESHOLD</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_ABOVE_THRESHOLD</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_LENGTH_BELOW_THRESHOLD</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_LENGTH_ABOVE_THRESHOLD</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_MANY_TURNS_PAST_LIMIT</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_REVERSE_WIND</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_ZERO_TURN</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_INITIAL_BELOW_LIMIT</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_INITIAL_BELOW_LIMIT_ZERO</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_INITIAL_EQUALS_LIMIT</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_INITIAL_NEAR_LIMIT_ABOVE</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_INITIAL_NEAR_LIMIT_BELOW</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NO_THICKNESS</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NEGATIVE_THICKNESS</td><td class="success">24 NOV 2026  12:22:02 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_ZERO_CIRCUMFERENCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NEGATIVE_CIRCUMFERENCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NULL_TURNS</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NULL_LENGTH</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_NULL_CIRCUMFERENCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRADIUS24_ALL_NULL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_DRIVER_UNINIT</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_FIRST_READ_FAILS</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_INITIAL_WRITE_DENIED</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_INITIAL_RELEASE_FAIL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_LOCAL_FALLBACK_AND_ENCODER_FAULT_CLEAR</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_SECOND_WRITE_DENIED_ROLLS_BACK</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_SECOND_RELEASE_FAIL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_FINAL_WRITE_DENIED_ROLLS_BACK</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_FINAL_RELEASE_FAIL_AFTER_SAVE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_ROOT_RELEASE_FAIL_AFTER_SAVE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_SECOND_DENIAL_AND_ROLLBACK_DENIAL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_STATE_SWITCH_AND_ROLLBACK_DENIAL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPSWITCH24_STATE_SWITCH_AND_ROLLBACK_RELEASE_FAIL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_SAVE_VALID_NO_FORCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_SAVE_INVALID_MODE_NO_FORCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_SAVE_MISSING_CIRC_NO_FORCE</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_SAVE_BOTH_REPAIRED</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_SAVE_EXPIRED_HOLDS_BOTH</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_RECORD_EQUAL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_EXPECTED_NULL</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_EXPECTED_MAGIC_DIFFERS</td><td class="success">24 NOV 2026  12:22:03 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_EXPECTED_VERSION_DIFFERS</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_EXPECTED_CRC_DIFFERS</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_FRAM_TIMEOUT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DRUM_NULL</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DRUM_THICK_FORWARD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DRUM_THICK_REVERSE</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DELTA_ZERO_CIRC</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DELTA_ONE_TICK_CLAMP</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPRESID24_DELTA_NORMAL</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L82_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L82_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L82_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L116_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L116_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L116_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L124_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L124_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L124_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L484_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L484_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L484_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L495_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L495_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L495_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L568_THREAD</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L568_INTERRUPT</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L568_MASKED</td><td class="success">24 NOV 2026  12:22:04 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L601_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L601_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L601_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L640_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L640_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L640_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L685_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L685_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L685_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 26 / 26</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L703_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L703_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L703_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 17 / 17</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L777_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L777_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L777_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L791_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L791_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L791_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 19 / 19</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L825_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L825_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L825_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L872_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L872_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L872_MASKED</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 22 / 22</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1240_THREAD</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1240_INTERRUPT</td><td class="success">24 NOV 2026  12:22:05 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1240_MASKED</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1310_THREAD</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1310_INTERRUPT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1310_MASKED</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1318_THREAD</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1318_INTERRUPT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1318_MASKED</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 21 / 21</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1353_THREAD</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1353_INTERRUPT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1353_MASKED</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1378_THREAD</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1378_INTERRUPT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPCTX24_L1378_MASKED</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFINAL24_LATE_LEASE_EXPIRY</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 14 / 14</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFINAL24_MOVING_RETAINS_DOWN_DIRECTION</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 16 / 16</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFINAL24_NEGATIVE_LENGTH_DELTA</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFINAL24_NEGATIVE_LENGTH_AT_LOWER_LIMIT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPFINAL24_NEGATIVE_LENGTH_BELOW_LOWER_LIMIT</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 18 / 18</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_00</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_01</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_02</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_03</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_04</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_05</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_06</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_07</td><td class="success">24 NOV 2026  12:22:06 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_08</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_09</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_10</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_GRID_11</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_EMPTY_SET</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_ONE_OBJECT</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_ADJACENT</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_LAST_PAIR_OVERLAPS</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_SAME_OBJECT_REPEATED</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_ONE_NULL</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_NULL_WITH_LATE_OVERLAP</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_DISTINCT_ARRAYS</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_BOTH_POSITIONS_EMPTY</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">MPOVERLAP24_TWO_NULL_DESCRIPTORS</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeC0Mm</td><td class="success">N03_PRE_002</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_003</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_004</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_005</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeThicknessMm</td><td class="success">N03_PRE_006</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_007</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_008</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_009</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeTurnsFromSignedLength</td><td class="success">N03_PRE_010</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_011</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_012</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_013</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_014</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_015</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_016</td><td class="success">24 NOV 2026  12:22:07 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_017</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_018</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_019</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_020</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_021</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_022</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeInstantCircumferenceFromLength</td><td class="success">N03_PRE_023</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_024</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_025</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_026</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_027</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_028</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_RoundToInt64</td><td class="success">N03_PRE_029</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_030</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_031</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_032</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_033</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_034</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_035</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_GetCurrentTapeLengthMm</td><td class="success">N03_EXTRA_025</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_026</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_027</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_028</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_029</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_ReadEncoderLengthForFit</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_RestorePersistedRegisters</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_SyncDebugDrumState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_UpdatePositionFromMotorSource</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_RestorePositionSourceInMutation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_RestorePositionSourceInOperation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_SavePositionSourceParamsInMutation</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_IsEncoderErrorCode</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TryUpdateDrumStateFromXactual</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_FilterXactualGlitch</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_MaybePersistRegisters</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_EncodeLocalCircumferenceParam</td><td class="success">N03_EXTRA_001</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_002</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_003</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_004</td><td class="success">24 NOV 2026  12:22:08 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_005</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_006</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_007</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_DecodeLocalCircumferenceParam</td><td class="success">N03_EXTRA_008</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_009</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_010</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_011</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_012</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_013</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_014</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeMinRadiusThreshold</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_TapeSignedLengthFromTurns</td><td class="success">N03_EXTRA_015</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_016</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_017</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_018</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_019</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_020</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_021</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_022</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_023</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_EXTRA_024</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_PersistDeltaTicksForLength</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_BuildDrumStateFromStep</td><td class="success">N03_PRE_036</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_037</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_038</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_039</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_040</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 7 / 7</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_PersistRecordCrc</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_ReadPersistFromSlot</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_VerifyPersistSlot</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_WritePersistAB</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_ReadPersistAB</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_StorePersistSnapshot</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorPosition_RollbackPositionSourceSwitch</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class="success"><th>TOTALS</th><th>51</th><th>403</th><th>&nbsp;</th><th>PASS 403 / 403</th></tr>
+              <tr><td>motor_ctrl_tape_fit</td><td>MotorCtrl_TapeFitStart</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitStartLocalOrigin</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitStop</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitAddCurrentSample</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitPrintStatus</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitSolve</td><td class="success">N03_PRE_093</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_095</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 4 / 4</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_096</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 4 / 4</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_097</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 4 / 4</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitSolveLocalOrigin</td><td class="success">N03_PRE_094</td><td class="success">24 NOV 2026  12:22:09 PM</td><td class="success">PASS 10 / 10</td></tr>
+              <tr><td>&nbsp;</td><td>MotorCtrl_TapeFitApply</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_AutoSample</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_ResetState</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_StoreSample</td><td class="success">N03_PRE_087</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_088</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_089</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_090</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_091</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_092</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 3 / 3</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_CaptureCurrentSample</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_SolveLinear3x3</td><td class="success">N03_PRE_079</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_080</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_081</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_082</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_083</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_084</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_085</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>&nbsp;</td><td class="success">N03_PRE_086</td><td class="success">24 NOV 2026  12:22:10 PM</td><td class="success">PASS 6 / 6</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_Range</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr><td>&nbsp;</td><td>MotorTapeFit_LocalRange</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+              <tr class="success"><th>TOTALS</th><th>15</th><th>19</th><th>&nbsp;</th><th>PASS 19 / 19</th></tr>
+            </tbody>
+          </table>
+        </div>
+<!-- Metrics -->
+        <div class='report-block'>
+          <div class="row">
+            <h2><a id="Metrics"></a>Metrics</h2>
+            <div class="return-to-top"><span class="pull-right"><a href="#TableOfContents">Top</a></span></div>
+          </div>
+          <h3 id="coverage_type">IEC-61508 (Industrial) SIL 3</h3>
+          <table class='table table-small table-hover table-bordered'>
+            <thead class="thead-default">
+              <tr>
+                <th class="col_unit">File</th><th class="col_subprogram">Subprogram</th><th class="col_complexity">Complexity</th><th class="col_metric">Statements</th><th class="col_metric">Branches</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col_unit">motor_ctrl_driver_param.c</td><td class="col_subprogram">MotorCtrl_GetDefaultSpeedX100</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_ClampSpeedX100</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_InvalidateDriverInit</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 6 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_IsDriverInitValid</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_BootSafeStop</td><td class="col_complexity">6</td><td class="danger col_metric">0 / 25 (0%)</td><td class="danger col_metric">0 / 13 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_CheckMotionReady</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_CheckMotionReadyForceDebug</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ReinitIfMotionNotReady</td><td class="col_complexity">3</td><td class="danger col_metric">0 / 14 (0%)</td><td class="danger col_metric">0 / 5 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_CheckMotionReadyInternal</td><td class="col_complexity">15</td><td class="danger col_metric">0 / 35 (0%)</td><td class="danger col_metric">0 / 29 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ClearInitResetFlag</td><td class="col_complexity">4</td><td class="danger col_metric">0 / 10 (0%)</td><td class="danger col_metric">0 / 7 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_CheckInitPowerReadyWithRetry</td><td class="col_complexity">7</td><td class="danger col_metric">0 / 18 (0%)</td><td class="danger col_metric">0 / 12 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_CheckHealth</td><td class="col_complexity">7</td><td class="danger col_metric">0 / 15 (0%)</td><td class="danger col_metric">0 / 13 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_SetSpeedInternal</td><td class="col_complexity">19</td><td class="danger col_metric">0 / 44 (0%)</td><td class="danger col_metric">0 / 37 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ReadTargetPositionOpen</td><td class="col_complexity">5</td><td class="danger col_metric">0 / 13 (0%)</td><td class="danger col_metric">0 / 11 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_AlignTargetToActual</td><td class="col_complexity">4</td><td class="danger col_metric">0 / 8 (0%)</td><td class="danger col_metric">0 / 7 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_SetCurrentInMutation</td><td class="col_complexity">6</td><td class="danger col_metric">0 / 11 (0%)</td><td class="danger col_metric">0 / 11 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_SetCurrent</td><td class="col_complexity">7</td><td class="danger col_metric">0 / 11 (0%)</td><td class="danger col_metric">0 / 13 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_InitInOperation</td><td class="col_complexity">17</td><td class="danger col_metric">0 / 66 (0%)</td><td class="danger col_metric">0 / 33 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_Init</td><td class="col_complexity">6</td><td class="danger col_metric">0 / 15 (0%)</td><td class="danger col_metric">0 / 11 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_IsDriverMoving</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_CheckDriverGstat</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_SetSpeedQuiet</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_GetSpeedSetpointMMin</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_UpdateVelocityFromParams</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 2 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_IsDirValid</td><td class="col_complexity">2</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_StopAndMarkStopped</td><td class="col_complexity">9</td><td class="danger col_metric">0 / 32 (0%)</td><td class="danger col_metric">0 / 16 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_StopIfCommandSwitchRequested</td><td class="col_complexity">4</td><td class="danger col_metric">0 / 15 (0%)</td><td class="danger col_metric">0 / 7 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ReadMovingState</td><td class="col_complexity">9</td><td class="danger col_metric">0 / 28 (0%)</td><td class="danger col_metric">0 / 17 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ReadStoppingState</td><td class="col_complexity">7</td><td class="danger col_metric">0 / 19 (0%)</td><td class="danger col_metric">0 / 15 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_InferDisplayStateFromDriver</td><td class="col_complexity">10</td><td class="danger col_metric">0 / 18 (0%)</td><td class="danger col_metric">0 / 19 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ComputeUniformVelocityFromLength</td><td class="col_complexity">2</td><td class="warning col_metric">6 / 7 (85%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_RefreshVelocityDuringRun</td><td class="col_complexity">9</td><td class="danger col_metric">0 / 23 (0%)</td><td class="danger col_metric">0 / 17 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ApplyOptionalSpeed</td><td class="col_complexity">2</td><td class="danger col_metric">0 / 3 (0%)</td><td class="danger col_metric">0 / 3 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_BeginTemporarySpeed</td><td class="col_complexity">5</td><td class="danger col_metric">0 / 9 (0%)</td><td class="danger col_metric">0 / 9 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_EndTemporarySpeed</td><td class="col_complexity">2</td><td class="danger col_metric">0 / 3 (0%)</td><td class="danger col_metric">0 / 3 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ReturnAfterTemporarySpeed</td><td class="col_complexity">2</td><td class="danger col_metric">0 / 4 (0%)</td><td class="danger col_metric">0 / 3 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_SyncPositionOrCheckHealth</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_GetSpeedSetpointX100</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ClampSpeedSetpointX100</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ClampCurrentSetting</td><td class="col_complexity">2</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_VmaxToUstepsPerSec</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_VmaxToOutputRevPerSec</td><td class="col_complexity">2</td><td class="warning col_metric">3 / 4 (75%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_VmaxToMotorRevPerSec</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ClampVelocityU64</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_UstepsPerSecToVmax</td><td class="col_complexity">2</td><td class="warning col_metric">3 / 4 (75%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_ComputeBaseVelocityFromParams</td><td class="col_complexity">2</td><td class="danger col_metric">0 / 6 (0%)</td><td class="danger col_metric">0 / 3 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_GetVelocityReferenceLengthMm</td><td class="col_complexity">5</td><td class="danger col_metric">0 / 11 (0%)</td><td class="danger col_metric">0 / 9 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorDriver_GetDefaultSpeedSetpointX100</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">48</th><th class="col_complexity">205</th><th class="warning col_metric">36 / 509 (7%)</th><th class="warning col_metric">34 / 368 (9%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">motor_ctrl_position_model.c</td><td class="col_subprogram">MotorCtrl_ApplyPosSourceWithLease</td><td class="col_complexity">7</td><td class="success col_metric">15 / 15 (100%)</td><td class="success col_metric">13 / 13 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_ApplyPositionSourceParams</td><td class="col_complexity">5</td><td class="success col_metric">11 / 11 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_IsPositionSourceMotor</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_UpdateDrumStateFromXActual</td><td class="col_complexity">3</td><td class="success col_metric">5 / 5 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_RefreshDebugDrumState</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_RefreshPositionFromActiveSource</td><td class="col_complexity">2</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_PrintPositionRefs</td><td class="col_complexity">3</td><td class="success col_metric">6 / 6 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_PrintPositionCompare</td><td class="col_complexity">4</td><td class="success col_metric">30 / 30 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_PrintMotorCountStatus</td><td class="col_complexity">14</td><td class="success col_metric">24 / 24 (100%)</td><td class="success col_metric">29 / 29 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_PollRuntimePosition</td><td class="col_complexity">24</td><td class="success col_metric">61 / 61 (100%)</td><td class="success col_metric">47 / 47 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_SwitchPositionSourceToEncoder</td><td class="col_complexity">9</td><td class="success col_metric">24 / 24 (100%)</td><td class="success col_metric">17 / 17 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_SwitchToMotorInOperation</td><td class="col_complexity">24</td><td class="warning col_metric">84 / 85 (98%)</td><td class="warning col_metric">46 / 47 (97%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_SelectMotorPositionSource</td><td class="col_complexity">6</td><td class="success col_metric">12 / 12 (100%)</td><td class="success col_metric">11 / 11 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_CalibrateCurrentTapeCircumference</td><td class="col_complexity">12</td><td class="success col_metric">38 / 38 (100%)</td><td class="success col_metric">23 / 23 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_PersistRegistersFromDriver</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_ResetDrumReferenceInMutation</td><td class="col_complexity">8</td><td class="success col_metric">25 / 25 (100%)</td><td class="success col_metric">15 / 15 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_ResetDrumReferenceForZeroCalibration</td><td class="col_complexity">5</td><td class="success col_metric">9 / 9 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_GetLocalCircumferenceFromParams</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_SetCircumWithLease</td><td class="col_complexity">3</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_SetLocalCircumferenceToParams</td><td class="col_complexity">3</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeTicksPerRev</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeC0Mm</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeThicknessMm</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeTurnsFromSignedLength</td><td class="col_complexity">7</td><td class="warning col_metric">16 / 18 (88%)</td><td class="warning col_metric">11 / 13 (84%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeInstantCircumferenceFromLength</td><td class="col_complexity">8</td><td class="success col_metric">15 / 15 (100%)</td><td class="warning col_metric">12 / 15 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_RoundToInt64</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_GetCurrentTapeLengthMm</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_ReadEncoderLengthForFit</td><td class="col_complexity">3</td><td class="success col_metric">8 / 8 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_RestorePersistedRegisters</td><td class="col_complexity">9</td><td class="success col_metric">31 / 31 (100%)</td><td class="success col_metric">17 / 17 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_SyncDebugDrumState</td><td class="col_complexity">3</td><td class="success col_metric">10 / 10 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_UpdatePositionFromMotorSource</td><td class="col_complexity">5</td><td class="success col_metric">16 / 16 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_RestorePositionSourceInMutation</td><td class="col_complexity">9</td><td class="success col_metric">35 / 35 (100%)</td><td class="success col_metric">17 / 17 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_RestorePositionSourceInOperation</td><td class="col_complexity">7</td><td class="success col_metric">16 / 16 (100%)</td><td class="success col_metric">13 / 13 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_SavePositionSourceParamsInMutation</td><td class="col_complexity">9</td><td class="success col_metric">20 / 20 (100%)</td><td class="success col_metric">17 / 17 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_IsEncoderErrorCode</td><td class="col_complexity">1</td><td class="success col_metric">1 / 1 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TryUpdateDrumStateFromXactual</td><td class="col_complexity">4</td><td class="success col_metric">8 / 8 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_FilterXactualGlitch</td><td class="col_complexity">10</td><td class="success col_metric">32 / 32 (100%)</td><td class="success col_metric">19 / 19 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_MaybePersistRegisters</td><td class="col_complexity">6</td><td class="success col_metric">11 / 11 (100%)</td><td class="success col_metric">11 / 11 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_EncodeLocalCircumferenceParam</td><td class="col_complexity">3</td><td class="warning col_metric">6 / 7 (85%)</td><td class="warning col_metric">4 / 5 (80%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_DecodeLocalCircumferenceParam</td><td class="col_complexity">2</td><td class="success col_metric">4 / 4 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeMinRadiusThreshold</td><td class="col_complexity">10</td><td class="warning col_metric">18 / 19 (94%)</td><td class="warning col_metric">17 / 19 (89%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_TapeSignedLengthFromTurns</td><td class="col_complexity">5</td><td class="success col_metric">11 / 11 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_PersistDeltaTicksForLength</td><td class="col_complexity">4</td><td class="warning col_metric">10 / 11 (90%)</td><td class="warning col_metric">6 / 7 (85%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_BuildDrumStateFromStep</td><td class="col_complexity">5</td><td class="warning col_metric">18 / 20 (90%)</td><td class="warning col_metric">7 / 9 (77%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_PersistRecordCrc</td><td class="col_complexity">1</td><td class="success col_metric">3 / 3 (100%)</td><td class="success col_metric">1 / 1 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_ReadPersistFromSlot</td><td class="col_complexity">5</td><td class="success col_metric">17 / 17 (100%)</td><td class="success col_metric">9 / 9 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_VerifyPersistSlot</td><td class="col_complexity">20</td><td class="success col_metric">22 / 22 (100%)</td><td class="success col_metric">41 / 41 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_WritePersistAB</td><td class="col_complexity">3</td><td class="success col_metric">15 / 15 (100%)</td><td class="success col_metric">7 / 7 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_ReadPersistAB</td><td class="col_complexity">3</td><td class="success col_metric">7 / 7 (100%)</td><td class="success col_metric">5 / 5 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_StorePersistSnapshot</td><td class="col_complexity">2</td><td class="success col_metric">2 / 2 (100%)</td><td class="success col_metric">3 / 3 (100%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorPosition_RollbackPositionSourceSwitch</td><td class="col_complexity">8</td><td class="success col_metric">20 / 20 (100%)</td><td class="success col_metric">15 / 15 (100%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">51</th><th class="col_complexity">293</th><th class="warning col_metric">742 / 750 (98%)</th><th class="warning col_metric">531 / 543 (97%)</th>
+              </tr>
+              <tr>
+                <td class="col_unit">motor_ctrl_tape_fit.c</td><td class="col_subprogram">MotorCtrl_TapeFitStart</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 4 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitStartLocalOrigin</td><td class="col_complexity">2</td><td class="danger col_metric">0 / 14 (0%)</td><td class="danger col_metric">0 / 3 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitStop</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 2 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitAddCurrentSample</td><td class="col_complexity">1</td><td class="danger col_metric">0 / 1 (0%)</td><td class="danger col_metric">0 / 1 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitPrintStatus</td><td class="col_complexity">3</td><td class="danger col_metric">0 / 6 (0%)</td><td class="danger col_metric">0 / 5 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitSolve</td><td class="col_complexity">8</td><td class="warning col_metric">53 / 56 (94%)</td><td class="warning col_metric">14 / 15 (93%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitSolveLocalOrigin</td><td class="col_complexity">9</td><td class="warning col_metric">46 / 58 (79%)</td><td class="warning col_metric">11 / 17 (64%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorCtrl_TapeFitApply</td><td class="col_complexity">16</td><td class="danger col_metric">0 / 44 (0%)</td><td class="danger col_metric">0 / 31 (0%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_AutoSample</td><td class="col_complexity">2</td><td class="warning col_metric">2 / 3 (66%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_ResetState</td><td class="col_complexity">2</td><td class="success col_metric">14 / 14 (100%)</td><td class="warning col_metric">2 / 3 (66%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_StoreSample</td><td class="col_complexity">7</td><td class="warning col_metric">14 / 18 (77%)</td><td class="warning col_metric">10 / 13 (76%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_CaptureCurrentSample</td><td class="col_complexity">3</td><td class="warning col_metric">3 / 11 (27%)</td><td class="warning col_metric">2 / 5 (40%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_SolveLinear3x3</td><td class="col_complexity">12</td><td class="warning col_metric">26 / 27 (96%)</td><td class="warning col_metric">22 / 23 (95%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_Range</td><td class="col_complexity">9</td><td class="warning col_metric">14 / 16 (87%)</td><td class="warning col_metric">11 / 17 (64%)</td>
+              </tr>
+              <tr>
+                <td class="col_unit">&nbsp;</td><td class="col_subprogram">MotorTapeFit_LocalRange</td><td class="col_complexity">10</td><td class="warning col_metric">15 / 17 (88%)</td><td class="warning col_metric">12 / 19 (63%)</td>
+              </tr>
+              <tr>
+                <th class="col_unit">TOTALS</th><th class="col_subprogram">15</th><th class="col_complexity">86</th><th class="warning col_metric">187 / 291 (64%)</th><th class="warning col_metric">86 / 157 (54%)</th>
+              </tr>
+              <tr>
+                <th class="col_unit">GRAND TOTALS</th><th class="col_subprogram">114</th><th class="col_complexity">584</th><th class="warning col_metric">965 / 1550 (62%)</th><th class="warning col_metric">651 / 1068 (60%)</th>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+<!-- VectorCAST Report footer -->
+      </div>
+    </div>
+  </body>
+</html>

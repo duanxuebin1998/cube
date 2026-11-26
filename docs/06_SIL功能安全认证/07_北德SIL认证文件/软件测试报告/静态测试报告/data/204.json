@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Internal/Config/safety_fixed_frequency_config_internal.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_config_snapshot.h", "line": 9, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_fixed_frequency.h", "line": 10, "is_system": false}]
+}

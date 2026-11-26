@@ -1,0 +1,7 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.h",
+"includes": [
+{"path": "C:/progra~1/arm/gnutoo~1/arm-none-eabi/include/math.h", "line": 4, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_refresh_policy.h", "line": 6, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl.h", "line": 7, "is_system": false}]
+}

@@ -1,0 +1,6 @@
+{
+"file": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_output_targets.h",
+"includes": [
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_ao_output.h", "line": 9, "is_system": false},
+{"path": "D:/CUBE/LTD_MAIN_CPU2/Services/Safety/Public/safety_relay_output.h", "line": 10, "is_system": false}]
+}
