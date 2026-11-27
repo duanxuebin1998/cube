@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-20",
+  "source": "用户提供的ST原厂资料",
+  "policy": "逐字节校验后复用完全相同原件。系列专属文档和软件包分别保留。",
+  "documents": [
+    {
+      "document": "AN5204",
+      "incoming_name": "FMEA for STM32G0 - AN5204.pdf",
+      "canonical_path": "01_ST官方PDF/FMEA for STM32G0 - AN5204.pdf",
+      "pages": 85,
+      "sha256": "3f5f3f3cc8804afc7834c3089703536b68602ccc9b25a77876d0d479a4159aa2",
+      "action": "新增归档"
+    },
+    {
+      "document": "AN5205",
+      "incoming_name": "FMEDA for STM32G0 - AN5205 rev4.pdf",
+      "canonical_path": "01_ST官方PDF/FMEDA for STM32G0 - AN5205 rev4.pdf",
+      "pages": 20,
+      "sha256": "dc8817a07492662d7b43a0708d9293035586e215db01ee7d6130950019bc3a10",
+      "action": "新增归档"
+    },
+    {
+      "document": "AN5321",
+      "incoming_name": "Customizing FMEDA for STM32 - AN5321 rev3.pdf",
+      "canonical_path": "01_ST官方PDF/Customizing FMEDA for STM32 - AN5321 rev3.pdf",
+      "pages": 16,
+      "sha256": "20a1afc99ee4ff0fd31901cfd9ba3f500a5d22be738b462a482ce87935cce1cd",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "AN6179",
+      "incoming_name": "AN6179 How to integrate the STL firmware into a time critical user application.pdf",
+      "canonical_path": "01_ST官方PDF/AN6179 How to integrate the STL firmware into a time critical user application.pdf",
+      "pages": 25,
+      "sha256": "6c2208d9e9af426f9b2172d04c4a1e590c0ea7ef200f80e7aac4f031cc7c9e1b",
+      "action": "新增归档"
+    },
+    {
+      "document": "AN5698",
+      "incoming_name": "AN5698 Adapting the X-CUBE-STL functional safety package for STM32 IEC 61508 compliant to other safety standards.pdf",
+      "canonical_path": "01_ST官方PDF/AN5698 Adapting the X-CUBE-STL functional safety package for STM32 IEC 61508 compliant to other safety standards.pdf",
+      "pages": 9,
+      "sha256": "5a9c9f414418197b6cbb207f054fb5cc43bade850db148322e1c56d391fc3aa3",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "AN5936",
+      "incoming_name": "X-CUBE-STL advanced topics AN5936 rev2.pdf",
+      "canonical_path": "01_ST官方PDF/X-CUBE-STL advanced topics AN5936 rev2.pdf",
+      "pages": 23,
+      "sha256": "3e8559a823f6213f9cc3aa08198c7fc6c079127e7c93983313c38cc3ccc38c94",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "um2455",
+      "incoming_name": "um2455-stm32g0-series-safety-manual-stmicroelectronics (1).pdf",
+      "canonical_path": "01_ST官方PDF/um2455-stm32g0-series-safety-manual-stmicroelectronics.pdf",
+      "pages": 96,
+      "sha256": "d82402ea9d70138a6d3f98245d1387400557f5e3eb5f9b0849aad2fa5148d9ec",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "AN5829",
+      "incoming_name": "Tool analysis for X-CUBE-STL functional safety support package AN5829 rev1.pdf",
+      "canonical_path": "01_ST官方PDF/Tool analysis for X-CUBE-STL functional safety support package AN5829 rev1.pdf",
+      "pages": 12,
+      "sha256": "2a700c9ab6fe50d5bcce157232dc2cb466a5f45c63e6c720ee4cb7e65784d869",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "AN5659",
+      "incoming_name": "Safety self-test library Arm® Cortex®-M integration tips AN5659 rev1.pdf",
+      "canonical_path": "01_ST官方PDF/Safety self-test library Arm® Cortex®-M integration tips AN5659 rev1.pdf",
+      "pages": 23,
+      "sha256": "2515221a4fcebc7064956c656d6c98929cc3da4ceb532bf59f078fb84e7a0c3a",
+      "action": "复用相同原件"
+    },
+    {
+      "document": "LAT1497",
+      "incoming_name": "LAT1497 功能安全应用中，如何计算指定MCU的FMEDA数据_v0.1.pdf",
+      "canonical_path": "01_ST官方PDF/LAT1497 功能安全应用中，如何计算指定MCU的FMEDA数据_v0.1.pdf",
+      "pages": 8,
+      "sha256": "ebf74fc1abaa42926289577f4caf64f1ba53074e473a94ca7da08286d4defaf7",
+      "action": "新增归档"
+    },
+    {
+      "document": "LAT1276",
+      "incoming_name": "LAT1276 X-CUBE-STL库的Flash自检配置-v0.21.pdf",
+      "canonical_path": "01_ST官方PDF/LAT1276 X-CUBE-STL库的Flash自检配置-v0.21.pdf",
+      "pages": 5,
+      "sha256": "009b35f0e0aefa294ae0d3957fa77180c19c0911c39c2689ad9d5fed21929a5c",
+      "action": "新增归档"
+    }
+  ],
+  "package": {
+    "file": "99_ST官方原始包/X-CUBE-STL-G0_v2.0.0.zip",
+    "sha256": "ae7884b39144364954cdf734db11b2f598216759a8dbd4db6db15f96472cbdd0",
+    "installer_md5": "e2e7b6c786a81fd9a72fcfc61c847ffd",
+    "installer_name": "STM32CubeExpansion_STL_G0_V2.0.0_Setup.exe",
+    "installer_execution": "未执行安装程序，仅核对压缩包目录及MD5"
+  }
+}

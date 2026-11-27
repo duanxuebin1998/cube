@@ -1,0 +1,76 @@
+version V2.0.0
+--------------
+This document describes the STM32G0 Safety release, X-CUBE-STL-G0_v2.0.0
+
+Main changes:
+- Maintenance release with new STL lib
+
+Content:
+- the SW expansion package, delivery itself: STM32CubeExpansion_STL_G0_V2.0.0_Setup.exe
+
+Integrity content check via md5sum:
+- STM32CubeExpansion_STL_G0_V2.0.0_Setup.exe: e2e7b6c786a81fd9a72fcfc61c847ffd 
+
+
+version V1.2.0
+--------------
+This document describes the STM32G0 Safety release V1.2.0
+
+Main changes:
+ - Deploy new license information and format in CMSIS devices, BSP drivers and firmware projects
+ - Support of new STM32G0 part numbers.
+ - Drivers update
+ - Applications available for STM32CubeIDE instead of SW4STM32
+
+Contents:
+- the SW expansion package, delivery itself: STM32CubeExpansion_STL_G0_V1.2.0_Setup.exe
+
+Integrity content check via md5sum:
+- STM32CubeExpansion_STL_G0_V1.2.0_Setup.exe: fdedb78915d17d51df689e2923c10618
+
+
+
+version V1.1.0
+--------------
+This document describes the STM32G0 Safety release V1.1.0
+
+Main changes:
+The Release content is in line with new Safety package content delivery with:
+- removal of TUV certificate and appendix to certificate
+- addition of the Safety Manual and User Guide inside STM32CubeExpansion
+
+Contents:
+- the SW expansion package, delivery itself: STM32CubeExpansion_STL_G0_V1.1.0_Setup.exe
+
+Integrity content check via md5sum:
+- STM32CubeExpansion_STL_G0_V1.1.0_Setup.exe: 5a8e2eb8fa3308002bbfafc96fbd830d
+
+
+
+
+version V1.0.0
+---------------
+Please find enclosed the STM32G0 Series self-test library Release V1.0.0.
+
+You can find attached:
+- the SW expansion package, delivery itself: STM32CubeExpansion_STL_G0_V1.0.0_Setup.exe
+- the STL Safety Manual: STL_G0_SM_cx626237_4.0.pdf
+- the STL User Guide: STL_G0_UG_cx619359_1.0.pdf
+- the certificate itself: 968_FSP_1627_00_18_en_el.pdf
+- the certificate related revision list: FSP_1627_00_18_RL_2019_06_27.pdf
+
+
+Integrity content check via md5sum:
+
+- 968_FSP_1627_00_18_en_el.pdf: 28e55877dd569afe07f08d09d586a783
+
+- FSP_1627_00_18_RL_2019_06_27.pdf: 9bd0622fb6b0c26e007c4e851d57a110
+
+- STL_G0_SM_cx626237_4.0.pdf: 95021a0f4ca1003f9df328dbc985b2c5 
+
+- STL_G0_UG_cx619359_1.0.pdf: bffff7270e96d17520ad4605fdc7e7ba 
+
+- STM32CubeExpansion_STL_G0_V1.0.0_Setup.exe: 5ef6de011981ea60d4ff57a114622e94 
+
+
+

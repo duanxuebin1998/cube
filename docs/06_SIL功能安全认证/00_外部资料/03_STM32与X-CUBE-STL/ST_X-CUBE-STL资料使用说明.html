@@ -287,11 +287,16 @@
         <tr>
           <td><span class="tag tag-input">输入</span> 原始包</td>
           <td><code>99_ST官方原始包/</code></td>
-          <td>保留 X-CUBE-STL-F4 V2.0.0 原始 zip 和 Readme，便于后续重新解包核对。</td>
+          <td>保留 X-CUBE-STL-F4 / G0 V2.0.0 原始 zip 和各自 Readme。G0包仅核目录与MD5，未执行安装程序。</td>
           <td>需要引入源码、示例工程或重新确认包内容时使用；zip 受 <code>*.zip</code> 规则忽略。</td>
         </tr>
       </tbody>
     </table>
+
+    <h2>DM4主控资料补充（2026-11-20）</h2>
+    <p>已新增归档AN5204、AN5205、AN6179、LAT1497、LAT1276及G0 V2.0.0原始包；6份相同PDF复用唯一原件，详见<a href="README.md">资料索引与去重清单</a>。F4与G0专用资料分别保留。</p>
+    <p>G071xx与G081xx在RM0444共用器件标识0x460。按AN5321和G081RBT快照、DM4原理图与程序换算。工业储罐连续通电的25 ℃参考工况下，U1永久25.361 FIT、瞬态369.049 FIT，合计394.410 FIT。</p>
+    <p>逐模块计算、取值和原文截图见<a href="../../07_北德SIL认证文件/DM4传感器_FMEDA_V1.23.xlsx">DM4传感器 FMEDA V1.23</a>。主表按指定ST案例诊断条件计算，U1永久DC为95.93%，瞬态DC为95.34%，残余危险率为18.214 FIT。传感器结果用于整机安全分配和接口响应验证。</p>
 
     <h2>二、做 SIL 认证时的正确用法</h2>
     <ol class="flow">
