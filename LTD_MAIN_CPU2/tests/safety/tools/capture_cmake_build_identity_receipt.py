@@ -314,6 +314,7 @@ DIRECT_INCLUDE_ALLOWED_OPTIONS = frozenset(
     {
         "-Wall",
         "-fdata-sections",
+        "-fexec-charset=GBK",
         "-ffunction-sections",
         "-g",
         "-g0",
