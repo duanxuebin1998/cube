@@ -430,8 +430,8 @@ static SafetySensorSourceResult SafetySensorSource_DecodePayload(
     if (((((
             ((
                 (decode_result != SENSOR_SAFE_OK)) ? 1 : ((
-                (SensorSafeProfileDm4_CheckStatus(payload,
-                    SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER) != SENSOR_SAFE_OK)) ? 1 : 0))) != 0)) ? 1 : ((((
+                (SensorSafeProfileDm4_CheckStatusForFormat(payload,
+                    SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER, snapshot->wire_format_version) != SENSOR_SAFE_OK)) ? 1 : 0))) != 0)) ? 1 : ((((
             ((
                 ((payload->field_valid_mask & SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK) !=
                  SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK)) ? 1 : ((((

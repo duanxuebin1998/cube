@@ -90,9 +90,9 @@ const volatile RelayAlarmRuntimeState *RelayOutput_GetRuntimeState(uint32_t chan
 #include "../Safety/Internal/Port/safety_board_output_io.h"
 uint32_t RelayOutput_SafetyPrepare(const SafetyBoardOutputIoOps *ops);
 uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
-    uint32_t coil_high_mask, uint64_t *out_applied_at_ms);
+    uint32_t participating_mask, uint32_t coil_high_mask, uint64_t *out_applied_at_ms);
 uint32_t RelayOutput_SafetyReadFeedback(const SafetyBoardOutputIoRequest *request,
-    SafetyBoardRelayObservation *out_feedback);
+    uint32_t participating_mask, SafetyBoardRelayObservation *out_feedback);
 #endif
 
 #endif /* RELAY_OUTPUT_H_头文件保护结束。 */

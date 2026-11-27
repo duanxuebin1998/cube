@@ -373,7 +373,8 @@ static AppInterfaceEngineeringPortResult AppInterfaceOutput_BeginMode(
     uint64_t now_ms = 0U;
     uint64_t action_started_ms = 0U;
     uint64_t action_deadline_ms = 0U;
-    uint32_t resources = APP_INTERFACE_OUTPUT_RIGHT_RELAYS;
+    uint32_t resources = 0U;
+    uint32_t relay_mask;
     uint8_t same_activity;
     uint8_t trip_retry;
 
@@ -496,6 +497,8 @@ static AppInterfaceEngineeringPortResult AppInterfaceOutput_BeginMode(
     if (s_output.status.target_status.code != SAFETY_OUTPUT_TARGETS_RESULT_OK) {
         return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_TARGETS);
     }
+    relay_mask = SafetyOutputTargets_RelayMask(&s_output.targets);
+    if (relay_mask != 0U) { resources |= APP_INTERFACE_OUTPUT_RIGHT_RELAYS; }
     if (s_output.targets.ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
         if (mode == SAFETY_OUTPUT_TARGETS_MODE_PROCESS && !AppInterfaceOutput_PrepareAoProcess(now_ms)) {
             return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_AO_CONTRACT);
@@ -533,7 +536,7 @@ static AppInterfaceEngineeringPortResult AppInterfaceOutput_BeginMode(
         ((s_output.authority.resource_mask & resources) != resources)) {
         return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_AUTHORITY);
     }
-    /* 四路先独立提交；AO故障不能使四路报警命令一直等在AO写入之后。 */
+    /* 先提交参与的继电器，板级端口同时处理已继承的 AO 关闭义务。 */
     if (AppInterfaceOutput_CanOperate(&now_ms) == 0U) {
         return s_output.status.io.result;
     }
@@ -543,7 +546,7 @@ static AppInterfaceEngineeringPortResult AppInterfaceOutput_BeginMode(
     if ((io.result != APP_INTERFACE_ENGINEERING_PORT_OK) || (io.raw_error != 0U)) {
         first_write_error = io;
         first_write_stage = APP_INTERFACE_OUTPUT_STAGE_RELAY_WRITE;
-    } else {
+    } else if (relay_mask != 0U) {
         if (AppInterfaceOutput_Now(&now_ms) == 0U) {
             return s_output.status.io.result;
         }
@@ -598,7 +601,7 @@ AppInterfaceEngineeringPortResult AppInterfaceOutputPort_Begin(
         SAFETY_OUTPUT_TARGETS_MODE_PROCESS : SAFETY_OUTPUT_TARGETS_MODE_UNREADY, 0U, 0U);
 }
 
-/* TRIP输出子动作固定采用原FAULT目标，之后还必须等待真实新反馈。 */
+/* TRIP 采用原 FAULT 目标，已启用的输出仍须等到新反馈。 */
 AppInterfaceEngineeringPortResult AppInterfaceOutputPort_TripBegin(
     void *context, const AppInterfaceEngineeringActivity *activity,
     const SafetyRuntimeAction *action, const SafetyRuntimeTickObservation *observation)
@@ -627,7 +630,7 @@ AppInterfaceEngineeringPortResult AppInterfaceOutputPort_TripBeginWithWindow(
         SAFETY_OUTPUT_TARGETS_MODE_FAULT, issued_at_ms, deadline_ms);
 }
 
-/* 进入安全传感器前的UNREADY也要求四路实物反馈，不复用普通初始电流。 */
+/* 启动传感器前，UNREADY 先确认本次参与的输出。 */
 AppInterfaceEngineeringPortResult AppInterfaceOutputPort_BeginUnready(
     void *context, const AppInterfaceEngineeringActivity *activity,
     const SafetyRuntimeAction *action, const SafetyRuntimeTickObservation *observation)
@@ -654,7 +657,8 @@ AppInterfaceEngineeringPortResult AppInterfaceOutputPort_PollOutputs(
     uint64_t action_issued_at_ms = 0U;
     uint64_t action_deadline_ms = 0U;
     uint8_t ao_ready = 1U;
-    uint8_t relay_ready = 0U;
+    const uint32_t relay_mask = SafetyOutputTargets_RelayMask(&s_output.targets);
+    uint8_t relay_ready = (relay_mask == 0U) ? 1U : 0U;
 
     if (out_completion == NULL) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
@@ -731,53 +735,55 @@ AppInterfaceEngineeringPortResult AppInterfaceOutputPort_PollOutputs(
             }
         }
     }
-    if (AppInterfaceOutput_CanOperate(&actual_now_ms) == 0U) {
-        return s_output.status.io.result;
-    }
-    io = s_output.ops.ReadRelayFeedback(context, activity, action, &s_output.authority, &relay);
-    if (io.raw_error != 0U) {
-        return AppInterfaceOutput_Fail(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK, io);
-    }
-    if ((io.result == APP_INTERFACE_ENGINEERING_PORT_PENDING) ||
-        (io.result == APP_INTERFACE_ENGINEERING_PORT_NOT_READY)) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
-    }
-    if (io.result != APP_INTERFACE_ENGINEERING_PORT_OK) {
-        return AppInterfaceOutput_Fail(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK, io);
-    }
-    if ((AppInterfaceOutput_Now(&actual_now_ms) == 0U) ||
-        (AppInterfaceOutput_IsFact(&relay.fact, actual_now_ms) == 0U) ||
-        (relay.fact.captured_at_ms <= s_output.relay_applied.captured_at_ms) ||
-        ((actual_now_ms - relay.fact.captured_at_ms) > s_output.plan.maximum_feedback_age_ms)) {
-        return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK);
-    }
-    if ((s_output.relay_sequence_seen != 0U) &&
-        ((relay.fact.sample_sequence <= s_output.last_relay_sequence) ||
-         (relay.fact.captured_at_ms < s_output.last_relay_capture_ms))) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
-    }
-    if ((s_output.relay_sequence_seen != 0U) &&
-        ((relay.fact.captured_at_ms - s_output.last_relay_capture_ms) >
-         s_output.plan.maximum_feedback_age_ms)) {
-        s_output.relay_stable = 0U;
-    }
-    s_output.last_relay_sequence = relay.fact.sample_sequence;
-    s_output.last_relay_capture_ms = relay.fact.captured_at_ms;
-    s_output.relay_sequence_seen = 1U;
-    s_output.status.relay_feedback = SafetyOutputTargets_CheckRelayFeedback(
-        &s_output.targets, relay.nc_high_mask, relay.no_high_mask, relay.available_mask);
-    if (s_output.status.relay_feedback.code == SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
-        if (s_output.relay_stable == 0U) {
-            s_output.relay_stable = 1U;
-            s_output.relay_stable_since_ms = relay.fact.captured_at_ms;
+    if (relay_mask != 0U) {
+        if (AppInterfaceOutput_CanOperate(&actual_now_ms) == 0U) {
+            return s_output.status.io.result;
         }
-        relay_ready = ((relay.fact.captured_at_ms - s_output.relay_stable_since_ms) >=
-                       s_output.plan.relay_stable_ms) ? 1U : 0U;
-    } else {
-        s_output.relay_stable = 0U;
-        if ((s_output.status.relay_feedback.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MISMATCH) &&
-            (s_output.status.relay_feedback.code != SAFETY_OUTPUT_RELAY_FEEDBACK_UNAVAILABLE)) {
+        io = s_output.ops.ReadRelayFeedback(context, activity, action, &s_output.authority, &relay);
+        if (io.raw_error != 0U) {
+            return AppInterfaceOutput_Fail(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK, io);
+        }
+        if ((io.result == APP_INTERFACE_ENGINEERING_PORT_PENDING) ||
+            (io.result == APP_INTERFACE_ENGINEERING_PORT_NOT_READY)) {
+            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
+        if (io.result != APP_INTERFACE_ENGINEERING_PORT_OK) {
+            return AppInterfaceOutput_Fail(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK, io);
+        }
+        if ((AppInterfaceOutput_Now(&actual_now_ms) == 0U) ||
+            (AppInterfaceOutput_IsFact(&relay.fact, actual_now_ms) == 0U) ||
+            (relay.fact.captured_at_ms <= s_output.relay_applied.captured_at_ms) ||
+            ((actual_now_ms - relay.fact.captured_at_ms) > s_output.plan.maximum_feedback_age_ms)) {
             return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK);
+        }
+        if ((s_output.relay_sequence_seen != 0U) &&
+            ((relay.fact.sample_sequence <= s_output.last_relay_sequence) ||
+             (relay.fact.captured_at_ms < s_output.last_relay_capture_ms))) {
+            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
+        if ((s_output.relay_sequence_seen != 0U) &&
+            ((relay.fact.captured_at_ms - s_output.last_relay_capture_ms) >
+             s_output.plan.maximum_feedback_age_ms)) {
+            s_output.relay_stable = 0U;
+        }
+        s_output.last_relay_sequence = relay.fact.sample_sequence;
+        s_output.last_relay_capture_ms = relay.fact.captured_at_ms;
+        s_output.relay_sequence_seen = 1U;
+        s_output.status.relay_feedback = SafetyOutputTargets_CheckRelayFeedback(
+            &s_output.targets, relay.nc_high_mask, relay.no_high_mask, relay.available_mask);
+        if (s_output.status.relay_feedback.code == SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
+            if (s_output.relay_stable == 0U) {
+                s_output.relay_stable = 1U;
+                s_output.relay_stable_since_ms = relay.fact.captured_at_ms;
+            }
+            relay_ready = ((relay.fact.captured_at_ms - s_output.relay_stable_since_ms) >=
+                           s_output.plan.relay_stable_ms) ? 1U : 0U;
+        } else {
+            s_output.relay_stable = 0U;
+            if ((s_output.status.relay_feedback.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MISMATCH) &&
+                (s_output.status.relay_feedback.code != SAFETY_OUTPUT_RELAY_FEEDBACK_UNAVAILABLE)) {
+                return AppInterfaceOutput_Reject(APP_INTERFACE_OUTPUT_STAGE_RELAY_FEEDBACK);
+            }
         }
     }
     AppInterfaceEngineering_NoteOutputWait(activity, action,
@@ -790,7 +796,8 @@ AppInterfaceEngineeringPortResult AppInterfaceOutputPort_PollOutputs(
     }
     if (((s_output.targets.ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) &&
          ((actual_now_ms - s_output.last_ao_capture_ms) > s_output.plan.maximum_feedback_age_ms)) ||
-        ((actual_now_ms - s_output.last_relay_capture_ms) > s_output.plan.maximum_feedback_age_ms)) {
+        ((relay_mask != 0U) &&
+         ((actual_now_ms - s_output.last_relay_capture_ms) > s_output.plan.maximum_feedback_age_ms))) {
         return APP_INTERFACE_ENGINEERING_PORT_PENDING;
     }
     if (s_output.plan.targets.mode == SAFETY_OUTPUT_TARGETS_MODE_PROCESS) {

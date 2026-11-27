@@ -18,6 +18,16 @@ extern "C" {
 #define SENSOR_SAFE_SOF0                         0xA5U
 #define SENSOR_SAFE_SOF1                         0x5AU
 #define SENSOR_SAFE_WIRE_FORMAT_VERSION             0x02U
+#define SENSOR_SAFE_SSC1_WIRE_VERSION               0x03U
+
+/* DM4 V6.32 规则集 2 的固定事务及快报检查值。 */
+#define SENSOR_SAFE_SSC1_HELLO_TIMEOUT_MS            3000U
+#define SENSOR_SAFE_SSC1_START_TIMEOUT_MS            700U
+#define SENSOR_SAFE_SSC1_STOP_TIMEOUT_MS             150U
+#define SENSOR_SAFE_SSC1_REPORT_RECEIVE_MS           110U
+#define SENSOR_SAFE_SSC1_PUBLISH_MS                  10U
+#define SENSOR_SAFE_SSC1_INTERBYTE_MS                5U
+#define SENSOR_SAFE_SSC1_SOURCE_AGE_MS               50U
 #define SENSOR_SAFE_PAYLOAD_VERSION              0x01U
 #define SENSOR_SAFE_CPU2_ADDRESS                 0x01U
 #define SENSOR_SAFE_CTRL_REQ_FRAME_TYPE          0xC1U
@@ -345,6 +355,7 @@ typedef struct {
     uint16_t safety_param_manifest_version;
     uint32_t admission_evidence;
     uint8_t production_admitted;
+    uint8_t wire_format_version; /* 零采用原 0x02 基线，0x03 须明确绑定。 */
     const char *name;
 } SensorSafeProfileContract;
 

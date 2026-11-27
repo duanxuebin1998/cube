@@ -34,11 +34,21 @@ static uint8_t SensorSafeTransport_IsSendAllowed(
     SensorSafeControlFrame decoded;
     SensorSafeResult result;
     uint8_t command;
+    const SensorSafeBusContext *bus;
 
     if ((context == NULL) || (frame == NULL)) {
         return 0U;
     }
-    result = SensorSafeFrame_DecodeControl(frame, frame_len, &decoded);
+    /* 发送门禁使用本次事务已选端点，与编码器共用线格式；不依据帧头放宽。 */
+    bus = context->violation_bus_context;
+    if ((bus != NULL) && (bus->pending.active != 0U) &&
+        (bus->pending.endpoint_index < SENSOR_SAFE_ENDPOINT_COUNT) &&
+        (bus->endpoints[bus->pending.endpoint_index].config.wire_format_version ==
+            SENSOR_SAFE_SSC1_WIRE_VERSION)) {
+        result = SensorSafeFrame_DecodeSsc1Control(frame, frame_len, &decoded);
+    } else {
+        result = SensorSafeFrame_DecodeControl(frame, frame_len, &decoded);
+    }
     if ((result != SENSOR_SAFE_OK) ||
         (decoded.fields.frame_type != SENSOR_SAFE_CTRL_REQ_FRAME_TYPE) ||
         (decoded.fields.src_id != SENSOR_SAFE_CPU2_ADDRESS) ||

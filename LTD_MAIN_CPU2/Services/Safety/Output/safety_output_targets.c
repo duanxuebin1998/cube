@@ -65,7 +65,7 @@ SafetyOutputTargetsStatus SafetyOutputTargets_Build(
                     SAFETY_RELAY_OUTPUT_MODE_FAULT : SAFETY_RELAY_OUTPUT_MODE_UNREADY;
                 SafetyAoOutputResult ao_result = SAFETY_AO_OUTPUT_RESULT_OK;
 
-                /* 关闭仅省去 AO 专属动作；四路报警目标仍逐路生成。 */
+                /* 仅计算已启用的物理输出目标。 */
                 if (input->ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
                     ao_result = SafetyAoOutput_SelectTarget(
                         ao_mode, 0U, &targets.current_mA_x1000);
@@ -76,7 +76,9 @@ SafetyOutputTargetsStatus SafetyOutputTargets_Build(
                 if (ao_result == SAFETY_AO_OUTPUT_RESULT_OK) {
                     status.code = SAFETY_OUTPUT_TARGETS_RESULT_OK;
                     for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
-                        if (status.code == SAFETY_OUTPUT_TARGETS_RESULT_OK) {
+                        if (input->relay[channel].digital_source == SAFETY_RELAY_OUTPUT_SOURCE_DISABLED) {
+                            targets.relay[channel].target = SAFETY_RELAY_OUTPUT_TARGET_DISABLED;
+                        } else if (status.code == SAFETY_OUTPUT_TARGETS_RESULT_OK) {
                             const SafetyRelayOutputResult relay_result = SafetyRelayOutput_SelectTarget(
                                 relay_mode, SAFETY_RELAY_OUTPUT_TARGET_INVALID,
                                 &targets.relay[channel].target);
@@ -103,7 +105,9 @@ SafetyOutputTargetsStatus SafetyOutputTargets_Build(
                 if (ao_result == SAFETY_AO_OUTPUT_RESULT_OK) {
                     status.code = SAFETY_OUTPUT_TARGETS_RESULT_OK;
                     for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
-                        if (status.code == SAFETY_OUTPUT_TARGETS_RESULT_OK) {
+                        if (input->relay[channel].digital_source == SAFETY_RELAY_OUTPUT_SOURCE_DISABLED) {
+                            targets.relay[channel].target = SAFETY_RELAY_OUTPUT_TARGET_DISABLED;
+                        } else if (status.code == SAFETY_OUTPUT_TARGETS_RESULT_OK) {
                             const SafetyRelayOutputResult relay_result = SafetyRelayOutput_Evaluate(
                                 &input->relay[channel], input->value_01mm,
                                 input->previous_active_mask[channel], &targets.relay[channel]);
@@ -128,8 +132,20 @@ SafetyOutputTargetsStatus SafetyOutputTargets_Build(
     return status;
 }
 
+uint32_t SafetyOutputTargets_RelayMask(const SafetyOutputTargets *targets)
+{
+    uint32_t mask = 0U;
+    uint32_t channel;
+    for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
+        if (targets->relay[channel].target != SAFETY_RELAY_OUTPUT_TARGET_DISABLED) {
+            mask |= UINT32_C(1) << channel;
+        }
+    }
+    return mask;
+}
+
 /*
- * 函数用途：把四路目标映射为接口期望电平，再逐位比较本轮可用的 NC/NO 反馈。
+ * 函数用途：把参与通道的目标映射为接口期望电平，再逐位比较本轮可用的 NC/NO 反馈。
  * 调用场景：安全输出的无副作用诊断准备；不签动作回执，不等待继电器吸合或释放。
  * 关键约束：先验收全部目标，失败不泄出部分位图；不符优先于缺失但同时保留两类通道。
  */
@@ -146,12 +162,14 @@ SafetyOutputRelayFeedback SafetyOutputTargets_CheckRelayFeedback(
         result.code = SAFETY_OUTPUT_RELAY_FEEDBACK_BITS_INVALID;
         if (((nc_high_mask | no_high_mask | available_mask) &
              ~SAFETY_OUTPUT_TARGETS_RELAY_MASK) == 0U) {
+            const uint32_t participating = SafetyOutputTargets_RelayMask(targets);
             uint32_t expected_high = 0U;
             uint32_t channel;
 
             result.code = SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH;
             for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
-                if (result.code == SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
+                if (((participating & (UINT32_C(1) << channel)) != 0U) &&
+                    (result.code == SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH)) {
                     if (targets->relay[channel].target == SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM) {
                         expected_high |= UINT32_C(1) << channel;
                     } else if (targets->relay[channel].target != SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM) {
@@ -165,9 +183,9 @@ SafetyOutputRelayFeedback SafetyOutputTargets_CheckRelayFeedback(
             if (result.code == SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
                 result.expected_coil_high_mask = expected_high;
                 result.expected_no_high_mask = expected_high;
-                result.expected_nc_high_mask = SAFETY_OUTPUT_TARGETS_RELAY_MASK ^ expected_high;
-                result.unavailable_mask = SAFETY_OUTPUT_TARGETS_RELAY_MASK ^ available_mask;
-                result.mismatch_mask = available_mask &
+                result.expected_nc_high_mask = participating & ~expected_high;
+                result.unavailable_mask = participating & ~available_mask;
+                result.mismatch_mask = participating & available_mask &
                     ((nc_high_mask ^ result.expected_nc_high_mask) |
                      (no_high_mask ^ result.expected_no_high_mask));
                 if (result.mismatch_mask != 0U) {

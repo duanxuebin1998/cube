@@ -20,6 +20,8 @@
 extern "C" {
 #endif
 
+typedef uint8_t (*SensorSafeClientClockFn)(void *context, uint64_t *now_ms);
+
 typedef struct {
     SensorSafeBusContext *bus;
     SensorSafeMonitorContext *monitor;
@@ -31,6 +33,8 @@ typedef struct {
     uint32_t ambiguous_count;
     SensorSafeResult last_result;
     uint8_t initialized;
+    SensorSafeClientClockFn read_clock;
+    void *clock_context;
 #if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
     (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     const SensorSafeProfileContract *candidate_contract;

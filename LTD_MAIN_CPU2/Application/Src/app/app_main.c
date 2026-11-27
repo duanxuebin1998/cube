@@ -300,6 +300,7 @@ static SensorSafeResult App_ConfigureInterfaceSensorContract(
     const SensorSafeEndpointConfig *endpoint_configs,
     size_t endpoint_count, const SensorSafeProfileContract *candidate)
 {
+    SensorSafeResult result;
     if (App_UpdateInterfaceTime() == 0U) {
         return SENSOR_SAFE_STATE_ERROR;
     }
@@ -318,14 +319,20 @@ static SensorSafeResult App_ConfigureInterfaceSensorContract(
     if (candidate != NULL) {
         if (endpoint_count != 1U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
         s_interface_sensor_init_attempted = 1U;
-        return SensorSafeService_InitCandidate(&s_interface_sensor, transport_ops, endpoint_configs, candidate);
-    }
+        result = SensorSafeService_InitCandidate(&s_interface_sensor, transport_ops, endpoint_configs, candidate);
+    } else
 #else
     (void)candidate;
 #endif
-    s_interface_sensor_init_attempted = 1U;
-    return SensorSafeService_Init(&s_interface_sensor, transport_ops,
-                                  endpoint_configs, endpoint_count);
+    {
+        s_interface_sensor_init_attempted = 1U;
+        result = SensorSafeService_Init(&s_interface_sensor, transport_ops, endpoint_configs, endpoint_count);
+    }
+    if (result == SENSOR_SAFE_OK) {
+        /* SSC1 校验完成须使用主控真实时钟。 */
+        s_interface_sensor.client.read_clock = App_CaptureInterfaceMonotonicClock;
+    }
+    return result;
 }
 
 /* 原服务入口不接收候选配置，普通固件仍走原生产服务。 */

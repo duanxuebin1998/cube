@@ -3,6 +3,9 @@
  * 故障约束：任何门禁失败都撤销旧快照；只有完整通过的帧才能刷新截止时间。
  */
 #include "Runtime/sensor_safe_monitor.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_sensor_safe_hello_probe.h"
+#endif
 
 #include <string.h>
 
@@ -20,21 +23,26 @@
 #define SENSOR_SAFE_MONITOR_MS_PER_SECOND   1000ULL
 #define SENSOR_SAFE_MONITOR_SLOT_COUNT      2U
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 /*
- * 独立Debug候选把SOF截止与整帧接收截止分开；固定线时长不由新字节续期。
- * 普通/Release不编入此分支；准入Profile仍沿用原截止，数据年龄上限不变。
+ * 函数用途：在 SOF 上限后留出固定收齐及发布预算。
+ * 调用场景：首帧武装、周期发布及独立超时检查。
+ * 关键约束：新字节不续期；原 0x02 台架仍使用原线时间。
  */
-static uint64_t SensorSafeMonitor_CandidateReceiveBudget(
-    const SensorSafeProfileContract *contract)
+static uint64_t SensorSafeMonitor_ReceiveBudget(const SensorSafeProfileContract *contract)
 {
-    const uint64_t frame_len = (uint64_t)SENSOR_SAFE_RUNTIME_REPORT_HEADER_LEN +
-                              contract->payload_len + SENSOR_SAFE_CRC_LEN;
-    if (contract->production_admitted != 0U) { return 0U; }
-    return (frame_len * SENSOR_SAFE_MONITOR_BITS_PER_BYTE * SENSOR_SAFE_MONITOR_MS_PER_SECOND +
-            SENSOR_SAFE_MONITOR_UART_BAUD - 1ULL) / SENSOR_SAFE_MONITOR_UART_BAUD;
-}
+    if (contract->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) {
+        return SENSOR_SAFE_SSC1_REPORT_RECEIVE_MS + SENSOR_SAFE_SSC1_PUBLISH_MS;
+    }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    if (contract->production_admitted == 0U) {
+        const uint64_t frame_len = (uint64_t)SENSOR_SAFE_RUNTIME_REPORT_HEADER_LEN +
+                                  contract->payload_len + SENSOR_SAFE_CRC_LEN;
+        return (frame_len * SENSOR_SAFE_MONITOR_BITS_PER_BYTE * SENSOR_SAFE_MONITOR_MS_PER_SECOND +
+                SENSOR_SAFE_MONITOR_UART_BAUD - 1ULL) / SENSOR_SAFE_MONITOR_UART_BAUD;
+    }
 #endif
+    return 0U;
+}
 
 /*
  * 函数用途：饱和增加 monitor 诊断计数，避免长稳运行后回绕。
@@ -160,9 +168,7 @@ static SensorSafeResult SensorSafeMonitor_ArmMode(
         (contract->timing.first_report_timeout_ms == 0U) ||
         (start_response_complete_ms >
          (UINT64_MAX - (uint64_t)contract->timing.first_report_timeout_ms
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-          - SensorSafeMonitor_CandidateReceiveBudget(contract)
-#endif
+          - SensorSafeMonitor_ReceiveBudget(contract)
          ))) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
@@ -239,13 +245,15 @@ SensorSafeResult SensorSafeMonitor_ArmCandidate(
  * 调用场景：帧层和具体 Profile 解析均成功后由 service 调用。
  * 关键约束：SOF 与 complete 时间必须来自同一候选帧；任一失败立即撤销旧快照，调用方负责读写并发保护。
  */
-SensorSafeResult SensorSafeMonitor_Publish(
+static SensorSafeResult SensorSafeMonitor_PublishWire(
     SensorSafeMonitorContext *context,
     const SensorSafeRuntimeReport *frame,
     SensorSafeResult profile_result,
     uint64_t rx_sof_time_ms,
     uint64_t rx_complete_time_ms,
-    uint64_t now_ms)
+    uint64_t now_ms,
+    size_t padding_bytes,
+    uint64_t padding_budget_ms)
 {
     const SensorSafeRuntimeReportFields *fields;
     SensorSafeSnapshot *target;
@@ -261,6 +269,7 @@ SensorSafeResult SensorSafeMonitor_Publish(
     uint64_t effective_age_ms;
     size_t expected_frame_len;
     uint8_t next_slot;
+    uint8_t strict_ssc1;
 
     if ((context == NULL) || (frame == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
@@ -295,10 +304,21 @@ SensorSafeResult SensorSafeMonitor_Publish(
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_BAD_LENGTH);
     }
     max_wire_time_ms =
-        (((uint64_t)frame->frame_len * SENSOR_SAFE_MONITOR_BITS_PER_BYTE *
+        ((((uint64_t)frame->frame_len + padding_bytes) * SENSOR_SAFE_MONITOR_BITS_PER_BYTE *
           SENSOR_SAFE_MONITOR_MS_PER_SECOND) +
          SENSOR_SAFE_MONITOR_UART_BAUD - 1ULL) /
         SENSOR_SAFE_MONITOR_UART_BAUD;
+    strict_ssc1 = (uint8_t)((context->contract->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (padding_budget_ms == 0U));
+    if (strict_ssc1 != 0U) {
+        max_wire_time_ms = SENSOR_SAFE_SSC1_REPORT_RECEIVE_MS;
+        if (((now_ms - rx_complete_time_ms) >= SENSOR_SAFE_SSC1_PUBLISH_MS) ||
+            ((context->received_first_frame == 0U) &&
+             (now_ms >= context->first_frame_deadline_ms + SensorSafeMonitor_ReceiveBudget(context->contract))) ||
+            ((context->received_first_frame != 0U) && (now_ms >= context->snapshot_expire_time_ms))) {
+            return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DEADLINE_EXPIRED);
+        }
+    }
     if ((rx_complete_time_ms - rx_sof_time_ms) > max_wire_time_ms) {
         return SensorSafeMonitor_Fail(context,
                                        SENSOR_SAFE_DEADLINE_EXPIRED);
@@ -380,7 +400,8 @@ SensorSafeResult SensorSafeMonitor_Publish(
     }
 
     /* 传感器报告年龄和本地传输年龄合并计算，任一溢出或超限都按陈旧数据处理。 */
-    if (fields->data_age_ms >= context->contract->timing.max_data_age_ms) {
+    if ((fields->data_age_ms >= context->contract->timing.max_data_age_ms) ||
+        ((strict_ssc1 != 0U) && (fields->data_age_ms > SENSOR_SAFE_SSC1_SOURCE_AGE_MS))) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DATA_STALE);
     }
     local_age_ms = now_ms - rx_sof_time_ms;
@@ -392,10 +413,8 @@ SensorSafeResult SensorSafeMonitor_Publish(
     if (effective_age_ms >= context->contract->timing.max_data_age_ms) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DATA_STALE);
     }
-    frame_interval_budget = (uint64_t)context->contract->timing.max_inter_report_ms;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-    frame_interval_budget += SensorSafeMonitor_CandidateReceiveBudget(context->contract);
-#endif
+    frame_interval_budget = (uint64_t)context->contract->timing.max_inter_report_ms + padding_budget_ms;
+    frame_interval_budget += SensorSafeMonitor_ReceiveBudget(context->contract);
     if (rx_sof_time_ms > (UINT64_MAX - frame_interval_budget)) {
         return SensorSafeMonitor_Fail(context, SENSOR_SAFE_DEADLINE_EXPIRED);
     }
@@ -434,6 +453,7 @@ SensorSafeResult SensorSafeMonitor_Publish(
     target->safety_diag = fields->safety_diag;
     target->source_address = fields->src_id;
     target->profile_payload_len = fields->profile_payload_len;
+    target->wire_format_version = context->contract->wire_format_version;
     if (fields->profile_payload_len != 0U) {
         (void)memcpy(target->profile_payload, fields->profile_payload,
                      fields->profile_payload_len);
@@ -455,6 +475,37 @@ SensorSafeResult SensorSafeMonitor_Publish(
     SensorSafeMonitor_Increment(&context->publish_count);
     return SENSOR_SAFE_OK;
 }
+
+/* 标准发布仍以原始帧长核对时序。 */
+SensorSafeResult SensorSafeMonitor_Publish(
+    SensorSafeMonitorContext *context, const SensorSafeRuntimeReport *frame,
+    SensorSafeResult profile_result, uint64_t rx_sof_time_ms, uint64_t rx_complete_time_ms,
+    uint64_t now_ms)
+{
+    return SensorSafeMonitor_PublishWire(context, frame, profile_result,
+        rx_sof_time_ms, rx_complete_time_ms, now_ms, 0U, 0U);
+}
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+/* 仅真实DM4蓝牙台架：计入确认的线上附加字节，原始SOF、间隔、序号和数据龄检查不变。 */
+SensorSafeResult SensorSafeMonitor_PublishSsc1Bench(
+    SensorSafeMonitorContext *context, const SensorSafeRuntimeReport *frame,
+    uint64_t rx_sof_time_ms, uint64_t rx_complete_time_ms, uint64_t now_ms,
+    size_t wire_bytes)
+{
+    if (context->contract == NULL || context->contract->production_admitted != 0U) {
+        return SensorSafeMonitor_Invalidate(context, SENSOR_SAFE_PROFILE_NOT_ADMITTED);
+    }
+    if (frame->frame_len != SENSOR_SAFE_DM4_FRAME_LEN ||
+        (wire_bytes != SENSOR_SAFE_DM4_FRAME_LEN &&
+         wire_bytes != SENSOR_SAFE_DM4_FRAME_LEN + SENSOR_SAFE_PROBE_PADDING_SIZE)) {
+        return SensorSafeMonitor_Invalidate(context, SENSOR_SAFE_BAD_LENGTH);
+    }
+    return SensorSafeMonitor_PublishWire(context, frame, SENSOR_SAFE_OK,
+        rx_sof_time_ms, rx_complete_time_ms, now_ms, wire_bytes - frame->frame_len,
+        SENSOR_SAFE_PROBE_PADDING_WIRE_MS);
+}
+#endif
 
 /*
  * 函数用途：读取仍在独立截止时间内的一致快照。
@@ -612,11 +663,7 @@ SensorSafeResult SensorSafeMonitor_Tick(
     /* 独立定时检查确保无新字节到达时也能在截止点立即失败关闭。 */
     if ((context->armed != 0U) &&
         (context->received_first_frame == 0U) &&
-        (now_ms >= context->first_frame_deadline_ms
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-         + SensorSafeMonitor_CandidateReceiveBudget(context->contract)
-#endif
-        )) {
+        (now_ms >= context->first_frame_deadline_ms + SensorSafeMonitor_ReceiveBudget(context->contract))) {
         return SensorSafeMonitor_Invalidate(context,
                                             SENSOR_SAFE_DEADLINE_EXPIRED);
     }

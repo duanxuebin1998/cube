@@ -44,19 +44,19 @@ SafetyFixedFrequencyInputProjection_BuildForContext(
         }
         if (source_input != NULL) {
             objects_overlap |=
-                (SafetyValue_ObjectsOverlap(
+                (uint8_t)((SafetyValue_ObjectsOverlap(
                     (const uint8_t *)source_input,
                     sizeof(*source_input),
                     (const uint8_t *)out_input,
-                    sizeof(*out_input))) ? 1U : 0U;
+                    sizeof(*out_input))) ? 1U : 0U);
         }
         if (expected_context != NULL) {
             objects_overlap |=
-                (SafetyValue_ObjectsOverlap(
+                (uint8_t)((SafetyValue_ObjectsOverlap(
                     (const uint8_t *)expected_context,
                     sizeof(*expected_context),
                     (const uint8_t *)out_input,
-                    sizeof(*out_input))) ? 1U : 0U;
+                    sizeof(*out_input))) ? 1U : 0U);
         }
         if (objects_overlap == 0U) {
             (void)memset(out_input, 0, sizeof(*out_input));

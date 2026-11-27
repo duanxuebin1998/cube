@@ -58,6 +58,27 @@ static SensorSafeResult SensorSafeClient_SyncTransportMode(
 }
 
 /*
+ * 函数用途：按绑定的端点选择控制帧解析，不从应答猜测线格式。
+ * 调用场景：控制应答和 STOP 静默期间收到的候选帧。
+ */
+static SensorSafeResult SensorSafeClient_DecodeControl(
+    const SensorSafeEndpointConfig *config, const uint8_t *frame, size_t length,
+    SensorSafeControlFrame *decoded)
+{
+    return (config->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+        SensorSafeFrame_DecodeSsc1Control(frame, length, decoded) :
+        SensorSafeFrame_DecodeControl(frame, length, decoded);
+}
+
+/* 明确选择 SSC1 才使用 V6.32 固定时限，调用方只能缩短事务预算。 */
+static uint32_t SensorSafeClient_BoundTimeout(const SensorSafeEndpointConfig *config,
+    uint32_t requested_ms, uint32_t ssc1_ms)
+{
+    return ((config->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (requested_ms > ssc1_ms)) ? ssc1_ms : requested_ms;
+}
+
+/*
  * 函数用途：编码并实际发送一个已建立 pending 的控制请求。
  * 调用场景：HELLO、START 和 STOP 的公共尾部路径调用。
  * 关键约束：发送失败即作为结果不确定结束事务，不保留请求字节用于重发。
@@ -70,7 +91,12 @@ static SensorSafeResult SensorSafeClient_SendControl(
     size_t frame_len = 0U;
     SensorSafeResult result;
 
-    result = SensorSafeFrame_EncodeControl(fields, frame, sizeof(frame), &frame_len);
+    const SensorSafeEndpointConfig *config =
+        &context->bus->endpoints[context->bus->pending.endpoint_index].config;
+
+    result = (config->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+        SensorSafeFrame_EncodeSsc1Control(fields, frame, sizeof(frame), &frame_len) :
+        SensorSafeFrame_EncodeControl(fields, frame, sizeof(frame), &frame_len);
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeTransport_Send(context->transport, frame, frame_len);
     }
@@ -162,7 +188,9 @@ SensorSafeResult SensorSafeClient_SendHello(
     result = SensorSafeBus_BeginTransaction(context->bus, endpoint_index,
                                                SENSOR_SAFE_CMD_HELLO, 0U,
                                                committed_host_nonce, now_ms,
-                                               timeout_ms, &transaction_seq);
+                                               SensorSafeClient_BoundTimeout(&endpoint->config,
+                                                   timeout_ms, SENSOR_SAFE_SSC1_HELLO_TIMEOUT_MS),
+                                               &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
         (void)SensorSafeClient_SyncTransportMode(context);
         return result;
@@ -235,7 +263,9 @@ static SensorSafeResult SensorSafeClient_BeginStart(
     result = SensorSafeBus_BeginTransaction(context->bus, endpoint_index,
                                                SENSOR_SAFE_CMD_START_STREAM,
                                                endpoint->session_id, 0U, now_ms,
-                                               timeout_ms, &transaction_seq);
+                                               SensorSafeClient_BoundTimeout(&endpoint->config,
+                                                   timeout_ms, SENSOR_SAFE_SSC1_START_TIMEOUT_MS),
+                                               &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
         (void)SensorSafeClient_SyncTransportMode(context);
         return result;
@@ -341,7 +371,9 @@ SensorSafeResult SensorSafeClient_SendStop(
     result = SensorSafeBus_BeginTransaction(context->bus, endpoint_index,
                                                SENSOR_SAFE_CMD_STOP_STREAM,
                                                endpoint->session_id, 0U, now_ms,
-                                               timeout_ms, &transaction_seq);
+                                               SensorSafeClient_BoundTimeout(&endpoint->config,
+                                                   timeout_ms, SENSOR_SAFE_SSC1_STOP_TIMEOUT_MS),
+                                               &transaction_seq);
     if (result != SENSOR_SAFE_OK) {
         /* 已进入退出态却未能建立唯一 STOP 事务时，总线状态不再可确定。 */
         result = SensorSafeBus_InvalidateBus(context->bus, result);
@@ -384,7 +416,12 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     }
     /* STOP 后任何控制候选都证明总线并未静默；坏帧也必须以具体原因撤销静默证据。 */
     if (context->bus->silence_pending != 0U) {
-        result = SensorSafeFrame_DecodeControl(frame, frame_len, &response);
+        if (context->bus->active_endpoint_index < SENSOR_SAFE_ENDPOINT_COUNT) {
+            endpoint = &context->bus->endpoints[context->bus->active_endpoint_index];
+            result = SensorSafeClient_DecodeControl(&endpoint->config, frame, frame_len, &response);
+        } else {
+            result = SENSOR_SAFE_STATE_ERROR;
+        }
         if (result == SENSOR_SAFE_OK) {
             result = SensorSafeBus_NoteSourceActivity(
                 context->bus, response.fields.src_id);
@@ -422,10 +459,22 @@ SensorSafeResult SensorSafeClient_HandleResponse(
     endpoint = &context->bus->endpoints[endpoint_index];
 
     /* 解码和唯一 pending 绑定必须连续通过，任一失败都不能采纳部分响应。 */
-    result = SensorSafeFrame_DecodeControl(frame, frame_len, &response);
+    result = SensorSafeClient_DecodeControl(&endpoint->config, frame, frame_len, &response);
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeBus_ValidateResponse(context->bus, endpoint_index,
                                                   &response);
+    }
+    /* 目标板在完成校验后重新读时钟，避免排队或解码迟到却仍按末字节时刻受理。 */
+    if ((result == SENSOR_SAFE_OK) &&
+        (endpoint->config.wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (context->read_clock != NULL)) {
+        uint64_t checked_ms = 0U;
+        if ((context->read_clock(context->clock_context, &checked_ms) != 1U) ||
+            (checked_ms < response_complete_ms)) {
+            result = SENSOR_SAFE_DEADLINE_EXPIRED;
+        } else if (checked_ms >= context->bus->pending.deadline_ms) {
+            result = SENSOR_SAFE_TIMEOUT;
+        }
     }
     if (result != SENSOR_SAFE_OK) {
         SensorSafeClient_Increment(&context->ambiguous_count);
@@ -446,8 +495,11 @@ SensorSafeResult SensorSafeClient_HandleResponse(
 
     /* 三类成功响应分别提交会话、活动流或静默确认，禁止共用隐式状态转换。 */
     if (command == (uint8_t)SENSOR_SAFE_CMD_HELLO) {
-        result = SensorSafeFrame_DecodeHelloResponsePayload(
-            response.fields.payload, response.fields.payload_len, &hello_response);
+        result = (endpoint->config.wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+            SensorSafeFrame_DecodeSsc1HelloResponsePayload(
+                response.fields.payload, response.fields.payload_len, &hello_response) :
+            SensorSafeFrame_DecodeHelloResponsePayload(
+                response.fields.payload, response.fields.payload_len, &hello_response);
         if (result == SENSOR_SAFE_OK) {
             result = SensorSafeEndpoint_AcceptHello(endpoint, host_nonce,
                                                        response.fields.session_id,

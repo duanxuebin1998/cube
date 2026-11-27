@@ -994,6 +994,15 @@ uint32_t MULTIPARAM_V4_EnsureWaterEnabled(uint8_t enabled)
  */
 uint32_t MULTIPARAM_V4_EnsureMagneticZeroEnabled(uint8_t enabled)
 {
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    uint32_t version = 0U;
+    const uint32_t result = MULTIPARAM_V4_ReadParamRaw(0U, &version);
+    if (result != NO_ERROR) { return result; }
+    /* V6.32台架的磁零点翻转使用M，仍由原流程读R02确认目标状态。 */
+    if (version == UINT32_C(0x40CA3D71)) {
+        return MULTIPARAM_V4_EnsureFeature(enabled, (uint8_t)'M');
+    }
+#endif
     return MULTIPARAM_V4_EnsureFeature(enabled, MULTIPARAM_V4_FUNCTION_MAGNETIC_ZERO);
 }
 

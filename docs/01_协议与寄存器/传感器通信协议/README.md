@@ -21,13 +21,13 @@
 | [DM4传感器协议/README.md](DM4传感器协议/README.md) | DM4当前采用V4.0的资料入口和原始工作簿索引；DM4是传感器类型，不作为协议正式名称 |
 | [DSM传感器协议/README.md](DSM传感器协议/README.md) | CPU2 UART6 与 DSM CPU1 传感器之间的传统 `C + 单字符命令` 协议入口，包含上游自动同步副本、来源清单、CUBE 当前命令子集和适配边界 |
 | [Newhall称重传感器协议/README.md](Newhall称重传感器协议/README.md) | 独立 MSP430FR2476 称重主控的 `19200 8N1` UART 协议归档，包含当前 `0x83` 全量帧、未启用 `0x81/0x82` 组包、下行查询、BCC、字段格式和联调边界；CUBE协议31已实现CPU2被动接收`0x83`重量/温度帧并由CPU3显示，真实串口和整机联调仍未完成 |
-| [传感器安全协议SIL/README.md](传感器安全协议SIL/README.md) | 安全通信0x03、DM4 Profile 2及规则集2的协议、计算规范与通信示例入口 |
+| [传感器安全协议SIL/README.md](传感器安全协议SIL/README.md) | 安全通信0x03、DM4 Profile 2及V6.32规则集2的协议、计算规范与通信示例入口 |
 | [sensor_safe_protocol.json](golden_frames/sensor_safe_protocol.json) | 控制帧、92 字节 DM4 安全运行帧、退役报文格式0x01拒绝和异常注入的确定性 golden vectors |
 | [sensor_safe_profiles.json](golden_frames/sensor_safe_profiles.json) | Profile 机器契约和生产准入状态；当前 `DM4运行数据Profile` 生产准入关闭 |
 | [sensor_safe_dm4_params.json](golden_frames/sensor_safe_dm4_params.json) | `DM4运行数据Profile` 字段映射和安全参数摘要开放项 |
 | [sensor_safe_protocol_v1.json](golden_frames/sensor_safe_protocol_v1.json) | 退役报文格式0x01的历史向量，只用于追溯和负向测试 |
 
-安全通信对接使用[协议正文](传感器安全协议SIL/01_现行协议/传感器安全通信协议.md)、[摘要计算规范](传感器安全协议SIL/01_现行协议/DM4安全摘要计算与参数绑定规范.md)、[通信示例](传感器安全协议SIL/01_现行协议/连接与测量通信示例.md)及[适配说明](传感器安全协议SIL/01_现行协议/DM4模板白名单摘要计算与适配说明.md)，适用0x03、DM4 Profile 2和规则集2。
+安全通信对接使用[协议正文](传感器安全协议SIL/01_现行协议/传感器安全通信协议.md)、[摘要计算规范](传感器安全协议SIL/01_现行协议/DM4安全摘要计算与参数绑定规范.md)、[通信示例](传感器安全协议SIL/01_现行协议/连接与测量通信示例.md)及[适配说明](传感器安全协议SIL/01_现行协议/DM4模板白名单摘要计算与适配说明.md)，适用0x03、DM4 Profile 2和V6.32规则集2。
 
 ### 传感器安全通信检查
 

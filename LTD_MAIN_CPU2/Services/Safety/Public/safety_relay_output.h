@@ -27,6 +27,9 @@ typedef struct {
     uint32_t hysteresis_01mm;
 } SafetyRelayOutputConfig;
 
+/* 仅由已提交的关闭配置映射，普通报警组合仍为 1～7。 */
+#define SAFETY_RELAY_OUTPUT_SOURCE_DISABLED UINT32_MAX
+
 /* 内部规范位图：HH/H/L/LL 分别使用位 0/1/2/3，1 表示该级报警成立。 */
 #define SAFETY_RELAY_OUTPUT_HH_MASK 1UL
 #define SAFETY_RELAY_OUTPUT_H_MASK 2UL
@@ -36,7 +39,8 @@ typedef struct {
 typedef enum {
     SAFETY_RELAY_OUTPUT_TARGET_INVALID = 0,
     SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM,
-    SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM
+    SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM,
+    SAFETY_RELAY_OUTPUT_TARGET_DISABLED
 } SafetyRelayOutputTarget;
 
 typedef enum {

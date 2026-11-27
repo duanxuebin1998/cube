@@ -148,6 +148,37 @@ const SensorSafeProfileContract *SensorSafeProfileDm4_GetContracts(size_t *entry
 }
 
 /*
+ * 函数用途：生成真实 V6.32 的 SSC1 规则集 2 契约。
+ * 调用场景：端点配对前，为指定功能计算 28 字节配置摘要。
+ * 关键约束：摘要对应该版供应商表，候选契约不取得生产资格。
+ */
+SensorSafeResult SensorSafeProfileDm4_BuildV632Contract(
+    uint8_t function_id, SensorSafeProfileContract *out_contract)
+{
+    const SensorSafeProfileContract *profiles;
+    size_t count = 0U;
+    size_t index;
+
+    if (out_contract == NULL) { return SENSOR_SAFE_INVALID_ARGUMENT; }
+    profiles = SensorSafeProfileDm4_GetContracts(&count);
+    for (index = 0U; index < count; ++index) {
+        if (profiles[index].key.safety_function_id == function_id) {
+            SensorSafeProfileContract contract = profiles[index];
+            SensorSafeResult result;
+            contract.wire_format_version = SENSOR_SAFE_SSC1_WIRE_VERSION;
+            contract.profile_contract_crc32 = SENSOR_SAFE_DM4_V632_CONTRACT_CRC32;
+            contract.max_sample_counter_delta = 1U;
+            contract.safety_param_manifest_version = 1U;
+            contract.whole_frame_reject_diag_mask = SENSOR_SAFE_DIAG_ALLOWED_MASK;
+            result = SensorSafeProfile_CalculateConfigCrc(&contract, &contract.profile_config_crc32);
+            if (result == SENSOR_SAFE_OK) { *out_contract = contract; }
+            return result;
+        }
+    }
+    return SENSOR_SAFE_BAD_PROFILE;
+}
+
+/*
  * 函数用途：编码 DM4 固定 44 字节 Profile 负载。
  * 调用场景：传感器端从同一采样快照生成候选运行快报时。
  * 关键约束：保留字节固定为零，有效位和质量编码非法时不得输出候选载荷。
@@ -187,7 +218,7 @@ SensorSafeResult SensorSafeProfileDm4_EncodePayload(
                                     payload->level_frequency_hz_x1000);
     SensorSafeProfileDm4_WriteU32(
         &buffer[SENSOR_SAFE_DM4_OFFSET_WATER_CAPACITANCE],
-        payload->water_capacitance_pf_x1000);
+        (uint32_t)payload->water_capacitance_pf_x1000);
     SensorSafeProfileDm4_WriteU16(&buffer[SENSOR_SAFE_DM4_OFFSET_TEMPERATURE],
                                     (uint16_t)payload->temperature_c_x100);
     SensorSafeProfileDm4_WriteU32(&buffer[SENSOR_SAFE_DM4_OFFSET_DENSITY],
@@ -249,7 +280,7 @@ SensorSafeResult SensorSafeProfileDm4_DecodePayload(const uint8_t *buffer,
         &buffer[SENSOR_SAFE_DM4_OFFSET_MAGNETIC_ZERO]);
     payload->level_frequency_hz_x1000 = SensorSafeProfileDm4_ReadU32(
         &buffer[SENSOR_SAFE_DM4_OFFSET_LEVEL_FREQUENCY]);
-    payload->water_capacitance_pf_x1000 = SensorSafeProfileDm4_ReadU32(
+    payload->water_capacitance_pf_x1000 = SensorSafeProfileDm4_ReadI32(
         &buffer[SENSOR_SAFE_DM4_OFFSET_WATER_CAPACITANCE]);
     payload->temperature_c_x100 = SensorSafeProfileDm4_ReadI16(
         &buffer[SENSOR_SAFE_DM4_OFFSET_TEMPERATURE]);
@@ -367,6 +398,24 @@ SensorSafeResult SensorSafeProfileDm4_CheckStatus(
 }
 
 /*
+ * 函数用途：按已选线格式核对 R02 的字段有效性。
+ * 调用场景：SSC1 快报验收及后续业务投影。
+ * 关键约束：SSC1 环路 01 保留第一路频率，仅调整验证副本。
+ */
+SensorSafeResult SensorSafeProfileDm4_CheckStatusForFormat(
+    const SensorSafeDm4Payload *payload, uint8_t function_id, uint8_t wire_format_version)
+{
+    const uint32_t second_loop_high = UINT32_C(1) << 16U;
+    if ((payload != NULL) && (wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        ((payload->dm4_status_raw & MULTIPARAM_V4_STATUS_LOOP_ABNORMAL) == second_loop_high)) {
+        SensorSafeDm4Payload validation = *payload;
+        validation.dm4_status_raw &= ~second_loop_high;
+        return SensorSafeProfileDm4_CheckStatus(&validation, function_id);
+    }
+    return SensorSafeProfileDm4_CheckStatus(payload, function_id);
+}
+
+/*
  * 函数用途：检查当前 DM4 安全功能的必需字段和可选生产准入条件。
  * 调用场景：DM4 载荷解码后、向业务层发布测量快照之前调用。
  * 关键约束：契约键、生产准入和必需有效位必须同时满足，缺项时整帧失败关闭。
@@ -392,11 +441,14 @@ SensorSafeResult SensorSafeProfileDm4_CheckRequiredFields(
         (contract->key.profile_version != SENSOR_SAFE_DM4_PROFILE_VERSION)) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
-    result = SensorSafeProfileDm4_CheckStatus(payload, contract->key.safety_function_id);
+    result = SensorSafeProfileDm4_CheckStatusForFormat(
+        payload, contract->key.safety_function_id, contract->wire_format_version);
     if (result != SENSOR_SAFE_OK) { return result; }
-    /* 必需字段缺失会形成部分有效快照，不能把其它可用字段单独发布。 */
-    if ((payload->field_valid_mask & contract->required_field_mask) !=
-        contract->required_field_mask) {
+    /* 规则集 2 的合格快报质量为 100；缺必需字段或质量不足均拒绝。 */
+    if (((payload->field_valid_mask & contract->required_field_mask) !=
+         contract->required_field_mask) ||
+        ((contract->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+         (payload->signal_quality != 100U))) {
         return SENSOR_SAFE_DATA_INVALID;
     }
     return SENSOR_SAFE_OK;

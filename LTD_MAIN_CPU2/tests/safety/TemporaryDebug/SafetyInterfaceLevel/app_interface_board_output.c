@@ -282,7 +282,17 @@ static uint8_t BoardOutput_SameAoWrite(const AppInterfaceBoardOutput *context,
         context->ao_applied.action_id == action_id);
 }
 
-/* 签当前动作的有限输出权，实际资源须仍由本owner持有。 */
+/* 板级资格只绑定本次参与输出，未知 AO 状态仍拒绝。 */
+uint8_t AppInterfaceBoardOutput_ParticipationQualified(const AppInterfaceBoardOutput *context,
+    uint32_t relay_mask, SafetyAoParticipation ao)
+{
+    return (uint8_t)((context != NULL) &&
+        ((relay_mask == 0U) || (context->config.four_relay_feedbacks_qualified == 1U)) &&
+        ((ao == SAFETY_AO_PARTICIPATION_DISABLED) ||
+         ((ao == SAFETY_AO_PARTICIPATION_ENABLED) && BoardOutput_AoPathQualified(context))));
+}
+
+/* 签当前动作的有限输出权；全关闭时只签同票同窗的结果流程。 */
 static AppInterfaceOutputIoResult BoardOutput_CaptureAuthority(void *provider,
     const AppInterfaceEngineeringActivity *activity, const SafetyRuntimeAction *action,
     uint32_t required, AppInterfaceOutputAuthority *authority)
@@ -291,12 +301,13 @@ static AppInterfaceOutputIoResult BoardOutput_CaptureAuthority(void *provider,
     uint64_t issued = 0U, deadline = 0U;
     if (authority != NULL) { (void)memset(authority, 0, sizeof(*authority)); }
     if ((context == NULL) || (authority == NULL) || (action == NULL) ||
-        (required == 0U) || ((required & ~UINT32_C(3)) != 0U) ||
+        ((required & ~(APP_INTERFACE_OUTPUT_RIGHT_AO | APP_INTERFACE_OUTPUT_RIGHT_RELAYS)) != 0U) ||
         (context->held != 1U) || (BoardOutput_Admitted() == 0U) ||
         !BoardOutput_SameActivity(activity, &context->activity) ||
-        (context->config.four_relay_feedbacks_qualified != 1U) ||
-        (((required & APP_INTERFACE_OUTPUT_RIGHT_AO) != 0U) &&
-         !BoardOutput_AoPathQualified(context)) ||
+        !AppInterfaceBoardOutput_ParticipationQualified(context,
+            required & APP_INTERFACE_OUTPUT_RIGHT_RELAYS,
+            ((required & APP_INTERFACE_OUTPUT_RIGHT_AO) != 0U) ?
+            SAFETY_AO_PARTICIPATION_ENABLED : SAFETY_AO_PARTICIPATION_DISABLED) ||
         (AppInterfaceEngineering_ReadActionWindow(activity, action, &issued, &deadline) !=
             APP_INTERFACE_ENGINEERING_PORT_OK)) {
         return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_NOT_READY, 0U);
@@ -383,22 +394,32 @@ static AppInterfaceOutputIoResult BoardOutput_WriteRelays(void *provider,
     AppInterfaceBoardOutput *context = (AppInterfaceBoardOutput *)provider;
     SafetyBoardOutputIoRequest request;
     uint64_t captured = 0U;
-    uint32_t mask = 0U, channel, error;
+    uint32_t mask = 0U, channel, error, participating;
     if (applied != NULL) { (void)memset(applied, 0, sizeof(*applied)); }
     if ((targets == NULL) || (applied == NULL) ||
-        !BoardOutput_Request(context, activity, action, authority, &request) ||
-        ((authority->resource_mask & APP_INTERFACE_OUTPUT_RIGHT_RELAYS) == 0U)) {
+        !BoardOutput_Request(context, activity, action, authority, &request)) {
         return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_NOT_READY, 0U);
     }
-    for (channel = 0U; channel < 4U; channel++) {
+    participating = SafetyOutputTargets_RelayMask(targets);
+    context->relay_participating_mask = 0U;
+    if ((participating != 0U) &&
+        (((authority->resource_mask & APP_INTERFACE_OUTPUT_RIGHT_RELAYS) == 0U) ||
+         (context->config.four_relay_feedbacks_qualified != 1U))) {
+        return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_NOT_READY, 0U);
+    }
+    for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; channel++) {
+        if ((participating & (1UL << channel)) == 0U) { continue; }
         if (targets->relay[channel].target == SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM) {
             mask |= 1UL << channel;
         } else if (targets->relay[channel].target != SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM) {
             return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_FAILED, BOARD_OUTPUT_ERROR_STATE);
         }
     }
-    error = RelayOutput_SafetyWriteMask(&request, mask, &captured);
-    if (error != 0U) { return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_FAILED, error); }
+    if (participating != 0U) {
+        error = RelayOutput_SafetyWriteMask(&request, participating, mask, &captured);
+        if (error != 0U) { return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_FAILED, error); }
+    }
+    /* 即使继电器全关，也要结清实际继承的 AO 保护。 */
     if ((targets->ao_participation == SAFETY_AO_PARTICIPATION_DISABLED) &&
         (context->ao_was_enabled != 0U) && (context->protection_disabled == 0U)) {
         if ((authority->resource_mask & APP_INTERFACE_OUTPUT_RIGHT_AO) == 0U) {
@@ -417,10 +438,11 @@ static AppInterfaceOutputIoResult BoardOutput_WriteRelays(void *provider,
         context->protection_disabled = 1U;
         context->maintenance.armed = 0U;
     }
-    if (!BoardOutput_Fact(context, captured, applied)) {
+    if ((participating != 0U) && !BoardOutput_Fact(context, captured, applied)) {
         return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_FAILED, BOARD_OUTPUT_ERROR_STATE);
     }
     context->relay_applied = *applied;
+    context->relay_participating_mask = participating;
     return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_OK, 0U);
 }
 
@@ -493,10 +515,11 @@ static AppInterfaceOutputIoResult BoardOutput_ReadRelays(void *provider,
     if (feedback != NULL) { (void)memset(feedback, 0, sizeof(*feedback)); }
     if ((feedback == NULL) || !BoardOutput_Request(context, activity, action, authority, &request) ||
         (context->config.four_relay_feedbacks_qualified != 1U) ||
+        (context->relay_participating_mask == 0U) ||
         (context->relay_applied.action_id != action->action_id)) {
         return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_NOT_READY, 0U);
     }
-    error = RelayOutput_SafetyReadFeedback(&request, &observation);
+    error = RelayOutput_SafetyReadFeedback(&request, context->relay_participating_mask, &observation);
     if (error != 0U) { return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_FAILED, error); }
     if (observation.captured_at_ms <= context->relay_applied.captured_at_ms) {
         return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_PENDING, 0U);
@@ -506,7 +529,7 @@ static AppInterfaceOutputIoResult BoardOutput_ReadRelays(void *provider,
     }
     feedback->nc_high_mask = observation.nc_high_mask;
     feedback->no_high_mask = observation.no_high_mask;
-    feedback->available_mask = 15U;
+    feedback->available_mask = context->relay_participating_mask;
     return BoardOutput_Io(context, APP_INTERFACE_ENGINEERING_PORT_OK, 0U);
 }
 
@@ -552,7 +575,6 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_Claim(
         (activity == NULL) || (activity->owner == NULL) || (activity->ticket == 0U) ||
         (activity->generation == 0U) || (context->generation == UINT32_MAX) ||
         (context->next_authority_ticket == UINT64_MAX) || (BoardOutput_Admitted() == 0U) ||
-        (context->config.four_relay_feedbacks_qualified != 1U) ||
         (context->config.CheckActivity(context->config.activity_context, activity) !=
             APP_INTERFACE_ENGINEERING_PORT_OK)) { return APP_INTERFACE_ENGINEERING_PORT_NOT_READY; }
     primask = __get_PRIMASK();
@@ -603,7 +625,6 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_ClaimHandover(
     if ((context == NULL) || (context->initialized != 1U) || (owner == NULL) ||
         (handover == NULL) || (context->held != 0U) || (context->generation == UINT32_MAX) ||
         (context->next_authority_ticket == UINT64_MAX) || (BoardOutput_Admitted() == 0U) ||
-        (context->config.four_relay_feedbacks_qualified != 1U) ||
         (BoardOutput_Clock(context, &now_ms) != 1U) ||
         (AppInterfaceOwner_CheckHandoverIdentity(owner, handover, now_ms) != APP_INTERFACE_OWNER_OK) ||
         (owner->handover_phase != APP_INTERFACE_OWNER_HANDOVER_GATES_CLOSED)) {
@@ -816,31 +837,33 @@ static AppInterfaceEngineeringPortResult BoardOutput_CheckRestore(
             return APP_INTERFACE_ENGINEERING_PORT_FAILED;
         }
     }
-    io = BoardOutput_ReadRelays(context, activity, &context->action, &context->authority, &relays);
-    if (io.result != APP_INTERFACE_ENGINEERING_PORT_OK) {
-        /* 丢失/未就绪的实际触点反馈不能充作连续匹配时间，保持原结果向上传递。 */
-        context->relay_matching = 0U;
-        return io.result;
-    }
-    match = SafetyOutputTargets_CheckRelayFeedback(&context->restore_targets,
-        relays.nc_high_mask, relays.no_high_mask, relays.available_mask);
-    if (match.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
-        context->relay_matching = 0U;
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+    if (SafetyOutputTargets_RelayMask(&context->restore_targets) != 0U) {
+        io = BoardOutput_ReadRelays(context, activity, &context->action, &context->authority, &relays);
+        if (io.result != APP_INTERFACE_ENGINEERING_PORT_OK) {
+            /* 丢失/未就绪的实际触点反馈不能充作连续匹配时间，保持原结果向上传递。 */
+            context->relay_matching = 0U;
+            return io.result;
+        }
+        match = SafetyOutputTargets_CheckRelayFeedback(&context->restore_targets,
+            relays.nc_high_mask, relays.no_high_mask, relays.available_mask);
+        if (match.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
+            context->relay_matching = 0U;
+            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
+        if (context->relay_matching == 0U) {
+            context->relay_matching = 1U;
+            context->relay_matching_since_ms = relays.fact.captured_at_ms;
+        }
+        /* 先拒绝反馈时间倒退，避免无符号相减把旧观察误算成足够长的稳定时间。 */
+        if (relays.fact.captured_at_ms < context->relay_matching_since_ms) {
+            context->relay_matching = 0U;
+            return APP_INTERFACE_ENGINEERING_PORT_FAILED;
+        }
+        if ((relays.fact.captured_at_ms - context->relay_matching_since_ms) < context->config.relay_stable_ms) {
+            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
     }
     if (BoardOutput_Clock(context, &now_ms) != 1U) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
-    if (context->relay_matching == 0U) {
-        context->relay_matching = 1U;
-        context->relay_matching_since_ms = relays.fact.captured_at_ms;
-    }
-    /* 先拒绝反馈时间倒退，避免无符号相减把旧观察误算成足够长的稳定时间。 */
-    if (relays.fact.captured_at_ms < context->relay_matching_since_ms) {
-        context->relay_matching = 0U;
-        return APP_INTERFACE_ENGINEERING_PORT_FAILED;
-    }
-    if ((relays.fact.captured_at_ms - context->relay_matching_since_ms) < context->config.relay_stable_ms) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
-    }
     context->restored_at_ms = now_ms;
     context->restore_complete = 1U;
     return APP_INTERFACE_ENGINEERING_PORT_OK;
@@ -887,7 +910,8 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_RestoreOutputs(
         context->restore_targets = *targets;
         context->restore_started = 1U;
         context->relay_matching = 0U;
-        context->authority.resource_mask = APP_INTERFACE_OUTPUT_RIGHT_RELAYS |
+        context->authority.resource_mask =
+            ((SafetyOutputTargets_RelayMask(targets) != 0U) ? APP_INTERFACE_OUTPUT_RIGHT_RELAYS : 0U) |
             (((targets->ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) ||
               (context->ao_was_enabled != 0U)) ? APP_INTERFACE_OUTPUT_RIGHT_AO : 0U);
         io = BoardOutput_WriteRelays(context, activity, action, &context->authority,
@@ -974,12 +998,14 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_ReadRecoveryDiagnostic
     SafetyOutputRelayFeedback match;
     uint64_t now_ms = 0U;
     uint32_t error = 0U;
+    uint32_t participating;
     if (out != NULL) { (void)memset(out, 0, sizeof(*out)); }
     if ((context == NULL) || (out == NULL) || (targets == NULL) ||
         (context->held != 1U) || !BoardOutput_SameActivity(activity, &context->activity) ||
         (context->action.type != SAFETY_RUNTIME_ACTION_TRIP) ||
         (context->action.action_id != UINT32_MAX) || (BoardOutput_Admitted() != 1U) ||
-        (context->config.four_relay_feedbacks_qualified != 1U) ||
+        !AppInterfaceBoardOutput_ParticipationQualified(context,
+            SafetyOutputTargets_RelayMask(targets), targets->ao_participation) ||
         (AppInterfaceBoardCoordinator_ReadRecoveryDiagnosticWindow(activity, &window) != APP_INTERFACE_OWNER_OK) ||
         (BoardOutput_Clock(context, &now_ms) != 1U) || (now_ms >= window.deadline_ms)) {
         return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
@@ -1036,35 +1062,39 @@ AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_ReadRecoveryDiagnostic
         context->recovery_fault_flags = diagnostic.fault_flags;
     } else {
         context->recovery_read_active = 0U;
-        if ((targets->ao_participation != SAFETY_AO_PARTICIPATION_DISABLED) || context->ao_was_enabled != 0U) {
+        if ((targets->ao_participation != SAFETY_AO_PARTICIPATION_DISABLED) ||
+            ((context->ao_was_enabled != 0U) && (context->protection_disabled != 1U))) {
             return APP_INTERFACE_ENGINEERING_PORT_NOT_READY;
         }
     }
     if ((BoardOutput_Clock(context, &now_ms) != 1U) || (now_ms >= window.deadline_ms)) {
         return APP_INTERFACE_ENGINEERING_PORT_FAILED;
     }
-    request.deadline_ms = window.deadline_ms;
-    if (request.deadline_ms - now_ms > context->config.io_budget_ms) { request.deadline_ms = now_ms + context->config.io_budget_ms; }
-    context->recovery_read_active = 1U;
-    error = RelayOutput_SafetyReadFeedback(&request, &relays);
-    context->recovery_read_active = 0U;
-    if (error != 0U) { context->last_raw_error = error; return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
-    if ((BoardOutput_Clock(context, &now_ms) != 1U) || (now_ms >= window.deadline_ms) ||
-        !AppInterfaceBoardCoordinator_CheckRecoveryRead(activity, window.request_nonce, window.issued_at_ms, window.deadline_ms) ||
-        (relays.captured_at_ms <= window.issued_at_ms) || (relays.captured_at_ms > now_ms) ||
-        (now_ms - relays.captured_at_ms > context->config.maximum_feedback_age_ms)) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
-    match = SafetyOutputTargets_CheckRelayFeedback(targets, relays.nc_high_mask, relays.no_high_mask, 15U);
-    if (match.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
-        context->recovery_relay_since_ms = 0U; return APP_INTERFACE_ENGINEERING_PORT_PENDING;
-    }
-    if (relays.captured_at_ms <= context->recovery_relay_last_ms) { return APP_INTERFACE_ENGINEERING_PORT_PENDING; }
-    context->recovery_relay_last_ms = relays.captured_at_ms;
-    if (context->recovery_relay_since_ms == 0U) { context->recovery_relay_since_ms = relays.captured_at_ms; }
-    if (relays.captured_at_ms - context->recovery_relay_since_ms < context->config.relay_stable_ms) {
-        return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+    participating = SafetyOutputTargets_RelayMask(targets);
+    if (participating != 0U) {
+        request.deadline_ms = window.deadline_ms;
+        if (request.deadline_ms - now_ms > context->config.io_budget_ms) { request.deadline_ms = now_ms + context->config.io_budget_ms; }
+        context->recovery_read_active = 1U;
+        error = RelayOutput_SafetyReadFeedback(&request, participating, &relays);
+        context->recovery_read_active = 0U;
+        if (error != 0U) { context->last_raw_error = error; return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
+        if ((BoardOutput_Clock(context, &now_ms) != 1U) || (now_ms >= window.deadline_ms) ||
+            !AppInterfaceBoardCoordinator_CheckRecoveryRead(activity, window.request_nonce, window.issued_at_ms, window.deadline_ms) ||
+            (relays.captured_at_ms <= window.issued_at_ms) || (relays.captured_at_ms > now_ms) ||
+            (now_ms - relays.captured_at_ms > context->config.maximum_feedback_age_ms)) { return APP_INTERFACE_ENGINEERING_PORT_FAILED; }
+        match = SafetyOutputTargets_CheckRelayFeedback(targets, relays.nc_high_mask, relays.no_high_mask, participating);
+        if (match.code != SAFETY_OUTPUT_RELAY_FEEDBACK_MATCH) {
+            context->recovery_relay_since_ms = 0U; return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
+        if (relays.captured_at_ms <= context->recovery_relay_last_ms) { return APP_INTERFACE_ENGINEERING_PORT_PENDING; }
+        context->recovery_relay_last_ms = relays.captured_at_ms;
+        if (context->recovery_relay_since_ms == 0U) { context->recovery_relay_since_ms = relays.captured_at_ms; }
+        if (relays.captured_at_ms - context->recovery_relay_since_ms < context->config.relay_stable_ms) {
+            return APP_INTERFACE_ENGINEERING_PORT_PENDING;
+        }
     }
     out->activity = *activity; out->request_nonce = window.request_nonce; out->observed_at_ms = now_ms;
-    out->relay_matching_since_ms = context->recovery_relay_since_ms;
+    out->relay_matching_since_ms = (participating != 0U) ? context->recovery_relay_since_ms : 0U;
     out->output_generation = context->generation; out->confirmed = 1U;
     return APP_INTERFACE_ENGINEERING_PORT_OK;
 }

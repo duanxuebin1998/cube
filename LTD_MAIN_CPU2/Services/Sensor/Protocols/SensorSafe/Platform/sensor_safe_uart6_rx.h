@@ -16,6 +16,7 @@ typedef struct {
     uint32_t baud_rate;
     uint8_t expected_length;
     uint8_t faulted;
+    uint8_t wire_format_version;
 } SensorSafeUart6RxAssembler;
 
 /* 串口线程清本地半帧暂存，不清服务会话或硬件owner。 */
@@ -49,8 +50,14 @@ static inline uint64_t SensorSafeUart6Rx_WireBudget(
 {
     const size_t length = (receiver->expected_length != 0U) ?
         (size_t)receiver->expected_length : (size_t)SENSOR_SAFE_MAX_FRAME_LEN;
-    return (((uint64_t)length * 10ULL * 1000ULL) +
+    const uint64_t wire_ms = (((uint64_t)length * 10ULL * 1000ULL) +
         (uint64_t)receiver->baud_rate - 1ULL) / (uint64_t)receiver->baud_rate;
+
+    /* SSC1 使用合同定义的整帧上限，线格式从端点装配传入，不从收到的帧推断。 */
+    if (receiver->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) {
+        return ((wire_ms + 19ULL) / 10ULL) * 10ULL;
+    }
+    return wire_ms;
 }
 
 /* 保留组帧事件错误并清半帧，不制造完整帧。 */
@@ -90,6 +97,11 @@ static inline SensorSafeResult SensorSafeUart6Rx_PushByte(
          (captured_at_ms < receiver->partial_last_byte_ms))) {
         return SensorSafeUart6Rx_Fail(receiver, SENSOR_SAFE_STATE_ERROR,
             captured_at_ms, event);
+    }
+    if ((receiver->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (receiver->partial_length != 0U) &&
+        ((captured_at_ms - receiver->partial_last_byte_ms) > SENSOR_SAFE_SSC1_INTERBYTE_MS)) {
+        return SensorSafeUart6Rx_Fail(receiver, SENSOR_SAFE_DEADLINE_EXPIRED, captured_at_ms, event);
     }
     if (receiver->partial_length == 0U) {
         if (byte != SENSOR_SAFE_SOF0) {
@@ -147,6 +159,8 @@ static inline SensorSafeResult SensorSafeUart6Rx_Poll(
     }
     if ((receiver->partial_length != 0U) &&
         ((now_ms < receiver->partial_last_byte_ms) ||
+         ((receiver->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+          ((now_ms - receiver->partial_last_byte_ms) > SENSOR_SAFE_SSC1_INTERBYTE_MS)) ||
          ((now_ms - receiver->partial_sof_ms) > SensorSafeUart6Rx_WireBudget(receiver)))) {
         return SensorSafeUart6Rx_Fail(receiver, SENSOR_SAFE_DEADLINE_EXPIRED,
             now_ms, event);

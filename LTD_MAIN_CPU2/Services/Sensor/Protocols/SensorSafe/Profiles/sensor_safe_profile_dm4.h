@@ -13,12 +13,13 @@ extern "C" {
 
 #define SENSOR_SAFE_DM4_SENSOR_TYPE                    0x01U
 #define SENSOR_SAFE_DM4_PROFILE_ID                     0x01U
-/* Profile 2绑定2026.10.24版R02语义，公共报文格式仍为0x02。 */
+/* Profile 2 绑定 2026.10.24 版 R02，线格式由端点契约指定。 */
 #define SENSOR_SAFE_DM4_PROFILE_VERSION                0x02U
 #define SENSOR_SAFE_DM4_FUNCTION_DENSITY_VISCOSITY     0x01U
 #define SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER           0x02U
 #define SENSOR_SAFE_DM4_PAYLOAD_LEN                    44U
 #define SENSOR_SAFE_DM4_FRAME_LEN                      92U
+#define SENSOR_SAFE_DM4_V632_CONTRACT_CRC32            UINT32_C(0x5C58F2AD)
 #define SENSOR_SAFE_DM4_FIELD_ALLOWED_MASK             0x1FFFU
 #define SENSOR_SAFE_DM4_DENSITY_REQUIRED_MASK          0x1FC4U
 #define SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK            0x1C7CU
@@ -56,7 +57,7 @@ typedef struct {
     uint32_t dm4_status_raw;
     int32_t magnetic_zero_mv;
     uint32_t level_frequency_hz_x1000;
-    uint32_t water_capacitance_pf_x1000;
+    int32_t water_capacitance_pf_x1000;
     int16_t temperature_c_x100;
     int32_t density_kg_m3_x100;
     int32_t dynamic_viscosity_cp_x100;
@@ -72,6 +73,14 @@ typedef struct {
  * 关键约束：返回只读静态表，当前条目均未完成生产准入。
  */
 const SensorSafeProfileContract *SensorSafeProfileDm4_GetContracts(size_t *entry_count);
+
+/* 由 V6.32 表生成候选契约，按照 0x03 与规则集 2 计算配置摘要。 */
+SensorSafeResult SensorSafeProfileDm4_BuildV632Contract(
+    uint8_t function_id, SensorSafeProfileContract *out_contract);
+
+/* 按选定线格式解释报文中的原始 R02，保留输入字节和诊断。 */
+SensorSafeResult SensorSafeProfileDm4_CheckStatusForFormat(
+    const SensorSafeDm4Payload *payload, uint8_t function_id, uint8_t wire_format_version);
 
 /*
  * 函数用途：编码 DM4 固定 44 字节 Profile 负载。

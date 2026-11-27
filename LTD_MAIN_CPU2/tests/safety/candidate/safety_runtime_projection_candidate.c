@@ -20,36 +20,36 @@ static uint8_t SafetyRuntimeProjectionCandidate_ConfigObjectsOverlap(
 {
     uint8_t overlaps = 0U;
 
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)session_config,
         sizeof(*session_config),
         (const unsigned char *)expected_timing_identity,
-        sizeof(*expected_timing_identity));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*expected_timing_identity)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)session_config,
         sizeof(*session_config),
         (const unsigned char *)limits,
-        sizeof(*limits));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*limits)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)session_config,
         sizeof(*session_config),
         (const unsigned char *)out_config,
-        sizeof(*out_config));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*out_config)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)expected_timing_identity,
         sizeof(*expected_timing_identity),
         (const unsigned char *)limits,
-        sizeof(*limits));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*limits)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)expected_timing_identity,
         sizeof(*expected_timing_identity),
         (const unsigned char *)out_config,
-        sizeof(*out_config));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*out_config)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)limits,
         sizeof(*limits),
         (const unsigned char *)out_config,
-        sizeof(*out_config));
+        sizeof(*out_config)));
 
     return overlaps;
 }
@@ -82,12 +82,11 @@ static uint8_t SafetyRuntimeProjectionCandidate_SampleObjectsOverlap(
         for (second_index = first_index + 1U;
              second_index < 5U;
              second_index++) {
-            overlaps |=
-                SafetyValue_NonNullObjectsOverlap(
+            overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
                     objects[first_index],
                     sizes[first_index],
                     objects[second_index],
-                    sizes[second_index]);
+                    sizes[second_index]));
         }
     }
 

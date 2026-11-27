@@ -41,12 +41,11 @@ static uint8_t SafetyRuntimeIngressCandidate_ExternalObjectsOverlap(
             for (second_index = first_index + 1U;
                  second_index < object_count;
                  second_index++) {
-                overlaps |=
-                    SafetyValue_NonNullObjectsOverlap(
+                overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
                         objects[first_index],
                         sizes[first_index],
                         objects[second_index],
-                        sizes[second_index]);
+                        sizes[second_index]));
             }
         }
     }

@@ -270,7 +270,7 @@ Weight_StateTypeDef check_zero_point_status(void)
     int_fast32_t full_weight    = weight_parament.full_weight;
     int_fast32_t current        = weight_parament.current_weight;
 
-    int_fast32_t upper_limit;
+    int64_t upper_limit;
     Weight_StateTypeDef state;
 
     /* ---------- ·ÀÓùĞÔ´¦Àí ---------- */
@@ -282,7 +282,7 @@ Weight_StateTypeDef check_zero_point_status(void)
     }
 
     /* ---------- ãĞÖµ¼ÆËã ---------- */
-    upper_limit = full_weight * (100 + threshold_ratio) / 100;
+    upper_limit = ((int64_t)full_weight * (100 + threshold_ratio)) / 100;
 
     /* ---------- ×´Ì¬ÅĞ¶Ï ---------- */
     if (current > upper_limit) {

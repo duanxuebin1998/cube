@@ -28,6 +28,7 @@ typedef struct {
     uint16_t safety_diag;
     uint8_t source_address;
     uint8_t profile_payload_len;
+    uint8_t wire_format_version; /* 保留发布该快报时已绑定的解释规则。 */
     uint8_t profile_payload[SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN];
     uint32_t generation;
 } SensorSafeSnapshot;

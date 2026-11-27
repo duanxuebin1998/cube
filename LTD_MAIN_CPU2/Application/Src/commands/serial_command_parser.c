@@ -555,7 +555,7 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
 {
     static const char *const exact_test_commands[] = {
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-        "SSB", "SSB?",
+        "SSB", "SSB?", "SSBHELLO", "SSB632", "SSB632PAD",
 #endif
         "SC", "C", "D", "E", "F", "H", "J", "L", "M", "N", "X",
         "T0", "T1", "T2", "TA", "TS", "TR", "TV", "TP", "TU",
@@ -612,6 +612,7 @@ SerialCommandParseResult SerialCommandParser_Parse(const uint8_t *command)
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     /* 精确台架文本须先于旧I单字节命令前缀分类；相似或带后缀的非法文本仍拒绝。 */
     if (SerialCommandParser_IsExact(command, "ILFLOW") != 0U ||
+        SerialCommandParser_IsExact(command, "ILFLOW632") != 0U ||
         SerialCommandParser_IsExact(command, "ILFLOW?") != 0U ||
         SerialCommandParser_IsExact(command, "ILFLOWOFF") != 0U) {
         result.kind = SERIAL_COMMAND_KIND_TEST;

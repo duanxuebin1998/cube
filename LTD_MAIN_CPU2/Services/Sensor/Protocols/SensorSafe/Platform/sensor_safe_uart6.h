@@ -78,6 +78,9 @@ SensorSafeResult SensorSafeUart6_CheckControlIdle(
 /* 显式台架通信接管，复用原所有权和收尾；不改变生产入口或授予测量资格。 */
 SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *profile_key);
 
+/* 由已装入的独立 Debug 候选契约确定组帧时限。 */
+SensorSafeResult SensorSafeUart6_ActivateCandidateContract(const SensorSafeProfileContract *contract);
+
 /* 仅Debug当前事实观察，不是释放回执，也不授取得/发送/恢复或清债权。 */
 typedef struct {
     uint32_t generation;

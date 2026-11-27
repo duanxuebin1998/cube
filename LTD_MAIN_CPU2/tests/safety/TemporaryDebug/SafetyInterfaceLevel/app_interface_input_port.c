@@ -236,8 +236,8 @@ AppInterfaceEngineeringPortResult AppInterfaceInputPort_ReadObserved(
         (metadata.sample_counter == SENSOR_SAFE_RUNTIME_SEQUENCE_INVALID) ||
         (metadata.sample_counter == SENSOR_SAFE_RUNTIME_SEQUENCE_TERMINAL) ||
         (metadata.profile_payload_len != SENSOR_SAFE_DM4_PAYLOAD_LEN) ||
-        (SensorSafeProfileDm4_CheckStatus(&payload,
-            config->identity.profile_key.safety_function_id) != SENSOR_SAFE_OK) ||
+        (SensorSafeProfileDm4_CheckStatusForFormat(&payload,
+            config->identity.profile_key.safety_function_id, metadata.wire_format_version) != SENSOR_SAFE_OK) ||
         ((payload.field_valid_mask & SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK) !=
             SENSOR_SAFE_DM4_LEVEL_REQUIRED_MASK)) {
         return APP_INTERFACE_ENGINEERING_PORT_FAILED;

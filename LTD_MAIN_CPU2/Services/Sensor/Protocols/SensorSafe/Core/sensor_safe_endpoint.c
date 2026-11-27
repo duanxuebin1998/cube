@@ -95,7 +95,12 @@ SensorSafeResult SensorSafeEndpoint_Configure(
         (config->device_id == 0U) ||
         (config->profile_key.sensor_type != config->sensor_type) ||
         (config->profile_key.profile_id == 0U) ||
-        (config->profile_key.safety_function_id == 0U)) {
+        (config->profile_key.safety_function_id == 0U) ||
+        ((config->wire_format_version != 0U) &&
+         (config->wire_format_version != SENSOR_SAFE_WIRE_FORMAT_VERSION) &&
+         (config->wire_format_version != SENSOR_SAFE_SSC1_WIRE_VERSION)) ||
+        ((config->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+         ((config->profile_catalog_crc32 != 0U) || (config->profile_config_crc32 == 0U)))) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
 
@@ -132,7 +137,9 @@ SensorSafeResult SensorSafeEndpoint_AcceptHello(
         context->last_failure = SENSOR_SAFE_IDENTITY_CONFLICT;
         return SENSOR_SAFE_IDENTITY_CONFLICT;
     }
-    if (response->profile_catalog_crc32 != context->config.profile_catalog_crc32) {
+    /* SSC1 应答没有目录摘要，配置与参数通过 START 单独比对。 */
+    if ((context->config.wire_format_version != SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (response->profile_catalog_crc32 != context->config.profile_catalog_crc32)) {
         context->last_failure = SENSOR_SAFE_BAD_PROFILE_CONFIG;
         return SENSOR_SAFE_BAD_PROFILE_CONFIG;
     }
@@ -190,7 +197,9 @@ static SensorSafeResult SensorSafeEndpoint_CheckStartReadyMode(
                                              &contract->key) == 0U) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
-    if (contract->profile_config_crc32 != context->config.profile_config_crc32) {
+    if (((contract->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) !=
+         (context->config.wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION)) ||
+        (contract->profile_config_crc32 != context->config.profile_config_crc32)) {
         return SENSOR_SAFE_BAD_PROFILE_CONFIG;
     }
     if (safety_param_crc32 != context->config.safety_param_crc32) {

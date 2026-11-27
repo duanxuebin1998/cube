@@ -15,6 +15,7 @@ static uint8_t SensorPort_SameEndpoint(
     const SensorSafeEndpointConfig *left, const SensorSafeEndpointConfig *right)
 {
     return ((left->address == right->address) &&
+        (left->wire_format_version == right->wire_format_version) &&
         (left->sensor_type == right->sensor_type) && (left->device_id == right->device_id) &&
         (left->profile_key.sensor_type == right->profile_key.sensor_type) &&
         (left->profile_key.profile_id == right->profile_key.profile_id) &&
@@ -55,7 +56,7 @@ SensorSafeResult AppInterfaceSensorPort_Activate(AppInterfaceSensorPortContext *
     result = SensorSafeUart6_PrepareHandover(profile->timing.bus_idle_guard_ms, budget_ms, &now_ms, NULL);
     if (result != SENSOR_SAFE_OK) { return result; }
     return context->service->client.candidate_contract != NULL ?
-        SensorSafeUart6_ActivateCandidate(&context->frozen_endpoint.profile_key) :
+        SensorSafeUart6_ActivateCandidateContract(context->service->client.candidate_contract) :
         SensorSafeUart6_Activate(&context->frozen_endpoint.profile_key);
 }
 

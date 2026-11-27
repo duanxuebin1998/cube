@@ -22,6 +22,7 @@ typedef struct {
     uint32_t profile_catalog_crc32;
     uint32_t profile_config_crc32;
     uint32_t safety_param_crc32;
+    uint8_t wire_format_version; /* 由主机配置选择，禁止用应答协商或降级。 */
 } SensorSafeEndpointConfig;
 
 typedef struct {

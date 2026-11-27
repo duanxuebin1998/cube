@@ -337,7 +337,13 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
         return result;
     }
     /* 帧、来源、生产 Profile、具体负载和 monitor 门禁必须连续通过后才能发布。 */
-    result = SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &runtime_report);
+    if (context->bus.active_endpoint_index >= SENSOR_SAFE_ENDPOINT_COUNT) {
+        return SensorSafeService_RejectRuntimeReport(context, SENSOR_SAFE_STATE_ERROR);
+    }
+    result = (context->bus.endpoints[context->bus.active_endpoint_index].config.wire_format_version ==
+        SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+        SensorSafeFrame_DecodeSsc1Runtime(frame, frame_len, &runtime_report) :
+        SensorSafeFrame_DecodeRuntimeReport(frame, frame_len, &runtime_report);
     if (result != SENSOR_SAFE_OK) {
         return SensorSafeService_RejectRuntimeReport(context, result);
     }
@@ -378,6 +384,17 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeProfileDm4_CheckRequiredFields(
             contract, &context->decode_scratch, require_production_admission);
+    }
+    /* SSC1 发布预算从最后一个字节起算，包含实际耗费的解码和字段检查时间。 */
+    if ((result == SENSOR_SAFE_OK) &&
+        (contract->wire_format_version == SENSOR_SAFE_SSC1_WIRE_VERSION) &&
+        (context->client.read_clock != NULL)) {
+        uint64_t checked_ms = 0U;
+        if ((context->client.read_clock(context->client.clock_context, &checked_ms) != 1U) ||
+            (checked_ms < now_ms)) {
+            return SensorSafeService_RejectRuntimeReport(context, SENSOR_SAFE_DEADLINE_EXPIRED);
+        }
+        now_ms = checked_ms;
     }
     result = SensorSafeMonitor_Publish(&context->monitor, &runtime_report,
                                          result, rx_sof_time_ms,

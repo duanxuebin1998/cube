@@ -96,7 +96,7 @@ static uint8_t SensorSafeFrame_IsKnownCommand(uint8_t command)
  * 关键约束：失败响应必须是空负载，未知命令、帧类型或结果码立即拒绝。
  */
 static SensorSafeResult SensorSafeFrame_GetExpectedControlPayloadLength(
-    const SensorSafeControlFields *fields,
+    const SensorSafeControlFields *fields, uint8_t wire_version,
     uint8_t *expected_len)
 {
     if ((fields == NULL) || (expected_len == NULL)) {
@@ -129,7 +129,8 @@ static SensorSafeResult SensorSafeFrame_GetExpectedControlPayloadLength(
     if (fields->result_code != (uint8_t)SENSOR_SAFE_WIRE_OK) {
         *expected_len = 0U;
     } else if (fields->command == (uint8_t)SENSOR_SAFE_CMD_HELLO) {
-        *expected_len = SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN;
+        *expected_len = (wire_version == SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+            SENSOR_SAFE_SSC1_HELLO_RSP_PAYLOAD_LEN : SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN;
     } else if (fields->command == (uint8_t)SENSOR_SAFE_CMD_START_STREAM) {
         *expected_len = SENSOR_SAFE_START_PAYLOAD_LEN;
     } else {
@@ -144,7 +145,7 @@ static SensorSafeResult SensorSafeFrame_GetExpectedControlPayloadLength(
  * 关键约束：身份、序号、会话和负载必须全成或全败，不接受部分字段有效。
  */
 static SensorSafeResult SensorSafeFrame_ValidateControlFields(
-    const SensorSafeControlFields *fields)
+    const SensorSafeControlFields *fields, uint8_t wire_version)
 {
     SensorSafeResult result;
     uint8_t expected_len = 0U;
@@ -162,7 +163,7 @@ static SensorSafeResult SensorSafeFrame_ValidateControlFields(
         (fields->transaction_seq == SENSOR_SAFE_TRANSACTION_SEQ_TERMINAL)) {
         return SENSOR_SAFE_BAD_TRANSACTION_SEQ;
     }
-    result = SensorSafeFrame_GetExpectedControlPayloadLength(fields, &expected_len);
+    result = SensorSafeFrame_GetExpectedControlPayloadLength(fields, wire_version, &expected_len);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
@@ -200,9 +201,11 @@ static SensorSafeResult SensorSafeFrame_ValidateControlFields(
         }
         {
             SensorSafeHelloResponse hello_response;
-            return SensorSafeFrame_DecodeHelloResponsePayload(fields->payload,
-                                                                fields->payload_len,
-                                                                &hello_response);
+            return (wire_version == SENSOR_SAFE_SSC1_WIRE_VERSION) ?
+                SensorSafeFrame_DecodeSsc1HelloResponsePayload(fields->payload,
+                    fields->payload_len, &hello_response) :
+                SensorSafeFrame_DecodeHelloResponsePayload(fields->payload,
+                    fields->payload_len, &hello_response);
         }
     }
     if (fields->command == (uint8_t)SENSOR_SAFE_CMD_START_STREAM) {
@@ -314,10 +317,10 @@ SensorSafeResult SensorSafeFrame_PeekLength(const uint8_t *buffer,
  * 调用场景：客户端发送控制请求或传感器端生成控制响应时。
  * 关键约束：不接受长度或会话语义不一致的字段，编码成功后才发布实际帧长。
  */
-SensorSafeResult SensorSafeFrame_EncodeControl(const SensorSafeControlFields *fields,
+static SensorSafeResult SensorSafeFrame_EncodeControlVersion(const SensorSafeControlFields *fields,
                                                    uint8_t *buffer,
                                                    size_t buffer_size,
-                                                   size_t *encoded_len)
+                                                   size_t *encoded_len, uint8_t wire_version)
 {
     SensorSafeResult result;
     size_t frame_len;
@@ -326,7 +329,7 @@ SensorSafeResult SensorSafeFrame_EncodeControl(const SensorSafeControlFields *fi
     if ((buffer == NULL) || (encoded_len == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    result = SensorSafeFrame_ValidateControlFields(fields);
+    result = SensorSafeFrame_ValidateControlFields(fields, wire_version);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
@@ -342,7 +345,7 @@ SensorSafeResult SensorSafeFrame_EncodeControl(const SensorSafeControlFields *fi
     buffer[SENSOR_SAFE_CTRL_OFFSET_FRAME_LEN] = (uint8_t)frame_len;
     buffer[SENSOR_SAFE_CTRL_OFFSET_SRC_ID] = fields->src_id;
     buffer[SENSOR_SAFE_CTRL_OFFSET_DST_ID] = fields->dst_id;
-    buffer[SENSOR_SAFE_CTRL_OFFSET_WIRE_FORMAT_VERSION] = SENSOR_SAFE_WIRE_FORMAT_VERSION;
+    buffer[SENSOR_SAFE_CTRL_OFFSET_WIRE_FORMAT_VERSION] = wire_version;
     buffer[SENSOR_SAFE_CTRL_OFFSET_COMMAND] = fields->command;
     SensorSafeFrame_WriteU16(&buffer[SENSOR_SAFE_CTRL_OFFSET_TRANSACTION_SEQ],
                                fields->transaction_seq);
@@ -367,9 +370,9 @@ SensorSafeResult SensorSafeFrame_EncodeControl(const SensorSafeControlFields *fi
  * 调用场景：接收器交付完整控制候选帧后调用。
  * 关键约束：先验收边界、CRC、版本和保留位，再写出解码视图；失败不得留下半有效结果。
  */
-SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
+static SensorSafeResult SensorSafeFrame_DecodeControlVersion(const uint8_t *buffer,
                                                    size_t frame_len,
-                                                   SensorSafeControlFrame *frame)
+                                                   SensorSafeControlFrame *frame, uint8_t wire_version)
 {
     SensorSafeControlFields fields;
     SensorSafeResult result;
@@ -405,7 +408,7 @@ SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
     }
     /* 线格式 0x01 已退役，未知版本和非零保留位均不得进入现行语义。 */
     if (buffer[SENSOR_SAFE_CTRL_OFFSET_WIRE_FORMAT_VERSION] !=
-        SENSOR_SAFE_WIRE_FORMAT_VERSION) {
+        wire_version) {
         return SENSOR_SAFE_BAD_WIRE_FORMAT_VERSION;
     }
     if (buffer[SENSOR_SAFE_CTRL_OFFSET_RESERVED0] != 0U) {
@@ -429,7 +432,7 @@ SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
     } else {
         fields.payload = &buffer[SENSOR_SAFE_CTRL_OFFSET_PAYLOAD];
     }
-    result = SensorSafeFrame_ValidateControlFields(&fields);
+    result = SensorSafeFrame_ValidateControlFields(&fields, wire_version);
     if (result != SENSOR_SAFE_OK) {
         return result;
     }
@@ -438,6 +441,35 @@ SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
     frame->frame_len = (uint8_t)frame_len;
     frame->received_crc32c = received_crc;
     return SENSOR_SAFE_OK;
+}
+
+/* 原0x02调用与显式SSC1调用共用边界校验，各自严格匹配自己的版本。 */
+SensorSafeResult SensorSafeFrame_EncodeControl(const SensorSafeControlFields *fields,
+    uint8_t *buffer, size_t buffer_size, size_t *encoded_len)
+{
+    return SensorSafeFrame_EncodeControlVersion(fields, buffer, buffer_size, encoded_len,
+        SENSOR_SAFE_WIRE_FORMAT_VERSION);
+}
+
+SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
+    size_t frame_len, SensorSafeControlFrame *frame)
+{
+    return SensorSafeFrame_DecodeControlVersion(buffer, frame_len, frame,
+        SENSOR_SAFE_WIRE_FORMAT_VERSION);
+}
+
+SensorSafeResult SensorSafeFrame_EncodeSsc1Control(const SensorSafeControlFields *fields,
+    uint8_t *buffer, size_t buffer_size, size_t *encoded_len)
+{
+    return SensorSafeFrame_EncodeControlVersion(fields, buffer, buffer_size, encoded_len,
+        SENSOR_SAFE_SSC1_WIRE_VERSION);
+}
+
+SensorSafeResult SensorSafeFrame_DecodeSsc1Control(const uint8_t *buffer,
+    size_t frame_len, SensorSafeControlFrame *frame)
+{
+    return SensorSafeFrame_DecodeControlVersion(buffer, frame_len, frame,
+        SENSOR_SAFE_SSC1_WIRE_VERSION);
 }
 
 /*
@@ -515,9 +547,9 @@ SensorSafeResult SensorSafeFrame_EncodeRuntimeReport(const SensorSafeRuntimeRepo
  * 调用场景：服务层收到完整周期快报后、查找 Profile 契约之前调用。
  * 关键约束：CRC、版本、保留位和公共字段任一失败都不得交付载荷，业务门禁由 Profile 层继续执行。
  */
-SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(const uint8_t *buffer,
-                                                  size_t frame_len,
-                                                  SensorSafeRuntimeReport *frame)
+static SensorSafeResult SensorSafeFrame_DecodeRuntimeReportVersion(
+    const uint8_t *buffer, size_t frame_len, SensorSafeRuntimeReport *frame,
+    uint8_t wire_format_version)
 {
     SensorSafeRuntimeReportFields fields;
     SensorSafeResult result;
@@ -551,7 +583,7 @@ SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(const uint8_t *buffer,
     }
     /* 线格式 0x01 已退役，未知版本和任一非零保留字段均失败关闭。 */
     if (buffer[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_WIRE_FORMAT_VERSION] !=
-        SENSOR_SAFE_WIRE_FORMAT_VERSION) {
+        wire_format_version) {
         return SENSOR_SAFE_BAD_WIRE_FORMAT_VERSION;
     }
     if ((buffer[SENSOR_SAFE_RUNTIME_REPORT_OFFSET_HEADER_FLAGS] != 0U) ||
@@ -601,6 +633,22 @@ SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(const uint8_t *buffer,
     frame->frame_len = (uint8_t)frame_len;
     frame->received_crc32c = received_crc;
     return SENSOR_SAFE_OK;
+}
+
+/* 原有服务和测试继续只接受已绑定的0x02。 */
+SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(
+    const uint8_t *buffer, size_t frame_len, SensorSafeRuntimeReport *frame)
+{
+    return SensorSafeFrame_DecodeRuntimeReportVersion(buffer, frame_len, frame,
+        SENSOR_SAFE_WIRE_FORMAT_VERSION);
+}
+
+/* SSC1快报遵循同一公共报头和原始CRC，不授予端点或测量权限。 */
+SensorSafeResult SensorSafeFrame_DecodeSsc1Runtime(
+    const uint8_t *buffer, size_t frame_len, SensorSafeRuntimeReport *frame)
+{
+    return SensorSafeFrame_DecodeRuntimeReportVersion(buffer, frame_len, frame,
+        SENSOR_SAFE_SSC1_WIRE_VERSION);
 }
 
 /*
@@ -705,15 +753,16 @@ SensorSafeResult SensorSafeFrame_EncodeHelloResponsePayload(
  * 调用场景：客户端匹配 HELLO 响应后、建立端点会话之前调用。
  * 关键约束：任何身份、会话、版本或目录字段非法都必须拒绝整项响应。
  */
-SensorSafeResult SensorSafeFrame_DecodeHelloResponsePayload(
+static SensorSafeResult SensorSafeFrame_DecodeHelloIdentity(
     const uint8_t *buffer,
     size_t payload_len,
+    size_t expected_length,
     SensorSafeHelloResponse *payload)
 {
     if ((buffer == NULL) || (payload == NULL)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-    if (payload_len != SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN) {
+    if (payload_len != expected_length) {
         return SENSOR_SAFE_BAD_LENGTH;
     }
     /* 身份、状态、保留位和设备编号任一非法都不能建立部分有效会话。 */
@@ -736,8 +785,25 @@ SensorSafeResult SensorSafeFrame_DecodeHelloResponsePayload(
     payload->sensor_type = buffer[1];
     payload->sensor_state = buffer[2];
     payload->device_id = SensorSafeFrame_ReadU64(&buffer[4]);
-    payload->profile_catalog_crc32 = SensorSafeFrame_ReadU32(&buffer[12]);
+    payload->profile_catalog_crc32 = (expected_length == SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN) ?
+        SensorSafeFrame_ReadU32(&buffer[12]) : 0U;
     return SENSOR_SAFE_OK;
+}
+
+/* 原 0x02 测试和模拟端点仍验收它们固定的目录字段及长度。 */
+SensorSafeResult SensorSafeFrame_DecodeHelloResponsePayload(
+    const uint8_t *buffer, size_t payload_len, SensorSafeHelloResponse *payload)
+{
+    return SensorSafeFrame_DecodeHelloIdentity(buffer, payload_len,
+        SENSOR_SAFE_HELLO_RSP_PAYLOAD_LEN, payload);
+}
+
+/* SSC1 只取收到的身份字段；上层在 START 验收配置。 */
+SensorSafeResult SensorSafeFrame_DecodeSsc1HelloResponsePayload(
+    const uint8_t *buffer, size_t payload_len, SensorSafeHelloResponse *payload)
+{
+    return SensorSafeFrame_DecodeHelloIdentity(buffer, payload_len,
+        SENSOR_SAFE_SSC1_HELLO_RSP_PAYLOAD_LEN, payload);
 }
 
 /*

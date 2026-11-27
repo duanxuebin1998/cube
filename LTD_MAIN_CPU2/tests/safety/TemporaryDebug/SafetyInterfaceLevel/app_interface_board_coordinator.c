@@ -1,6 +1,7 @@
 /* 独立Debug板级交接：资源状态只读真实owner；预约、请求目标和成功写入分别记录。 */
 #include "app_interface_board_coordinator.h"
 #include "app_interface_thread_context.h"
+#include "app_sensor_safe_bench.h"
 
 
 #include <stddef.h>
@@ -552,17 +553,21 @@ static uint8_t Coordinator_Put32(AppInterfaceBoardOrdinarySnapshot *snapshot,
 }
 
 /* 采集原普通参数和输出设置，保留完整恢复来源。 */
-static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinator *context)
+static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinator *context,
+    const SafetyConfigSnapshot *measurement)
 {
     SafetyConfigSnapshot before = {0}, after = {0};
     AoOutputRuntime ao = {0};
     RelayOutputFeedbackSnapshot relays = {0};
     multiparam_v4_snapshot_t stream = {0};
     multiparam_v4_operating_state_t operating = {0};
-    uint32_t status = 0U, r65 = 0U, sensor_id = 0U, index, primask;
+    uint32_t status = 0U, r65 = 0U, sensor_id = 0U, index, primask, relay_mask = 0U;
     DeviceParameters *p = &context->parameters;
     AppInterfaceBoardOrdinarySnapshot *snapshot = &context->snapshot;
-    if (SafetyConfigSnapshot_Capture(&before) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) {
+    if ((SafetyConfigSnapshot_Capture(&before) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) ||
+        ((measurement != NULL) &&
+         ((before.source_param_generation != measurement->source_param_generation) ||
+          (before.source_param_crc != measurement->source_param_crc)))) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
     (void)memset(snapshot, 0, sizeof(*snapshot));
@@ -595,6 +600,13 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinato
     } else { return APP_INTERFACE_OWNER_NOT_READY; }
     /* 恢复键保存模式与两个开关的含义，不能再截取新版R02最低三位。 */
     snapshot->expected_original_mode = MULTIPARAM_V4_GetRestoreMode(status);
+    /* V6.32 的功能 2 要求液位模式、测水和磁零点都启用；只读预检，不代改设备状态。 */
+    if ((measurement != NULL) &&
+        (context->binding.endpoints[context->binding.endpoint_index].wire_format_version ==
+            SENSOR_SAFE_SSC1_WIRE_VERSION) && (snapshot->expected_original_mode != 7U)) {
+        printf("界位交接拒绝：DM4 须启用液位模式、测水和磁零点\r\n");
+        return APP_INTERFACE_OWNER_NOT_READY;
+    }
     if (snapshot->expected_original_mode == UINT32_MAX) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
@@ -667,23 +679,37 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinato
     }
     COORD_PARAM(param_version); COORD_PARAM(struct_size); COORD_PARAM(magic); COORD_PARAM(crc);
 #undef COORD_PARAM
-    AoOutput_GetRuntimeSnapshot(&ao);
-    RelayOutput_GetFeedbackSnapshot(&relays);
-    if ((ao.last_error_code != NO_ERROR) || (relays.fault_mask != 0U)) {
-        return APP_INTERFACE_OWNER_NOT_READY;
-    }
     context->original_outputs.ao_participation = (p->ao_output.work_mode == AO_WORK_MODE_DISABLED) ?
         SAFETY_AO_PARTICIPATION_DISABLED : SAFETY_AO_PARTICIPATION_ENABLED;
-    context->original_outputs.current_mA_x1000 = ao.last_sent_mA_x1000;
-    for (index = 0U; index < 4U; ++index) {
-        context->original_outputs.relay[index].target = ((relays.command_mask & (1U << index)) != 0U) ?
-            SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM : SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM;
+    context->original_outputs.current_mA_x1000 = 0U;
+    if (context->original_outputs.ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
+        AoOutput_GetRuntimeSnapshot(&ao);
+        if (ao.last_error_code != NO_ERROR) { return APP_INTERFACE_OWNER_NOT_READY; }
+        context->original_outputs.current_mA_x1000 = ao.last_sent_mA_x1000;
+    }
+    for (index = 0U; index < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++index) {
+        if (p->relayAlarm[index].operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
+            relay_mask |= UINT32_C(1) << index;
+        }
+    }
+    /* 只复制输出服务的 RAM 记录。关掉的线圈须已由普通服务下发释放，无须取触点反馈。 */
+    RelayOutput_GetFeedbackSnapshot(&relays);
+    if (((relays.command_mask & ~relay_mask) != 0U) || ((relays.fault_mask & relay_mask) != 0U)) {
+        return APP_INTERFACE_OWNER_NOT_READY;
+    }
+    for (index = 0U; index < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++index) {
+        const uint32_t bit = UINT32_C(1) << index;
+        context->original_outputs.relay[index].target = SAFETY_RELAY_OUTPUT_TARGET_DISABLED;
+        if ((relay_mask & bit) != 0U) {
+            context->original_outputs.relay[index].target = ((relays.command_mask & bit) != 0U) ?
+                SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM : SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM;
+        }
         context->original_outputs.relay[index].active_mask = 0U;
         if (!Coordinator_Put32(snapshot, (uint32_t)context->original_outputs.relay[index].target)) {
             return APP_INTERFACE_OWNER_FAILED;
         }
     }
-    if (!Coordinator_Put32(snapshot, ao.last_sent_mA_x1000) ||
+    if (!Coordinator_Put32(snapshot, context->original_outputs.current_mA_x1000) ||
         !Coordinator_Put32(snapshot, (uint32_t)context->original_outputs.ao_participation)) {
         return APP_INTERFACE_OWNER_FAILED;
     }
@@ -694,7 +720,8 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinato
 }
 
 /* 应用线程冻结普通运行事实，缺项时不启动交接。 */
-static AppInterfaceOwnerResult Coordinator_CaptureOrdinary(BoardCoordinator *context)
+static AppInterfaceOwnerResult Coordinator_CaptureOrdinary(BoardCoordinator *context,
+    const SafetyConfigSnapshot *measurement)
 {
     SafetyOutputActivityLease lease;
     SafetyOutputAccessResult ended;
@@ -707,7 +734,7 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinary(BoardCoordinator *con
         lease = SafetyOutputAccess_TryBeginOrdinaryActivity(); __set_PRIMASK(primask);
     }
     if (lease.result != SAFETY_OUTPUT_ACCESS_GRANTED) { return APP_INTERFACE_OWNER_NOT_READY; }
-    result = Coordinator_CaptureOrdinaryValues(context);
+    result = Coordinator_CaptureOrdinaryValues(context, measurement);
     primask = __get_PRIMASK(); __disable_irq();
     ended = borrowed != 0U ? SafetyOutputAccess_CheckOrdinaryActivity(lease) :
         SafetyOutputAccess_EndOrdinaryActivity(lease);
@@ -1639,8 +1666,18 @@ static AppInterfaceOwnerResult Coordinator_ProjectMeasurement(BoardCoordinator *
     const SafetyConfigSourceSnapshot *source, const SafetyConfigSnapshot *measurement,
     SafetyOutputConfigCandidate *outputs)
 {
+    uint32_t relay_mask = 0U;
+    uint32_t channel;
     /* 直接复用同次捕获的测量值；输出API仍独立核对源与测量绑定。 */
     if (SafetyOutputConfigCandidate_Build(source, measurement, outputs).code != SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK) {
+        return APP_INTERFACE_OWNER_NOT_READY;
+    }
+    for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
+        if (outputs->relay[channel].digital_source != SAFETY_RELAY_OUTPUT_SOURCE_DISABLED) {
+            relay_mask |= UINT32_C(1) << channel;
+        }
+    }
+    if (!AppInterfaceBoardOutput_ParticipationQualified(&context->output, relay_mask, outputs->ao_participation)) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
     /* 受理前确认本次参数请求可由已装入运动合同执行，不把范围不匹配留到接管后再故障。 */
@@ -1730,10 +1767,12 @@ static AppInterfaceOutputIoResult Coordinator_CapturePlan(void *opaque,
         plan->targets.previous_active_mask[i] = context->previous_active_mask[i];
     }
     plan->ao_correction_mA_x1000 = context->measurement_outputs.ao.current_correction_mA_x1000;
-    if (context->measurement_outputs.ao.damping_x10_s > UINT32_MAX / 100U) {
-        return Coordinator_ResultIo(APP_INTERFACE_ENGINEERING_PORT_NOT_READY);
+    if (plan->targets.ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
+        if (context->measurement_outputs.ao.damping_x10_s > UINT32_MAX / 100U) {
+            return Coordinator_ResultIo(APP_INTERFACE_ENGINEERING_PORT_NOT_READY);
+        }
+        plan->ao_damping_ms = context->measurement_outputs.ao.damping_x10_s * 100U;
     }
-    plan->ao_damping_ms = context->measurement_outputs.ao.damping_x10_s * 100U;
     plan->ao_process_limits = context->config.ao_process_limits;
     plan->relay_stable_ms = context->output.config.relay_stable_ms;
     plan->maximum_feedback_age_ms = context->output.config.maximum_feedback_age_ms;
@@ -2289,9 +2328,6 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void)
                 config->binding.input.motion_policy.direction_and_speed_approved != 1U) {
                 configuration_missing |= APP_INTERFACE_BOARD_MISSING_ACTUATOR_CONTRACT;
             }
-            if (config->output.four_relay_feedbacks_qualified != 1U) {
-                configuration_missing |= APP_INTERFACE_BOARD_MISSING_OUTPUT_QUALIFICATION;
-            }
             if (config->binding.input.CheckSignalQuality == NULL &&
                 (config->binding.input.quality_contract.contract_generation == 0U ||
                  config->binding.input.quality_contract.minimum_signal_quality == 0U)) {
@@ -2302,7 +2338,33 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void)
                 config->final_seal_budget_ms <= 35U) {
                 configuration_missing |= APP_INTERFACE_BOARD_MISSING_CONFIGURATION;
             }
-            if (configuration_missing == 0U) { (void)AppInterfaceBoardCoordinator_Configure(config); }
+            if (configuration_missing == 0U) {
+                if ((config->binding.endpoints[config->binding.endpoint_index].device_id ==
+                     UINT64_C(0x53494D444D340001)) &&
+                    (g_deviceParams.sensorType == DM4_SENSOR) &&
+                    (SensorService_IsDetectionValid() == 1U) &&
+                    (SensorService_GetDm4ProtocolMode() == SENSOR_DM4_PROTOCOL_V4)) {
+                    AppInterfaceBoardCoordinatorConfig board_config = *config;
+                    SensorSafeEndpointConfig endpoint;
+                    SensorSafeResult paired = SENSOR_SAFE_STATE_ERROR;
+
+                    /* 真实板端只选择 V6.32 配对；失败时不借用电脑模拟端点。 */
+                    if (MULTIPARAM_V4_GetCommunicationMode() == MULTIPARAM_V4_COMMUNICATION_INTERACTIVE) {
+                        paired = AppSensorSafeBench_ReadV632Endpoint(&endpoint,
+                            &board_config.binding.sensor.candidate_profile);
+                    }
+                    if (paired == SENSOR_SAFE_OK) {
+                        board_config.binding.endpoints = &endpoint;
+                        board_config.binding.sensor.control_timeout_ms = SENSOR_SAFE_SSC1_HELLO_TIMEOUT_MS;
+                        (void)AppInterfaceBoardCoordinator_Configure(&board_config);
+                    } else {
+                        configuration_missing |= APP_INTERFACE_BOARD_MISSING_ENDPOINT;
+                        printf("界位台架 V6.32 配对未就绪 返回=%u\r\n", (unsigned int)paired);
+                    }
+                } else {
+                    (void)AppInterfaceBoardCoordinator_Configure(config);
+                }
+            }
         }
     }
     if (context->installed != 1U) {
@@ -2407,7 +2469,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_BeginHandover(uint64_t dead
     if (result != APP_INTERFACE_OWNER_OK) {
         return result == APP_INTERFACE_OWNER_PENDING ? APP_INTERFACE_OWNER_NOT_READY : result;
     }
-    result = Coordinator_CaptureOrdinary(context);
+    result = Coordinator_CaptureOrdinary(context, &context->measurement_config);
     if (result != APP_INTERFACE_OWNER_OK) { return result; }
     /* 普通快照可能含有界I/O，期间新锁存故障不能越过本次受理边界。 */
     if (FaultManager_GetLatchedAsyncError() != NO_ERROR) { return APP_INTERFACE_OWNER_NOT_READY; }
@@ -2930,7 +2992,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_InitializeBlankFromLocalMai
         result = AppInterfaceBoardCoordinator_InitializeIdentityFromLocalMaintenance(receipt);
         if (result != APP_INTERFACE_OWNER_OK) { return result; }
     }
-    result = Coordinator_CaptureOrdinary(context);
+    result = Coordinator_CaptureOrdinary(context, NULL);
     if (result != APP_INTERFACE_OWNER_OK) { return result; }
     if ((Coordinator_ReadStopped(context) != APP_INTERFACE_OWNER_OK) ||
         (AoOutput_CheckMeasurementStart() != NO_ERROR) ||

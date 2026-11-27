@@ -94,16 +94,19 @@ typedef struct {
  * 调用场景：输出 owner 已裁决状态、配置及结果许可后；当前只作离线验证。
  * 关键约束：输入/输出由调用方独占，任意重叠在读写内容前拒绝且不改写；
  * 其它失败清空独立输出。成功的结构体复制也不是跨中断原子发布。
- * 状态约束：未就绪和故障时四路 COM-NO 断开；仅 AO 开启时生成 22.0 mA。
- * 关闭边界：不检查 AO 量程、不计算电流，不跳过四路；不隐式锁存或复位。
+ * 状态约束：未就绪和故障时，参与的继电器 COM-NO 断开，参与的 AO 输出 22.0 mA。
+ * 关闭边界：已冻结为关闭的输出不计算目标值；不隐式锁存或复位。
  * 普通边界：普通运行不可调用本接口接管 AO；安全来源的普通域兜底仍由原服务负责。
  */
 SafetyOutputTargetsStatus SafetyOutputTargets_Build(
     const SafetyOutputTargetsInput *input,
     SafetyOutputTargets *out_targets);
 
+/* 取得参与输出的低四位，未知目标仍保留在掩码内以便后续拒绝。 */
+uint32_t SafetyOutputTargets_RelayMask(const SafetyOutputTargets *targets);
+
 /*
- * 函数用途：按 HSI 真值表同时核对四路逻辑目标与 NC/NO 电平，保留缺失及不符通道。
+ * 函数用途：按 HSI 真值表同时核对参与通道的逻辑目标与 NC/NO 电平，保留缺失及不符通道。
  * 调用场景：离线测试，以及未来安全采集端口取得同轮反馈后的值检查；不读取 GPIO。
  * 关键约束：available_mask 的一位为 1 才表示该通道 NC/NO 都可用；三个输入位图只允许低四位。
  *           COM-NO 断开期望线圈低、NC/NO=(1,0)，闭合期望线圈高、NC/NO=(0,1)。

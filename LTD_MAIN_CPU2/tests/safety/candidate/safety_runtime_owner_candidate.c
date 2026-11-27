@@ -249,36 +249,36 @@ static uint8_t SafetyRuntimeOwnerCandidate_TickObjectsOverlap(
 {
     uint8_t overlaps = 0U;
 
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)expected_context,
         sizeof(*expected_context),
         (const unsigned char *)current_state,
-        sizeof(*current_state));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*current_state)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)expected_context,
         sizeof(*expected_context),
         (const unsigned char *)event,
-        sizeof(*event));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*event)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)expected_context,
         sizeof(*expected_context),
         (const unsigned char *)out_advance,
-        sizeof(*out_advance));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*out_advance)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)current_state,
         sizeof(*current_state),
         (const unsigned char *)event,
-        sizeof(*event));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*event)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)current_state,
         sizeof(*current_state),
         (const unsigned char *)out_advance,
-        sizeof(*out_advance));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*out_advance)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)event,
         sizeof(*event),
         (const unsigned char *)out_advance,
-        sizeof(*out_advance));
+        sizeof(*out_advance)));
 
     return overlaps;
 }
@@ -308,11 +308,11 @@ static uint8_t SafetyRuntimeOwnerCandidate_CompletionObjectsOverlap(
         for (second_index = first_index + 1U;
              second_index < 4U;
              second_index++) {
-            overlaps |= SafetyValue_NonNullObjectsOverlap(
+            overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
                 objects[first_index],
                 sizes[first_index],
                 objects[second_index],
-                sizes[second_index]);
+                sizes[second_index]));
         }
     }
 
@@ -327,21 +327,21 @@ static uint8_t SafetyRuntimeOwnerCandidate_ResultEvidenceObjectsOverlap(
 {
     uint8_t overlaps = 0U;
 
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)current_state,
         sizeof(*current_state),
         (const unsigned char *)action_ticket,
-        sizeof(*action_ticket));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*action_ticket)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)current_state,
         sizeof(*current_state),
         (const unsigned char *)out_action_ticket,
-        sizeof(*out_action_ticket));
-    overlaps |= SafetyValue_NonNullObjectsOverlap(
+        sizeof(*out_action_ticket)));
+    overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap(
         (const unsigned char *)action_ticket,
         sizeof(*action_ticket),
         (const unsigned char *)out_action_ticket,
-        sizeof(*out_action_ticket));
+        sizeof(*out_action_ticket)));
 
     return overlaps;
 }

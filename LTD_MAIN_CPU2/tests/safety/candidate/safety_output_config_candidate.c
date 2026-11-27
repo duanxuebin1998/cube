@@ -277,7 +277,7 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckAo(
 /*
  * 函数用途：检查 AO 业务值和四条继电器原配置，返回具体通道及字段。
  * 调用场景：身份与源完整性通过之后；同一次失败只返回确定的首个原因。
- * 关键约束：关闭只跳过 AO 量程检查；四路和公共身份检查不能省略。
+ * 关键约束：仅显式关闭的输出免除专属参数检查；公共身份检查保持有效。
  */
 static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValues(
     const SafetyConfigSourceSnapshot *source,
@@ -304,6 +304,10 @@ static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValu
              ++channel) {
             const SafetyRelayConfigSourceValues *input = &source->output.relay[channel];
 
+            if (input->operating_mode == 0U) {
+                candidate->relay[channel].digital_source = SAFETY_RELAY_OUTPUT_SOURCE_DISABLED;
+                continue;
+            }
             result.field = SafetyOutputConfigCandidate_CheckRelay(input);
             if (result.field != SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE) {
                 result.code = SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_RELAY_INCOMPATIBLE;
@@ -453,6 +457,12 @@ bool SafetyOutputConfigCandidate_IsValidForMeasurement(
              ++channel) {
             const SafetyOutputRelayConfigCandidate *relay = &config->relay[channel];
 
+            if (relay->digital_source == SAFETY_RELAY_OUTPUT_SOURCE_DISABLED) {
+                valid = (relay->hh_threshold_01mm == 0) && (relay->h_threshold_01mm == 0) &&
+                    (relay->l_threshold_01mm == 0) && (relay->ll_threshold_01mm == 0) &&
+                    (relay->hysteresis_01mm == 0U);
+                continue;
+            }
             valid = (relay->digital_source >= 1U) && (relay->digital_source <= 7U) &&
                 (relay->hysteresis_01mm <= (uint32_t)INT32_MAX) &&
                 (relay->hh_threshold_01mm >= relay->h_threshold_01mm) &&

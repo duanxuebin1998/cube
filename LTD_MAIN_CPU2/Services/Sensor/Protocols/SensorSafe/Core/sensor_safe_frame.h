@@ -7,6 +7,12 @@
 
 #include "Core/sensor_safe_types.h"
 
+#define SENSOR_SAFE_SSC1_HELLO_RSP_PAYLOAD_LEN 12U
+
+/* 解码明确按 SSC1 配置的 HELLO 应答，公共身份字段与旧版共用。 */
+SensorSafeResult SensorSafeFrame_DecodeSsc1HelloResponsePayload(
+    const uint8_t *buffer, size_t payload_len, SensorSafeHelloResponse *payload);
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,6 +45,12 @@ SensorSafeResult SensorSafeFrame_DecodeControl(const uint8_t *buffer,
                                                    size_t frame_len,
                                                    SensorSafeControlFrame *frame);
 
+/* 已显式绑定的SSC1端点使用固定0x03格式，不从收到的帧推测协议版本。 */
+SensorSafeResult SensorSafeFrame_EncodeSsc1Control(const SensorSafeControlFields *fields,
+    uint8_t *buffer, size_t buffer_size, size_t *encoded_len);
+SensorSafeResult SensorSafeFrame_DecodeSsc1Control(const uint8_t *buffer,
+    size_t frame_len, SensorSafeControlFrame *frame);
+
 /*
  * 函数用途：把公共运行字段和固定 Profile 载荷编码为完整运行帧。
  * 调用场景：传感器端完成同一采样快照后生成周期快报时。
@@ -57,6 +69,10 @@ SensorSafeResult SensorSafeFrame_EncodeRuntimeReport(const SensorSafeRuntimeRepo
 SensorSafeResult SensorSafeFrame_DecodeRuntimeReport(const uint8_t *buffer,
                                                   size_t frame_len,
                                                   SensorSafeRuntimeReport *frame);
+
+/* 校验SSC1完整快报的原始CRC和公共字段；业务字段和会话仍由上层核对。 */
+SensorSafeResult SensorSafeFrame_DecodeSsc1Runtime(const uint8_t *buffer,
+    size_t frame_len, SensorSafeRuntimeReport *frame);
 
 /*
  * 函数用途：编码 HELLO 请求的固定负载。

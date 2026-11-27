@@ -1294,21 +1294,23 @@ static void RelayOutput_SafetyEnd(void)
     __set_PRIMASK(primask);
 }
 
-/* 原动作窗内写四路目标，成功才返回实际时间。 */
+/* 原动作窗内只写参与的继电器，成功才返回实际时间。 */
 uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
-    uint32_t coil_high_mask, uint64_t *out_applied_at_ms)
+    uint32_t participating_mask, uint32_t coil_high_mask, uint64_t *out_applied_at_ms)
 {
     uint32_t channel;
     uint64_t now_ms = 0U;
     uint32_t result;
     if ((request == NULL) || (request->scope != SAFETY_BOARD_OUTPUT_IO_ACTION) ||
-        (out_applied_at_ms == NULL) || ((coil_high_mask & ~15UL) != 0U)) {
+        (out_applied_at_ms == NULL) || (participating_mask == 0U) ||
+        ((participating_mask & ~15UL) != 0U) || ((coil_high_mask & ~participating_mask) != 0U)) {
         return SYSTEM_CALL_CONDITION_ERROR;
     }
     *out_applied_at_ms = 0U;
     result = RelayOutput_SafetyBegin(request);
     if (result != NO_ERROR) { return result; }
     for (channel = 0U; channel < 4U; channel++) {
+        if ((participating_mask & (1UL << channel)) == 0U) { continue; }
         result = RelayOutput_SafetyCheck(request, &now_ms);
         if (result != NO_ERROR) { break; }
         HAL_GPIO_WritePin(relay_output_ios[channel].port, relay_output_ios[channel].pin,
@@ -1320,18 +1322,21 @@ uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
     return result;
 }
 
-/* 读取四路真实触点反馈，不用已写掩码冒充反馈。 */
+/* 只读取参与通道的真实触点反馈，忽略已关闭的输入。 */
 uint32_t RelayOutput_SafetyReadFeedback(const SafetyBoardOutputIoRequest *request,
-    SafetyBoardRelayObservation *out_feedback)
+    uint32_t participating_mask, SafetyBoardRelayObservation *out_feedback)
 {
     SafetyBoardRelayObservation feedback = {0};
     uint64_t now_ms = 0U;
     uint32_t channel;
     uint32_t result;
-    if (out_feedback == NULL) { return SYSTEM_CALL_CONDITION_ERROR; }
+    if ((out_feedback == NULL) || (participating_mask == 0U) || ((participating_mask & ~15UL) != 0U)) {
+        return SYSTEM_CALL_CONDITION_ERROR;
+    }
     result = RelayOutput_SafetyBegin(request);
     if (result != NO_ERROR) { return result; }
     for (channel = 0U; channel < 4U; channel++) {
+        if ((participating_mask & (1UL << channel)) == 0U) { continue; }
         result = RelayOutput_SafetyCheck(request, &now_ms);
         if (result != NO_ERROR) { break; }
         if (HAL_GPIO_ReadPin(relay_feedback_nc_ios[channel].port,

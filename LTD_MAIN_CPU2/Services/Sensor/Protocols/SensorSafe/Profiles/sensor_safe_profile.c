@@ -96,6 +96,9 @@ static SensorSafeResult SensorSafeProfile_ValidateStructure(
         (contract->payload_len > SENSOR_SAFE_MAX_PROFILE_PAYLOAD_LEN) ||
         (contract->required_field_mask == 0U) || (contract->name == NULL) ||
         (contract->production_admitted > 1U) ||
+        ((contract->wire_format_version != 0U) &&
+         (contract->wire_format_version != SENSOR_SAFE_WIRE_FORMAT_VERSION) &&
+         (contract->wire_format_version != SENSOR_SAFE_SSC1_WIRE_VERSION)) ||
         ((contract->whole_frame_reject_diag_mask &
           (uint16_t)(~SENSOR_SAFE_DIAG_ALLOWED_MASK)) != 0U) ||
         ((contract->admission_evidence &
@@ -236,7 +239,8 @@ SensorSafeResult SensorSafeProfile_CalculateConfigCrc(
         return result;
     }
     (void)memset(input, 0, sizeof(input));
-    input[0] = SENSOR_SAFE_WIRE_FORMAT_VERSION;
+    input[0] = (contract->wire_format_version != 0U) ?
+        contract->wire_format_version : SENSOR_SAFE_WIRE_FORMAT_VERSION;
     input[1] = contract->key.sensor_type;
     input[2] = contract->key.profile_id;
     input[3] = contract->key.profile_version;

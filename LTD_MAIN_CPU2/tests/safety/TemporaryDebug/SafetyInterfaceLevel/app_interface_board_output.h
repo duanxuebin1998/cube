@@ -98,6 +98,7 @@ typedef struct {
     SafetyOutputTargets restore_targets;
     AppInterfaceOutputFact ao_applied;
     AppInterfaceOutputFact relay_applied;
+    uint32_t relay_participating_mask;
     uint64_t last_now_ms;
     uint64_t fact_sequence;
     uint64_t next_authority_ticket;
@@ -144,6 +145,10 @@ typedef struct {
 /* Prepare与Claim只绑定RAM，不发SPI/GPIO事务。 */
 AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_Prepare(
     AppInterfaceBoardOutput *context, const AppInterfaceBoardOutputConfig *config);
+/* 只按本次已冻结的输出参与范围检查板级资格。 */
+uint8_t AppInterfaceBoardOutput_ParticipationQualified(const AppInterfaceBoardOutput *context,
+    uint32_t relay_mask, SafetyAoParticipation ao);
+
 AppInterfaceEngineeringPortResult AppInterfaceBoardOutput_Claim(
     AppInterfaceBoardOutput *context, const AppInterfaceEngineeringActivity *activity);
 /* 预接受持有权绑定持久意图/关门预约，不是测量活动；仅Owner_Acquire中允许提升。 */
