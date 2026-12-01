@@ -29,6 +29,7 @@ typedef struct {
     uint8_t monitored_mask;
     uint8_t confirmed_mask;
     uint8_t fault_mask;
+    /* 对应 V2 的 KI 释放指示和 ZT 吸合指示。 */
     uint8_t nc_high_mask;
     uint8_t no_high_mask;
     uint8_t command_mask;
@@ -40,12 +41,29 @@ uint32_t RelayOutput_CheckMeasurementStart(void);
 /* 普通测量线程保留当前命令等待反馈；有界且可被新命令/交接打断，不执行硬件动作。 */
 uint32_t RelayOutput_WaitMeasurementStart(void);
 
-/* TIM4每250 ms调用：八个GPIO采样、有界过滤和故障锁存，不等待、不打印。 */
+/* TIM4 每 250 ms 调用。仅 V2 采样 KI 与 ZT、有界过滤和故障锁存，不等待、不打印。 */
 void RelayOutput_PollFeedbackFromTim4Isr(void);
 
 
 /* 复制诊断快照；只说明最近GPIO观察，不能作为安全会话或物理接管凭证。 */
 void RelayOutput_GetFeedbackSnapshot(RelayOutputFeedbackSnapshot *snapshot);
+
+/* 当前输出命令和触点观察的只读投影，不授予运行或动作权限。 */
+typedef struct {
+    uint8_t available;
+    uint8_t safety_owner;
+    uint8_t enabled_mask;
+    uint8_t command_known_mask;
+    uint8_t command_mask;
+    uint8_t monitored_mask;
+    uint8_t confirmed_mask;
+    uint8_t fault_mask;
+    uint8_t alarm_mask;
+    uint8_t alarm_inhibited;
+    uint8_t invalid_mask;
+} RelayOutputPresentation;
+
+void RelayOutput_ReadPresentation(RelayOutputPresentation *snapshot);
 
 
 

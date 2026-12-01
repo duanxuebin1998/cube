@@ -11,6 +11,7 @@
 
 #include <math.h>
 #include "system_parameter.h"
+#include "AoOutput/ao_output.h"
 #include "../cpu2_build_config.h"
 #include "error_log.h"
 #include "app_version.h"
@@ -340,7 +341,13 @@ static bool device_params_commit_reload_candidate(
             clear_alarm_pending[channel] =
                 g_deviceParams.relayAlarm[channel].clear_alarm;
         }
+        const AoOutputConfig previous_ao = g_deviceParams.ao_output;
         g_deviceParams = *candidate;
+        if (g_device_params_host_access_ready != 0U &&
+            memcmp(&previous_ao, &candidate->ao_output, sizeof(previous_ao)) != 0) {
+            /* 运行期重载与FC10一样，原AO确认不能覆盖已变更的参数。 */
+            AoOutput_RequestConfigApply();
+        }
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             g_deviceParams.relayAlarm[channel].clear_alarm =
                 (clear_alarm_pending[channel] == (uint32_t)RELAY_ALARM_CLEAR_YES) ?
@@ -988,7 +995,10 @@ static const char * relay_operating_mode_str(uint32_t value)
         qac_switch_result = "禁用";
         break;
     case RELAY_ALARM_OPERATING_OUTPUT_PASSIVE:
-        qac_switch_result = "无源输出";
+        qac_switch_result = "普通输出";
+        break;
+    case RELAY_ALARM_OPERATING_OUTPUT_SIL:
+        qac_switch_result = "安全输出";
         break;
     default:
         qac_switch_result = "未定义";
@@ -1406,6 +1416,9 @@ static int_fast32_t apply_protocol_version_runtime(volatile DeviceParameters *pa
         params->liquidLevelReferenceRefreshEnable = 0U;
         params->liquidLevelReferenceRefreshIntervalMin = 1440U;
     }
+    /* 协议 47 才启用这两个槽。升级保留原罐高和校尺设置，旧保留值不能作为修正量。 */
+    params->cableCoordinateOffset01mm = 0;
+    params->oilLevelCorrection01mm = 0;
     params->protocolVersion = DEVICE_PROTOCOL_VERSION;
     return 1;
 }
@@ -1506,6 +1519,15 @@ static void ao_load_default_config(const volatile DeviceParameters *params,
     config->simulation_current_mA_x100 = 1200U;
 }
 
+/* FC10及装载检查共用的双端量程校验，允许现场约定的反向量程。 */
+static bool ao_range_is_valid(const DeviceParameters *params, const AoOutputConfig *config)
+{
+    const int32_t maximum = ao_source_range_max_01mm(params, config->output_source);
+    return (config->range_0_01mm >= 0) && (config->range_0_01mm <= maximum) &&
+           (config->range_100_01mm >= 0) && (config->range_100_01mm <= maximum) &&
+           (config->range_0_01mm != config->range_100_01mm);
+}
+
 /**
  * @brief 检查当前AO配置是否满足全部枚举、范围和量程约束。
  *
@@ -1515,12 +1537,10 @@ static void ao_load_default_config(const volatile DeviceParameters *params,
  */
 static int_fast32_t ao_config_is_valid(const DeviceParameters *params, const AoOutputConfig *config)
 {
-    int32_t range_max_01mm;
-
     if ((params == NULL) || (config == NULL)) {
         return 0;
     }
-    if ((config->work_mode > (uint32_t)AO_WORK_MODE_HART_SLAVE_OUTPUT) ||
+    if ((config->work_mode > (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) ||
         (config->current_mode > (uint32_t)AO_CURRENT_MODE_FIXED) ||
         (config->output_source > (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE) ||
         (config->current_correction_mA_x1000 < AO_CURRENT_CORRECTION_MIN_MA_X1000) ||
@@ -1541,15 +1561,16 @@ static int_fast32_t ao_config_is_valid(const DeviceParameters *params, const AoO
         return 0;
     }
 
-    range_max_01mm = ao_source_range_max_01mm(params, config->output_source);
-    if ((config->range_0_01mm < 0) ||
-        (config->range_100_01mm < 0) ||
-        (config->range_0_01mm > range_max_01mm) ||
-        (config->range_100_01mm > range_max_01mm) ||
-        (config->range_0_01mm == config->range_100_01mm)) {
+    /* 安全模式固定取值源和报警行为；普通模式不能引用安全结果。 */
+    if (config->work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) {
+        if (!AoOutputConfig_SafetySettingsValid(config)) {
+            return 0;
+        }
+    } else if (config->work_mode != (uint32_t)AO_WORK_MODE_DISABLED &&
+               config->output_source == (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE) {
         return 0;
     }
-    return 1;
+    return ao_range_is_valid(params, config) ? 1 : 0;
 }
 
 /**
@@ -1729,9 +1750,9 @@ static int_fast32_t migrate_ao_current_correction_scale_runtime(DeviceParameters
     return (config->current_correction_mA_x1000 != old_value) ? 1 : 0;
 }
 /**
- * @brief 启动加载时归一化AO配置；用户写参走严格拒绝路径，不调用本函数兜底。
+ * @brief 启动加载及普通输出标定时归一化AO配置；FC10使用候选校验规则。
  *
- * @return 1 表示启动加载时至少一个 AO 非法旧值已归一化；配置原本合法时返回 0。
+ * @return 1 表示至少一个 AO 字段已归一化；配置未修改时返回 0。
  */
 static int_fast32_t normalize_ao_params_runtime(DeviceParameters *params)
 {
@@ -1739,6 +1760,12 @@ static int_fast32_t normalize_ao_params_runtime(DeviceParameters *params)
     AoOutputConfig defaults;
     int_fast32_t changed = 0;
 
+    /* 协议44的安全参数原样保留给门禁复核。不能用缺省量程使异常配置看似合格。 */
+    const uint32_t safety_mode_introduced_protocol = 44U;
+    if (normalized.work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT &&
+        params->protocolVersion >= safety_mode_introduced_protocol) {
+        return 0;
+    }
     ao_load_default_config(params, &defaults);
     if (normalized.work_mode > (uint32_t)AO_WORK_MODE_HART_SLAVE_OUTPUT) {
         normalized.work_mode = defaults.work_mode;
@@ -1779,9 +1806,10 @@ static int_fast32_t normalize_ao_params_runtime(DeviceParameters *params)
         (normalized.simulation_current_mA_x100 > AO_SIMULATION_CURRENT_MAX_MA_X100)) {
         normalized.simulation_current_mA_x100 = defaults.simulation_current_mA_x100;
     }
-    if (ao_config_is_valid(params, &normalized) == 0) {
+    if (!ao_range_is_valid(params, &normalized)) {
         ao_load_default_range(params, &normalized);
     }
+    /* 旧普通模式的安全来源保留给现场复核；运行只给报警目标，启动门禁拒绝。 */
 
     if (memcmp((const uint8_t *)&normalized, (const uint8_t *)&params->ao_output, sizeof(normalized)) != 0) {
         params->ao_output = normalized;
@@ -1832,16 +1860,48 @@ int_fast32_t prepare_ao_params_for_write(const DeviceParameters *current,
         return -1;
     }
     ao_write_touched = ao_write_range_touches_config(start_addr, reg_count);
-    if (candidate->ao_output.output_source != current->ao_output.output_source) {
-        ao_load_default_range(candidate, &candidate->ao_output);
+    const AoOutputConfig *previous = &current->ao_output;
+    const AoOutputConfig *next = &candidate->ao_output;
+    const bool safety = next->work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT;
+    const bool range_pair_written = LtdModbus_RangeContains(start_addr, reg_count,
+        (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_RANGE_0_01MM, 2U * REG_STRIDE);
+    const bool range_changed = (next->range_0_01mm != previous->range_0_01mm) ||
+        (next->range_100_01mm != previous->range_100_01mm);
+    const bool enter_safety = safety && (previous->work_mode != (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT);
+    const bool leave_safety_for_ordinary = !safety &&
+        (next->work_mode != (uint32_t)AO_WORK_MODE_DISABLED) &&
+        (next->output_source != (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE) &&
+        ((previous->work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) ||
+         (previous->output_source == (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE));
+    const uint16_t ao_config_count = (uint16_t)(HOLDREGISTER_AO_SIMULATION_ENABLE -
+        HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE);
+
+    /* 明确禁用只修改工作模式，保留待修草稿，可退出错误安全配置。 */
+    if ((start_addr == (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE) &&
+        (reg_count == REG_STRIDE) && (next->work_mode == (uint32_t)AO_WORK_MODE_DISABLED)) {
+        return 0;
+    }
+    /* 进入安全模式及改回普通源时，所有持久字段须来自同一笔FC10。 */
+    if ((enter_safety || leave_safety_for_ordinary) &&
+        !LtdModbus_RangeContains(start_addr, reg_count,
+             (uint16_t)HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE, ao_config_count)) {
+        return -1;
+    }
+    if (safety && range_changed && !range_pair_written) {
+        return -1;
+    }
+    if (next->output_source != previous->output_source) {
+        /* 普通单写来源可沿用旧行为；同帧两个量程端点按实参校验。 */
+        if (!range_pair_written) {
+            ao_load_default_range(candidate, &candidate->ao_output);
+        }
     } else {
         current_range_max_01mm = ao_source_range_max_01mm(current,
                                                           current->ao_output.output_source);
         candidate_range_max_01mm = ao_source_range_max_01mm(candidate,
                                                             candidate->ao_output.output_source);
-        if ((candidate_range_max_01mm != current_range_max_01mm) &&
-            (candidate->ao_output.range_0_01mm == current->ao_output.range_0_01mm) &&
-            (candidate->ao_output.range_100_01mm == current->ao_output.range_100_01mm) &&
+        if (!safety && !range_pair_written && !range_changed &&
+            (candidate_range_max_01mm != current_range_max_01mm) &&
             ((candidate->ao_output.range_0_01mm < 0) ||
              (candidate->ao_output.range_100_01mm < 0) ||
              (candidate->ao_output.range_0_01mm > candidate_range_max_01mm) ||
@@ -2002,34 +2062,177 @@ static int_fast32_t normalize_device_params_runtime(DeviceParameters *params)
         changed = 1;
     }
     if (relay_invalid_mask != 0U) {
-        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("[参数][上电][修复] 继电器非法配置已归一化并禁用通道 | 通道掩码=0x%02lX\r\n",
+        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("[参数][上电][修复] 继电器非法配置已隔离 | 通道掩码=0x%02lX\r\n",
                (uint32_t)relay_invalid_mask);
     }
 
     return changed;
 }
 
-/**
- * @brief Modbus 写参后归一化 AO 相关运行参数。
- *
- * @details 调用场景：0x10 写保持寄存器后，保存 FRAM 前调用。
- * @note 关键约束：不处理继电器清报警等一次性命令；调用方负责同步保持寄存器和触发延后保存。
- *
- * @param mutation 调用者已经持有的参数写票；本函数不申请或归还外层票。
- * @return 1表示至少一个AO参数被归一化；无需修正返回0，票据未确认返回-1。
+/*
+ * 罐高和坐标修正量按同一份标定结果读取；可在中断或已有临界区内调用。
+ * 该基准减去原始尺带长度，得到与物理罐高匹配的探头位置。
  */
-int_fast32_t normalize_ao_params_after_write(SafetyOutputAccessLease mutation)
+int64_t DeviceParams_GetCableCoordinateHeight01mm(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    const int64_t height =
+        (int64_t)g_deviceParams.tankHeight - (int64_t)g_deviceParams.cableCoordinateOffset01mm;
+    __set_PRIMASK(primask);
+    return height;
+}
+
+/* 电机和板间缓存共用同一位置换算，防止有符号长度运算越界。 */
+int32_t DeviceParams_PositionFromCableLength01mm(int32_t cable_length_01mm)
+{
+    const int64_t position = DeviceParams_GetCableCoordinateHeight01mm() - cable_length_01mm;
+    if (position > INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (position < INT32_MIN) {
+        return INT32_MIN;
+    }
+    return (int32_t)position;
+}
+
+/*
+ * 在候选上修改罐高，沿用直接写参的普通继电器定值检查。
+ * 安全 AO 在当前输出源上限变化时校验原端点，水罐高不影响安全界位量程。
+ */
+static uint32_t prepare_calibrated_tank_height(DeviceParameters *candidate,
+                                               bool water_tank,
+                                               uint32_t height_01mm)
+{
+    const uint32_t source = candidate->ao_output.output_source;
+    const int32_t previous_maximum = ao_source_range_max_01mm(candidate, source);
+    if (water_tank) {
+        candidate->water_tank_height = height_01mm;
+    } else {
+        candidate->tankHeight = height_01mm;
+    }
+
+    const uint16_t height_register = water_tank ?
+        HOLDREGISTER_DEVICEPARAM_WATER_TANK_HEIGHT : HOLDREGISTER_DEVICEPARAM_TANKHEIGHT;
+    if (!RelayAlarmConfig_WriteCandidateIsValid(candidate, height_register, REG_STRIDE)) {
+        const uint32_t affected_source = water_tank ?
+            RELAY_ALARM_SOURCE_WATER_LEVEL : RELAY_ALARM_SOURCE_TANK_LEVEL;
+        for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; ++channel) {
+            const RelayAlarmConfig *config = &candidate->relayAlarm[channel];
+            if ((config->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+                (config->alarm_source == affected_source) &&
+                !RelayAlarmConfig_IsValid(candidate, config)) {
+                (void)printf("罐高标定拒绝：K%lu 普通报警定值与新罐高 %lu(0.1mm) 不匹配\r\n",
+                    (unsigned long)(channel + 1U), (unsigned long)height_01mm);
+                break;
+            }
+        }
+        return (uint32_t)PARAM_RANGE_ERROR;
+    }
+
+    const int32_t maximum = ao_source_range_max_01mm(candidate, source);
+    if ((candidate->ao_output.work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) &&
+        (maximum != previous_maximum) &&
+        (ao_config_is_valid(candidate, &candidate->ao_output) == 0)) {
+        (void)printf("罐高标定拒绝：安全AO配置校验未通过 | 量程0%%点=%ld | 量程100%%点=%ld | 允许范围=0..%ld (0.1mm)，端点须不同\r\n",
+                     (long)candidate->ao_output.range_0_01mm,
+                     (long)candidate->ao_output.range_100_01mm,
+                     (long)maximum);
+        return (uint32_t)PARAM_RANGE_ERROR;
+    }
+    return (uint32_t)NO_ERROR;
+}
+
+/* 实测罐高非零时，在同一次提交中更新液位罐高、标定记录和下次校尺基准。 */
+static uint32_t apply_calibrated_height_in_mutation(SafetyOutputAccessLease mutation,
+                                                    bool water_tank,
+                                                    uint32_t height_01mm,
+                                                    uint32_t measured_bottom_height_01mm)
 {
     if (!DeviceParams_IsMutationActive(mutation)) {
-        return -1;
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    DeviceParameters params = g_deviceParams;
-    int_fast32_t changed = normalize_ao_params_runtime(&params);
 
-    if (changed != 0) {
-        g_deviceParams.ao_output = params.ao_output;
+    DeviceParameters candidate = g_deviceParams;
+    const uint32_t result = prepare_calibrated_tank_height(&candidate, water_tank, height_01mm);
+    if (result != (uint32_t)NO_ERROR) {
+        return result;
     }
-    return DeviceParams_IsMutationActive(mutation) ? changed : -1;
+
+    if (measured_bottom_height_01mm != 0U) {
+        const int64_t target_cable_length =
+            (int64_t)measured_bottom_height_01mm - (int64_t)(int32_t)candidate.liquid_sensor_distance_diff;
+        if ((measured_bottom_height_01mm > (uint32_t)INT32_MAX) ||
+            (height_01mm > (uint32_t)INT32_MAX) ||
+            (target_cable_length < 0) || (target_cable_length > (int64_t)INT32_MAX)) {
+            (void)printf("罐高标定拒绝：罐高或目标尺带超出位置范围\r\n");
+            return (uint32_t)PARAM_RANGE_ERROR;
+        }
+        const uint32_t deviation = (measured_bottom_height_01mm >= height_01mm) ?
+            (measured_bottom_height_01mm - height_01mm) : (height_01mm - measured_bottom_height_01mm);
+        if ((candidate.maxTankHeightDeviation != 0U) &&
+            (deviation > candidate.maxTankHeightDeviation)) {
+            (void)printf("罐高标定拒绝：实测罐高=%lu，标定罐高=%lu，最大允许偏差=%lu (0.1mm)\r\n",
+                (unsigned long)measured_bottom_height_01mm, (unsigned long)height_01mm,
+                (unsigned long)candidate.maxTankHeightDeviation);
+            return (uint32_t)PARAM_RANGE_ERROR;
+        }
+    }
+
+    /* 普通输出和禁用沿用标定的旧量程归一化，安全输出保留原端点。 */
+    const bool ao_changed =
+        (candidate.ao_output.work_mode != (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) &&
+        (normalize_ao_params_runtime(&candidate) != 0);
+    if ((measured_bottom_height_01mm != 0U) && HasEffectiveCommandSwitchRequest()) {
+        return (uint32_t)STATE_SWITCH;
+    }
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (!DeviceParams_IsMutationActive(mutation)) {
+        __set_PRIMASK(primask);
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+    }
+
+    if (water_tank) {
+        g_deviceParams.water_tank_height = candidate.water_tank_height;
+    } else {
+        g_deviceParams.tankHeight = candidate.tankHeight;
+        if (measured_bottom_height_01mm != 0U) {
+            g_deviceParams.initialTankHeight = measured_bottom_height_01mm;
+            g_deviceParams.currentTankHeight = height_01mm;
+            /* 立即统一位置换算，普通探底日后只把尺带校回这次可信实测坐标。 */
+            g_deviceParams.bottom_encoder_correction_tank_height = measured_bottom_height_01mm;
+            g_deviceParams.cableCoordinateOffset01mm =
+                (int32_t)((int64_t)height_01mm - (int64_t)measured_bottom_height_01mm);
+            g_measurement.height_measurement.current_real_height = measured_bottom_height_01mm;
+        }
+        g_measurement.debug_data.sensor_position =
+            DeviceParams_PositionFromCableLength01mm(g_measurement.debug_data.cable_length);
+    }
+    if (ao_changed) {
+        g_deviceParams.ao_output = candidate.ao_output;
+        AoOutput_RequestConfigApply();
+    }
+    __set_PRIMASK(primask);
+    return (uint32_t)NO_ERROR;
+}
+
+uint32_t DeviceParams_ApplyCalibratedTankHeightInMutation(SafetyOutputAccessLease mutation,
+                                                        bool water_tank,
+                                                        uint32_t height_01mm)
+{
+    return apply_calibrated_height_in_mutation(mutation, water_tank, height_01mm, 0U);
+}
+
+uint32_t DeviceParams_ApplyBottomCalibrationInMutation(SafetyOutputAccessLease mutation,
+                                                      uint32_t measured_height_01mm,
+                                                      uint32_t calibrated_height_01mm)
+{
+    if ((measured_height_01mm == 0U) || (calibrated_height_01mm == 0U)) {
+        return (uint32_t)PARAM_RANGE_ERROR;
+    }
+    return apply_calibrated_height_in_mutation(mutation, false, calibrated_height_01mm,
+                                               measured_height_01mm);
 }
 
 /* 单个参数存储槽的装载判定；区分有效记录、未初始化、结构/版本不兼容、CRC 错误和底层读写错误。 */
@@ -2422,6 +2625,29 @@ static bool build_saved_device_params(DeviceParameters *out,
     outcome->blind_zone_01mm = out->blindZone;
     device_params_capture_output_source_values(out, &outcome->output);
     return true;
+}
+
+void DeviceParams_GetSaveSnapshot(DeviceParameterSaveSnapshot *out)
+{
+    const uint32_t primask = __get_PRIMASK();
+    DeviceParameterSaveSnapshot current = {0};
+
+    __disable_irq();
+    current.requested_generation = g_device_params_save_requested_generation;
+    current.completed_generation = g_device_params_save_completed_generation;
+    current.pending = (g_device_params_save_pending != 0U) ||
+        (g_device_params_save_attempt_in_progress != 0U) ||
+        (g_device_params_reload_in_progress != 0U) ||
+        (g_device_params_factory_restore_in_progress != 0U);
+    current.verified = !current.pending &&
+        (g_device_params_save_generation_exhausted == 0U) &&
+        (current.requested_generation != 0U) &&
+        (current.requested_generation == current.completed_generation) &&
+        (g_device_params_last_save_ok != 0U) && (g_device_params_redundancy_ok != 0U);
+    current.failed = (g_device_params_save_generation_exhausted != 0U) ||
+        (!current.pending && !current.verified && (current.requested_generation != 0U));
+    __set_PRIMASK(primask);
+    *out = current;
 }
 
 /*
@@ -3736,6 +3962,8 @@ uint32_t RestoreFactoryParamsConfig(void)
     g_deviceParams.maxTankHeightDeviation  = 1000; /* 0.1mm => 100mm */
     g_deviceParams.initialTankHeight       = 0;
     g_deviceParams.currentTankHeight       = 0;
+    g_deviceParams.cableCoordinateOffset01mm = 0;
+    g_deviceParams.oilLevelCorrection01mm = 0;
     g_deviceParams.bottom_encoder_correction_enable = BOTTOM_ENCODER_CORRECTION_DISABLE; /* 默认: 罐底测量后不修正编码器 */
 
     /* ---------------- 密度/温度修正 ---------------- */
@@ -3793,7 +4021,13 @@ uint32_t RestoreFactoryParamsConfig(void)
     }
 
     /* ---------------- 4~20mA 输出 ---------------- */
+    primask = __get_PRIMASK();
+    __disable_irq();
     ao_load_default_config(&g_deviceParams, &g_deviceParams.ao_output);
+    if (g_device_params_host_access_ready != 0U) {
+        AoOutput_RequestConfigApply();
+    }
+    __set_PRIMASK(primask);
 
     /* ---------------- 指令参数 ---------------- */
     g_deviceParams.calibrateOilLevel                      = 0;
@@ -3966,8 +4200,8 @@ static const ParamPrintItem g_device_param_print_table[] = {
     DEVICE_PARAM_ITEM("罐底/罐高参数", "探底扭力阈值", bottom_weight_threshold, PARAM_PRINT_TYPE_U32_UNIT, "计数"),
     DEVICE_PARAM_ITEM("罐底/罐高参数", "更新罐高标志", refreshTankHeightFlag, PARAM_PRINT_TYPE_U32, NULL),
     DEVICE_PARAM_ITEM("罐底/罐高参数", "实测罐高最大偏差", maxTankHeightDeviation, PARAM_PRINT_TYPE_U32_01MM, "0.1mm"),
-    DEVICE_PARAM_ITEM("罐底/罐高参数", "初始罐高", initialTankHeight, PARAM_PRINT_TYPE_U32_01MM, "0.1mm"),
-    DEVICE_PARAM_ITEM("罐底/罐高参数", "当前罐高", currentTankHeight, PARAM_PRINT_TYPE_U32_01MM, "0.1mm"),
+    DEVICE_PARAM_ITEM("罐底/罐高参数", "实测罐高", initialTankHeight, PARAM_PRINT_TYPE_U32_01MM, "0.1mm"),
+    DEVICE_PARAM_ITEM("罐底/罐高参数", "标定罐高", currentTankHeight, PARAM_PRINT_TYPE_U32_01MM, "0.1mm"),
     DEVICE_PARAM_ITEM("罐底/罐高参数", "罐底后编码器修正", bottom_encoder_correction_enable, PARAM_PRINT_TYPE_U32, NULL),
     DEVICE_PARAM_ITEM("修正参数", "密度修正值", densityCorrection, PARAM_PRINT_TYPE_U32_DENSITY_OFFSET, "0.01kg/m3"),
     DEVICE_PARAM_ITEM("修正参数", "温度修正值", temperatureCorrection, PARAM_PRINT_TYPE_U32_TEMP_OFFSET, "0.1C"),

@@ -39,7 +39,7 @@ typedef struct {
 
 /*
  * 仅成功时按参与状态解释；DISABLED 的电流值为零哨兵，禁止下发电流命令。
- * 四路始终有效；全零对象表示失败，不能当成物理 0 mA 或继电器动作。
+ * 四个通道各自携带已禁用或参与目标；全零对象表示失败，不可解释为物理动作。
  */
 typedef struct {
     SafetyAoParticipation ao_participation;

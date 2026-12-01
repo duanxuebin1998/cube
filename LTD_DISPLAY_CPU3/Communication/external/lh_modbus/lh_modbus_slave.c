@@ -671,7 +671,7 @@ static bool lh_relay_field_value_is_valid(uint16_t start, uint32_t raw)
 
     switch (offset) {
     case 0x0000U:
-        return raw <= RELAY_ALARM_OPERATING_OUTPUT_PASSIVE;
+        return raw <= RELAY_ALARM_OPERATING_OUTPUT_SIL;
     case 0x0001U:
         return raw <= RELAY_ALARM_DIGITAL_ANY;
     case 0x0002U:
@@ -740,12 +740,13 @@ static bool lh_holding_field_value_is_valid(const LhWritableField *field,
     case LH_HR_MAX_DOWN_DISTANCE:
         return raw > 0U;
     case LH_HR_AO_WORK_MODE:
+        /* 模式3读回使用原字段，设置必须走LTD整组FC10。 */
         return raw <= AO_WORK_MODE_HART_SLAVE_OUTPUT;
     case LH_HR_AO_CURRENT_MODE:
         return raw <= AO_CURRENT_MODE_FIXED;
     case LH_HR_AO_OUTPUT_SOURCE:
-        /* 与共享参数使用同一来源枚举，旧0/1/2含义保持不变。 */
-        return raw <= AO_PROCESS_SOURCE_SAFE_INTERFACE;
+        /* LH写单个逻辑字段；安全来源由LTD整组配置，读回仍使用原枚举。 */
+        return raw < AO_PROCESS_SOURCE_SAFE_INTERFACE;
     case LH_HR_AO_CURRENT_CORRECTION_MA_X1000:
         return (signed_value >= AO_CURRENT_CORRECTION_MIN_MA_X1000) &&
                (signed_value <= AO_CURRENT_CORRECTION_MAX_MA_X1000);

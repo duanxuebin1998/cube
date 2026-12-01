@@ -1,5 +1,6 @@
 #include "relay_alarm_config.h"
 #include "stateformodbus.h"
+#include "../Safety/Internal/safety_relay_config_values.h"
 
 #include <math.h>
 #include <string.h>
@@ -254,12 +255,14 @@ bool RelayAlarmConfig_IsValid(const DeviceParameters *params,
         return false;
     }
 
-    if ((config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+    if ((config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) ||
         (config->digital_source > (uint32_t)RELAY_ALARM_DIGITAL_ANY) ||
         (config->contact_type > (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_CLOSED) ||
         (config->alarm_mode > (uint32_t)RELAY_ALARM_MODE_LATCHING) ||
         (config->error_value > (uint32_t)RELAY_ALARM_ERROR_ALL_ALARMS) ||
         (config->alarm_source > (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
+        ((config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) &&
+         (config->alarm_source != (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE)) ||
         (config->damping_factor != 0U) ||
         (config->clear_alarm > (uint32_t)RELAY_ALARM_CLEAR_YES)) {
         return false;
@@ -316,7 +319,7 @@ static bool RelayAlarmConfig_TouchedFieldsAreValid(
     if (RelayAlarmConfig_FieldIsTouched(
             start, count,
             (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel)) &&
-        (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE)) {
+        (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL)) {
         return false;
     }
     if (RelayAlarmConfig_FieldIsTouched(
@@ -437,7 +440,16 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         if (!channel_touched) {
             continue;
         }
-        if (config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+        /* 旧普通输出配安全界位只供迁移，明确修改模式或来源时应选择匹配的配置。 */
+        if ((config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+            (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
+            (RelayAlarmConfig_FieldIsTouched(start, count, (uint16_t)channel_start) ||
+             RelayAlarmConfig_FieldIsTouched(start, count,
+                 (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_SOURCE(channel)))) {
+            return false;
+        }
+        /* 普通输出和安全输出均为启用状态，写入后整路配置须有效。 */
+        if (config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
             if (!RelayAlarmConfig_IsValid(params, config)) {
                 return false;
             }
@@ -452,8 +464,7 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
-            if (config->operating_mode ==
-                (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+            if (config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
                 if (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_TANK_LEVEL) {
                     if (!RelayAlarmConfig_IsValid(params, config)) {
                         return false;
@@ -467,14 +478,83 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
         for (channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; channel++) {
             const RelayAlarmConfig *config = &params->relayAlarm[channel];
 
-            if (config->operating_mode ==
-                (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
+            if (config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
                 if (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_WATER_LEVEL) {
                     if (!RelayAlarmConfig_IsValid(params, config)) {
                         return false;
                     }
                 }
             }
+        }
+    }
+    return true;
+}
+
+
+/* 安全输出写入时校验固定动作、报警组合以及同一套安全位置上下界。 */
+static bool RelayAlarmConfig_SafetyValuesAreValid(
+    const DeviceParameters *params, const RelayAlarmConfig *config)
+{
+    SafetyRelayOutputConfig limits = {0};
+    int32_t hysteresis = 0;
+    uint32_t maximum;
+
+    if ((config->alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
+        (config->contact_type != RELAY_ALARM_CONTACT_NORMALLY_CLOSED) ||
+        (config->alarm_mode != RELAY_ALARM_MODE_ON) ||
+        (config->error_value != RELAY_ALARM_ERROR_ALL_ALARMS) ||
+        (config->damping_factor != 0U) ||
+        (config->clear_alarm != RELAY_ALARM_CLEAR_NO) ||
+        (SafetyRelayConfigValues_SelectionMask(config->digital_source) == 0U) ||
+        (params->tankHeight <= SAFETY_CONFIG_POSITION_TOP_GUARD_01MM)) {
+        return false;
+    }
+    maximum = params->tankHeight - SAFETY_CONFIG_POSITION_TOP_GUARD_01MM;
+    if ((maximum > (uint32_t)INT32_MAX) || (params->blindZone >= maximum) ||
+        !SafetyRelayConfigValues_ToTenths(config->HH_alarm_value, &limits.hh_threshold_01mm) ||
+        !SafetyRelayConfigValues_ToTenths(config->H_alarm_value, &limits.h_threshold_01mm) ||
+        !SafetyRelayConfigValues_ToTenths(config->L_alarm_value, &limits.l_threshold_01mm) ||
+        !SafetyRelayConfigValues_ToTenths(config->LL_alarm_value, &limits.ll_threshold_01mm) ||
+        !SafetyRelayConfigValues_ToTenths(config->alarm_hysteresis, &hysteresis) ||
+        (hysteresis < 0)) {
+        return false;
+    }
+    limits.digital_source = config->digital_source;
+    limits.hysteresis_01mm = (uint32_t)hysteresis;
+    return SafetyRelayConfigValues_Unreachable(&limits, params->blindZone, maximum) == 0U;
+}
+
+bool RelayAlarmConfig_WriteTransitionIsValid(
+    const DeviceParameters *current, const DeviceParameters *candidate,
+    uint16_t start, uint16_t count, bool board_v2)
+{
+    if ((current == NULL) || (candidate == NULL)) {
+        return false;
+    }
+    for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; ++channel) {
+        const RelayAlarmConfig *previous = &current->relayAlarm[channel];
+        const RelayAlarmConfig *next = &candidate->relayAlarm[channel];
+        const uint16_t base = (uint16_t)HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(channel);
+        const uint16_t size = HOLDREGISTER_RELAY_ALARM_CHANNEL_REG_COUNT;
+        const bool complete = LtdModbus_RangeContains(start, count, base, size);
+
+        if (((uint32_t)start >= (uint32_t)base + size) ||
+            (((uint32_t)start + count) <= base)) {
+            continue;
+        }
+        if (next->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) {
+            const bool entering = (previous->operating_mode != RELAY_ALARM_OPERATING_OUTPUT_SIL) ||
+                (previous->alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE);
+            if (!board_v2 || (entering && !complete) ||
+                !RelayAlarmConfig_SafetyValuesAreValid(candidate, next)) {
+                return false;
+            }
+        } else if ((next->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+                   ((previous->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) ||
+                    (previous->alarm_source == RELAY_ALARM_SOURCE_SAFE_INTERFACE)) &&
+                   (next->alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE) && !complete) {
+            /* 从安全界位改回普通来源时，原定值不能直接换单位。 */
+            return false;
         }
     }
     return true;
@@ -511,9 +591,9 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
         bool changed = false;
         bool invalid = false;
 
-        if (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
-            config->operating_mode = (uint32_t)RELAY_ALARM_OPERATING_DISABLED;
-            changed = true;
+        if ((config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) ||
+            ((config->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) &&
+             (config->alarm_source != (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE))) {
             invalid = true;
         }
         if (config->digital_source > (uint32_t)RELAY_ALARM_DIGITAL_ANY) {
@@ -591,8 +671,10 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
         } else { /* No action. */ }
 
         if (invalid) {
-            if (config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
-                config->operating_mode = (uint32_t)RELAY_ALARM_OPERATING_DISABLED;
+            /* 非法启用配置不能归一为可进入安全测量的显式禁用。 */
+            if ((config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) &&
+                (config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_INVALID)) {
+                config->operating_mode = (uint32_t)RELAY_ALARM_OPERATING_INVALID;
                 changed = true;
             }
             invalid_mask |= channel_bit;

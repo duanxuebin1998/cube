@@ -717,7 +717,7 @@ static SensorSafeResult Bench_RunFlow(const AppInterfaceBoardCoordinatorConfig *
         return SENSOR_SAFE_DATA_INVALID;
     }
     primask = __get_PRIMASK(); __disable_irq();
-    s_flow.coordinate.engineering_origin = g_deviceParams.tankHeight;
+    s_flow.coordinate.engineering_origin = DeviceParams_GetCableCoordinateHeight01mm();
     s_flow.coordinate.scale_numerator = g_deviceParams.encoder_wheel_circumference_mm;
     __set_PRIMASK(primask);
     s_flow.coordinate.scale_denominator = UINT32_C(4096) * UINT32_C(100);

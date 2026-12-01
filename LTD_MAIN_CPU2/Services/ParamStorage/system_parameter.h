@@ -32,12 +32,13 @@
 #define UNVALID_GSW 0                      /* 质量无效值 */
 
 #define MAX_MEASUREMENT_POINTS 200 /* 密度分布测量最大点数。 */
-#define DEVICE_PROTOCOL_VERSION 40u /* 协议40追加AO安全界位来源；界位命令仍未准入。 */
+#define DEVICE_PROTOCOL_VERSION 47u /* 罐底坐标与液位修正分别标定。 */
 #define FAULT_AUTO_RECOVERY_RETRY_DEFAULT 3u /* 故障自动恢复默认重试次数。 */
 #define FAULT_AUTO_RECOVERY_RETRY_MAX 10u /* 故障自动恢复最大重试次数。 */
 
 /* AO 关闭状态使用的硬件目标电流 3.40 mA，线值单位为 0.01 mA；该值低于正常 4 mA 量程起点，用于表达禁用而非有效过程量。 */
 #define AO_DISABLED_CURRENT_MA_X100        340U
+#define AO_SAFETY_ALARM_CURRENT_MA_X100   2200U
 /* AO 上电初始电流允许下限 3.40 mA，线值单位为 0.01 mA；参数校验和旧结构迁移必须使用同一边界。 */
 #define AO_INITIAL_CURRENT_MIN_MA_X100     340U
 /* AO 上电初始电流允许上限 22.60 mA，线值单位为 0.01 mA；超过该值的持久化参数必须判无效或归一化。 */
@@ -70,7 +71,8 @@ typedef enum {
     /* AO 工作模式，CPU2 与 CPU3 的数值约定必须一致。 */
     AO_WORK_MODE_DISABLED = 0U, /* 关闭 AO 输出服务并进入安全关闭路径。 */
     AO_WORK_MODE_CURRENT_OUTPUT = 1U, /* 启用 4～20 mA 电流输出路径。 */
-    AO_WORK_MODE_HART_SLAVE_OUTPUT = 2U /* 启用 HART 从站输出路径。 */
+    AO_WORK_MODE_HART_SLAVE_OUTPUT = 2U, /* 启用 HART 从站输出路径。 */
+    AO_WORK_MODE_SAFETY_OUTPUT = 3U /* 安全4～20 mA，不启用HART。 */
 } AoWorkMode;
 
 typedef enum {
@@ -86,7 +88,7 @@ typedef enum {
     AO_PROCESS_SOURCE_TANK_LEVEL = 0U, /* 以储罐油位作为 AO 过程量。 */
     AO_PROCESS_SOURCE_SENSOR_POSITION = 1U, /* 以传感器位置作为 AO 过程量。 */
     AO_PROCESS_SOURCE_WATER_LEVEL = 2U, /* 以水位作为 AO 过程量。 */
-    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3U /* 安全界位专用来源；普通过程输出按初始电流处理。 */
+    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3U /* 安全输出的固定取值源。 */
 } AoProcessSource;
 
 typedef enum {
@@ -115,6 +117,37 @@ typedef struct {
     uint32_t power_on_current_mA_x100;      /* 初始电流，保留原字段名和槽位 */
     uint32_t simulation_current_mA_x100; /* AO 仿真模式目标电流，单位为 0.01 mA。 */
 } AoOutputConfig;
+
+/*
+ * 函数用途：校验当前安全输出批准的固定字段。
+ * 调用场景：参数写入、报警待机来源判定和工程门禁。
+ * 关键约束：无外设访问；量程和会话资格由原校验负责。
+ */
+static inline bool AoOutputConfig_SafetySettingsValid(const AoOutputConfig *config)
+{
+    return config->work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT &&
+           config->current_mode == (uint32_t)AO_CURRENT_MODE_NORMAL &&
+           config->output_source == (uint32_t)AO_PROCESS_SOURCE_SAFE_INTERFACE &&
+           config->current_correction_mA_x1000 == 0 &&
+           config->damping_x10_s == 0U &&
+           config->fault_mode == (uint32_t)AO_FAULT_ACTION_OUTPUT_CURRENT &&
+           config->fault_current_mA_x100 == AO_SAFETY_ALARM_CURRENT_MA_X100 &&
+           config->power_on_current_mA_x100 == AO_SAFETY_ALARM_CURRENT_MA_X100;
+}
+
+/* AO下发状态，与电流来源分开。本机和LTD使用同一组值。 */
+typedef enum {
+    AO_APPLY_UNCONFIRMED = 0U,
+    AO_APPLY_PENDING = 1U,
+    AO_APPLY_DISABLED = 2U,
+    AO_APPLY_ORDINARY = 3U,
+    AO_APPLY_STANDBY = 4U,
+    AO_APPLY_HANDOVER = 5U,
+    AO_APPLY_SAFETY_OWNED = 6U,
+    AO_APPLY_FAULT = 7U,
+    AO_APPLY_CONFIG_INVALID = 8U
+} AoApplyState;
+
 
 
 /* 密度剖面结果来源；用于标记标准分布、国标、仪表、区间、Wartsila 或 SI 流程，CPU2 与 CPU3 必须使用相同数值。 */
@@ -146,7 +179,9 @@ typedef enum {
 
 typedef enum {
     RELAY_ALARM_OPERATING_DISABLED = 0u,       /* 禁用 */
-    RELAY_ALARM_OPERATING_OUTPUT_PASSIVE = 1u  /* 无源输出 */
+    RELAY_ALARM_OPERATING_OUTPUT_PASSIVE = 1u, /* 无源输出 */
+    RELAY_ALARM_OPERATING_OUTPUT_SIL = 2u,     /* SIL模式 */
+    RELAY_ALARM_OPERATING_INVALID = 3u         /* 非法配置隔离标记，不接受写入 */
 } RelayAlarmOperatingMode;
 
 typedef enum {
@@ -939,8 +974,8 @@ typedef struct {
     uint32_t bottom_weight_threshold;     /* 触底减重量，候选下限=入口基准-本值；探底时须为1..INT32_MAX。 */
     uint32_t refreshTankHeightFlag;       /* 是否更新液位罐高 */
     uint32_t maxTankHeightDeviation;      /* 实测罐高最大偏差 */
-    uint32_t initialTankHeight;           /* 初始实高 */
-    uint32_t currentTankHeight;           /* 当前实高 */
+    uint32_t initialTankHeight;           /* 罐高标定保存的实测罐高 */
+    uint32_t currentTankHeight;           /* 罐高标定保存的标定罐高 */
     uint32_t bottom_encoder_correction_enable; /* 罐底后编码器修正(0=不修正,1=修正) */
     uint32_t water_lag_cap_threshold;  /* 水位滞后电容阈值(x1000)，稳定监测中偏离目标超过该值后返回跟随 */
 
@@ -948,8 +983,15 @@ typedef struct {
     uint32_t densityCorrection;           /* 密度修正值、磁通量D */
     uint32_t temperatureCorrection;       /* 温度修正值、磁通量T */
 
-    uint32_t reserved18;                 /* 预留 */
-    uint32_t reserved19;                 /* 预留（新增） */
+    /* 保留原槽和高字在前的共享镜像，标定命令独占这两项的写入。 */
+    union {
+        uint32_t reserved18;
+        int32_t cableCoordinateOffset01mm; /* 换算尺带长度时加上的探底标定差值。 */
+    };
+    union {
+        uint32_t reserved19;
+        int32_t oilLevelCorrection01mm; /* 只加到普通液位输出。 */
+    };
 
     /* ===================== 分布/区间测量参数 ===================== */
     uint32_t requireBottomMeasurement;         /* 是否测罐底 */
@@ -1261,15 +1303,33 @@ uint32_t DeviceParams_SaveInMutation(SafetyOutputAccessLease mutation);
  * 关键约束：仅核验活跃参数票据，不延长所有权；NO_ERROR不表示已经持久化。
  */
 uint32_t DeviceParams_RequestSaveInMutation(SafetyOutputAccessLease mutation);
+
+typedef struct {
+    uint32_t requested_generation;
+    uint32_t completed_generation;
+    bool pending;
+    bool verified;
+    bool failed;
+} DeviceParameterSaveSnapshot;
+
+/* 同一临界区读取保存代次和双槽写后校验结果。 */
+void DeviceParams_GetSaveSnapshot(DeviceParameterSaveSnapshot *out);
 /**
  * @brief 保存系统参数中的 request_device_params_save 逻辑。
  */
 uint32_t request_device_params_save(void); /* 独立取得事务后投递；关闭/忙/归还失败返回条件错误。 */
-/**
- * @brief Modbus写参后归一化AO运行期参数。
- * @return 1表示参数被修正，0表示未变化。
- */
-int_fast32_t normalize_ao_params_after_write(SafetyOutputAccessLease mutation); /* 启动兼容路径归一化 AO 参数 */
+/* 读取同一组罐高与探底标定差值，返回尺带坐标中的罐高，单位 0.1 mm。 */
+int64_t DeviceParams_GetCableCoordinateHeight01mm(void);
+/* 用尺带坐标计算探头位置，按有符号接口范围饱和。 */
+int32_t DeviceParams_PositionFromCableLength01mm(int32_t cable_length_01mm);
+/* 在已有票据内校验并发布主罐高或水罐高，越界返回 PARAM_RANGE_ERROR。 */
+uint32_t DeviceParams_ApplyCalibratedTankHeightInMutation(SafetyOutputAccessLease mutation,
+                                                        bool water_tank,
+                                                        uint32_t height_01mm);
+/* 抬升后校验并发布实测罐高、标定罐高、液位罐高和下次校尺基准。 */
+uint32_t DeviceParams_ApplyBottomCalibrationInMutation(SafetyOutputAccessLease mutation,
+                                                      uint32_t measured_height_01mm,
+                                                      uint32_t calibrated_height_01mm);
 /**
  * @brief 对候选 AO 配置执行源切换、非法旧量程回退和严格范围校验。
  *

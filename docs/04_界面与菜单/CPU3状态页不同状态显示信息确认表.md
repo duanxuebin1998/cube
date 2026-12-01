@@ -4,7 +4,9 @@
 
 工作区协议39尚未发布：新增界位测量只读未准入说明页，不形成新的可运行测量状态。四路来源5在普通域没有安全结果时固定逻辑报警/软件线圈失电，报警值显示`N/A`、该通道“动作禁用”显示“否”；原来源0～4保持原规则。两端构建和字库检查通过，OLED实屏和物理输出反馈未验证。
 
-适用版本：当前已提交固件组合为共享协议 `40`、CPU2 `V1.50.4.0` / CPU3 `V1.46.0.0`。协议31增加Newhall扭力模块温度，协议32增加多参数V4调试结果，协议33把AO电流显示改为三位小数，协议34启用`12-6`并新增`12-17`编码器故障显示；协议36增加`15-34`液位定时矫正失败，协议39/40增加界位安全候选的继电器/AO显示语义但生产准入仍关闭。`12-13`保留显示映射但当前仅作诊断统计。历史固件必须按对应CPU2版本选择故障表，不提供旧故障码别名或运行时翻译。
+2026-11-28 协议 43 开发候选。K1～K4 报警状态页首屏显示“线圈命令”和“接点反馈”。线圈显示通电或失电命令，V2 反馈显示待确认、已确认或故障，V1 显示无监测。交接和退出期间显示切换中，通信未就绪显示 N/A。安全域不沿用普通域的报警值和条件位。共享地址及位定义见[LTD共享Modbus协议卷第9.1节](../01_协议与寄存器/LTD共享Modbus协议/LTD共享Modbus协议卷.md#91-状态地址)。
+
+适用版本：当前已提交固件组合为共享协议 `40`、CPU2 `V1.51.0.0` / CPU3 `V1.46.0.0`。协议31增加Newhall扭力模块温度，协议32增加多参数V4调试结果，协议33把AO电流显示改为三位小数，协议34启用`12-6`并新增`12-17`编码器故障显示；协议36增加`15-34`液位定时矫正失败，协议39/40增加界位安全候选的继电器/AO显示语义但生产准入仍关闭。`12-13`保留显示映射但当前仅作诊断统计。历史固件必须按对应CPU2版本选择故障表，不提供旧故障码别名或运行时翻译。
 
 源码依据：`LTD_DISPLAY_CPU3/Application/display/display.c`、`LTD_DISPLAY_CPU3/Communication/internal/main_board_modbus/cpu2_communicate.c`、`LTD_DISPLAY_CPU3/Application/system_param/system_parameter.h`、`LTD_MAIN_CPU2/Services/Sensor/sensor.c`
 
@@ -33,7 +35,7 @@ CPU3 状态页第一行固定显示设备主状态文字。协议27的维护模�
 | 错误码 | `STATE_ERROR` | `device_status.error_code` | 状态行追加错误类型和位置，格式为 `type-pos` |
 | 故障详情 | `STATE_ERROR` 且 `error_code != NO_ERROR` | `Display_GetErrorReasonByCode(error_code)` | 结果区显示 `故障:` 原因，过长时拆成两行 |
 | 维护/AO叠加提示 | 运行快照有效时消费维护与AO仿真运行态；最后一次确认维护开启后快照失效时进入维护未知提示 | `maintenance_mode_active`、`ao_output_runtime.simulation_enabled`、CPU3 RAM最后确认维护开启锁存 | 仅维护显示“维护”/`MNT`；仅仿真显示“模拟”/`SIM`；两者同时开启显示“维模”/`M/S`；最后确认维护开启且快照失效显示“维护?”/`MNT?`；均关闭显示电机图标 |
-| 继电器报警状态页 | 进入 K1~K4 的“报警状态”只读页，且运行快照有效 | `relay_alarm_runtime[channel]`、本通道 `alarm_source`、`relay_alarm_inhibit_effective`、`relay_alarm_action_mask` | 普通来源0～4仍显示报警条件及维护屏蔽后的逻辑动作；来源5当前的阈值/组合位仅表示不可用替代报警，报警值显示N/A、动作禁用为否、最终逻辑报警为1，不表示实际越限或触点反馈。快照无效时各项显示N/A |
+| 继电器报警状态页 | 进入 K1~K4 的“报警状态”只读页，且运行快照有效 | `relay_alarm_runtime[channel]`、本通道 `alarm_source`、`relay_alarm_inhibit_effective`、`relay_alarm_action_mask` | 普通输出的普通来源显示报警条件及维护屏蔽后的逻辑动作。选「安全输出」或保留待迁移的「普通输出＋来源5」时，普通测量期间报警值显示N/A、动作禁用为否、最终逻辑报警为1。禁用通道退出逻辑报警和回读。这里显示的动作是软件命令。快照无效时各项显示N/A |
 | CPU2通信超时 | `STATE_ERROR` 且 `error_code == CPU2_COMM_TIMEOUT` | `CPU2_CommRecordFailure()`、`CPU2_CommShouldShowStartup()`、`CPU2_CommIsAvailable()`、`CPU2_CommCanSendCommand()` | 连续请求失败计数从0开始；1000 ms超时、非法响应、UART错误和TX DMA启动失败均按1次累计。已建立快照后，第1～2次失败只计数并重试，不清快照、不退回“通讯尝试中...”；连续第3次失败才清空公开快照并完整重同步；第10次置 `STATE_ERROR` 和 `0x00140007`，屏幕显示 `20-7`。冷启动页仍等待状态、协议和固定点握手；对外普通运行态只依赖状态、协议兼容和无通信故障，固定点字段单独等待固定点快照。只有完整包含设备状态和错误码的0x04响应才能解除故障锁存。任何已发起的非命令参数写失败仍立即关闭参数快照并强制补读，覆盖CPU2已写入但ACK丢失场景；普通命令响应不确定只消费对应参数确认位，不触发全量参数刷新，恢复出厂保持全量刷新特例。参数刷新期间普通写关闭，但状态/协议快照有效、协议匹配且无故障时，屏幕 `CMD_CANCEL_MEASUREMENT` 仍可达；SI `00009 Stop`现在也发送`CMD_CANCEL_MEASUREMENT`，不再进入维护模式，但仍按外部协议普通命令门禁处理，不使用屏幕专用绕过 |
 | CPU2/CPU3协议不匹配 | 当前连接协议快照有效且CPU2协议不等于CPU3协议 | `CPU2_CommIsProtocolCompatible()`、`CPU2_CommIsProtocolMismatch()` | 上电或恢复先读取`0x0010~0x0011`协议版本；确认不匹配后退出通讯尝试页并显示“协议版本不匹配”，不显示伪`20-7`，不读取新协议扩展区，不开放普通写或CPU2派生字段。协议心跳后续连续10次无合法响应时才转入`20-7`通信超时故障 |
 

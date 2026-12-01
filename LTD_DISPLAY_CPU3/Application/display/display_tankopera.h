@@ -46,6 +46,7 @@ bool DisplayTankOpera_IsDebugWeightWaitActive(void);
  * @return true 表示 AO 运行状态页需要跟随输入寄存器周期刷新。
  */
 bool DisplayTankOpera_IsAoRuntimeActive(void);
+bool DisplayTankOpera_IsRelayRuntimeActive(void);
 /**
  * @brief 判断当前前景页是否为CPU2通讯计数页。
  * @return true表示页面需要随屏幕刷新周期更新RAM计数。
@@ -155,6 +156,8 @@ typedef enum {
     KEYNUM_MENU_SI_ALARM,                /* SI 报警限值参数 */
 
     KEYNUM_MEASURE_INTERFACE_CLOSED,     /* 界位测量未准入说明；只读，不发启动命令 */
+    KEYNUM_RELAY_SETUP,
+    KEYNUM_AO_SETUP,
     KEYNUM_END
 } keymenuNumber;
 
@@ -371,8 +374,8 @@ typedef enum
     COM_NUM_DEVICEPARAM_BOTTOM_WEIGHT_THRESHOLD,        /* 探底扭力阈值，按触底减重量解释 */
     COM_NUM_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG,        /* 刷新罐高标志 */
     COM_NUM_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION,       /* 罐高最大偏差 */
-    COM_NUM_DEVICEPARAM_INITIAL_TANKHEIGHT,             /* 初始罐高 */
-    COM_NUM_DEVICEPARAM_CURRENT_TANKHEIGHT,             /* 当前罐高 */
+    COM_NUM_DEVICEPARAM_INITIAL_TANKHEIGHT,             /* 实测罐高 */
+    COM_NUM_DEVICEPARAM_CURRENT_TANKHEIGHT,             /* 标定罐高 */
 
     COM_NUM_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE, /* 罐底后编码器修正 */
     COM_NUM_DEVICEPARAM_WATER_LAG_CAP_THRESHOLD, /* 水位滞后电容阈值 */

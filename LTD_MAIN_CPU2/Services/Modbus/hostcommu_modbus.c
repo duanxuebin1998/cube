@@ -11,6 +11,7 @@
 #include "motor_ctrl.h"
 #include "AoOutput/ao_output.h"
 #include "Relay/relay_alarm_config.h"
+#include "cpu2_board.h"
 #include "fault_recovery.h"
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 #include "app_main.h"
@@ -375,7 +376,6 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
     uint32_t apply_result;
     uint32_t candidate_simulation_enabled;
     uint32_t candidate_simulation_raw;
-    int64_t sensor_position_01mm;
     int_fast32_t need_save = 0;
     int_fast32_t persist_write = 0;
     int_fast32_t command_arguments_only = 0;
@@ -517,6 +517,10 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
             apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, &candidate_params);
             if (apply_result != (uint32_t)NO_ERROR) {
                 candidate_rejection = (uint8_t)slavedevicebusy;
+            } else if ((candidate_params.cableCoordinateOffset01mm != previous_params.cableCoordinateOffset01mm) ||
+                       (candidate_params.oilLevelCorrection01mm != previous_params.oilLevelCorrection01mm)) {
+                /* 允许读取和原值回写，修正量的改变必须通过对应标定动作。 */
+                candidate_rejection = (uint8_t)illegaldatavalue;
             } else {
                 candidate_simulation_enabled = candidate_simulation_raw;
             }
@@ -527,12 +531,17 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         /* AO配置必须严格校验；源切换或当前源上限变化时成对加载默认量程。 */
         if (prepare_ao_params_for_write(&previous_params, &candidate_params, startAddr, regCount) != 0) {
             candidate_rejection = (uint8_t)illegaldatavalue;
+        } else if (!RelayAlarmConfig_WriteTransitionIsValid(
+                       &previous_params, &candidate_params, startAddr, regCount,
+                       Cpu2Board_GetRevision() == CPU2_BOARD_RELAY_EXPANSION)) {
+            candidate_rejection = (uint8_t)illegaldatavalue;
         } else if (!RelayAlarmConfig_WriteCandidateIsValid(&candidate_params, startAddr, regCount)) {
             /* 继电器候选按实际写字段校验；禁用通道可逐项配置，启用后仍保持完整约束。 */
             candidate_rejection = (uint8_t)illegaldatavalue;
-        } else if ((candidate_params.ao_output.work_mode == (uint32_t)AO_WORK_MODE_DISABLED) &&
+        } else if (((candidate_params.ao_output.work_mode == (uint32_t)AO_WORK_MODE_DISABLED) ||
+                    (candidate_params.ao_output.work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT)) &&
                    (candidate_simulation_enabled != 0U)) {
-            /* AO禁用时拒绝开启仿真；由输出模式切到禁用时清除潜伏的非持久化仿真状态。 */
+            /* 禁用和安全输出拒绝显式开启仿真。切入时与参数写同事务撤销旧仿真。 */
             if (LtdModbus_RangeContains(startAddr, regCount,
                                         (uint16_t)HOLDREGISTER_AO_SIMULATION_ENABLE, REG_STRIDE)) {
                 candidate_rejection = (uint8_t)illegaldatavalue;
@@ -542,6 +551,13 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
         } else { /* No action. */ }
     }
 
+    const bool ao_config_changed = candidate_rejection == 0U &&
+        (memcmp(&previous_params.ao_output, &candidate_params.ao_output,
+                sizeof(candidate_params.ao_output)) != 0);
+    if (ao_config_changed && AoOutput_IsConfigApplyBusy()) {
+        /* 前台已有AO动作时维持旧配置，避免旧动作在新配置受理后写DAC。 */
+        candidate_rejection = (uint8_t)slavedevicebusy;
+    }
     if (candidate_rejection == 0U) {
         /* 候选全部通过后才发布并应用；实际I/O仍核同一参数写票。 */
         if (!DeviceParams_IsMutationActive(param_write_lease)) {
@@ -577,20 +593,15 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
                                 (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE)) {
         DeviceCommandArguments_CapturePending(g_deviceParams.command);
     }
-    AoOutput_SetSimulationEnabled(candidate_simulation_enabled);
+    if (AoOutput_IsSimulationEnabled() != candidate_simulation_enabled) {
+        AoOutput_SetSimulationEnabled(candidate_simulation_enabled);
+    }
     WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);
 
     if (g_deviceParams.tankHeight != previous_tank_height) {
         /* 当前函数位于 UART5 中断，只重算缓存位置，不访问编码器或电机外设。 */
-        const uint32_t tank_height_01mm = g_deviceParams.tankHeight;
-        const int32_t cable_length_01mm = g_measurement.debug_data.cable_length;
-        sensor_position_01mm =
-            (int64_t)tank_height_01mm - (int64_t)cable_length_01mm;
-        if (sensor_position_01mm > (int64_t)INT32_MAX) {
-            sensor_position_01mm = (int64_t)INT32_MAX;
-        }
-        /* uint32_t 罐高减 int32_t 尺带长度，下界为 -INT32_MAX，不会负溢出。 */
-        g_measurement.debug_data.sensor_position = (int32_t)sensor_position_01mm;
+        g_measurement.debug_data.sensor_position =
+            DeviceParams_PositionFromCableLength01mm(g_measurement.debug_data.cable_length);
     }
 
     if (persist_write != 0) {
@@ -603,6 +614,10 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
             sendframe[2] = (uint8_t)slavedevicebusy;
             length = 3;
         }
+    }
+    if (ao_config_changed) {
+        /* 运行参数已经发布；下发确认和延迟保存分别报告，互不代替。 */
+        AoOutput_RequestConfigApply();
     }
     return Response10FinishParameterWrite(param_write_lease, sendframe, length);
 }

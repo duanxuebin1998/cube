@@ -62,7 +62,9 @@ static const char * relay_operating_mode_str(uint32_t value)
     case RELAY_ALARM_OPERATING_DISABLED:
         return "禁用";
     case RELAY_ALARM_OPERATING_OUTPUT_PASSIVE:
-        return "无源输出";
+        return "普通输出";
+    case RELAY_ALARM_OPERATING_OUTPUT_SIL:
+        return "安全输出";
     default:
         return "未定义";
     }
@@ -288,8 +290,8 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"更新罐高标志",	0,	COM_NUM_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG,	HOLDREGISTER_DEVICEPARAM_REFRESH_TANKHEIGHT_FLAG,	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"UpdTankHeight"},
 {(uint8_t*)"实测罐高最大偏差",	0,	COM_NUM_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION,	HOLDREGISTER_DEVICEPARAM_MAX_TANKHEIGHT_DEVIATION,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"MaxDev"},
 {(uint8_t*)"罐底后编码器修正",	0,	COM_NUM_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE,	HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_ENABLE,	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"BotEncFix"},
-{(uint8_t*)"初始罐高",	0,	COM_NUM_DEVICEPARAM_INITIAL_TANKHEIGHT,	HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	false,	TYPE_INT,	7,	NULL,	(uint8_t*)"InitTankH"},
-{(uint8_t*)"当前罐高",	0,	COM_NUM_DEVICEPARAM_CURRENT_TANKHEIGHT,	HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	false,	TYPE_INT,	7,	NULL,	(uint8_t*)"CurrTankH"},
+{(uint8_t*)"实测罐高",	0,	COM_NUM_DEVICEPARAM_INITIAL_TANKHEIGHT,	HOLDREGISTER_DEVICEPARAM_INITIAL_TANKHEIGHT,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	false,	TYPE_INT,	7,	NULL,	(uint8_t*)"MeasTankH"},
+{(uint8_t*)"标定罐高",	0,	COM_NUM_DEVICEPARAM_CURRENT_TANKHEIGHT,	HOLDREGISTER_DEVICEPARAM_CURRENT_TANKHEIGHT,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	false,	TYPE_INT,	7,	NULL,	(uint8_t*)"CalTankH"},
 
 {(uint8_t*)"磁通量D",	0,	COM_NUM_DEVICEPARAM_DENSITYCORRECTION,	HOLDREGISTER_DEVICEPARAM_DENSITYCORRECTION,	2,	false,	-100000,	100000,	(uint8_t*)"kg/m3",	2,	-100000,	true,	TYPE_INT,	6,	NULL,	(uint8_t*)"DensityCorr"},
 {(uint8_t*)"磁通量T",	0,	COM_NUM_DEVICEPARAM_TEMPERATURECORRECTION,	HOLDREGISTER_DEVICEPARAM_TEMPERATURECORRECTION,	2,	false,	-1000,	1000,	(uint8_t*)"℃",	1,	-1000,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"TempCorr"},
@@ -318,7 +320,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"瓦锡兰探底间隔",	0,	COM_NUM_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL,	HOLDREGISTER_DEVICEPARAM_WARTSILA_BOTTOM_DETECT_INTERVAL,	2,	true,	0,	100,	(uint8_t*)"次",	0,	0,	true,	TYPE_INT,	3,	NULL,	(uint8_t*)"WBotFreq"},
 {(uint8_t*)"探底修正罐高",	0,	COM_NUM_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT,	HOLDREGISTER_DEVICEPARAM_BOTTOM_ENCODER_CORRECTION_TANK_HEIGHT,	2,	false,	0,	0,	(uint8_t*)"mm",	1,	0,	true,	TYPE_INT,	7,	NULL,	(uint8_t*)"BotFixH"},
 
-{(uint8_t*)"工作模式",	0,	COM_NUM_DEVICEPARAM_AO_WORK_MODE,	HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE,	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"WorkMode"},
+{(uint8_t*)"工作模式",	0,	COM_NUM_DEVICEPARAM_AO_WORK_MODE,	HOLDREGISTER_DEVICEPARAM_AO_WORK_MODE,	2,	true,	AO_WORK_MODE_DISABLED,	AO_WORK_MODE_SAFETY_OUTPUT,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"WorkMode"},
 {(uint8_t*)"电流模式",	0,	COM_NUM_DEVICEPARAM_AO_CURRENT_MODE,	HOLDREGISTER_DEVICEPARAM_AO_CURRENT_MODE,	2,	true,	0,	3,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"CurrentMode"},
 {(uint8_t*)"输出源",	0,	COM_NUM_DEVICEPARAM_AO_OUTPUT_SOURCE,	HOLDREGISTER_DEVICEPARAM_AO_OUTPUT_SOURCE,	2,	true,	0,	3,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"Source"},
 {(uint8_t*)"电流修正",	0,	COM_NUM_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000,	HOLDREGISTER_DEVICEPARAM_AO_CURRENT_CORRECTION_MA_X1000,	2,	true,	AO_CURRENT_CORRECTION_MIN_MA_X1000,	AO_CURRENT_CORRECTION_MAX_MA_X1000,	(uint8_t*)"mA",	3,	0,	true,	TYPE_INT,	5,	NULL,	(uint8_t*)"AOTrim"},
@@ -352,7 +354,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"SI探底频次",	0,	COM_NUM_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL,	HOLDREGISTER_DEVICEPARAM_SI_PROFILE_BOTTOM_DETECT_INTERVAL,	2,	true,	1,	1000,	(uint8_t*)"次",	0,	0,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"SIBtmInt"},
 
 /* ==================== 继电器报警输出配置（四路） ==================== */
-{(uint8_t*)"K1工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY1_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(0U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1WorkMode"},
+{(uint8_t*)"K1工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY1_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(0U),	2,	true,	RELAY_ALARM_OPERATING_DISABLED,	RELAY_ALARM_OPERATING_OUTPUT_SIL,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1WorkMode"},
 {(uint8_t*)"K1输出报警组合",	0,	COM_NUM_DEVICEPARAM_RELAY1_DIGITAL_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(0U),	2,	true,	0,	7,	NULL,	0,	0,	true,	TYPE_INT,	2,	ret_arr_word,	(uint8_t*)"K1OutAlarm"},
 {(uint8_t*)"K1接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY1_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(0U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1Contact"},
 {(uint8_t*)"K1报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY1_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(0U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1AlarmMode"},
@@ -366,7 +368,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K1阻尼系数",	0,	COM_NUM_DEVICEPARAM_RELAY1_DAMPING_FACTOR,	HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(0U),	2,	true,	0,	0,	NULL,	0,	0,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"K1Damping"},
 {(uint8_t*)"K1清除锁存报警",	0,	COM_NUM_DEVICEPARAM_RELAY1_CLEAR_ALARM,	HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(0U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K1Clear"},
 
-{(uint8_t*)"K2工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY2_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(1U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2WorkMode"},
+{(uint8_t*)"K2工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY2_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(1U),	2,	true,	RELAY_ALARM_OPERATING_DISABLED,	RELAY_ALARM_OPERATING_OUTPUT_SIL,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2WorkMode"},
 {(uint8_t*)"K2输出报警组合",	0,	COM_NUM_DEVICEPARAM_RELAY2_DIGITAL_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(1U),	2,	true,	0,	7,	NULL,	0,	0,	true,	TYPE_INT,	2,	ret_arr_word,	(uint8_t*)"K2OutAlarm"},
 {(uint8_t*)"K2接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY2_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(1U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2Contact"},
 {(uint8_t*)"K2报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY2_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(1U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2AlarmMode"},
@@ -380,7 +382,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K2阻尼系数",	0,	COM_NUM_DEVICEPARAM_RELAY2_DAMPING_FACTOR,	HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(1U),	2,	true,	0,	0,	NULL,	0,	0,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"K2Damping"},
 {(uint8_t*)"K2清除锁存报警",	0,	COM_NUM_DEVICEPARAM_RELAY2_CLEAR_ALARM,	HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(1U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K2Clear"},
 
-{(uint8_t*)"K3工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY3_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(2U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3WorkMode"},
+{(uint8_t*)"K3工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY3_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(2U),	2,	true,	RELAY_ALARM_OPERATING_DISABLED,	RELAY_ALARM_OPERATING_OUTPUT_SIL,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3WorkMode"},
 {(uint8_t*)"K3输出报警组合",	0,	COM_NUM_DEVICEPARAM_RELAY3_DIGITAL_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(2U),	2,	true,	0,	7,	NULL,	0,	0,	true,	TYPE_INT,	2,	ret_arr_word,	(uint8_t*)"K3OutAlarm"},
 {(uint8_t*)"K3接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY3_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(2U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3Contact"},
 {(uint8_t*)"K3报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY3_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(2U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3AlarmMode"},
@@ -394,7 +396,7 @@ struct ParameterMetadata param_meta[] = {
 {(uint8_t*)"K3阻尼系数",	0,	COM_NUM_DEVICEPARAM_RELAY3_DAMPING_FACTOR,	HOLDREGISTER_DEVICEPARAM_RELAY_DAMPING_FACTOR(2U),	2,	true,	0,	0,	NULL,	0,	0,	true,	TYPE_INT,	4,	NULL,	(uint8_t*)"K3Damping"},
 {(uint8_t*)"K3清除锁存报警",	0,	COM_NUM_DEVICEPARAM_RELAY3_CLEAR_ALARM,	HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(2U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K3Clear"},
 
-{(uint8_t*)"K4工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY4_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(3U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4WorkMode"},
+{(uint8_t*)"K4工作模式",	0,	COM_NUM_DEVICEPARAM_RELAY4_OPERATING_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(3U),	2,	true,	RELAY_ALARM_OPERATING_DISABLED,	RELAY_ALARM_OPERATING_OUTPUT_SIL,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4WorkMode"},
 {(uint8_t*)"K4输出报警组合",	0,	COM_NUM_DEVICEPARAM_RELAY4_DIGITAL_SOURCE,	HOLDREGISTER_DEVICEPARAM_RELAY_DIGITAL_SOURCE(3U),	2,	true,	0,	7,	NULL,	0,	0,	true,	TYPE_INT,	2,	ret_arr_word,	(uint8_t*)"K4OutAlarm"},
 {(uint8_t*)"K4接点类型",	0,	COM_NUM_DEVICEPARAM_RELAY4_CONTACT_TYPE,	HOLDREGISTER_DEVICEPARAM_RELAY_CONTACT_TYPE(3U),	2,	true,	0,	1,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4Contact"},
 {(uint8_t*)"K4报警模式",	0,	COM_NUM_DEVICEPARAM_RELAY4_ALARM_MODE,	HOLDREGISTER_DEVICEPARAM_RELAY_ALARM_MODE(3U),	2,	true,	0,	2,	NULL,	0,	0,	true,	TYPE_INT,	1,	ret_arr_word,	(uint8_t*)"K4AlarmMode"},
@@ -634,8 +636,8 @@ void print_device_params(void)
     printf("  %-32s : %lu\r\n", "探底扭力阈值", (unsigned long)params.bottom_weight_threshold);
     printf("  %-32s : %lu\r\n", "更新罐高标志", (unsigned long)params.refreshTankHeightFlag);
     printf("  %-32s : %lu\r\n", "实测罐高最大偏差", (unsigned long)params.maxTankHeightDeviation);
-    printf("  %-32s : %lu\r\n", "初始罐高", (unsigned long)params.initialTankHeight);
-    printf("  %-32s : %lu\r\n", "当前罐高", (unsigned long)params.currentTankHeight);
+    printf("  %-32s : %lu\r\n", "实测罐高", (unsigned long)params.initialTankHeight);
+    printf("  %-32s : %lu\r\n", "标定罐高", (unsigned long)params.currentTankHeight);
     printf("  %-32s : %lu\r\n", "罐底后编码器修正", (unsigned long)params.bottom_encoder_correction_enable);
 
     /* 修正 */

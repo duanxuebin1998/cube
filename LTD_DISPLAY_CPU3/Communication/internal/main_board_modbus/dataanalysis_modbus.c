@@ -180,6 +180,10 @@ static void read_ao_output_runtime_from_regs(const uint16_t *regs, volatile AoOu
     state->simulation_enabled = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_SIMULATION_ENABLED);
     state->dac_readback_mA_x100 = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_DAC_READBACK_MA_X100);
     state->dac_readback_valid = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_DAC_READBACK_VALID);
+    state->apply_state = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_APPLY_STATE);
+    state->requested_generation = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_REQUESTED_GENERATION);
+    state->applied_generation = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_APPLIED_GENERATION);
+    state->current_valid = read_u32_from_regs(regs, REG_AO_OUTPUT_RUNTIME_CURRENT_VALID);
 }
 
 /* ===================== 参数结构体 <-> 保持寄存器映射 ===================== */
@@ -737,6 +741,10 @@ void read_measurement_result_from_InputRegisters(uint16_t *regs) {
 	/* 维护与继电器状态槽均来自同一CPU2权威输入快照。 */
 	g_measurement.device_status.maintenance_mode_active =
 		read_u32_from_regs(cregs, REG_MAINTENANCE_MODE_ACTIVE);
+	g_measurement.device_status.relay_output_presentation =
+		read_u32_from_regs(cregs, REG_RELAY_OUTPUT_PRESENTATION);
+	g_measurement.device_status.relay_output_board_version =
+		read_u32_from_regs(cregs, REG_RELAY_OUTPUT_BOARD_VERSION);
 	g_measurement.device_status.relay_alarm_inhibit_effective =
 		read_u32_from_regs(cregs, REG_RELAY_ALARM_INHIBIT_EFFECTIVE);
 	g_measurement.device_status.relay_alarm_action_mask =

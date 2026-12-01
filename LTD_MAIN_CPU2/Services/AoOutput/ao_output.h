@@ -17,7 +17,10 @@ typedef enum {
     AO_OUTPUT_SOURCE_FIXED = 4U, /* 当前目标来自固定电流模式。 */
     AO_OUTPUT_SOURCE_DISABLED = 5U, /* 当前目标来自输出关闭。 */
     AO_OUTPUT_SOURCE_DRIVER_ERROR = 6U, /* 当前目标来自驱动异常回退值。 */
-    AO_OUTPUT_SOURCE_HOLD_LAST = 7U /* 当前目标来自最近一次有效电流。 */
+    AO_OUTPUT_SOURCE_HOLD_LAST = 7U, /* 当前目标来自最近一次有效电流。 */
+    AO_OUTPUT_SOURCE_SAFETY_STANDBY = 8U, /* 安全测量未接管时的报警目标。 */
+    AO_OUTPUT_SOURCE_SAFETY_HANDOVER = 9U, /* 普通输出访问已关；不发布普通电流快照。 */
+    AO_OUTPUT_SOURCE_CONFIG_INVALID = 10U /* 旧普通模式仍绑定安全界位，等待重新配置。 */
 } AoOutputSource;
 
 typedef struct {
@@ -45,6 +48,10 @@ typedef struct {
     uint32_t simulation_enabled; /* AO 仿真输出当前是否生效的运行态标志。 */
     uint32_t dac_readback_mA_x100; /* DAC 回读电流百倍定点值，单位为 0.01 mA；该字段保存已经缩放的整数定点值，换算物理量时只能应用一次缩放。 */
     uint32_t dac_readback_valid; /* DAC 回读电流已由有效驱动诊断换算得到的标志。 */
+    uint32_t apply_state; /* AO下发状态，取值为AoApplyState。 */
+    uint32_t requested_generation; /* 本次上电的AO配置代次。 */
+    uint32_t applied_generation; /* 确认完成的AO配置代次，0表示没有确认。 */
+    uint32_t current_valid; /* 当前代次的下发电流可用，不代表端子实测。 */
 } AoOutputRuntime;
 
 /**
@@ -143,6 +150,12 @@ uint32_t AoOutput_IsSimulationEnabled(void);
  * @param runtime 用于接收当前模拟输出目标、实际值、诊断和状态标志的一致快照。
  */
 void AoOutput_GetRuntimeSnapshot(AoOutputRuntime *runtime);
+
+/* 参数事务提交后调用，只使旧确认失效并投递一次受控AO刷新。 */
+void AoOutput_RequestConfigApply(void);
+
+/* 参数写入口检查是否有旧配置的AO动作在途。 */
+bool AoOutput_IsConfigApplyBusy(void);
 /**
  * @brief 返回兼容旧调用点的只读运行态指针。
  *

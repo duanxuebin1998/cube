@@ -2410,7 +2410,7 @@ static uint32_t MotorMotion_CalcJogSlowdownDistanceMm(float_t current_mm,
     }
 
     /* current_mm 是传感器位置，卷筒速度换算必须使用当前尺带长度。 */
-    tape_length_mm = ((double_t)g_deviceParams.tankHeight * 0.1) - (double_t)current_mm;
+    tape_length_mm = ((double_t)DeviceParams_GetCableCoordinateHeight01mm() * 0.1) - (double_t)current_mm;
     if (((isfinite(tape_length_mm) == 0)) || (tape_length_mm < 0.0)) {
         tape_length_mm = (double_t)g_measurement.debug_data.cable_length * 0.1;
     }

@@ -121,7 +121,8 @@ def main() -> int:
     source = output / "ordinary_relay_wait_host.c"
     executable = output / "ordinary_relay_wait_host.exe"
     source.write_text(build_source(args.before_root), encoding="utf-8", newline="\n")
-    includes = ["-I", str(CPU2 / "Services/ParamStorage")]
+    includes = ["-I", str(CPU2 / "Services/ParamStorage"),
+                "-I", str(CPU2 / "BSP/Peripherals/inc")]
     compiled = run_logged(output, "compile", [compiler, "-std=c11", "-Wall", "-Wextra",
         "-Werror", *includes, str(source), "-o", str(executable)])
     if compiled.returncode:
@@ -136,6 +137,7 @@ PREAMBLE = r'''
 #include <stdlib.h>
 #include <string.h>
 #include "system_parameter.h"
+#include "cpu2_board.h"
 #define HOST_CHECK(x) do { if (!(x)) { fprintf(stderr, "RELAY_WAIT_ASSERT line=%u expression=%s\n", (unsigned)__LINE__, #x); exit(1); } } while (0)
 #define RELAY_OUTPUT_COUNT RELAY_ALARM_CHANNEL_COUNT
 #define FAULT_ASYNC_SOURCE_STARTUP 1U
@@ -153,6 +155,7 @@ static DeviceCommandArgumentSnapshot g_active_command_arguments;
 static volatile uint32_t g_command_argument_generations[DEVICE_COMMAND_ARG_COUNT];
 static RelayOutputFeedbackSnapshot relay_feedback_snapshot;
 static uint8_t relay_feedback_fault_mask, relay_output_initialized;
+static Cpu2BoardRevision host_board_revision;
 static uint32_t host_now, host_elapsed, host_ready_after, host_fault_after;
 static uint32_t host_command_after, host_argument_after, host_delay_calls;
 static uint32_t host_irq, host_ipsr, host_basepri, host_faultmask;
@@ -175,9 +178,18 @@ static void __set_PRIMASK(uint32_t value) { host_irq = value; }
 static void __DMB(void) { }
 static uint32_t HAL_GetTick(void) { return host_now; }
 static void HAL_Delay(uint32_t milliseconds);
+Cpu2BoardRevision Cpu2Board_GetRevision(void) { return host_board_revision; }
 SafetyOutputAccessResult SafetyOutputAccess_CheckOrdinaryAdmission(void)
 { return SAFETY_OUTPUT_ACCESS_GRANTED; }
 static uint32_t FaultManager_GetLatchedAsyncError(void) { return host_async_fault; }
+static const char *GetShortFilename(const char *path) { return path; }
+static void FaultManager_SetErrorState(uint32_t code, const char *file, uint32_t line, const char *function)
+{
+    (void)file;
+    (void)line;
+    (void)function;
+    g_measurement.device_status.error_code = code;
+}
 static uint8_t FaultRecovery_CommandRequiresRunningConfirmation(CommandType command)
 { (void)command; return 0U; }
 static int HostQuietPrint(const char *format, ...) { (void)format; return 0; }
@@ -260,6 +272,7 @@ static void HostReset(void)
     new_command_ready = 0U;
     relay_feedback_fault_mask = 0U;
     relay_output_initialized = 1U;
+    host_board_revision = CPU2_BOARD_RELAY_EXPANSION;
     relay_feedback_snapshot.monitored_mask = 1U;
     g_deviceParams.relayAlarm[0].operating_mode = 1U;
     g_deviceParams.calibrateOilLevel = 1234U;
@@ -359,6 +372,23 @@ static void TestRecoveryOwnership(void)
 }
 
 #if HOST_HAS_WAIT
+/* V1 启用继电器输出时只依赖初始化就绪，无需触点确认。 */
+static void TestV1WithoutFeedback(void)
+{
+    HostReset();
+    host_board_revision = CPU2_BOARD_LEGACY;
+    relay_feedback_snapshot.monitored_mask = 0U;
+    relay_output_initialized = 0U;
+    HOST_CHECK(RelayOutput_CheckMeasurementStart() == STATE_SWITCH);
+
+    relay_output_initialized = 1U;
+    HOST_CHECK(RelayOutput_CheckMeasurementStart() == NO_ERROR);
+    App_ExecuteMeasureCommand(HostTake(CMD_FIND_OIL), (SafetyOutputActivityLease){0});
+    HOST_CHECK(host_delay_calls == 0U && host_dispatches == 1U);
+    HOST_CHECK(g_measurement.device_status.error_code == NO_ERROR);
+    puts("v1-relay-output: initialized, no feedback wait, ordinary dispatch PASS");
+}
+
 /* 直接核对无等待快路径、无效调用域及滴答回绕，不复制等待算法。 */
 static void TestWaitEdges(void)
 {
@@ -400,6 +430,7 @@ int main(void)
     TestSiReturnCandidate();
     TestRecoveryOwnership();
 #if HOST_HAS_WAIT
+    TestV1WithoutFeedback();
     TestWaitEdges();
 #endif
     puts("ORDINARY_MEASUREMENT_RELAY_WAIT=PASS; actual-source host regression; hardware not tested");

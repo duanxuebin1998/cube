@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>继电器、AO 与安全测量门禁</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #192b3a;
+  --muted: #4e6577;
+  --accent: #175876;
+  --line: #d4dfe7;
+  --page: #f2f6f9;
+  --paper: #fff;
+  --normal: #e8f3fb;
+  --safety: #e6f3ee;
+  --disabled: #eef1f4;
+  --warm: #faf4e4;
+  --radius: 9px;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: var(--page); }
+a { color: #145a7c; text-underline-offset: .16em; }
+a:hover { color: #0d3850; }
+:focus-visible { outline: 2px solid #176c9a; outline-offset: 3px; }
+p { margin: 0 0 11px; }
+ul, ol { margin-top: 8px; margin-bottom: 12px; padding-left: 1.4rem; }
+li + li { margin-top: .35rem; }
+h1, h2, h3 { line-height: 1.25; }
+h2, h3 { color: #132f43; }
+h2 { margin: 0 0 14px; font-size: 1.65rem; }
+h3 { margin: 18px 0 8px; font-size: 1.12rem; }
+code {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0;
+  background: #eef3f7;
+  padding: .08em .3em;
+  border-radius: 4px;
+  color: #1a485f;
+  white-space: nowrap;
+}
+.skip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 2;
+  transform: translateY(-200%);
+  background: #fff;
+  padding: .4em .8em;
+}
+.skip:focus { transform: none; }
+.hero { color: #f3f7fb; background: #123248; border-bottom: 4px solid #489194; }
+.hero-inner { max-width: 1520px; margin: 0 auto; padding: 34px 34px 27px; }
+.eyebrow { font-size: .84rem; color: #b9dae4; letter-spacing: .08em; margin-bottom: 9px; }
+.hero h1 {
+  margin: 0 0 12px;
+  font-size: clamp(1.9rem, 3.65vw, 3.18rem);
+  letter-spacing: .015em;
+}
+.subtitle { color: #dfebf2; font-size: 1rem; margin-bottom: 22px; }
+.baseline { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 0; }
+.baseline div { display: flex; align-items: baseline; gap: 8px; }
+.baseline dt { font-size: .8rem; color: #b9d5e2; }
+.baseline dd { margin: 0; font-size: .86rem; }
+.baseline code { background: #264859; color: #f0f7f8; }
+.layout {
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 24px 28px 35px;
+  display: grid;
+  grid-template-columns: minmax(145px, 177px) minmax(0, 1fr);
+  gap: 22px;
+}
+aside nav {
+  position: sticky;
+  top: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 13px 11px 11px;
+}
+.nav-title { color: var(--ink); margin: 0 0 6px 8px; font-size: .85rem; font-weight: 700; }
+aside a {
+  display: block;
+  padding: 6px 8px;
+  color: #294b5e;
+  text-decoration: none;
+  font-size: .91rem;
+  border-radius: 4px;
+}
+aside a:hover, aside a:focus-visible { background: #e7f0f5; color: #0b405a; }
+main { min-width: 0; }
+section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 25px 27px;
+  margin-bottom: 19px;
+  scroll-margin-top: 16px;
+}
+.intro { color: #344f62; max-width: 85ch; margin-bottom: 15px; }
+.mode-grid, .two-columns, .issue-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px 0 16px; }
+.mode-card { border: 1px solid var(--line); border-radius: 7px; padding: 13px 16px; }
+.mode-card h3 { margin: 0 0 8px; }
+.mode-card p { margin: 0; }
+.mode-muted { background: var(--disabled); }
+.mode-normal { background: var(--normal); }
+.mode-safety { background: var(--safety); }
+.value-tag {
+  font-family: Consolas, monospace;
+  font-size: .9em;
+  min-width: 1.65em;
+  padding: .14em .35em;
+  display: inline-block;
+  text-align: center;
+  margin-right: .25em;
+  border-radius: 4px;
+  color: #143445;
+  background: #fff;
+  border: 1px solid #cbdbe3;
+}
+.note { background: #eef5f8; padding: 13px 17px; border-left: 3px solid #6093a8; margin: 13px 0; }
+.strong-note { background: var(--warm); border-left-color: #9c762d; }
+.note p:last-child, .issue-list p:last-child { margin-bottom: 0; }
+.source-line { margin: 13px 0 0; font-size: .85rem; color: var(--muted); }
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 15px;
+  padding: 12px 14px;
+  margin: 16px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f2f7fa;
+}
+.filter label { display: grid; gap: 3px; font-size: .83rem; font-weight: 600; }
+.filter input, .filter select {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #94abba;
+  border-radius: 5px;
+  min-height: 38px;
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 400;
+}
+.filter input { min-width: 235px; }
+.filter-status { margin: 0 0 7px auto; font-size: .84rem; color: var(--muted); }
+.filter-empty { color: var(--muted); margin: 7px 0; }
+.table-wrap {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 10px 0 15px;
+}
+table { border-collapse: collapse; width: 100%; font-size: .89rem; line-height: 1.58; }
+thead th { color: #173c50; background: #edf3f7; border-bottom: 1px solid #c8d6df; }
+th, td { padding: 9px 10px; text-align: left; vertical-align: top; }
+tbody th { color: #1a3346; font-weight: 650; }
+tbody th small { display: block; overflow-wrap: anywhere; margin-top: 3px; font-family: Consolas, monospace; font-size: .8em; font-weight: 400; color: var(--muted); }
+tbody tr + tr > * { border-top: 1px solid var(--line); }
+tbody tr:nth-child(even) { background: #f8fbfd; }
+.holding-map { min-width: 905px; }
+.holding-map thead th:nth-child(1) { width: 10%; }
+.holding-map thead th:nth-child(2) { width: 17%; }
+.holding-map thead th:nth-child(3) { width: 17%; }
+.holding-map thead th:nth-child(4) { width: 13%; }
+.holding-map thead th:nth-child(5) { width: 22%; }
+.holding-map thead th:nth-child(6) { width: 21%; }
+.address-grid { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 4px; }
+.address-grid code { color: #1b4562; font-size: .86em; }
+.holding-map[data-mode="disabled"] .disabled { background: var(--disabled); }
+.holding-map[data-mode="normal"] .normal { background: var(--normal); }
+.holding-map[data-mode="safety"] .safety { background: var(--safety); }
+.status-map th:nth-child(2), .gate-map th:nth-child(3) { min-width: 125px; }
+.runtime-map, .ao-map, .gate-map, .example-map { min-width: 530px; }
+.lh-map { min-width: 415px; }
+.tight th, .tight td { padding: 7px 9px; }
+.flow {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+.flow li {
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-top: 3px solid #548695;
+  border-radius: 6px;
+  background: #f7fafc;
+}
+.flow h3 { margin: 0 0 6px; }
+.flow p { margin: 0; }
+.two-columns { margin-top: 13px; }
+.two-columns article > h3 { margin-top: 3px; }
+.steps li { padding-left: .13rem; }
+.gate-list { padding: 0; margin: 18px 0 0; list-style: none; counter-reset: stage; }
+.gate-list li {
+  position: relative;
+  counter-increment: stage;
+  padding: 0 5px 16px 47px;
+  margin: 0;
+}
+.gate-list li::before {
+  content: counter(stage);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #e8f2f5;
+  border: 1px solid #a1bdc6;
+  color: #214e62;
+  font: 600 .94rem Consolas, monospace;
+}
+.gate-list li:not(:last-child)::after {
+  content: "";
+  background: #adc5ce;
+  width: 1px;
+  position: absolute;
+  left: 14px;
+  top: 33px;
+  height: calc(100% - 35px);
+}
+.gate-list h3 { margin-top: 0; }
+.gate-list p { margin: 0; }
+.issue-list article { border: 1px solid var(--line); background: #fafcfd; border-radius: 6px; padding: 12px 15px; }
+.issue-list h3 { margin-top: 0; }
+.sources { margin: 10px 0 0; }
+.sources div { padding: 9px 0; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.sources dt { font-weight: 700; }
+.sources dd { margin: 2px 0 0; }
+footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 1120px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  aside nav { position: static; display: flex; flex-wrap: wrap; gap: 1px 4px; padding: 8px 11px; }
+  .nav-title { margin: 7px 5px 0 2px; }
+}
+@media (max-width: 690px) {
+  .hero-inner { padding: 23px 18px 21px; }
+  .layout { padding: 13px 11px 25px; gap: 12px; }
+  section { padding: 18px 15px; margin-bottom: 12px; }
+  .mode-grid, .two-columns, .issue-list, .flow { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .filter { align-items: stretch; }
+  .filter label:first-child { flex: 1 1 100%; }
+  .filter input { min-width: 0; width: 100%; }
+  .filter-status { flex: 1 1 100%; margin: 0; }
+  aside a { padding: 5px 6px; }
+}
+@media print {
+  :root { font-size: 10pt; }
+  body, .hero, section { color: #141414; background: #fff; }
+  .hero { border-color: #444; }
+  .hero-inner { padding: 0 0 12px; }
+  .hero h1 { font-size: 23pt; }
+  .hero .subtitle, .hero .eyebrow, .baseline dt, .baseline code { color: #222; background: #fff; }
+  .layout { display: block; margin: 0; padding: 0; }
+  aside, .skip, .filter, .filter-empty, footer { display: none !important; }
+  section { border: 0; border-radius: 0; margin: 0; padding: 13px 0; }
+  .table-wrap { overflow: visible; border-radius: 0; }
+  table { font-size: 8pt; table-layout: auto; min-width: 0 !important; }
+  thead { display: table-header-group; }
+  th, td { padding: 4px; }
+  .address-grid { grid-template-columns: max-content; gap: 1px; }
+  .address-grid code[hidden] { display: block !important; }
+  .holding-map tr[hidden] { display: table-row !important; }
+  tr, .mode-card, .issue-list article, .gate-list li { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">CUBE / DSM · 程序与寄存器</p>
+    <h1>继电器、AO 与安全测量门禁</h1>
+    <p class="subtitle">查阅屏幕和 LTD 的配置写入、FRAM 保存、继电器反馈、AO 电流与安全测量门禁。</p>
+    <dl class="baseline">
+      <div><dt>源码日期</dt><dd>2026-11-28</dd></div>
+      <div><dt>共享协议</dt><dd>44 · 工作区候选</dd></div>
+      <div><dt>Git 基线</dt><dd><code>1add7e16</code> + 当前工作区改动</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <nav aria-label="文档目录">
+      <p class="nav-title">目录</p>
+      <a href="#modes">三种工作模式</a>
+      <a href="#holding">四路配置寄存器</a>
+      <a href="#apply">写入、保存与动作</a>
+      <a href="#feedback">状态与反馈寄存器</a>
+      <a href="#ao">AO 配置与输出</a>
+      <a href="#gate">安全测量门禁</a>
+      <a href="#gate-registers">门禁相关寄存器</a>
+      <a href="#example">读表示例</a>
+      <a href="#issues">当前实现的边界</a>
+      <a href="#lh">LH 地址对照</a>
+      <a href="#sources">源码与资料</a>
+    </nav>
+  </aside>
+
+  <main id="main">
+    <section id="modes" aria-labelledby="modes-title">
+      <h2 id="modes-title">三种工作模式</h2>
+      <p class="intro"><strong>K1～K4 可以分别设置。</strong>安全预检接受“禁用”和“安全输出”同时存在。任一路配置为“普通输出”便拒绝安全启动，即使该路选了“无报警组合”。</p>
+      <div class="mode-grid">
+        <article class="mode-card mode-muted">
+          <h3><span class="value-tag">0</span> 禁用</h3>
+          <p>线圈目标为失电，保留原配置。安全运行跳过该路驱动和反馈。四路出厂均为禁用。</p>
+        </article>
+        <article class="mode-card mode-normal">
+          <h3><span class="value-tag">1</span> 普通输出</h3>
+          <p>按普通测量值、报警组合、接点类型和报警模式动作。可选择锁存和测量值无效时的策略。</p>
+        </article>
+        <article class="mode-card mode-safety">
+          <h3><span class="value-tag">2</span> 安全输出</h3>
+          <p>仅 V2 可配置。接线使用 COM–NO。安全结果有效且报警条件均未成立时才命令通电，其余状态命令失电报警。</p>
+        </article>
+      </div>
+      <div class="note">
+        <p><strong>板型识别。</strong>CPU2 上电使能 <code>PG3</code> 内部上拉，读取一次。高电平为 V1，低电平为 V2（继电器外置）。V1 运行普通输出时只发布软件命令。V2 对启用通道监视两路反馈，普通测量启动也会检查其状态。</p>
+        <p><strong>兼容数据。</strong>工作模式 <code>3</code> 供非法配置隔离后诊断回读。旧参数 <code>模式 1 + 来源 5</code> 保留为待迁移配置，普通运行按失电报警处理，安全预检按模式 1 拒绝。</p>
+      </div>
+      <p class="source-line"><a href="#src-board">板型识别</a> · <a href="#src-ordinary">普通动作</a> · <a href="#src-safety">安全动作</a></p>
+    </section>
+
+    <section id="holding" aria-labelledby="holding-title">
+      <h2 id="holding-title">四路配置寄存器</h2>
+      <p class="intro">下表使用 <strong>PDU 零基起始地址</strong>。板间协议和对外 LTD 共用这组地址。<code>FC03</code> 读保持寄存器，<code>FC10</code> 写完整字段。每个字段占两个 16 位寄存器，高字在前。</p>
+      <p>K1～K4 整路块的起始地址为 <code>0x0700</code>、<code>0x071A</code>、<code>0x0734</code>、<code>0x074E</code>，每路 13 个字段、26 个寄存器。若上位机使用 400001 起算的参考号，K1 工作模式 <code>0x0700</code> 对应 <code>401793</code>。阈值和回差发 IEEE-754 Float32 位模式，例如 <code>800.0</code> 对应两个字 <code>0x4448 0x0000</code>。</p>
+      <div class="filter" id="filter" hidden>
+        <label for="register-query">查找寄存器
+          <input type="search" id="register-query" placeholder="例如 0x0734、回差、HH" autocomplete="off">
+        </label>
+        <label for="register-channel">地址显示
+          <select id="register-channel"><option value="all">K1～K4</option><option value="1">K1</option><option value="2">K2</option><option value="3">K3</option><option value="4">K4</option></select>
+        </label>
+        <label for="register-mode">高亮生效列
+          <select id="register-mode"><option value="all">全部模式</option><option value="disabled">禁用</option><option value="normal">普通输出</option><option value="safety">安全输出</option></select>
+        </label>
+        <p id="filter-status" class="filter-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="继电器保持寄存器表，可横向滚动">
+        <table id="holding-map" class="holding-map">
+          <caption class="sr-only">继电器配置字段、四路地址和各模式下的生效规则</caption>
+          <thead>
+            <tr><th scope="col">字段</th><th scope="col">地址</th><th scope="col">类型与取值</th><th scope="col" class="disabled">禁用</th><th scope="col" class="normal">普通输出</th><th scope="col" class="safety">安全输出</th></tr>
+          </thead>
+          <tbody>
+<tr><th scope="row">工作模式<small>operating_mode</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0700</code><code data-channel="2">K2 0x071A</code><code data-channel="3">K3 0x0734</code><code data-channel="4">K4 0x074E</code></div></td><td>UInt32 · 枚举。 默认 0。0 禁用，1 普通输出，2 安全输出，3 配置异常（诊断回读）</td><td class="disabled">只写模式 0 即可停用，原定值留作草稿。线圈目标为失电。</td><td class="normal">模式 1 应使用普通来源。处在这个模式的任一路都会拦住安全启动，即使报警组合选“无”。</td><td class="safety">模式 2 仅 V2 可写。切入时提交全路 26 个寄存器。安全启动只读取已保存的配置。</td></tr>
+<tr><th scope="row">输出报警组合<small>digital_source</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0702</code><code data-channel="2">K2 0x071C</code><code data-channel="3">K3 0x0736</code><code data-channel="4">K4 0x0750</code></div></td><td>UInt32 · 枚举。 默认 0。0 无，1 H，2 HH，3 H 或 HH，4 L，5 LL，6 L 或 LL，7 任意一级</td><td class="disabled">可先写入；当前输出不使用。</td><td class="normal">选择哪一级报警形成本路的最终逻辑动作。0 代表没有选中报警；实际线圈仍按接点类型映射。</td><td class="safety">须为 1～7。只校验所选各级的安全范围可达性，任一已选级触发便失电报警。</td></tr>
+<tr><th scope="row">接点类型<small>contact_type</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0704</code><code data-channel="2">K2 0x071E</code><code data-channel="3">K3 0x0738</code><code data-channel="4">K4 0x0752</code></div></td><td>UInt32 · 枚举。 默认 0。0 常开，1 常闭</td><td class="disabled">可先写入；禁用仍命令线圈失电。</td><td class="normal">0 时逻辑报警命令通电，1 时逻辑报警命令失电。维护屏蔽作用于反相前的逻辑报警。</td><td class="safety">固定写 1，屏幕锁定。实际接线使用 COM–NO，安全算法直接给出正常闭合、报警断开的线圈目标。</td></tr>
+<tr><th scope="row">报警模式<small>alarm_mode</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0706</code><code data-channel="2">K2 0x0720</code><code data-channel="3">K3 0x073A</code><code data-channel="4">K4 0x0754</code></div></td><td>UInt32 · 枚举。 默认 0。0 关闭，1 开启，2 锁存</td><td class="disabled">可先写入；等待启用。</td><td class="normal">有效测量值下，0 取消四级比较报警，1 按阈值与回差自动解除，2 按原阈值触发并保持，条件退出后按清锁存请求解除。来源无效时另走无效值策略。</td><td class="safety">固定写 1。已选级按回差解除，普通锁存清除不参与安全判断。</td></tr>
+<tr><th scope="row">无效值报警策略<small>error_value</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0708</code><code data-channel="2">K2 0x0722</code><code data-channel="3">K3 0x073C</code><code data-channel="4">K4 0x0756</code></div></td><td>UInt32 · 枚举。 默认 0。0 无报警，1 HH/H 档，2 H，3 L，4 LL/L 档，5 全部</td><td class="disabled">可先写入；当前输出不使用。</td><td class="normal">来源无效时替代四级状态，再走报警组合。当前代码在档 1 置 HH、档 4 置 LL，组合位随后做 OR。例如档 1 配“仅 H”仍不触发本路。</td><td class="safety">固定写 5。未就绪、结果无效或安全故障时直接给出失电报警目标，不以普通测量的替代级别决定动作。</td></tr>
+<tr><th scope="row">报警取值源<small>alarm_source</small></th><td><div class="address-grid"><code data-channel="1">K1 0x070A</code><code data-channel="2">K2 0x0724</code><code data-channel="3">K3 0x073E</code><code data-channel="4">K4 0x0758</code></div></td><td>UInt32 · 枚举。 默认 0。0 储罐液位，1 液相温度，2 水位，3 浮子位置，4 无，5 安全界位</td><td class="disabled">可选择来源作为草稿；关联的阈值和回差应按这一来源的单位录入。</td><td class="normal">0～3 取普通运行数据；4 跳过取值并命令失电。5 为旧配置读取兼容，普通运行时固定失电报警；需显式迁移。</td><td class="safety">固定写 5，屏幕锁定。读取同一安全会话内有效界位的 0.1 mm 整数值。</td></tr>
+<tr><th scope="row">高高报警 HH<small>HH_alarm_value</small></th><td><div class="address-grid"><code data-channel="1">K1 0x070C</code><code data-channel="2">K2 0x0726</code><code data-channel="3">K3 0x0740</code><code data-channel="4">K4 0x075A</code></div></td><td>Float32。 默认 0。单位随来源；安全输出固定 mm</td><td class="disabled">可逐项保存草稿，启用前再校验整组。</td><td class="normal">有效值 ≥ HH 时触发。普通非锁存开启时，值 &lt; HH − 回差才解除。</td><td class="safety">量化到 0.1 mm。如组合选 HH 校验可触发与可解除，按高报边界决定是否失电。</td></tr>
+<tr><th scope="row">高报警 H<small>H_alarm_value</small></th><td><div class="address-grid"><code data-channel="1">K1 0x070E</code><code data-channel="2">K2 0x0728</code><code data-channel="3">K3 0x0742</code><code data-channel="4">K4 0x075C</code></div></td><td>Float32。 默认 0。单位随来源；安全输出固定 mm</td><td class="disabled">可逐项保存草稿，启用前再校验整组。</td><td class="normal">有效值 ≥ H 时触发。普通非锁存开启时，值 &lt; H − 回差才解除。</td><td class="safety">量化到 0.1 mm。如组合选 H 校验可触发与可解除，按高报边界决定是否失电。</td></tr>
+<tr><th scope="row">低报警 L<small>L_alarm_value</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0710</code><code data-channel="2">K2 0x072A</code><code data-channel="3">K3 0x0744</code><code data-channel="4">K4 0x075E</code></div></td><td>Float32。 默认 0。单位随来源；安全输出固定 mm</td><td class="disabled">可逐项保存草稿，启用前再校验整组。</td><td class="normal">有效值 ≤ L 时触发。普通非锁存开启时，值 &gt; L + 回差才解除。</td><td class="safety">量化到 0.1 mm。如组合选 L 校验可触发与可解除，按低报边界决定是否失电。</td></tr>
+<tr><th scope="row">低低报警 LL<small>LL_alarm_value</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0712</code><code data-channel="2">K2 0x072C</code><code data-channel="3">K3 0x0746</code><code data-channel="4">K4 0x0760</code></div></td><td>Float32。 默认 0。单位随来源；安全输出固定 mm</td><td class="disabled">可逐项保存草稿，启用前再校验整组。</td><td class="normal">有效值 ≤ LL 时触发。普通非锁存开启时，值 &gt; LL + 回差才解除。</td><td class="safety">量化到 0.1 mm。如组合选 LL 校验可触发与可解除，按低报边界决定是否失电。</td></tr>
+<tr><th scope="row">报警回差<small>alarm_hysteresis</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0714</code><code data-channel="2">K2 0x072E</code><code data-channel="3">K3 0x0748</code><code data-channel="4">K4 0x0762</code></div></td><td>Float32。 默认 0。有限且非负；单位同阈值</td><td class="disabled">可保存草稿；有物理范围的来源要求回差不大于跨度。</td><td class="normal">只在有效测量的非锁存开启模式影响报警解除。同一路四级共用该回差。</td><td class="safety">量化到 0.1 mm，共用解除回差。校验已选级解除点是否严格在有效范围内。</td></tr>
+<tr><th scope="row">继电器阻尼<small>damping_factor</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0716</code><code data-channel="2">K2 0x0730</code><code data-channel="3">K3 0x074A</code><code data-channel="4">K4 0x0764</code></div></td><td>UInt32。 当前仅接受 0</td><td class="disabled">写入值仍须为 0。</td><td class="normal">字段保留；没有继电器的延迟/滤波动作。</td><td class="safety">固定 0。这项与 V2 接点稳定确认时间、AO 阻尼各自独立。</td></tr>
+<tr><th scope="row">清除锁存<small>clear_alarm</small></th><td><div class="address-grid"><code data-channel="1">K1 0x0718</code><code data-channel="2">K2 0x0732</code><code data-channel="3">K3 0x074C</code><code data-channel="4">K4 0x0766</code></div></td><td>UInt32 · 瞬时请求。 0 无请求，1 请求清除；上电复位为 0</td><td class="disabled">对本路动作无影响；运行更新可消费请求。</td><td class="normal">条件退出阈值后用来清对应锁存。条件仍成立时保持报警。FC03 是待消费标志；执行后清回 0，FRAM 镜像固定为 0。</td><td class="safety">整组配置要求 0。安全输出无需普通报警锁存，且不消费普通清锁存请求。</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+      <p id="filter-empty" class="filter-empty" hidden>当前条件下没有匹配字段。可切回全部通道或更换关键词。</p>
+
+      <div class="two-columns">
+        <article>
+          <h3>普通来源怎么取值</h3>
+          <p>普通比较也会先量化到 0.1 个工程单位。长度来源是 0.1 mm，温度来源是 0.1 ℃。</p>
+          <ul>
+            <li><strong>液位。</strong>原值除以 10 得 mm。要求非无效值，且已到液面或液位稳定。阈值范围为 0～液位罐高。</li>
+            <li><strong>温度。</strong>原值除以 100 得 ℃。当前代码把 0 或温度无效标记视为不可用。阈值范围 −50～200 ℃。</li>
+            <li><strong>水位。</strong>原值除以 10 得 mm。低于水位盲区的标记走无效策略。阈值范围为 0～水位罐高。</li>
+            <li><strong>浮子位置。</strong>原值除以 10 得 mm，无效标记走无效策略。阈值不额外套用普通罐高上界。</li>
+          </ul>
+        </article>
+        <article>
+          <h3>安全定值如何复核</h3>
+          <p>四级定值都要有限、可表示且满足 <code>HH ≥ H ≥ L ≥ LL</code>，回差非负。安全量化单位是 0.1 mm，半格远离零。</p>
+          <p>有效界位窗口为 <strong>液位盲区 ～ 液位罐高减 100 mm</strong>。对已选报警级执行下表检查。改罐高或盲区后，下一次安全启动会用同代新参数复核。</p>
+          <div class="table-wrap">
+            <table class="tight">
+              <thead><tr><th scope="col">已选级</th><th scope="col">触发可达</th><th scope="col">解除可达</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">H / HH</th><td>定值 ≤ 上界</td><td>定值 − 回差 &gt; 下界</td></tr>
+                <tr><th scope="row">L / LL</th><td>定值 ≥ 下界</td><td>定值 + 回差 &lt; 上界</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+      <p class="source-line"><a href="#src-map">寄存器定义</a> · <a href="#src-write">写入校验</a> · <a href="#src-range">共享安全范围计算</a></p>
+    </section>
+
+    <section id="apply" aria-labelledby="apply-title">
+      <h2 id="apply-title">写入、保存与动作</h2>
+      <ol class="flow" aria-label="配置写入和运行流程">
+        <li><h3>提交候选</h3><p>屏幕先暂存编辑，点确定后发 FC10。LTD 通过同一板间转发入口发送。</p></li>
+        <li><h3>CPU2 校验</h3><p>核对当前状态、写权限、字段范围、通道全组及板型。非法值返回 <code>0x03</code>，忙返回 <code>0x06</code>。</p></li>
+        <li><h3>运行参数生效</h3><p>候选通过后写入 RAM，随后登记 FRAM 保存。FC10 正常回显表示写入已接受。</p></li>
+        <li><h3>分别确认</h3><p>保存看双槽回读。线圈看输出命令，V2 接点看反馈。三者的时点不同。</p></li>
+      </ol>
+      <div class="two-columns">
+        <article>
+          <h3>哪些操作要一起写</h3>
+          <ul>
+            <li><strong>屏幕配置安全输出。</strong>V2 可选择安全输出。上下换字段，确定修改，选中“保存配置”再确定。组合、定值、回差和顺序有问题时定位到相关字段并保留草稿。定值和回差均用 mm，保存页提示“失电报警 COM-NO”。初次切入及屏幕修改已启用的安全输出均用整路 26 个寄存器提交。CPU2 复核固定字段、组合、定值和回差。</li>
+            <li><strong>从安全界位切回普通来源。</strong>同样整路提交，重新核对来源单位、报警模式与接点。屏幕切换到普通输出时采用整路向导。</li>
+            <li><strong>禁用或改一个字段。</strong>禁用只写工作模式。处于禁用时可逐项配置草稿。通过协议单字段修改已启用通道时，仍要通过同路完整校验。安全输出的固定字段继续受限。</li>
+          </ul>
+        </article>
+        <article>
+          <h3>怎样判断已保存</h3>
+          <ol class="steps">
+            <li>写入前记下 <code>0x0024</code> 的保存请求代次。</li>
+            <li>FC10 成功后，等待请求代次增加、与完成代次相等，且 <code>0x0028 = 2</code>。</li>
+            <li>FC03 读回整路持久字段，然后再次读代次和保存状态。前后一致且字段匹配，屏幕才显示“已保存”。CPU2 明确拒绝参数时保留草稿。收到设备忙或写入未确认时退出并刷新参数。</li>
+          </ol>
+          <p>上电优先加载有效 A 槽，A 无有效镜像时再用 B 槽。清锁存是瞬时请求，保存镜像中为 0。历史异常参数按加载校验处理，其它安全专属条件在安全预检重新检查。</p>
+        </article>
+      </div>
+      <p class="source-line"><a href="#src-write">FC10 候选与设备写门禁</a> · <a href="#src-store">FRAM 保存与上电加载</a> · <a href="#src-ui">屏幕整组确认</a></p>
+    </section>
+
+    <section id="feedback" aria-labelledby="feedback-title">
+      <h2 id="feedback-title">状态与反馈寄存器</h2>
+      <p class="intro">CPU2 发布 <code>FC04</code> 输入寄存器。OLED 和 LTD 使用 CPU3 已确认的状态快照。现场判断一条回路时，可先读 <code>0x002A</code> 的控制域、线圈命令与反馈，再用最终逻辑报警位判断报警请求。</p>
+      <h3>共享状态区</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="共享状态寄存器表">
+        <table class="status-map">
+          <caption class="sr-only">继电器、保存及硬件版本相关 FC04 寄存器</caption>
+          <thead><tr><th scope="col">PDU 地址</th><th scope="col">字段</th><th scope="col">读取含义（UInt32，高字在前）</th></tr></thead>
+          <tbody>
+<tr><td><code>0x000E</code></td><th scope="row">人工报警抑制兼容位</th><td>固定 0。普通/强制上下行不靠此位隐式屏蔽。</td></tr>
+<tr><td><code>0x0010</code></td><th scope="row">维护模式是否生效</th><td>0 关闭、1 开启。表示维护叠加态。</td></tr>
+<tr><td><code>0x0012</code></td><th scope="row">继电器实际逻辑屏蔽</th><td>0 未屏蔽、1 普通逻辑报警被维护屏蔽。安全输出的失电报警独立处理；V2 接点故障的强制报警绕过屏蔽。</td></tr>
+<tr><td><code>0x0014</code></td><th scope="row">K1 最终逻辑报警</th><td>0 无逻辑报警、1 报警。安全域以当前输出命令映射；安全通道命令不明或切换时保守发布报警。读物理确认请用 0x002A。</td></tr>
+<tr><td><code>0x0016</code></td><th scope="row">K2 最终逻辑报警</th><td>语义同 K1；对应 K2。</td></tr>
+<tr><td><code>0x0018</code></td><th scope="row">K3 最终逻辑报警</th><td>语义同 K1；对应 K3。</td></tr>
+<tr><td><code>0x001A</code></td><th scope="row">K4 最终逻辑报警</th><td>语义同 K1；对应 K4。</td></tr>
+<tr><td><code>0x0024</code></td><th scope="row">参数保存请求代次</th><td>CPU2 本次上电内收到的参数保存代次；FC10 成功后用来识别新请求。</td></tr>
+<tr><td><code>0x0026</code></td><th scope="row">参数保存完成代次</th><td>至少一个目标镜像已验证的保存代次。确认双槽还要看请求代次与保存状态。</td></tr>
+<tr><td><code>0x0028</code></td><th scope="row">参数保存状态</th><td>0 未确认，1 保存中，2 双槽写后校验通过，3 保存失败或冗余不足。</td></tr>
+<tr><td><code>0x002A</code></td><th scope="row">四路输出状态</th><td>当前控制域、线圈命令可用性、命令及 V2 接点反馈；每路一字节，K1 在最低字节。</td></tr>
+<tr><td><code>0x002C</code></td><th scope="row">CPU2 板型</th><td>0 未识别、1 V1、2 V2（继电器外置）。</td></tr>
+<tr><td><code>0x0034</code></td><th scope="row">K1 旧接点反馈保留槽</th><td>固定 0。有效命令与接点反馈读取 0x002A。</td></tr>
+<tr><td><code>0x0036</code></td><th scope="row">K2 旧接点反馈保留槽</th><td>固定 0。有效命令与接点反馈读取 0x002A。</td></tr>
+<tr><td><code>0x0038</code></td><th scope="row">K3 旧接点反馈保留槽</th><td>固定 0。有效命令与接点反馈读取 0x002A。</td></tr>
+<tr><td><code>0x003A</code></td><th scope="row">K4 旧接点反馈保留槽</th><td>固定 0。有效命令与接点反馈读取 0x002A。</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+
+      <h3><code>0x002A</code> 四路输出状态怎么拆</h3>
+      <div class="two-columns">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="输出状态位定义">
+          <table class="tight">
+            <thead><tr><th scope="col">同一路字节</th><th scope="col">定义</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">位 1:0</th><td>0 切换或不可用，1 普通域，2 安全域，3 禁用。</td></tr>
+              <tr><th scope="row">位 2</th><td>1 表示该路当前线圈命令可读。</td></tr>
+              <tr><th scope="row">位 3</th><td>命令有效时，1 通电，0 失电。</td></tr>
+              <tr><th scope="row">位 5:4</th><td>0 无监测，1 待确认，2 已确认，3 反馈故障。</td></tr>
+              <tr><th scope="row">位 6</th><td>1 配置异常标记。</td></tr>
+              <tr><th scope="row">位 7</th><td>保留。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <article>
+          <p>从 32 位值最低字节起依次为 K1、K2、K3、K4。只关心 K3 时，右移 16 位后取低 8 位。</p>
+          <p>例如 K1 字节 <code>0x2E</code> 表示安全域、命令通电、接点反馈已确认。<code>0x26</code> 表示安全域、命令失电、接点反馈已确认。</p>
+          <p>普通域的 V2 确认采用约 250 ms 周期、约 250 ms 稳定要求和 750 ms 超时判据，已确认样本超过 500 ms 视为过期。安全域回读还与该安全动作身份及期限绑定。反馈证明的是板上检测信号与本次线圈命令匹配。</p>
+        </article>
+      </div>
+
+      <h3>四路旧报警运行态</h3>
+      <p>这个块仍发布普通继电器的运行态。报警级别位沿用 <strong>0 触发、1 未触发</strong>，与 <code>0x0014～0x001B</code> 的逻辑报警编码不同。普通域的安全输出或旧来源 5 会发布失电报警替代状态。安全接管后这些旧字段不随安全阈值实时更新，OLED 将普通细项显示为 N/A。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="四路旧报警运行态寄存器表">
+        <table class="runtime-map">
+          <caption class="sr-only">四路旧报警运行态的字段和地址</caption>
+          <thead><tr><th scope="col">字段</th><th scope="col">各通道起始地址</th><th scope="col">类型 / 寄存器数</th><th scope="col">普通运行读法</th></tr></thead>
+          <tbody>
+<tr><th scope="row">报警值</th><td><div class="address-grid"><code data-channel="1">K1 0x1500</code><code data-channel="2">K2 0x150A</code><code data-channel="3">K3 0x1514</code><code data-channel="4">K4 0x151E</code></div></td><td>Float32 / 2</td><td>本轮工程量，液位/水位/浮子为 mm、温度为 ℃。来源无效时可为替代值。</td></tr>
+<tr><th scope="row">HH</th><td><div class="address-grid"><code data-channel="1">K1 0x1502</code><code data-channel="2">K2 0x150C</code><code data-channel="3">K3 0x1516</code><code data-channel="4">K4 0x1520</code></div></td><td>UInt16 / 1</td><td>高高阈值状态。</td></tr>
+<tr><th scope="row">H</th><td><div class="address-grid"><code data-channel="1">K1 0x1503</code><code data-channel="2">K2 0x150D</code><code data-channel="3">K3 0x1517</code><code data-channel="4">K4 0x1521</code></div></td><td>UInt16 / 1</td><td>高阈值状态。</td></tr>
+<tr><th scope="row">HH/H</th><td><div class="address-grid"><code data-channel="1">K1 0x1504</code><code data-channel="2">K2 0x150E</code><code data-channel="3">K3 0x1518</code><code data-channel="4">K4 0x1522</code></div></td><td>UInt16 / 1</td><td>HH 或 H 的合并状态。</td></tr>
+<tr><th scope="row">L</th><td><div class="address-grid"><code data-channel="1">K1 0x1505</code><code data-channel="2">K2 0x150F</code><code data-channel="3">K3 0x1519</code><code data-channel="4">K4 0x1523</code></div></td><td>UInt16 / 1</td><td>低阈值状态。</td></tr>
+<tr><th scope="row">LL</th><td><div class="address-grid"><code data-channel="1">K1 0x1506</code><code data-channel="2">K2 0x1510</code><code data-channel="3">K3 0x151A</code><code data-channel="4">K4 0x1524</code></div></td><td>UInt16 / 1</td><td>低低阈值状态。</td></tr>
+<tr><th scope="row">LL/L</th><td><div class="address-grid"><code data-channel="1">K1 0x1507</code><code data-channel="2">K2 0x1511</code><code data-channel="3">K3 0x151B</code><code data-channel="4">K4 0x1525</code></div></td><td>UInt16 / 1</td><td>LL 或 L 的合并状态。</td></tr>
+<tr><th scope="row">Any / 任意报警</th><td><div class="address-grid"><code data-channel="1">K1 0x1508</code><code data-channel="2">K2 0x1512</code><code data-channel="3">K3 0x151C</code><code data-channel="4">K4 0x1526</code></div></td><td>UInt16 / 1</td><td>四级任一状态；最终动作还看报警组合和实际屏蔽。</td></tr>
+<tr><th scope="row">清锁存状态</th><td><div class="address-grid"><code data-channel="1">K1 0x1509</code><code data-channel="2">K2 0x1513</code><code data-channel="3">K3 0x151D</code><code data-channel="4">K4 0x1527</code></div></td><td>UInt16 / 1</td><td>运行态锁存清除请求标志，0 未请求、1 已置位。</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+      <p class="source-line"><a href="#src-feedback">命令和接点快照</a> · <a href="#src-map">地址与位定义</a> · <a href="#src-ui">OLED 数据选择</a></p>
+    </section>
+
+    <section id="ao" aria-labelledby="ao-title">
+      <h2 id="ao-title">AO 配置与输出</h2>
+      <p class="intro">当前开发协议 47 沿用协议 45 的 AO 工作模式、下发确认和故障状态。<code>0x0600 = 3</code> 为安全 4–20 mA。HART 从站只在工作模式 2 响应。模式 3 的取值源固定为安全界位，由 CPU2 校验。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="AO 工作模式和门禁">
+        <table class="gate-map">
+          <caption class="sr-only">AO 工作模式、电流行为与工程安全启动</caption>
+          <thead><tr><th scope="col">工作模式</th><th scope="col">电流行为</th><th scope="col">工程安全启动检查</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>0</code>　禁用</th><td>关闭 AO 服务和仿真。禁用快照中的 3.400 mA 为名义目标，禁用分支无该电流的驱动下发。</td><td>上电已禁用时可跳过 AO 动作。从启用切到禁用时，先确认 AD5421 的通信保护已关闭，再检查继电器与整机条件。</td></tr>
+            <tr><th scope="row"><code>1</code>　普通 4–20 mA</th><td>正常配置从液位、传感器位置或水位取值。无有效过程数据时走保持或初始电流。</td><td>以 AO 工作模式不合格拒绝。</td></tr>
+            <tr><th scope="row"><code>2</code>　HART＋普通输出</th><td>电流逻辑同模式 1，并响应 HART。</td><td>以 AO 工作模式不合格拒绝。</td></tr>
+            <tr><th scope="row"><code>3</code>　安全 4–20 mA</th><td>普通服务持有驱动期间请求 22.000 mA 待机报警。安全工程目标接管后，合格界位映射 4–20 mA。未就绪、故障及停止使用报警目标。</td><td>检查整组 AO 参数、输出资格、V2、同代已保存配置及同一 AO 配置代次的 22.000 mA DAC 确认，排空普通域后复核，再完成安全动作回读。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>AO 保持寄存器</h3>
+      <p>下表地址为 LTD 与板间 Modbus 的 PDU 零基地址，均占两个 16 位寄存器，高字在前。禁用时保留配置供下次编辑。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="AO 保持寄存器与生效条件">
+        <table class="gate-map" id="ao-map">
+          <caption class="sr-only">AO 持久配置和运行期开关</caption>
+          <thead><tr><th scope="col">地址</th><th scope="col">字段与单位</th><th scope="col">普通输出</th><th scope="col">安全输出</th></tr></thead>
+          <tbody>
+            <tr><td><code>0x0600</code></td><th scope="row">工作模式 · UInt32</th><td>1=电流，2=HART＋电流。</td><td>3。切入时写整组，0 可单独禁用。</td></tr>
+            <tr><td><code>0x0602</code></td><th scope="row">电流模式 · UInt32</th><td>0=NE，1=US，2=普通，3=固定。</td><td>固定为 2，由独立的安全 4–20 mA 映射计算。</td></tr>
+            <tr><td><code>0x0604</code></td><th scope="row">取值源 · UInt32</th><td>0=储罐液位，1=传感器位置，2=水位。</td><td>固定为 3（安全界位）。</td></tr>
+            <tr><td><code>0x0606</code></td><th scope="row">电流修正 · Int32，0.001 mA</th><td>启用态最终目标叠加一次。</td><td>当前批准值为 0。OLED 保存前显示原值及目标值，LTD 写入由 CPU2 校验。</td></tr>
+            <tr><td><code>0x0608</code></td><th scope="row">固定电流 · UInt32，0.01 mA</th><td>电流模式 3 采用此值。</td><td>保留参数，屏幕只读。</td></tr>
+            <tr><td><code>0x060A</code></td><th scope="row">0% 对应值 · Int32，0.1 mm</th><td>过程换算的 4 mA 端。切换来源可同帧提供一对端点。</td><td>映射 4.000 mA，改量程时与 100% 端一并写入。</td></tr>
+            <tr><td><code>0x060C</code></td><th scope="row">100% 对应值 · Int32，0.1 mm</th><td>过程换算的 20 mA 端。</td><td>映射 20.000 mA。两端不同且在当前罐高范围内，允许反向配置。</td></tr>
+            <tr><td><code>0x060E</code></td><th scope="row">阻尼 · UInt32，0.1 s</th><td>平滑普通过程量。</td><td>当前批准值为 0。非零值会阻止安全启动。</td></tr>
+            <tr><td><code>0x0610</code></td><th scope="row">故障动作 · UInt32</th><td>0=输出故障电流，1=保持上次有效电流。无历史时回到初始电流。</td><td>固定为 0。</td></tr>
+            <tr><td><code>0x0612</code></td><th scope="row">故障电流 · UInt32，0.01 mA</th><td>故障动作 0 使用。</td><td>固定 2200，表示 22.00 mA。</td></tr>
+            <tr><td><code>0x0614</code></td><th scope="row">预留 · UInt32</th><td>固定 0。</td><td>固定 0。</td></tr>
+            <tr><td><code>0x0616</code></td><th scope="row">初始电流 · UInt32，0.01 mA</th><td>驱动初始化、未形成过程数据以及部分无历史回退时使用。</td><td>固定 2200，表示 22.00 mA。</td></tr>
+            <tr><td><code>0x0618</code></td><th scope="row">仿真电流 · UInt32，0.01 mA</th><td>开启仿真时使用。</td><td>保留参数，屏幕只读。</td></tr>
+            <tr><td><code>0x061A</code></td><th scope="row">仿真开关 · UInt32</th><td>0=关闭，1=开启。非持久化，上电清零。</td><td>写 1 被拒绝。切入时清除原仿真，OLED 同帧写 0。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="two-columns">
+        <article>
+          <h3>切换和保存</h3>
+          <ol class="steps">
+            <li>OLED 选择安全输出后，复核安全界位、0% 和 100% 端点，以及电流修正和阻尼的原值与目标值。在「保存配置」页确认 22 mA 报警和两项设为 0。</li>
+            <li>从 <code>0x0600</code> 整组 FC10 写 26 个持久寄存器。OLED 写 28 个，包含 <code>0x061A = 0</code>。CPU2 校验通过后发布运行参数。首次单写 3 返回异常 <code>0x03</code>。</li>
+            <li>CPU2 发布参数后立即投递 AO 应用。安全输出重新写入 22.000 mA 并核对 DAC 码。双槽读回通过且同代整组参数匹配后，OLED 显示「已保存」，下一行显示本次 AO 状态。</li>
+            <li>安全模式改量程须一起写 <code>0x060A～0x060D</code>。改罐高导致端点超界时，CPU2 拒绝该笔写入。改回普通输出时确认来源、电流模式、初始电流和故障动作，并按所选模式确认固定或故障电流。核对端点，再整组保存。</li>
+          </ol>
+        </article>
+        <article>
+          <h3>电流和状态读回</h3>
+          <ol class="steps">
+            <li>FC04 <code>0x1400</code> 是目标电流，<code>0x1402</code> 是最近成功下发给 AD5421 的电流。两者分辨率为 0.001 mA，线值 <code>22000</code> 对应 22.000 mA。</li>
+            <li><code>0x1404 = 8</code> 是安全待机目标来源。只有 <code>0x141E = 4</code> 且请求与确认代次相同，才通过本次 AO 待机检查。</li>
+            <li><code>0x1404 = 9</code> 表示普通 AO 已关闭访问。状态区分交接、已接管和故障。普通目标、实发和过程值无效，保留配置代次与可用故障信息。</li>
+            <li><code>0x1404 = 10</code> 表示配置无效，包括普通模式绑定安全来源和超出规则的安全模式。<code>0x141A</code> 为 DAC 确认的设定电流，单位 0.01 mA，<code>0x141C</code> 为回读有效位。</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="note">
+        <p><strong>旧配置。</strong>保留「模式 1/2＋来源 3」与模式 3 的历史非零修正或阻尼供排查。上述配置请求 22.000 mA 并阻止工程安全启动。操作员核对整组后可重新选择安全输出或普通输出。CPU2、CPU3 使用同一开发协议 47。</p>
+        <p><strong>审核例。</strong>罐高 8000 mm，0% 为 1000.0 mm、100% 为 5500.0 mm，同帧分别写入 10000 和 55000。修正、阻尼都是 0 时，合格安全界位 3250.0 mm 对应 12.000 mA。无可发布安全结果时使用 22.000 mA 目标。端子电流、处置时序和接收端报警判据需实板确认。</p>
+      </div>
+      <h3 id="height-calibration">液位与罐高标定</h3>
+      <p>两种探底标定都先取数，再抬升。抬升成功并通过检查后，程序同时保存实际罐高和这次触底对应的尺带基准。标定探底期间跳过自动校尺。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="罐高标定流程">
+        <table>
+          <thead>
+            <tr><th scope="col">操作</th><th scope="col">液位罐高</th><th scope="col">探底修正罐高</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>「标定液位值」填 0</td><td>本次「实测罐高」</td><td>本次「实测罐高」</td></tr>
+            <tr><td>执行「标定罐高」</td><td>独立核实后录入的「标定罐高值」</td><td>本次「实测罐高」</td></tr>
+            <tr><td>按已知液位修正</td><td colspan="2">更新「普通液位修正量」。普通液位及以它为来源的输出同步采用该修正。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>例如仪表探底测得 7900 mm，现场确认实际罐高为 8000 mm。「实测罐高」和「探底修正罐高」记 7900 mm，「标定罐高」和「液位罐高」记 8000 mm。此时「尺带坐标修正量」等于 100 mm。自标定生效起，程序先给原始尺带读数加上 100 mm，再用 8000 mm 减去换算后的长度。</p>
+      <p>下一次普通探底只校正尺带相对 7900 mm 基准的漂移。「罐底后编码器修正」开启、触底可信且偏差合格才会校尺。校尺时先扣除「液位探头距差」求触底尺带长度，再考虑触底至停稳的位移。</p>
+      <p>「普通液位修正量」等于输入的已知液位减去探头位置。普通液位、普通液位继电器和以普通液位为源的电流输出采用该修正，安全界位按安装绑定的尺带坐标和安全采样计算。</p>
+      <p>主罐高标定检查偏差、位置范围、普通液位继电器定值和受影响的安全电流量程。水位标定用 64 位计算水位罐高，并检查普通水位继电器定值。超出范围返回错误并保留上一组有效参数。安全继电器定值在安全测量启动时按当前罐高和有效位置范围复核。</p>
+      <p>升级会保留旧罐高和校尺参数，并将两个新增修正量初始化为 0。重新执行标定后建立新基准。参数是否已在 FRAM 双槽确认，由保存状态报告。</p>
+      <h3>本次验证</h3>
+      <p>CPU2 默认 Debug、独立安全工程目标和 CPU3 Debug 均已构建。主机回归通过，覆盖整组参数校验、12.000 mA 切到 22.000 mA、同电流重新下发、快速切换代次、DAC 写入与回读失败及重试、探底标定的 7900/8000 mm 换算、校尺漂移、液位独立修正、继电器定值拒绝、水位越界及 AO 单项失败后的其他轮询。真实探底抬升、编码器修正、授权维护初始化、FRAM 掉电、OLED、HART、端子电流和响应时间仍需 V2 台架实测。</p>
+      <h3>AO 下发状态寄存器</h3>
+      <p>下列 FC04 字段各占两个 16 位寄存器，高字在前。CPU2 为状态来源，CPU3 OLED 与 LTD 读取同一块。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="AO 下发状态">
+        <table class="gate-map" id="ao-apply-map">
+          <caption class="sr-only">AO 下发身份与电流有效状态</caption>
+          <thead><tr><th scope="col">地址</th><th scope="col">字段</th><th scope="col">判定</th></tr></thead>
+          <tbody>
+            <tr><td><code>0x141E</code></td><th scope="row">下发状态</th><td>0 未确认，1 待下发，2 已禁用，3 普通已下发，4 安全待机已确认，5 交接中，6 安全已接管，7 输出故障，8 配置无效。</td></tr>
+            <tr><td><code>0x1420</code></td><th scope="row">AO 请求代次</th><td>AO 持久参数变化时递增。本次上电有效。</td></tr>
+            <tr><td><code>0x1422</code></td><th scope="row">AO 确认代次</th><td>0 表示无确认。安全待机要与请求代次一致，并有本次 DAC 回读。</td></tr>
+            <tr><td><code>0x1424</code></td><th scope="row">下发电流有效</th><td>1 时读取 <code>0x1402</code> 最近下发电流，单位 0.001 mA。0 时显示 N/A。异常原因见 <code>0x140A</code>，AD5421 诊断见 <code>0x1406/0x1408</code>。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>AO 状态刷新。</strong>CPU3 独立定时读取 AO 运行态。单项失败后，液位、继电器和设备状态的轮询继续。AO 读取失败时立即撤销旧确认，最后一份完整响应满 3 秒也失效。OLED 运行页刷新后显示不可用和 N/A，LTD 的 AO 读请求返回 <code>0x06</code>（设备忙）。收到新的完整响应后自动恢复。</p>
+      <p><strong>保存失败。</strong>运行参数可能已生效。安全启动仍要求同代双槽验证通过。重启按原 A/B 槽加载规则重新判定和下发。</p>
+      <p><strong>下发失败。</strong>保留错误和 22.000 mA 目标，沿用驱动恢复和重试。AO 待机确认失效，OLED 不显示有效电流。</p>
+      <p><strong>本地初始化。</strong>经授权的空白 FRAM 初始化按普通 AO 就绪和最近下发值采集。22 mA 待机校验用于安全测量交接。</p>
+      <p>DAC 回读核对的是寄存器设定值。V2 端子电流和响应时间用仪表记录。<a href="https://www.analog.com/media/en/technical-documentation/data-sheets/AD5421.pdf">AD5421 数据手册</a></p>
+      <p class="source-line"><a href="../../../LTD_MAIN_CPU2/tests/safety/test_relay_sil_mode.py">主机回归入口</a> · <a href="#src-ao">配置、普通目标和运行态</a> · <a href="#src-ao-gate">安全 AO 门禁和动作</a> · <a href="#src-ui">OLED 保存</a></p>
+    </section>
+
+    <section id="gate" aria-labelledby="gate-title">
+      <h2 id="gate-title">安全测量门禁</h2>
+      <div class="note strong-note">
+        <p><strong>普通产品固件当前不给命令 17 开放安全测量。</strong>DM4 档案的 <code>production_admitted</code> 为 0。共享 Modbus 命令白名单拦截 17，CPU3 的“界位测量”菜单为只读说明页。独立安全工程目标有 CPU2 串口的文本 <code>17</code> 开始入口，由下面的检查判定。</p>
+      </div>
+      <ol class="gate-list">
+        <li>
+          <h3>入口检查</h3>
+          <p>工程入口检查运行核初始化、上一任务、工程绑定、异步故障、DM4 档案和板型。当前源码对 V1 整板拒绝，包括四路全禁用的情形；这一点与此前希望只免除 V1 继电器监测的要求有差异。</p>
+        </li>
+        <li>
+          <h3>同代参数预检</h3>
+          <p>从已保存且双槽健康的参数源生成测量与输出快照，校验完整性、代次、罐高与盲区、目标频率及运动边界。遇到模式 1 或异常模式，按首个通道拒绝。只把模式 2 放进参与遮罩，模式 0 跳过。AO 为 0 时确认没有驱动保护关闭待办，再跳过 AO 专属动作。为 1 或 2 时拒绝。为 3 时检查完整安全 AO 配置、输出资格及 22.000 mA 待机下发。参见 <a href="#ao">AO 配置与输出</a>。</p>
+        </li>
+        <li>
+          <h3>冻结并接管资源</h3>
+          <p>本次上电首次准备交接时，先验证上次的启动标记和恢复日志，再检查 AO、继电器和独立保护是否就绪。暂未就绪可重试。只有就绪后才分配启动身份并写入 <code>OPEN</code>。同一次上电的 <code>OPEN</code> 写入并读回确认后，关闭前再次核对输出状态。若此时短暂未就绪，重试会沿用本次身份。读到历史 <code>OPEN</code> 时仍进入故障处理，写入结果不确定时拒绝继续。</p>
+          <p>接管前再核同代配置、坐标和板级资格。持久化交接意图，并关闭新的普通准入。等待原活动和写入者退出，复核配置和 AO 禁用关闭确认或待机下发确认，再确认停稳、串口资源可交接并取得安全端口使用权。工程入口返回接受时，实际运行仍要等待交接完成。</p>
+        </li>
+        <li>
+          <h3>安全输出建立</h3>
+          <p>未取得有效界位时，参与的继电器命令失电。有效结果、动作期限和资源身份均符合时，按冻结的高低报警及回差计算目标。V2 需确认输出动作对应的真实反馈；AO 参与时要求新鲜的驱动诊断和本次动作回读。有效安全界位映射 4–20 mA，未就绪和故障请求 22.000 mA。</p>
+        </li>
+        <li>
+          <h3>取消、故障与交回</h3>
+          <p>工程活动中的取消先登记再安全退出。故障路径保持安全报警目标及原错误。完成停止、结果作废、输出与普通资源恢复检查后才能交回。运行、交接和恢复期间，普通持久写入口受门禁保护。</p>
+        </li>
+      </ol>
+      <p class="source-line"><a href="#src-gate">入口、预检、交接</a> · <a href="#src-safety">安全动作与读回</a> · <a href="#src-profile">DM4 生产准入</a></p>
+    </section>
+
+    <section id="gate-registers" aria-labelledby="gate-registers-title">
+      <h2 id="gate-registers-title">门禁相关寄存器</h2>
+      <p class="intro">同一地址在 FC03 和 FC04 属于不同表。例如 FC03 <code>0x0000</code> 是传感器类型，FC04 <code>0x0000</code> 是设备工作模式。继电器工作模式在 <a href="#holding">各通道配置块</a>，输出和保存状态在 <a href="#feedback">共享状态区</a>。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="门禁参数、命令、状态寄存器">
+        <table class="gate-map">
+          <caption class="sr-only">安全测量门禁引用的参数、命令与辅助状态</caption>
+          <thead><tr><th scope="col">访问</th><th scope="col">PDU 地址</th><th scope="col">字段</th><th scope="col">与门禁的关系</th></tr></thead>
+          <tbody>
+<tr><td>FC03</td><td><code>0x0000</code></td><th scope="row">传感器类型</th><td>只读枚举。当前工程入口核验 DM4 已安装的安全档案及有效端口；类型 14 是 DM4 标记，真正准入还读档案及传感器状态。</td></tr>
+<tr><td>FC03</td><td><code>0x000E</code></td><th scope="row">协议版本</th><td>只读。CPU2/CPU3 严格等值匹配；本工作区为 45。普通运行与安全配置的通信都依赖此项。</td></tr>
+<tr><td>FC03</td><td><code>0x0104</code></td><th scope="row">编码轮周长</th><td>原值 0.001 mm。工程端启用从参数推导坐标时，与同代罐高绑定换算；轮周 0 或既有坐标身份不一致时拒绝。</td></tr>
+<tr><td>FC03</td><td><code>0x0106</code></td><th scope="row">电机限速</th><td>原值 0.01 m/min。安全快照要求原值 10～200，并对照已安装运动合同的范围。普通运行按原限速消费。</td></tr>
+<tr><td>FC03</td><td><code>0x0200</code></td><th scope="row">液位罐高</th><td>原值 0.1 mm。普通储罐液位源的阈值上界；安全位置上界为罐高减 100 mm。</td></tr>
+<tr><td>FC03</td><td><code>0x0204</code></td><th scope="row">液位盲区</th><td>原值 0.1 mm。安全位置下界。下界必须小于上界，保存安全定值及进入时均用该窗口。</td></tr>
+<tr><td>FC03</td><td><code>0x0208</code></td><th scope="row">液位滞后阈值</th><td>原值 0.1 Hz。安全定频死区，要求原值 1～4500 且换算后小于目标频率；它和继电器回差是两个参数。</td></tr>
+<tr><td>FC03</td><td><code>0x020A</code></td><th scope="row">普通液位测量方式</th><td>决定普通液位测量方式；安全会话由程序固定使用连续定频，改本项不会改变安全入口或授权。</td></tr>
+<tr><td>FC03</td><td><code>0x020C</code></td><th scope="row">液位跟随频率</th><td>原值 Hz。作为安全固定目标频率，须 1～6500 Hz。</td></tr>
+<tr><td>FC03</td><td><code>0x0302</code></td><th scope="row">水位罐高</th><td>原值 0.1 mm。普通水位来源的阈值上界；安全界位的上界取液位罐高。</td></tr>
+<tr><td>FC03</td><td><code>0x0E06</code></td><th scope="row">参数持久镜像 CRC</th><td>只读。协议发布的持久镜像 CRC；工程启动还检查双槽、同代、来源封印与快照一致性。</td></tr>
+<tr><td>FC03 / FC10</td><td><code>0x0F00</code></td><th scope="row">命令寄存器</th><td>16 取消，17 已定义但共享 Modbus 命令白名单拦截，109 进维护，118 退维护，119 请求清全部锁存。命令是运行请求。</td></tr>
+<tr><td>FC03</td><td><code>0x0F10</code></td><th scope="row">协议能力位</th><td>只读。0x0000001F 的五位依次表示维护、最终继电器报警、维护屏蔽、AO 故障电流屏蔽、清全部锁存。工程准入另外判断。</td></tr>
+<tr><td>FC04</td><td><code>0x0000</code></td><th scope="row">设备工作模式</th><td>设备原工作/调试等模式字段，与每路继电器的工作模式编码分开。</td></tr>
+<tr><td>FC04</td><td><code>0x0002</code></td><th scope="row">设备状态</th><td>普通持久参数写入按空闲/完成等状态白名单预判，CPU2 还查当前命令、待执行命令、故障和恢复活动。</td></tr>
+<tr><td>FC04</td><td><code>0x0004</code></td><th scope="row">错误码</th><td>用于排查整机故障和安全入口阻断。继电器接点超时错误码为 0x00150011。</td></tr>
+<tr><td>FC04</td><td><code>0x0006</code></td><th scope="row">当前指令</th><td>辅助确认普通命令是否仍占用；交接还需实际排空、停稳并取得资源使用权。</td></tr>
+<tr><td>FC04</td><td><code>0x000A</code></td><th scope="row">参数更新标记</th><td>普通存储更新通知；双槽是否完成请结合 0x0024～0x0028。</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+      <h3>AO 参数如何参与同一个门禁</h3>
+      <p>AO 与继电器使用同一份已保存的配置。<code>0x0600 = 0</code> 在驱动保护关闭确认后跳过 AO 专属动作，1 或 2 拒绝安全启动，3 复核整组参数、DAC 下发确认和输出资格。字段说明见<a href="#ao-map">AO 保持寄存器</a>，下发结果见<a href="#ao-apply-map">AO 状态寄存器</a>。</p>
+      <p class="source-line"><a href="#src-gate">测量配置冻结</a> · <a href="#src-safety">AO/继电器冻结与回读</a> · <a href="#src-map">Modbus 定义</a></p>
+    </section>
+
+    <section id="example" aria-labelledby="example-title">
+      <h2 id="example-title">读表示例</h2>
+      <p>假设 K1 选择 H 报警，H 为 800 mm，回差为 20 mm，且示例值处于有效窗口。普通输出设为接点类型 0 和非锁存开启。安全输出示例使用 V2、固定安全参数及同一组数值。两列分别从各自有效的数据源取值。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="高报警触发与解除示例">
+        <table class="example-map">
+          <thead><tr><th scope="col">读数顺序</th><th scope="col">H 报警状态</th><th scope="col">普通输出的线圈</th><th scope="col">安全输出的线圈</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">有效值 700 mm</th><td>未触发</td><td>失电</td><td>通电</td></tr>
+            <tr><th scope="row">升到 800 mm</th><td>触发</td><td>通电</td><td>失电</td></tr>
+            <tr><th scope="row">回落到 780 mm</th><td>继续报警，等于解除边界</td><td>通电</td><td>失电</td></tr>
+            <tr><th scope="row">降到 779 mm</th><td>解除</td><td>失电</td><td>通电</td></tr>
+            <tr><th scope="row">结果无效</th><td>按工作模式处理</td><td>由无效值策略和报警组合决定</td><td>失电报警</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>这张表示例只说明软件命令和回差。现场读回还需要核对命令可用位和 V2 接点确认。实际工艺定值以现场确认值为准。</p>
+    </section>
+
+    <section id="issues" aria-labelledby="issues-title">
+      <h2 id="issues-title">当前实现的边界</h2>
+      <p class="intro">以下由当前调用链确认，适合在实板和掉电测试中逐项复核。</p>
+      <div class="issue-list">
+        <article><h3>先改配置，后改线圈</h3><p>FC10 改 RAM 后，正常 GPIO 刷新仍走约 2 s 的业务周期。原来吸合的一路改为禁用或安全输出，旧命令可以延续到下个刷新周期。约 250 ms 的普通反馈轮询在此期间仍可能核对旧命令。</p><p class="source-line"><a href="#src-write">运行参数生效</a> · <a href="#src-feedback">刷新和反馈</a></p></article>
+        <article><h3>保存失败后，当前与重启可能不同</h3><p>FRAM 失败或只剩单槽冗余时，已改 RAM 的配置可以生效。若 A 槽仍存旧的有效镜像，重启优先使用 A。例如一条已在运行中禁用的通道可能按旧配置重新启用。</p><p class="source-line"><a href="#src-store">保存及装载</a></p></article>
+        <article><h3>V1 工程入口仍按整板拦截</h3><p>当前预检和交接都要求 V2。即使四路全部禁用，V1 也在参与遮罩判断前被拦截。文档按现有代码展示此差异。</p><p class="source-line"><a href="#src-gate">工程入口</a></p></article>
+        <article><h3>清全部锁存会留下安全通道请求</h3><p>命令 119 给四路设置瞬时请求。安全输出分支会提前返回而保留请求，后续单改阈值或回差时可能因字段仍为 1 被拒绝。</p><p class="source-line"><a href="#src-ordinary">普通更新提前返回</a> · <a href="#src-write">安全固定字段</a></p></article>
+        <article><h3>任意报警缺少整组正常区间校验</h3><p>当前只校验各已选级能单独触发和解除。例如 H = L = 500 mm、回差 0，且高低单级均通过有效范围检查，组合 7 仍会在所有位置报警。</p><p class="source-line"><a href="#src-range">安全阈值算法</a></p></article>
+        <article><h3>禁用后可能看不见已锁存的反馈故障</h3><p>代码要求原故障通道仍参加真实确认才能解除整机反馈故障。禁用后状态快照过滤该路故障位，状态页可只显示该路已禁用，而整机仍拒绝测量。</p><p class="source-line"><a href="#src-feedback">锁存、恢复及状态投影</a></p></article>
+      </div>
+    </section>
+
+    <section id="lh" aria-labelledby="lh-title">
+      <h2 id="lh-title">LH 地址对照</h2>
+      <p>LH 在 CPU3 外部 COM 使用独立地址，只映射 K1～K3。下表对应前面的字段语义。LH 的来源写值为 0～4，仍可读既有安全配置的映射。切入安全输出、从安全界位切回普通来源需要共享整路写入，由屏幕或 LTD 完成。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="LH 继电器地址对照表">
+        <table class="lh-map">
+          <caption class="sr-only">LH K1～K3 的保持寄存器和类型</caption>
+          <thead><tr><th scope="col">同名字段</th><th scope="col">LH PDU 起始地址</th><th scope="col">类型 / 寄存器数</th></tr></thead>
+          <tbody>
+<tr><th scope="row">工作模式</th><td><div class="address-grid"><code data-channel="1">K1 0x0027</code><code data-channel="2">K2 0x0039</code><code data-channel="3">K3 0x004B</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">输出报警组合</th><td><div class="address-grid"><code data-channel="1">K1 0x0028</code><code data-channel="2">K2 0x003A</code><code data-channel="3">K3 0x004C</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">接点类型</th><td><div class="address-grid"><code data-channel="1">K1 0x0029</code><code data-channel="2">K2 0x003B</code><code data-channel="3">K3 0x004D</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">报警模式</th><td><div class="address-grid"><code data-channel="1">K1 0x002A</code><code data-channel="2">K2 0x003C</code><code data-channel="3">K3 0x004E</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">无效值报警策略</th><td><div class="address-grid"><code data-channel="1">K1 0x002B</code><code data-channel="2">K2 0x003D</code><code data-channel="3">K3 0x004F</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">报警取值源</th><td><div class="address-grid"><code data-channel="1">K1 0x002C</code><code data-channel="2">K2 0x003E</code><code data-channel="3">K3 0x0050</code></div></td><td>UInt16 / 1</td></tr>
+<tr><th scope="row">高高报警 HH</th><td><div class="address-grid"><code data-channel="1">K1 0x002D</code><code data-channel="2">K2 0x003F</code><code data-channel="3">K3 0x0051</code></div></td><td>Float32 / 2</td></tr>
+<tr><th scope="row">高报警 H</th><td><div class="address-grid"><code data-channel="1">K1 0x002F</code><code data-channel="2">K2 0x0041</code><code data-channel="3">K3 0x0053</code></div></td><td>Float32 / 2</td></tr>
+<tr><th scope="row">低报警 L</th><td><div class="address-grid"><code data-channel="1">K1 0x0031</code><code data-channel="2">K2 0x0043</code><code data-channel="3">K3 0x0055</code></div></td><td>Float32 / 2</td></tr>
+<tr><th scope="row">低低报警 LL</th><td><div class="address-grid"><code data-channel="1">K1 0x0033</code><code data-channel="2">K2 0x0045</code><code data-channel="3">K3 0x0057</code></div></td><td>Float32 / 2</td></tr>
+<tr><th scope="row">报警回差</th><td><div class="address-grid"><code data-channel="1">K1 0x0035</code><code data-channel="2">K2 0x0047</code><code data-channel="3">K3 0x0059</code></div></td><td>Float32 / 2</td></tr>
+<tr><th scope="row">继电器阻尼</th><td><div class="address-grid"><code data-channel="1">K1 0x0037</code><code data-channel="2">K2 0x0049</code><code data-channel="3">K3 0x005B</code></div></td><td>UInt32 / 2</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+      <p>LH 保持寄存器仅包含上表所列的三路字段。LH FC04 的 <code>0x000B</code>、<code>0x000C</code>、<code>0x000D</code> 分别为 K1～K3 最终逻辑报警，1 表示报警。<code>0x000E</code> 为维护状态，1 表示生效，四项均为单个 UInt16。查看四路线圈和接点反馈可读 LTD 的 FC04 <code>0x002A</code>。</p>
+      <p>AO 工作模式在 LH <code>0x0015</code>，取值源在 <code>0x0017</code>。两处均能读值 3，单项写值范围为 0～2。安全输出模式和安全量程的整组修改使用 OLED 或 LTD。</p>
+      <p class="source-line"><a href="#src-map">LH 映射源码</a></p>
+    </section>
+
+    <section id="sources" aria-labelledby="sources-title">
+      <h2 id="sources-title">源码与资料</h2>
+      <p>本文是协议 47 工作区的代码审核稿。物理时序、OLED 显示、RS485 和 FRAM 掉电行为以目标板验证记录为准。</p>
+      <dl class="sources">
+        <div id="src-map"><dt>地址、映射与发布</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Modbus/stateformodbus.h">CPU2 共享寄存器头</a> · <a href="../../../LTD_DISPLAY_CPU3/Application/system_param/stateformodbus.h">CPU3 共享寄存器头</a> · <a href="../../../LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c">CPU2 取值与状态编码</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/ltd_modbus/ltd_modbus_slave.c">LTD 转发</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/lh_modbus/lh_register_map.h">LH 地址</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/lh_modbus/lh_modbus_slave.c">LH 转换</a></dd></div>
+        <div id="src-board"><dt>CPU2 板型</dt><dd><a href="../../../LTD_MAIN_CPU2/BSP/Peripherals/src/cpu2_board.c">PG3 识别和反馈映射</a></dd></div>
+        <div id="src-write"><dt>写入与配置检查</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c">FC10 候选与普通写门禁</a> · <a href="../../../LTD_MAIN_CPU2/Services/Relay/relay_alarm_config.c">逐字段校验、切换规则与加载归一化</a></dd></div>
+        <div id="src-store"><dt>持久化</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c">A/B 槽保存、代次与上电加载</a></dd></div>
+        <div id="src-ordinary"><dt>普通域输出</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Relay/relay_output.c">普通来源、报警、GPIO 与清锁存</a></dd></div>
+        <div id="src-feedback"><dt>命令与接点反馈</dt><dd><a href="../../../LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c">TIM4 业务节拍</a> · <a href="../../../LTD_MAIN_CPU2/Services/Relay/relay_output.c">反馈锁存与 RelayOutput_ReadPresentation</a></dd></div>
+        <div id="src-ui"><dt>OLED 与板间回读</dt><dd><a href="../../../LTD_DISPLAY_CPU3/Application/display/display_tankopera.c">模式向导、保存确认和状态页</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/internal/main_board_modbus/cpu2_communicate.c">协议匹配与快照</a></dd></div>
+        <div id="src-range"><dt>安全范围与回差</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Safety/Internal/safety_relay_config_values.h">选级、有效区间和定值量化</a> · <a href="../../../LTD_MAIN_CPU2/Services/Safety/Output/safety_relay_output.c">四级报警与回差</a></dd></div>
+        <div id="src-gate"><dt>工程启动与交接</dt><dd><a href="../../../LTD_MAIN_CPU2/Application/Src/app/app_main.c">App_RequestInterfaceLevelStart</a> · <a href="../../../LTD_MAIN_CPU2/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c">预检、冻结与接管</a> · <a href="../../../LTD_MAIN_CPU2/Services/Safety/Config/safety_config_snapshot.c">测量快照</a></dd></div>
+        <div id="src-safety"><dt>安全输出资格与动作</dt><dd><a href="../../../LTD_MAIN_CPU2/tests/safety/candidate/safety_output_config_candidate.c">AO 和 DO 冻结配置</a> · <a href="../../../LTD_MAIN_CPU2/Services/Safety/Output/safety_output_targets.c">输出目标</a> · <a href="../../../LTD_MAIN_CPU2/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_output_port.c">动作及反馈</a></dd></div>
+        <div id="src-ao"><dt>AO 配置与目标</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c">AO 参数和成对量程</a> · <a href="../../../LTD_MAIN_CPU2/Services/AoOutput/ao_output.c">普通 AO 与安全待机</a> · <a href="../../../LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c">AO 运行态发布</a></dd></div>
+        <div id="src-ao-gate"><dt>安全 AO 门禁与动作</dt><dd><a href="../../../LTD_MAIN_CPU2/tests/safety/candidate/safety_output_config_candidate.c">AO 冻结校验</a> · <a href="../../../LTD_MAIN_CPU2/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_output_port.c">4–20 mA、报警与诊断回读</a></dd></div>
+        <div id="src-profile"><dt>生产档案与协议资料</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.c">DM4 档案表</a> · <a href="../../01_协议与寄存器/CPU2_CPU3协议变更记录.md">CPU2/CPU3 协议变更记录</a> · <a href="../../01_协议与寄存器/LTD共享Modbus协议/LTD标准Modbus全量寄存器表.md">LTD 标准寄存器表</a> · <a href="界位安全测量需求与实施方案.md">界位安全测量需求</a></dd></div>
+      </dl>
+    </section>
+    <footer><a href="#main">返回正文顶部</a></footer>
+  </main>
+</div>
+<script>
+(() => {
+  const filter = document.getElementById("filter");
+  const table = document.getElementById("holding-map");
+  const rows = Array.from(table.tBodies[0].rows);
+  const query = document.getElementById("register-query");
+  const channel = document.getElementById("register-channel");
+  const mode = document.getElementById("register-mode");
+  const status = document.getElementById("filter-status");
+  const empty = document.getElementById("filter-empty");
+
+  function updateFilter() {
+    const selected = channel.value;
+    const search = query.value.trim().toLowerCase();
+    let count = 0;
+    table.dataset.mode = mode.value;
+    for (const row of rows) {
+      const addresses = Array.from(row.querySelectorAll("[data-channel]"));
+      for (const address of addresses) {
+        address.hidden = selected !== "all" && address.dataset.channel !== selected;
+      }
+      const fields = Array.from(row.cells).filter((_, index) => index !== 1);
+      const searchable = fields.map((cell) => cell.textContent)
+        .concat(addresses.filter((address) => !address.hidden).map((address) => address.textContent))
+        .join(" ").toLowerCase();
+      row.hidden = !searchable.includes(search);
+      if (!row.hidden) count += 1;
+    }
+    status.textContent = "显示 " + count + " / " + rows.length + " 个字段";
+    empty.hidden = count !== 0;
+  }
+
+  filter.hidden = false;
+  query.addEventListener("input", updateFilter);
+  channel.addEventListener("change", updateFilter);
+  mode.addEventListener("change", updateFilter);
+  updateFilter();
+})();
+</script>
+</body>
+</html>

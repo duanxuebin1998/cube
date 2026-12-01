@@ -1709,3 +1709,474 @@ SWSR-DSM-033 局部软件证据。首次时间 100 ms，原截止 110 ms，第�
 | HAL_TIMEx_MasterConfigSynchronization | 63 | 30 | [CORE_INIT_TIM1_SYNC_ERROR](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-tim-dac-coverage-20261127-r1/tim1/normal/full-report.html#TestCase_85_CORE_INIT_TIM1_SYNC_ERROR>) |
 
 - [覆盖计数及输入身份](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-tim-dac-coverage-20261127-r1/coverage-and-requirement-trace.json>)
+
+
+## 2026-11-27 SWSR-DSM-012 SSC1 控制响应验收与应用时钟
+
+同一份 SSC1 HELLO 响应在 1100 ms 收完。测试用真实应用时钟回调取得解码完成时刻。以下七条在普通版与工程版均通过。主机模拟 HAL 和传输端口。
+
+| 验证条件 | 原生结果 |
+| --- | --- |
+| 截止前 3999 ms | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_13_APP_SSC1_CLOCK_BEFORE>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_9_APP_SSC1_CLOCK_BEFORE>) |
+| 恰达 4000 ms | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_14_APP_SSC1_CLOCK_EQUAL>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_10_APP_SSC1_CLOCK_EQUAL>) |
+| 超过至 4001 ms | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_15_APP_SSC1_CLOCK_AFTER>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_11_APP_SSC1_CLOCK_AFTER>) |
+| 验收时钟早于末字节 | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_16_APP_SSC1_CLOCK_BACKWARD>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_12_APP_SSC1_CLOCK_BACKWARD>) |
+| 应用时钟不可用 | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_17_APP_SSC1_CLOCK_INVALID>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_13_APP_SSC1_CLOCK_INVALID>) |
+| CRC 损坏 | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_18_APP_SSC1_CLOCK_BAD_CRC>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_14_APP_SSC1_CLOCK_BAD_CRC>) |
+| 初始化拒绝后时钟未绑定 | [普通版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/d3/full-report.html#TestCase_20_APP_SSC1_CLOCK_BINDING_REJECTED>) · [工程版](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/e/full-report.html#TestCase_16_APP_SSC1_CLOCK_BINDING_REJECTED>) |
+
+- [逐例归档](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/ssc1-clock-evidence.json>) · [普通帧及诊断帧的独立发布边界](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-app-clock-20261127-r1/publication-boundary-reuse.json>)
+
+
+## 2026-11-27 SWSR-DSM-022、041 安全输入快照线格式和新鲜度
+
+以同一份冻结快照、同一回执和液位频率作为基准。成功返回 0，负载拒绝返回 5，到期返回 7。所有拒绝按已定判据清零输出。
+
+| 观测条件 | 预期返回 | 原生证据 |
+| --- | ---: | --- |
+| 0x02 环路 00 | 0 | [SNAPSHOT_WIRE_LEGACY_LOOP_00](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_91_SNAPSHOT_WIRE_LEGACY_LOOP_00>) |
+| 0x02 环路 01 | 5 | [SNAPSHOT_WIRE_LEGACY_LOOP_01](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_92_SNAPSHOT_WIRE_LEGACY_LOOP_01>) |
+| SSC1 环路 00 | 0 | [SNAPSHOT_WIRE_SSC1_LOOP_00](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_93_SNAPSHOT_WIRE_SSC1_LOOP_00>) |
+| SSC1 环路 01 | 0 | [SNAPSHOT_WIRE_SSC1_LOOP_01](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_94_SNAPSHOT_WIRE_SSC1_LOOP_01>) |
+| SSC1 环路 10 | 5 | [SNAPSHOT_WIRE_SSC1_LOOP_10](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_95_SNAPSHOT_WIRE_SSC1_LOOP_10>) |
+| SSC1 环路 11 | 5 | [SNAPSHOT_WIRE_SSC1_LOOP_11](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_96_SNAPSHOT_WIRE_SSC1_LOOP_11>) |
+| SSC1 环路 01 与供电异常 | 5 | [SNAPSHOT_WIRE_SSC1_LOOP_01_POWER_FAULT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_97_SNAPSHOT_WIRE_SSC1_LOOP_01_POWER_FAULT>) |
+| 失效前 1 ms | 0 | [SNAPSHOT_WIRE_SSC1_LOOP_01_FRESH_BEFORE_EXPIRY](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_98_SNAPSHOT_WIRE_SSC1_LOOP_01_FRESH_BEFORE_EXPIRY>) |
+| 到达失效时刻 | 7 | [SNAPSHOT_WIRE_SSC1_LOOP_01_EXACT_EXPIRY](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/native-r2/full-report.html#TestCase_99_SNAPSHOT_WIRE_SSC1_LOOP_01_EXACT_EXPIRY>) |
+
+- [逐项证据](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-input-snapshot-current-20261127-r1/projection-evidence.json>)
+
+
+## 2026-11-27 SWSR-DSM-025 继电器目标与反馈掩码
+
+依据现行软件值接口核对逻辑目标、预期线圈和 NC/NO 电平及缺失或不符反馈。全部参与组合和首轮结果见证据包。四路安全测量准入继续沿用独立验收。
+
+| 观测 | 原生证据 |
+| --- | --- |
+| 全关闭 | [CURRENT_TARGETS_PROCESS_MASK_00](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_205_CURRENT_TARGETS_PROCESS_MASK_00>) |
+| 混合通道 | [CURRENT_TARGETS_PROCESS_MASK_09](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_214_CURRENT_TARGETS_PROCESS_MASK_09>) |
+| 四路参与 | [CURRENT_TARGETS_PROCESS_MASK_0F](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_220_CURRENT_TARGETS_PROCESS_MASK_0F>) |
+| 未就绪参与通道报警 | [CURRENT_TARGETS_UNREADY_MASK_0A](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_199_CURRENT_TARGETS_UNREADY_MASK_0A>) |
+| 故障参与通道报警 | [CURRENT_TARGETS_FAULT_MASK_0A](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_231_CURRENT_TARGETS_FAULT_MASK_0A>) |
+| 失败优先且保留缺失 | [CURRENT_TARGETS_FEEDBACK_MISMATCH_BEFORE_UNAVAILABLE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_238_CURRENT_TARGETS_FEEDBACK_MISMATCH_BEFORE_UNAVAILABLE>) |
+| 关闭通道反馈忽略 | [CURRENT_TARGETS_FEEDBACK_AVAILABLE_BUT_DISABLED_CONTACTS_IGNORED](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/native-r2/full-report.html#TestCase_241_CURRENT_TARGETS_FEEDBACK_AVAILABLE_BUT_DISABLED_CONTACTS_IGNORED>) |
+
+- [53 条用例逐项追溯](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-targets-current-20261127-r1/current-targets-evidence.json>)
+
+
+## 2026-11-27 SWSR-DSM-021、025 继电器 GPIO 访问与触点反馈
+
+工程版现行继电器代码经过主机 GPIO 端口替身验证。真实 Profile 两例均拒绝，写端不访问 GPIO，读端不覆盖调用者已有触点快照。表中其他特定分支使用主机模拟许可。台架仍需核对实体触点、时间窗和最终安全动作。
+
+| 观测 | 原生证据 |
+| --- | --- |
+| 真实 Profile 拒绝部分参与 | [CURRENT_RELAY_GPIO_REAL_PROFILE_REFUSES_05](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_49_CURRENT_RELAY_GPIO_REAL_PROFILE_REFUSES_05>) |
+| 真实 Profile 拒绝四路参与 | [CURRENT_RELAY_GPIO_REAL_PROFILE_REFUSES_0F](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_50_CURRENT_RELAY_GPIO_REAL_PROFILE_REFUSES_0F>) |
+| 只访问第 2、4 路并按路读取 NC、NO | [CURRENT_RELAY_GPIO_PARTICIPATION_0A](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_41_CURRENT_RELAY_GPIO_PARTICIPATION_0A>) |
+| 恢复请求只允许触点读取 | [CURRENT_RELAY_GPIO_RECOVERY_READ_ONLY](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_52_CURRENT_RELAY_GPIO_RECOVERY_READ_ONLY>) |
+| 撤权后不开始 GPIO 访问 | [CURRENT_RELAY_GPIO_AUTHORITY_REVOKED_BEFORE_FIRST_PIN](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_56_CURRENT_RELAY_GPIO_AUTHORITY_REVOKED_BEFORE_FIRST_PIN>) |
+| 第二路前到期，只出现第一路访问 | [CURRENT_RELAY_GPIO_DEADLINE_AT_CHECK_3](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_54_CURRENT_RELAY_GPIO_DEADLINE_AT_CHECK_3>) |
+| 最终检查到期，不发布成功时间或触点快照 | [CURRENT_RELAY_GPIO_DEADLINE_AT_CHECK_4](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/native-r3/full-report.html#TestCase_55_CURRENT_RELAY_GPIO_DEADLINE_AT_CHECK_4>) |
+
+- [全部 27 条逐项追溯](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-gpio-current-20261127-r1/relay-gpio-traceability.json>)
+
+## 2026-11-27 SWSR-DSM-025 输出反馈身份和只读诊断
+
+实测局部输出事实判定与端口诊断读回。动作完成和真实输出仍需集成及台架证据。
+
+| 场景 | 预期 | 原生结果 |
+| --- | --- | --- |
+| 恰在动作开始 | 接受 | [CURRENT_FACT_AT_ACTION_START](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_32_CURRENT_FACT_AT_ACTION_START>) |
+| 恰在当前时刻 | 接受 | [CURRENT_FACT_AT_NOW](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_33_CURRENT_FACT_AT_NOW>) |
+| 活动代次不符 | 拒绝 | [CURRENT_FACT_ACTIVITY_MISMATCH](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_34_CURRENT_FACT_ACTIVITY_MISMATCH>) |
+| 权限代次不符 | 拒绝 | [CURRENT_FACT_AUTHORITY_MISMATCH](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_35_CURRENT_FACT_AUTHORITY_MISMATCH>) |
+| 动作编号不符 | 拒绝 | [CURRENT_FACT_ACTION_MISMATCH](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_36_CURRENT_FACT_ACTION_MISMATCH>) |
+| 早于动作开始 | 拒绝 | [CURRENT_FACT_BEFORE_ACTION](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_37_CURRENT_FACT_BEFORE_ACTION>) |
+| 晚于当前时刻 | 拒绝 | [CURRENT_FACT_AFTER_NOW](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_38_CURRENT_FACT_AFTER_NOW>) |
+| 恰达动作截止 | 拒绝 | [CURRENT_FACT_AT_DEADLINE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_39_CURRENT_FACT_AT_DEADLINE>) |
+| 读回目标为空 | 拒绝 | [CURRENT_DIAG_NULL](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_40_CURRENT_DIAG_NULL>) |
+| 端口未绑定 | 拒绝并清除旧值 | [CURRENT_DIAG_UNBOUND_ZEROES](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_41_CURRENT_DIAG_UNBOUND_ZEROES>) |
+| 端口已绑定 | 返回已保存诊断 | [CURRENT_DIAG_BOUND_COPIES_STATUS](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/native-r2/full-report.html#TestCase_42_CURRENT_DIAG_BOUND_COPIES_STATUS>) |
+
+- [输入和实际比较](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-facts-basis-20261127-r1/output-facts-traceability.json>)
+
+## 2026-11-27 SWSR-DSM-032 UART6 控制窗口静默确认
+
+下列证据来自工程版现行 UART6 函数。时间和接收事件由主机控制，关联 STOP 退出期间的链路静默判断。正常切换、物理总线和重新启动普通测量的时序另行验收。
+
+| 条件 | 预期 | 原生用例 |
+| --- | --- | --- |
+| 空闲 4 ms | 忙 | [CURRENT_UART6_IDLE_WINDOW_MINUS_1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_38_CURRENT_UART6_IDLE_WINDOW_MINUS_1>) |
+| 空闲 5 ms | 通过 | [CURRENT_UART6_IDLE_WINDOW_EXACT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_39_CURRENT_UART6_IDLE_WINDOW_EXACT>) |
+| 半帧仍待接收 | 忙 | [CURRENT_UART6_IDLE_PARTIAL_FRAME_WAITING](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_43_CURRENT_UART6_IDLE_PARTIAL_FRAME_WAITING>) |
+| RXNE 指示未处理字节 | 忙 | [CURRENT_UART6_IDLE_HARDWARE_RXNE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_45_CURRENT_UART6_IDLE_HARDWARE_RXNE>) |
+| STOP 更新收发时刻后仅 4 ms | 忙 | [CURRENT_UART6_IDLE_STOP_ACK_LATER_BYTE_MINUS_1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_46_CURRENT_UART6_IDLE_STOP_ACK_LATER_BYTE_MINUS_1>) |
+| STOP 更新收发时刻后恰达 5 ms | 通过 | [CURRENT_UART6_IDLE_STOP_ACK_LATER_BYTE_EXACT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_47_CURRENT_UART6_IDLE_STOP_ACK_LATER_BYTE_EXACT>) |
+| 核权到临界区间收到字节 | 忙 | [CURRENT_UART6_IDLE_BYTE_BETWEEN_AUTHORITY_AND_LOCK](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_59_CURRENT_UART6_IDLE_BYTE_BETWEEN_AUTHORITY_AND_LOCK>) |
+| 核权到临界区间锁存故障 | 状态错误 | [CURRENT_UART6_IDLE_FAULT_BETWEEN_AUTHORITY_AND_LOCK](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/native-r1/full-report.html#TestCase_60_CURRENT_UART6_IDLE_FAULT_BETWEEN_AUTHORITY_AND_LOCK>) |
+
+- [全部逐例结果和固定输入](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-current-20261127-r1/uart6-idle-case-traceability.json>)
+
+## 2026-11-27 SWSR-DSM-032 UART6 STOP 应答至资源释放
+
+工程版现行 UART6 与帧解码同一主机映像实跑，实际所有权模块验证释放。以下测试夹具编排公开调用，应用任务调度、重新启动普通测量及实体时序仍按原计划验证。
+
+| 场景 | 原生结果 |
+| --- | --- |
+| 正确应答、5 ms 帧间静默和 700 ms 归还 | [CURRENT_STOP_CHAIN_CLEAN_FULL_EXIT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_44_CURRENT_STOP_CHAIN_CLEAN_FULL_EXIT>) |
+| CRC 失配拒绝进入静默观察 | [CURRENT_STOP_CHAIN_BAD_CRC](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_45_CURRENT_STOP_CHAIN_BAD_CRC>) |
+| CRC 合格但事务号错误 | [CURRENT_STOP_CHAIN_WRONG_SEQUENCE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_46_CURRENT_STOP_CHAIN_WRONG_SEQUENCE>) |
+| 归还时 RXNE 仍置位，保留所有权 | [CURRENT_STOP_CHAIN_RXNE_AT_RELEASE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_47_CURRENT_STOP_CHAIN_RXNE_AT_RELEASE>) |
+| 恰达释放截止，保留所有权 | [CURRENT_STOP_CHAIN_RELEASE_AT_DEADLINE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_48_CURRENT_STOP_CHAIN_RELEASE_AT_DEADLINE>) |
+| 中止接收超时，锁存并保留所有权 | [CURRENT_STOP_CHAIN_HAL_ABORT_TIMEOUT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_49_CURRENT_STOP_CHAIN_HAL_ABORT_TIMEOUT>) |
+| 等待静默时再次收到字节，拒绝释放 | [CURRENT_STOP_CHAIN_BYTE_DURING_SILENCE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/native-r1/full-report.html#TestCase_50_CURRENT_STOP_CHAIN_BYTE_DURING_SILENCE>) |
+
+- [全部现行版用例与固定输入](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-stop-current-20261127-r1/uart6-stop-traceability.json>)
+
+## 2026-11-27 SWSR-DSM-032 现行 UART6 结构覆盖复验
+
+在直接插桩现行 UART6 的映像重新运行已记录的 STOP 联测。保持上一轮固定期待和用例身份。
+
+| 场景 | 现行插桩报告 |
+| --- | --- |
+| 应答及静默后正常归还 | [CURRENT_STOP_CHAIN_CLEAN_FULL_EXIT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_3_CURRENT_STOP_CHAIN_CLEAN_FULL_EXIT>) |
+| 设备应答 CRC 错误 | [CURRENT_STOP_CHAIN_BAD_CRC](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_1_CURRENT_STOP_CHAIN_BAD_CRC>) |
+| 校验合法但事务号错误 | [CURRENT_STOP_CHAIN_WRONG_SEQUENCE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_7_CURRENT_STOP_CHAIN_WRONG_SEQUENCE>) |
+| 释放恰达截止 | [CURRENT_STOP_CHAIN_RELEASE_AT_DEADLINE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_5_CURRENT_STOP_CHAIN_RELEASE_AT_DEADLINE>) |
+| 释放时 HAL 超时 | [CURRENT_STOP_CHAIN_HAL_ABORT_TIMEOUT](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_4_CURRENT_STOP_CHAIN_HAL_ABORT_TIMEOUT>) |
+| 静默期出现额外字节 | [CURRENT_STOP_CHAIN_BYTE_DURING_SILENCE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/full-report.html#TestCase_2_CURRENT_STOP_CHAIN_BYTE_DURING_SILENCE>) |
+
+- [原生结构覆盖数据](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-native-coverage-20261127-r1/native/current-native-coverage.json>)
+
+## 2026-11-27 SWSR-DSM-032 UART6 静默计时和故障观察
+
+使用现行 UART6 原生插桩验证接收后时间重新起算、上下文拒绝和原临界区恢复。这组证据适用于主机模拟的接收接口，板上实际回调时序仍待验证。
+
+| 观察 | 原生用例 |
+| --- | --- |
+| 上一帧时间晚于当前时间 | [NATIVE_CURRENT_UART6_IDLE_SOURCE_TIMESTAMP_IN_FUTURE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_54_NATIVE_CURRENT_UART6_IDLE_SOURCE_TIMESTAMP_IN_FUTURE>) |
+| 中断环境内拒绝 | [NATIVE_CURRENT_UART6_IDLE_DENY_IPSR](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_65_NATIVE_CURRENT_UART6_IDLE_DENY_IPSR>) |
+| 进入临界区前到达字节 | [NATIVE_CURRENT_UART6_IDLE_BYTE_BETWEEN_AUTHORITY_AND_LOCK](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_72_NATIVE_CURRENT_UART6_IDLE_BYTE_BETWEEN_AUTHORITY_AND_LOCK>) |
+| 进入临界区前锁存故障 | [NATIVE_CURRENT_UART6_IDLE_FAULT_BETWEEN_AUTHORITY_AND_LOCK](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_73_NATIVE_CURRENT_UART6_IDLE_FAULT_BETWEEN_AUTHORITY_AND_LOCK>) |
+| 接收回调后 4 ms 仍忙 | [NATIVE_IDLE_REAL_IRQ_REBASE_4MS](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_74_NATIVE_IDLE_REAL_IRQ_REBASE_4MS>) |
+| 接收回调后 5 ms 通过 | [NATIVE_IDLE_REAL_IRQ_REBASE_5MS](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/native-r2/full-report.html#TestCase_75_NATIVE_IDLE_REAL_IRQ_REBASE_5MS>) |
+
+- [25 条用例与故障变体追溯](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-uart6-idle-native-close-20261127-r1/idle-native-traceability.json>)
+
+## 2026-11-27 SWSR-DSM-010 Profile 线格式与注册表现行软件证据
+
+复用 reggap25r1 的 CPU2_PROFILE_REGISTRY。新增 21 条、56 项比较调用现行的 Profile、CRC32C 及 DM4 源码，原 123 条、449 项比较按各自历史源码复跑并逐项一致。原生合并执行 144/144 条、505/505 项通过，目标进程全部正常退出。
+
+| SWSR-DSM-010 子条件 | 现行逐例证据 |
+| --- | --- |
+| 线格式进入配置摘要，省略格式采用原线格式 | [默认值采用 0x02](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_124_CURRENT_FMTDEFAULT_CALC>) · [显式 0x02](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_125_CURRENT_FMT02_CALC>) · [0x03 摘要](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_126_CURRENT_FMT03_CALC>) |
+| 拒绝不支持的线格式，查找输出清空 | [非法格式 0x04](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_127_CURRENT_FMT04_CALC>) · [查找拒绝非法格式](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_136_CURRENT_LOOKUP_BAD_FORMAT>) |
+| 摘要必须与格式一致，声明准入的契约不得使用零摘要 | [0x03 沿用原摘要时拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_130_CURRENT_FMT03_WRONG_CRC>) · [声明准入但摘要为零时拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_132_CURRENT_FMT03_ADMITTED_ZERO_CRC>) |
+| 歧义或超限注册表拒绝 | [重复键查找](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_137_CURRENT_LOOKUP_DUPLICATE>) · [目录重复键](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_139_CURRENT_CATALOG_DUPLICATE>) · [目录超限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_140_CURRENT_CATALOG_OVER_LIMIT>) |
+| 当前内置 DM4 配置拒绝生产准入，V6.32 候选绑定 0x03 | [真实表拒绝生产查找](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_142_CURRENT_DM4_STOCK_NO_PRODUCTION>) · [生产目录为空](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_143_CURRENT_DM4_STOCK_EMPTY_CATALOG>) · [V6.32 候选摘要及准入结果](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/full-report.html#TestCase_144_CURRENT_DM4_V632_BOUND>) |
+
+合法准入的正向输入采用受控的测试注册表。真实生产 START、实体链路和批准的生产 Profile 由相应联测及审批记录覆盖。此次现行单元作为支持对象链接，旧源码的 67/68 MC/DC 保留在其原配置，现行源码的原生 MC/DC 待补证。
+
+[28 字节测试向量和独立 CRC 预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/expectations.json>) · [运行、输入指纹及逐项记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-profile-current-wire-registry-20261127-r1/native-r1/invocation.json>)
+
+## 2026-11-27 配置捕获、SSC1 投影与结果内容的联测追溯
+
+复用 resbind25r1 工作区。13 条现行主机联测通过，另有 37 条历史用例逐项一致。联测调用真实配置暂存、激活和捕获接口，随后读取冻结的 SSC1 观察，执行真实投影、复合输入构造和结果内容检查。测试组将组合的传感器年龄上限设为 14 ms 以验证边界。
+
+| 软件需求子条件 | 用例与实测结论 |
+| --- | --- |
+| SWSR-DSM-022 未过期可信快照 | [年龄等于上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_38_CHAIN_SSC1_MAX_AGE_ACCEPT>)通过，[超出 1 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_39_CHAIN_SSC1_MAX_AGE_PLUS_ONE>)拒绝并清空复合输入。[冻结观察到期前](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_42_CHAIN_MONITOR_EXPIRY_MINUS_ONE>)可形成结果内容，[等于观察到期点](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_43_CHAIN_MONITOR_EXPIRY_EQUAL>)在投影阶段拒绝。 |
+| SWSR-DSM-022、042 的运动一致性和停稳边界 | [停稳截止前 1 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_40_CHAIN_STOP_DEADLINE_MINUS_ONE>)通过，[恰达截止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_41_CHAIN_STOP_DEADLINE_EQUAL>)及[运动双读不一致](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_45_CHAIN_TORN_MOTION_REJECT>)均拒绝。夹具将拒绝后清空的复合输入送入真实结果构造，确认结果内容同样拒绝并清零。 |
+| SWSR-DSM-045 参数与安全数据完整性 | [配置反码损坏](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_46_CHAIN_CONFIGURATION_BAD_CRC>)及[激活代次错误](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_47_CHAIN_CONFIGURATION_WRONG_ACTIVATION>)均令配置捕获失败，配置源和测量快照两份输出全零。 |
+| SWSR-DSM-047 结果配置绑定与关闭门代次 | [换代后混用旧外层摘要](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_48_CHAIN_CONFIG_SWITCH_OUTER_CRC>)拒绝，两代各自生成的结果内容仍各自有效。[最大合法代次](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_49_CHAIN_LAST_LEGAL_GATE_EPOCH>)通过，[相邻保留代次](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/native-r2/full-report.html#TestCase_50_CHAIN_RESERVED_GATE_EPOCH>)拒绝并清零结果。 |
+
+普通 Release 与接口工程 Debug 当前映像均裁掉了本联测中的 SSC1 投影、复合输入构造和结果内容接口。工程 Debug 保留配置捕获入口。本批用于关联主机软件子条件，生产结果发布、目标板通信和实体停稳证据另行验收。 [当前 ARM 链接图与源指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-config-input-result-chain-20261127-r1/linked-firmware-boundary.json>)
+
+## 2026-11-28 SSC1 帧验收至监视撤销和输入投影联测追溯
+
+14 条现行联测各有 27 项比较。时钟与回执身份由测试装置提供，快照代次、读取状态及测量值由真实产品接口生成和核对。
+
+| 软件需求子条件 | 用例与实测结论 |
+| --- | --- |
+| SWSR-DSM-012、040 帧时限与撤销 | [发布 9 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_154_LIVE_SSC1_PUBLISH_9_MS>)和[接收 110 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_156_LIVE_SSC1_RECEIVE_110_MS>)通过。[发布 10 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_155_LIVE_SSC1_PUBLISH_10_MS>)和[接收 111 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_157_LIVE_SSC1_RECEIVE_111_MS>)拒绝并清除旧快照及下游输出。 |
+| SWSR-DSM-012、040 会话和连续性 | [重复序号](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_160_LIVE_SSC1_REPEAT_SEQUENCE>)、[采样跳号](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_161_LIVE_SSC1_SAMPLE_GAP>)和[会话不符](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_162_LIVE_SSC1_WRONG_SESSION>)拒绝并撤销。 |
+| SWSR-DSM-012、041 摘要及源数据年龄 | [Profile 摘要不符](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_163_LIVE_SSC1_PROFILE_DIGEST>)和[参数摘要不符](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_164_LIVE_SSC1_PARAMETER_DIGEST>)均撤销。[源年龄 50 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_158_LIVE_SSC1_SOURCE_AGE_50>)通过，[源年龄 51 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_159_LIVE_SSC1_SOURCE_AGE_51>)拒绝。 |
+| SWSR-DSM-022、040 快照新鲜度和代次 | [到期前 1 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_165_LIVE_SSC1_BEFORE_EXPIRY>)仍可读，[恰达截止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_166_LIVE_SSC1_TICK_EXPIRED>)经监视器 Tick 撤销。[旧快照配新回执](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html#TestCase_167_LIVE_SSC1_MIXED_GENERATION>)被投影拒绝并清零。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/full-report.html>) · [用例输入和逐项预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/expectations.json>) · [运行与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r5/invocation.json>) · [首跑报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/native-r4/full-report.html>) · [序号故障检出](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/mutation-r5/invocation.json>) · [ARM 链接核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-monitor-projection-20261127-r1/linked-firmware-boundary.json>)
+
+## 2026-11-28 CPU2 新版板 ZT 回读与继电器故障追溯
+
+| 软件需求子条件 | VectorCAST 用例与实测结论 |
+| --- | --- |
+| SWSR-DSM-021 四路继电器原始回读 | [第 1 路释放](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_54_BRD_ZT_CH1_RELEASED>)至[第 4 路吸合](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_61_BRD_ZT_CH4_OPERATED>)共八条逐路用例，核对 KI、ZT 的 GPIO 映射和逻辑反馈。 |
+| SWSR-DSM-021 匹配、异常与启动约束 | [四路释放](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_62_BRD_ZT_TIMING_CMD0_KI1_ZT1>)及[四路吸合](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_67_BRD_ZT_TIMING_CMD1_KI0_ZT0>)在 250 ms 确认。包括[吸合时 ZT 误保持高电平](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_69_BRD_ZT_TIMING_CMD1_KI0_ZT1>)在内的六种命令与原始电平不匹配组合，均于 750 ms 锁存反馈故障并阻止普通计量。 |
+| SWSR-DSM-021 工程入口约束 | [旧板](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_48_BRD_LEGACY_ENGINEERING_DENIES>)及[新版板](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html#TestCase_50_BRD_EXPANSION_ENGINEERING_DENIES>)的未获准入工程调用均拒绝，未访问继电器 GPIO。 |
+
+以上是板级映射、反馈判定和准入拒绝的主机证据。正式安全测量的继电器触点、板端时限与全输出联测仍按 P4 验收。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/full-report.html>) · [输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/acceptance-plan.json>) · [运行与产品指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/native-r1/invocation.json>) · [三套 ARM 复编证据](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-native-20261128-r1/arm-replay.json>)
+
+## 2026-11-28 新版 ZT 回读现行源码覆盖补证
+
+SWSR-DSM-021 的板级四路回读与不匹配故障用例已在现行原生插桩对象重跑。`Cpu2Board_ReadRelayFeedback` 在同一现行映像上的覆盖为 7/7 → 7/7 条语句和 8/9 → 9/9 个分支结果。报告按用例关联每项新增命中及剩余分支。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-coverage-20261128-r1/native-r1/full-report.html>) · [逐函数、逐行和逐用例覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-coverage-20261128-r1/native-r1/coverage-delta.json>) · [运行与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-coverage-20261128-r1/native-r1/invocation.json>) · [CT34 至 CT37 原证据新鲜度](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-zt-coverage-20261128-r1/output-contract-freshness.json>)
+
+## 2026-11-28 CPU2 继电器阈值、回差及锁存软件追溯
+
+SWSR-DSM-025 中阈值比较及回差的相关软件子条件已通过原生实测。[高阈值回差等值](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_32_RELAY_COMPARE_BP_HIGH_EQUAL_RELEASE>)和[低阈值回差等值](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_34_RELAY_COMPARE_BP_LOW_EQUAL_RELEASE>)保持动作，超出回差后释放。[阈值处清锁存请求](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_49_RELAY_JUDGE_LATCH_CLEAR_REASSERTS_AT_LIMIT>)被重新锁存，[退出阈值后的清除](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_42_RELAY_JUDGE_BP_LATCH_CLEARS_BELOW_LIMIT>)通过。[回差相减的中间值边界](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_39_RELAY_COMPARE_WIDE_SUBTRACTION>)和[回差相加的中间值边界](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html#TestCase_40_RELAY_COMPARE_WIDE_ADDITION>)正确比较。该证据供输出联测和独立复核引用。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/full-report.html>) · [原生语句和分支覆盖明细](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/coverage-delta.json>) · [用例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/native-r1/alarm-plan.json>) · [基本路径生成记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-coverage-20261128-r1/basis-r2/invocation.json>)
+
+## 2026-11-28 继电器刷新至 GPIO 与反馈的联测追溯
+
+| 软件需求子条件 | 实跑结果 |
+| --- | --- |
+| SWSR-DSM-025 阈值、回差和报警组合 | [高阈值常开](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_54_RELAY_CHAIN_HIGH_NO>)、[低阈值常闭](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_55_RELAY_CHAIN_LOW_NC>)、[锁存和清除](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_56_RELAY_CHAIN_LATCH_AND_CLEAR>)和[四种测量源及失效策略](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_57_RELAY_CHAIN_SOURCE_AND_INVALID_POLICY>)均通过。 |
+| SWSR-DSM-025 维护和普通域边界 | [维护抑制](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_59_RELAY_CHAIN_MAINTENANCE>)、[普通域缺失安全结果](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_60_RELAY_CHAIN_NO_SAFETY_RESULT>)和[延后刷新](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_62_RELAY_CHAIN_UPDATE_DEFERRED>)均通过。 |
+| SWSR-DSM-021 反馈时限与故障恢复 | [新版反馈确认、超时和恢复](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html#TestCase_61_RELAY_CHAIN_EXPANSION_FEEDBACK>)在故障保持、禁止启动及恢复准入上符合预期，三个调用或写入次数比较失败。该用例状态继续保留为失败。 |
+
+本批关联主机软件证据。重复停机请求和实体响应时间继续按故障处理与台架记录复核。
+
+[原生运行报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/full-report.html>) · [运行与失败记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/invocation.json>) · [原用例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/expectations.json>) · [通过用例的覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-alarm-chain-20261128-r1/native-r1/passing-coverage-delta.json>)
+
+## 2026-11-28 CPU2 V1/V2 板型提示及启动边界追溯
+
+| 关联项 | 软件实测结果 |
+| --- | --- |
+| CPU2-P4-01 板型识别与继电器引脚预置 | [PG3 高电平 V1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/full-report.html#TestCase_86_CORE_NAME_V1_PG3_HIGH>)和[PG3 低电平 V2](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/full-report.html#TestCase_87_CORE_NAME_V2_PG3_LOW>)核对现行 main 到实际板卡选择的调用、控制脚失电预置、一次读取和对应的 GBK 串口提示。 |
+| CPU2-P4-01 启动异常出口 | [振荡器失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/full-report.html#TestCase_88_CORE_NAME_OSC_FAILURE_BEFORE_SELECT>)及[时钟配置失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/full-report.html#TestCase_89_CORE_NAME_CLOCK_FAILURE_BEFORE_SELECT>)均进入错误停机出口，板型保持未选择，应用初始化和继电器输出未启动。 |
+
+主机夹具模拟 HAL、PG3、串口和输出引脚。实物信号尚需目标板记录。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/full-report.html>) · [字节预期与阶段序列](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/native-r3/board-name-cases.json>) · [Debug 与 Release 固件核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/arm-board-name-evidence.json>) · [主工程状态](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-name-replay-20261128-r1/main-status.stdout>)
+
+## 2026-11-28 CPU2 V1/V2 继电器监控及停机链路复验
+
+| 关联项 | 软件实测结果 |
+| --- | --- |
+| CPU2-P4-05 V1 初始化和普通计量 | [V1 初始化与 TIM4 行为](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_52_BRD_V1_INIT_GATE_AND_NO_POLL>)通过。初始化前拒绝普通计量，初始化后不等回读。 |
+| CPU2-P4-05 V2 GPIO 极性 | 四路正常释放和吸合映射均通过。[第 4 路释放](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_12_BRD_ZT_CH4_RELEASED>)、[第 4 路吸合](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_11_BRD_ZT_CH4_OPERATED>)。 |
+| SWSR-DSM-021 反馈故障边界 | [采样确认和有效期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_53_BRD_V2_SAMPLE_FRESHNESS>)、[计时回绕](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_54_BRD_V2_SAMPLE_WRAP>)、[超时和稳定恢复](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html#TestCase_55_BRD_V2_TIMEOUT_AND_STABLE_RECOVERY>)均通过。 |
+| SWSR-DSM-021 故障停机和恢复 | [恢复等待期间驱动保持禁止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/stop-r1/full-report.html#TestCase_56_RELAY_STOP_ENN_HELD_DURING_RECOVERY>)、[AO 故障继续禁止驱动](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/stop-r1/full-report.html#TestCase_57_RELAY_STOP_AO_HOLDS_AFTER_RELAY_CLEAR>)、[首故障码保留](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/stop-r1/full-report.html#TestCase_58_RELAY_STOP_FIRST_CAUSE_RETENTION>)通过。软件观察点为真实驱动代码的 HAL 写入请求。 |
+
+台架待验证 V2 四路 COM-NO 实体动作、故障响应和停机时间。
+
+[板型与反馈原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/full-report.html>) · [用例输入与期望](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/native-r1/acceptance.json>) · [覆盖明细](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/stop-r1/coverage.json>) · [普通计量命令集成回归](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/ordinary-wait.stdout>) · [三套 ARM 构建源码一致性](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/arm-source-replay/evidence.json>) · [停机链路合并原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-v2-only-20261128-r1/stop-r1/full-report.html>)
+
+## 2026-11-28 CPU2 继电器启动等待与 TIM4 保护分支
+
+| 关联项 | 软件实测 |
+| --- | --- |
+| CPU2-P4-05 启动与等待入口 | [V1 就绪](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_59_RELAY_WAIT_V1_NO_DELAY>)、[V2 无参与通道](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_60_RELAY_WAIT_V2_ALL_DISABLED_NO_DELAY>)、[中断拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_61_RELAY_WAIT_ISR_REFUSES>)和[屏蔽中断拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_62_RELAY_WAIT_PRIMASK_REFUSES>)通过。 |
+| SWSR-DSM-021 反馈和等待时限 | [稳定 250 ms](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_64_RELAY_WAIT_CONFIRMED_AT_250>)、[跨回绕的 750 ms 超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_65_RELAY_WAIT_TIMEOUT_AT_750_ACROSS_WRAP>)、[已锁存故障即时返回](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_66_RELAY_WAIT_LATCHED_FAULT_WITHOUT_DELAY>)和[新命令抢占](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_63_RELAY_WAIT_COMMAND_PREEMPTS_AT_37>)通过。 |
+| CPU2-P4-05 TIM4 软件保护 | [初始化前](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_67_RELAY_POLL_GUARD_UNINITIALIZED>)、[参数重载](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_68_RELAY_POLL_GUARD_RELOAD_ACTIVE>)和[访问忙](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html#TestCase_69_RELAY_POLL_GUARD_RESOURCE_BUSY>)过程中无 GPIO 访问。恢复后采样确认通过。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/full-report.html>) · [逐函数覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/coverage.json>) · [测试输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/acceptance.json>) · [运行与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-wait-native-20261128-r1/native-r2/invocation.json>)
+
+## 2026-11-28 CPU2 协调器至 FRAM 日志的分块截止联测
+
+关联 SWSR-DSM-033 的分块维护截止、原票归还和发布约束。AO 维护和 FRAM 介质由主机装置提供。VectorCAST 实际执行日志对协调器的回调和下一块存储请求。
+
+| 场景 | 归档基线 | 隔离修正候选 |
+| --- | --- | --- |
+| 原活动票或预约票，AO 在 126 ms 完成 | 正文写入，封存并发布 RAM | 两条通过 |
+| 原活动票或预约票，AO 在等于 200 ms 或超过截止 1 ms 时完成 | 发生逾期正文写入。归还原票，保留旧持久序号，未发布 RAM | 四条在正文写入前拒绝并归还原票 |
+
+候选用于软件复核。真实目标板的 FRAM 时序和 AO 持续时间仍待核验。
+
+[现象复现原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-service-chain-20261128-r1/native-r3/full-report.html>) · [隔离候选同用例复跑](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-service-chain-20261128-r1/native-r4/full-report.html>) · [固定输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-service-chain-20261128-r1/native-r3/acceptance.json>) · [对照与版本边界](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-service-chain-20261128-r1/comparison.json>)
+
+## 2026-11-28 CPU2 协议 41 继电器安全输出回归
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| SWSR-DSM-021/025 普通域安全输出隔离 | [V1 DO1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html#TestCase_70_RELAY_SIL_V1_DO1_ORDINARY_ISOLATION>)、[V1 DO4](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html#TestCase_73_RELAY_SIL_V1_DO4_ORDINARY_ISOLATION>)、[V2 DO1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html#TestCase_74_RELAY_SIL_V2_DO1_ORDINARY_ISOLATION>)和[V2 DO4](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html#TestCase_77_RELAY_SIL_V2_DO4_ORDINARY_ISOLATION>)的普通计量和维护未发出安全输出吸合请求。四路均实测。 |
+| SWSR-DSM-021 V2 反馈失败 | [安全输出反馈故障](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html#TestCase_78_RELAY_SIL_V2_DO1_FEEDBACK_FAULT>)达到时限后报错，安全输出保持失电。 |
+| SWSR-DSM-025 配置合同 | CT35 旧模式 2 拒绝条件触发 8 条失配。按协议 41 重新验证接纳与非法值拒绝，并保留旧报告。 |
+| 非生产 Profile 局部试跑 | 本批核对的工程 Debug 映像使用四路入口。后续策略版本及其 Profile 隔离待单独复验。 |
+
+实物安全输出动作、时序与台架故障注入继续按 CPU2-P4-05 记录。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/full-report.html>) · [协议 41 ARM 构建核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/arm-r2/evidence.json>) · [旧合同比较](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-legacy-current-20261128-r1/raw-output-group-r1/invocation.json>) · [旧合同退出复验](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-legacy-current-20261128-r1/exits-output-group-r1/invocation.json>) · [工程试跑链接边界](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/trial-link-boundary/evidence.json>) · [停机联测对象复编](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/stop-object-validation/evidence.json>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-relay-sil-mode-native-20261128-r1/native-r1/added-cases.json>)
+
+## 2026-11-30 CPU2 现行输出参与、目标及反馈软件联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-OUTPUT-001 及 SWSR-DSM-021/025 的独立参与 | [全禁用](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_53_OUTPUT_POLICY_MASK_00>)、[混合通道](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_58_OUTPUT_POLICY_MASK_05>)、[全参与](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_68_OUTPUT_POLICY_MASK_0F>)均通过，16 种组合已逐项运行。禁用通道的缺失或异常反馈跳过。 |
+| REQ-OUTPUT-001 禁止普通模式 | [DO1 普通模式](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_69_OUTPUT_POLICY_DO1_ORDINARY>)及[DO4 未知模式](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_76_OUTPUT_POLICY_DO4_UNKNOWN_MODE>)等八条返回首个错误通道并清空输出。[错误来源](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_77_OUTPUT_POLICY_SOURCE_INVALID>)拒绝。 |
+| REQ-OUTPUT-001 报警与解除点可达 | [上限等值](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_80_OUTPUT_POLICY_HH_AT_MAX>)通过，[高于上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_78_OUTPUT_POLICY_HH_ABOVE_MAX>)和[解除点等于盲区界限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_79_OUTPUT_POLICY_HH_RELEASE_AT_MIN>)拒绝。 |
+| REQ-OUTPUT-001 AO 独立参与 | [仅 AO 安全参与](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_81_OUTPUT_POLICY_AO_SAFETY_DO_DISABLED>)输出 22.0 mA 故障目标，[普通 AO](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html#TestCase_82_OUTPUT_POLICY_AO_ORDINARY_DO_DISABLED>)拒绝。 |
+
+实体输出和时序的验收继续按台架清单记录。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/full-report.html>) · [本批实际用例与输入](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/acceptance.json>) · [单批运行与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-current-output-policy-20261130-r1/native-r2/invocation.json>)
+
+## 2026-11-30 CPU2 工程版板型、启动参数与 Profile 联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-OUTPUT-001 的 V2 板型与继电器独立配置 | [V2 全禁用](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_53_START_PROFILE_V2_MASK_00>)、[V2 部分参与](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_58_START_PROFILE_V2_MASK_05>)、[V2 全参与](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_68_START_PROFILE_V2_MASK_0F>)通过参数预检。16 种组合已逐项运行。[V1 全参与](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_69_START_PROFILE_V1_ALL_ENABLED>)与[板型未知](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_71_START_PROFILE_UNKNOWN_BOARD>)在参数读取前拒绝。 |
+| REQ-OUTPUT-001 的 AO 独立参与及工程资格 | [仅 AO 合格](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_74_START_PROFILE_AO_ONLY_QUALIFIED>)通过，[AO 诊断资格缺失](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_75_START_PROFILE_AO_ONLY_UNQUALIFIED>)及[AO 修正非零](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_76_START_PROFILE_AO_CORRECTION_NONZERO>)拒绝，另验证非零阻尼拒绝。 |
+| REQ-CONFIG-001 的启动参数只读预检 | [同代参数捕获失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_83_START_PROFILE_SOURCE_CAPTURE_FAILS>)拒绝。所有用例逐项检查协调器状态、参数捕获次数、GPIO 调用及中断写入。 |
+| REQ-ENDPOINT-001 的工程候选身份与生产准入子条件 | [默认注册表路径](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_85_START_PROFILE_DEFAULT_REGISTRY>)拒绝生产准入，[候选配置 CRC 错误](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html#TestCase_87_START_PROFILE_BAD_CONFIG_CRC>)拒绝并且未返回契约。候选 Profile 查询通过的场景验证返回原契约身份和候选标志。端点地址、设备身份、目录 CRC 及完整会话仍按各自试验记录。 |
+
+主机软件联测合计 39/39 条及 663/663 项。实物动作、接管过程及生产准入证据保持待核。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/invocation.json>) · [原生 XML 与测试映像](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-profile-policy-20261130-r1/native-r2/native-evidence.zip>)
+
+## 2026-11-30 CPU2 实际启动请求、交接凭据与 ARM 调用链复验
+
+| 关联项 | 当前证据 |
+| --- | --- |
+| REQ-SWITCH-001 的启动受理与单赢家 | [有效凭据时接受](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_53_START_ENTRY_V2_ACCEPTED_PENDING>)及[重复请求忙碌](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_55_START_ENTRY_ACCEPTED_REPEAT_IS_BUSY>)经实际应用入口执行。只有真实收据检查通过后才调用取消普通自动恢复并挂起当前请求。 |
+| REQ-SWITCH-001、REQ-JOURNAL-001 的持久意图、关门及预约身份 | [无持久意图](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_81_START_ENTRY_NO_INTENT_RECEIPT>)、[普通准入未关](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_82_START_ENTRY_NOT_CLOSED>)及[预约号失配](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_85_START_ENTRY_RESERVATION_MISMATCH>)均拒绝。主机侧由装置提供这些状态，真实 ARM 接管函数的调用顺序另有读回记录。 |
+| REQ-OUTPUT-001、REQ-CONFIG-001、REQ-ENDPOINT-001 的启动前限制 | [V1 拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_56_START_ENTRY_V1_NO_ROUTES>)、[默认 Profile 拒绝生产准入](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_58_START_ENTRY_DEFAULT_PRODUCTION_PROFILE_CLOSED>)和[参数捕获失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_71_START_ENTRY_PARAMETER_CAPTURE_FAILS>)均未调用接管。 |
+| REQ-SWITCH-001 的受理时限边界 | [计算结果达保留上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_76_START_ENTRY_EXACT_DEADLINE_OVERFLOW_BOUNDARY>)立即拒绝，[前一单位](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html#TestCase_77_START_ENTRY_LAST_REPRESENTABLE_DEADLINE>)将该时限传给接管提供方。端到端停止、交接用时及目标板时钟精度继续按对应活动验证。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/native-r3/invocation.json>) · [ARM 调用链核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-start-command-20261130-r1/arm-readback-r2/readback.json>)
+
+## 2026-11-30 CPU2 持久交接意图与双门关闭联测
+
+| 关联项 | 当前证据 |
+| --- | --- |
+| REQ-JOURNAL-001 持久意图必须先于准入变化 | [封存、回读后关闭双门](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_53_INTENT_GATES_SEALED_READBACK_THEN_BOTH_CLOSE>)通过。命令作废回调检查两槽已经重读、真实所有者已经持有日志编号 2，旧 A 槽保持。 |
+| REQ-JOURNAL-001 写入与回读异常 | [正文中断](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_58_INTENT_GATES_BODY_WRITE_INTERRUPTED>)、[提交标记撕裂](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_59_INTENT_GATES_TORN_COMMIT_SEAL>)和[提交后 CRC 损坏](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_60_INTENT_GATES_CRC_CHANGED_AFTER_COMMIT>)均未取得双门凭据。注入点为模拟介质，实际复位和掉电恢复按目标板计划验证。 |
+| REQ-SWITCH-001 单赢家、旧活动排空 | [旧活动归还前后](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_61_INTENT_GATES_OLD_ACTIVITY_DRAINS_WITH_BOTH_CLOSED>)验证双门均拒绝新请求，同时原活动票仍有效。原活动结束后，确认同一双门凭据及零安全活动票。 |
+| REQ-SWITCH-001 作废旧请求失败 | [Modbus 作废失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_62_INTENT_GATES_MODBUS_DISCARD_FAILS_CLOSED>)和[串口作废失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html#TestCase_63_INTENT_GATES_SERIAL_DISCARD_FAILS_CLOSED>)均维持普通输出活动和 FRAM 写入关闭。队列回调由主机模拟，实际队列清除另需联测。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/native-r1/invocation.json>) · [ARM 调用链核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-dual-gate-20261130-r1/arm-readback/readback.json>)
+
+## 2026-11-30 CPU2 双门关闭与实际待执行命令联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001、REQ-JOURNAL-001 先持久后作废 | [正常关门后拒绝旧启动](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_54_DURABLE_QUEUE_OLD_START17_REFUSED>)同时检查待执行命令和参数清除。[意图缺失](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_65_DURABLE_QUEUE_MISSING_INTENT_KEEPS_PENDING>)和[正文写失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_66_DURABLE_QUEUE_BODY_IO_FAILURE_KEEPS_PENDING>)保留原队列，当前活跃命令参数均保持。 |
+| REQ-SWITCH-001 跨门接收与旧活动排空 | [17 半帧跨关门](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_63_DURABLE_QUEUE_START17_SPLIT_AT_CLOSURE>)收齐后被拒绝，[无关门半帧](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_68_DURABLE_QUEUE_SPLIT_WITHOUT_CLOSURE_STAYS_ADMITTED>)维持原准入。[旧活动仍在途](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_67_DURABLE_QUEUE_OLD_ACTIVITY_DRAINS_WITH_QUEUES_CLOSED>)确认新请求已拒绝而现有活动可归还。 |
+| REQ-SWITCH-001 保留停机、只读及恢复文本 | [STOP](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_55_DURABLE_QUEUE_OLD_STOP_REMAINS_READY>)、[只读工程查询](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_59_DURABLE_QUEUE_ENGINEERING_QUERY_REMAINS_READY>)及[恢复确认文本](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html#TestCase_61_DURABLE_QUEUE_RECOVERY_CONFIRM_REMAINS_READY>)保留待处理，后续派发与恢复授权按各自试验记录。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/native-r3/invocation.json>) · [ARM 调用链核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-intent-command-queues-20261130-r1/arm-readback/readback.json>)
+
+## 2026-11-30 CPU2 交接关门后串口 STOP 派发与应用取消
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001 的交接期间 STOP | [PENDING 后保留接管待办](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_53_SERIAL_STOP_HANDOVER_PENDING_ACK>)、[接管 OK 后清除待办](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_54_SERIAL_STOP_HANDOVER_OK_ACK>)、[NOT_READY 回复 BUSY](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_55_SERIAL_STOP_HANDOVER_NOT_READY_BUSY>)及[接管失败回复 BUSY](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_56_SERIAL_STOP_HANDOVER_FAILED_BUSY>)核对实际应用分发。各条均验证回复最多一次且普通队列保持为空。 |
+| REQ-SWITCH-002 的恢复取消和锁存状态报告 | [模型故障锁存](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_59_SERIAL_STOP_RECOVERY_PRIORITY_LOCKED_ACK>)与[模型空闲](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_60_SERIAL_STOP_RECOVERY_PRIORITY_IDLE_ACK>)均先处理恢复取消。回复对应端口给出的锁存状态，接管与运行核取消端口均未调用。真实恢复后锁存保持另按恢复试验记录。 |
+| REQ-SWITCH-001 的 STOP 帧接收与单次消费 | [STOP 跨关门收齐](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_71_SERIAL_STOP_SPLIT_ACROSS_CLOSE_DISPATCHED>)通过，[屏蔽中断](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_65_SERIAL_STOP_PRIMASK_NO_DISPATCH>)和[重入](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html#TestCase_67_SERIAL_STOP_REENTRANT_NO_DISPATCH>)均保留待处理帧。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/native-r1/invocation.json>) · [工程 ARM 调用链](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-cancel-dispatch-20261130-r1/arm-readback/readback.json>)
+
+## 2026-11-30 CPU2 串口 STOP 至协调器取消和故障停止服务联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001 交接取消保留同次身份及资源义务 | [排空阶段取消](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_53_COORD_STOP_DRAINING_CANCEL>)和[已具备授票条件阶段取消](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_57_COORD_STOP_GRANT_READY_CANCEL>)代表已写意图的五个阶段。均撤销旧结果并保留原预约、门和资源清理记录。 |
+| REQ-SWITCH-001 未产生持久副作用的取消 | [纯预约退休](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_63_COORD_STOP_PURE_RESERVATION_RETIRED>)与[到期纯预约退休](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_64_COORD_STOP_EXPIRED_PURE_RESERVATION_RETIRED>)均正常退出原预约，普通队列保留且无新资源清理义务。 |
+| REQ-SWITCH-001、REQ-SWITCH-002 故障收容及停机请求 | [到期后延迟单次请求](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_58_COORD_STOP_EXPIRY_DEFERRED_STOP_ONCE>)和[停止接口报错不重试](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html#TestCase_67_COORD_STOP_STOP_PORT_ERROR_NOT_RETRIED>)验证实际服务。已有运行核收容及原首错分别核对。电机接口返回由装置提供，停稳和现场时限另按目标板计划验收。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/native-r1/invocation.json>) · [工程 ARM 调用链](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-coordinator-stop-chain-20261130-r1/arm-readback-r2/readback.json>)
+
+## 2026-11-30 CPU2 故障停止至 TMC5130 SPI 接口联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-FAIL-001、REQ-SWITCH-001 有界停止请求及保留资源 | [稳定负位置](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_53_MOTOR_STOP_SPI_STABLE_NEGATIVE_POSITION>)核对从零速度到锁定当前位置的全部帧。[原运行核收容](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_75_MOTOR_STOP_SPI_ENGINE_CONTAINS_ORIGINAL_FAULT>)和[已尝试停止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_76_MOTOR_STOP_SPI_PREVIOUS_STOP_ATTEMPT>)均无新增 SPI 操作。 |
+| REQ-FAIL-001 SPI 与位置异常 | [三次位置不一致](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_58_MOTOR_STOP_SPI_THREE_UNSTABLE_SAMPLES>)未写目标。[零速度写超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_59_MOTOR_STOP_SPI_FAIL_VMAX_WRITE>)和[目标位置写超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_65_MOTOR_STOP_SPI_FAIL_TARGET_WRITE>)核对原生错误、最后一帧及片选释放。各读写帧故障均单列执行。 |
+| REQ-TIME-002 SPI 前置条件与 API 超时 | [SysTick 关闭](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_73_MOTOR_STOP_SPI_SYSTICK_OFF>)及[总线占用](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html#TestCase_74_MOTOR_STOP_SPI_SPI_ALREADY_HELD>)不触发 SPI。HAL 观察点验证每帧超时参数 5 ms。实际停止时间和总时限由目标板试验计入。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/native-r1/invocation.json>) · [工程 ARM 调用链](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-stop-driver-spi-20261130-r1/arm-readback-r2/readback.json>)
+
+## 2026-11-30 CPU2 停稳寄存器反馈至交接资源申请联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001 的停稳前置 | [四个寄存器一致](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_53_STOP_POLL_ALL_STOP_FACTS_VALID>)进入资源申请边界，[无 VZERO](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_58_STOP_POLL_VZERO_MISSING>)、[VZERO 与速度矛盾](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_59_STOP_POLL_POSITIVE_MOTION_VZERO_ASSERTED>)和[速度原值非零但解码为零](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_62_STOP_POLL_RAW_NONZERO_DECODED_ZERO>)继续等待。 |
+| REQ-SWITCH-001、REQ-FAIL-001 的异常反馈 | [GSTAT 故障位](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_63_STOP_POLL_GSTAT_FAULT_BIT>)、[驱动状态全 1](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_66_STOP_POLL_DRV_STATUS_ALL_ONES>)和[最后一帧 SPI 超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_90_STOP_POLL_SPI_DRV_STATUS_DATA>)均未申请资源。真实协调器保留原预约、清理义务与关门状态。 |
+| REQ-TIME-002 的停稳反馈新鲜度与交接时限 | [观测跨度达到上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_56_STOP_POLL_OBSERVATION_SPAN_EXACT_LIMIT>)通过而[超过上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_67_STOP_POLL_SPAN_OVER_LIMIT>)拒绝。[年龄达到上限](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_68_STOP_POLL_EXACT_AGE_LIMIT>)及[服务时达到交接截止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html#TestCase_81_STOP_POLL_DEADLINE_DURING_SERVICE>)也拒绝。模拟时钟证据用于软件边界，实际总时限继续按目标板试验验收。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/native-r1/invocation.json>) · [工程 ARM 调用链](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-stopped-spi-20261130-r1/arm-readback-r2/readback.json>)
+
+## 2026-11-30 CPU2 停稳后的所有权与输出资源授票联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001 同一预约的资源绑定和业务授权 | [ACTIVE 回读后业务权限通过](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_53_RESOURCE_GRANT_VERIFIED_ACTIVE_JOURNAL_AND_AUTHORITY>)及[取消继续沿原接管身份](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_54_RESOURCE_GRANT_CANCELLATION_PRESERVES_HANDOVER>)通过。候选票在实际输出绑定过程中不能授权业务动作。 |
+| REQ-SWITCH-001、REQ-INVARIANT-001 失配拒绝和保留清理义务 | [输出预约号不符](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_58_RESOURCE_GRANT_OUTPUT_RESERVATION_MISMATCH>)、[UART 在移交中易主](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_60_RESOURCE_GRANT_UART_LOST_DURING_PROMOTION>)及[移交后票号失配](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_61_RESOURCE_GRANT_PROMOTED_RUN_TICKET_MISMATCH>)均拒绝并继续保留原清理记录。此表仅关联授票拒绝和故障锁存子条件。 |
+| REQ-JOURNAL-001、REQ-TIME-002 ACTIVE 写入、独立回读与截止 | [写入失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_63_RESOURCE_GRANT_ACTIVE_JOURNAL_WRITE_FAILURE>)、[回读不一致](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_64_RESOURCE_GRANT_ACTIVE_JOURNAL_READBACK_MISMATCH>)、[移交后到期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_65_RESOURCE_GRANT_DEADLINE_AFTER_PROMOTION>)及[提交后事实重放](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html#TestCase_66_RESOURCE_GRANT_REPLAY_FACT_AFTER_PERSIST>)均锁存拒绝。ACTIVE 介质及电气执行另按后续联测和目标板试验。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/full-report.html>) · [逐例输入与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/acceptance.json>) · [运行记录与源码指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r2/invocation.json>) · [工程 ARM 调用链](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/arm-readback-r2/readback.json>) · [首轮原记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-resource-grant-20261130-r1/native-r1/invocation.json>)
+
+## 2026-11-30 CPU2 ACTIVE 双槽日志与业务授票联测
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-SWITCH-001、REQ-JOURNAL-001 授票和独立回读 | [提交并回读后授票](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_53_ACTIVE_FRAM_COMMIT_READBACK_GRANTS>)、[待取消的持久身份](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_61_ACTIVE_FRAM_CANCEL_RETAINS_DURABLE_ACTIVE>)核对新增 ACTIVE 的独立回读和业务权限。[独立读超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_62_ACTIVE_FRAM_INDEPENDENT_OWNER_READ_TIMEOUT>)即使已经封存也拒绝业务权限，保持原普通门控和清理义务。 |
+| REQ-JOURNAL-001 不完整、损坏及保留恢复意图 | [正文写超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_54_ACTIVE_FRAM_BODY_WRITE_TIMEOUT>)、[提交标记撕裂](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_56_ACTIVE_FRAM_TORN_COMMIT_MARKER>)、[提交后读取超时](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_57_ACTIVE_FRAM_FINAL_COMMIT_READ_TIMEOUT>)和[独立读取前损坏](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_58_ACTIVE_FRAM_CORRUPTION_BEFORE_INDEPENDENT_READ>)分别核对旧意图、拒绝损坏记录及新上下文重新读到 ACTIVE 后的恢复状态。真实掉电和复位继续按目标板计划验收。 |
+| REQ-TIME-001、REQ-SWITCH-001 交接截止，待确认封存边界 | [正文写入期间达到截止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_60_ACTIVE_FRAM_DEADLINE_DURING_ACTIVE_BODY>)的业务权限拒绝、故障锁存和保留清理义务均符合预期。该例的 6 项差异表明到期后日志仍完成提交。原用例保持失败，封存边界未关闭。[提交完成后到期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html#TestCase_59_ACTIVE_FRAM_PERSISTED_BUT_EXPIRED_BEFORE_INDEPENDENT_READ>)独立验证到期后拒绝授票。两项均使用模拟时钟。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/full-report.html>) · [原用例和预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/acceptance.json>) · [运行与失败原记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/native-r1/invocation.json>) · [工程 ARM 对象及调用核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-handover-active-fram-20261130-r1/arm-readback-r2/readback.json>)
+
+## 2026-11-30 CPU2 FRAM 双槽启动与旧凭据隔离
+
+| 关联项 | 当前软件证据 |
+| --- | --- |
+| REQ-JOURNAL-001 当前入口身份与恢复隔离 | [匹配当前入口](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_35_FRAM_RECOVERY_CURRENT_ENTRY_MATCH>)通过。[票号错误](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_36_FRAM_RECOVERY_CURRENT_ENTRY_WRONG_TICKET>)、[代次错误](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_37_FRAM_RECOVERY_CURRENT_ENTRY_WRONG_GENERATION>)、[实际阶段为 ACTIVE](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_38_FRAM_RECOVERY_CURRENT_ACTIVE_IS_NOT_ENTRY>)及[另一槽未提交](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_39_FRAM_RECOVERY_INCOMPLETE_PEER_BLOCKS_CURRENT_ENTRY>)均拒绝并清空返回凭据。 |
+| REQ-BOOT-001 新启动编号与旧日志 | [旧启动身份仅作历史](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_40_FRAM_RECOVERY_PREVIOUS_BOOT_ENTRY_STAYS_HISTORICAL>)能恢复已有日志但拒绝当作当前入口凭据。[相邻有效双副本 A/B](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_43_FRAM_RECOVERY_ADJACENT_AB_ALLOCATES_NEXT_INTERVAL>)和[相邻有效双副本 B/A](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_44_FRAM_RECOVERY_ADJACENT_BA_ALLOCATES_NEXT_INTERVAL>)均从较新区间继续分配。 |
+| REQ-BOOT-001 副本故障和发布禁止 | [A 副本损坏](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_41_FRAM_RECOVERY_BAD_BOOT_A_REFUSES_ALLOCATION>)、[B 副本空白](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_42_FRAM_RECOVERY_BLANK_BOOT_B_REFUSES_ALLOCATION>)和[版本间隙](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_45_FRAM_RECOVERY_BOOT_GENERATION_GAP_REFUSES_ALLOCATION>)均无新写入。[独立回读不符](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html#TestCase_46_FRAM_RECOVERY_BOOT_FINAL_READBACK_SUPPRESSES_ID>)保留结果不确定状态并抑制编号发布。本批不覆盖物理掉电或整板门禁执行。 |
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/full-report.html>) · [用例与预期](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/plan-r5.json>) · [运行记录和覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r5/invocation.json>) · [现行参数头文件复编核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/header-equivalence-r4.json>) · [首轮失败原记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-live-recovery-20261130-r1/native-r3/full-report.html>)
+
+## 2026-11-30 SWSR-DSM-044 FRAM 操作、所有权与故障检出追溯
+
+| 需求子条件 | 软件测试与实测 |
+| --- | --- |
+| FRAM 访问操作与所有权的正向控制 | [共用操作序列](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ct39-current-20261130-r1/native/full-report.html#TestCase_1_L39_FRAM_COMMON_9601>)和[按序核对所有权](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ct39-current-20261130-r1/native/full-report.html#TestCase_2_L39_FRAM_OWNERSHIP_ORDERED>)保留正常序列及 72 项所有权观察。两条均在 24 条通过的正向用例中。 |
+| 访问范围、无效所有权及禁写保护的故障检出 | 原 11 个故障版本覆盖票据有效性、所有权覆盖、读权限写入、跨上下文操作、普通禁写、保留区、归还失败和电源保护。各版本均在对应原断言处失败，恢复基准映像后正常控制通过。[11 项逐例记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ct39-faults-20261130-r1/fault-replay.json>) |
+| 失败位置与后续动作的观察有效性 | 81 个注入点分别验证首次中止，其退出码、首条诊断及中止前完成计数均匹配原记录。[81 条逐例中止记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ct39-faults-20261130-r1/abort81/invocation.json>) |
+
+主机运行使用模拟的 SPI、电源及执行上下文。实体器件写后读回、掉电断点、重新上电及数据保留的判定仍按 CPU2-P4-06 取证。[目标板与台架清单](<CPU2目标板与台架验证实施清单.md#执行项>)
+
+## 2026-11-30 CT09 接口流水线现行配置下的需求追溯
+
+[CT09 完整正向用例](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ao-context-20261130-r1/raw-group-09-20-rebound-reachable/full-report.html#TestCase_1_INTERFACE_SEQLOCK09_ORDER_ALL_GROUPS>)依次执行 14 组原断言。候选采用现行安全 AO 与 SIL 继电器模式，启用与关闭 AO 的端到端用例均执行。其余 14 条用例验证对应组的预期首错及退出行为。全部 15 条用例、495 项比较和 15 条进程退出记录与原预期一致。
+
+| 软件需求子条件 | 当前软件证据 |
+| --- | --- |
+| SWSR-DSM-021、022 配置及输入投影 | 检查配置投影的关联、独立代次启动、错误输入重叠、时效重算、停机后边界和错误入站。 |
+| SWSR-DSM-023、024 结果发布和撤销 | 检查候选故障交接、结果票据与状态绑定，包含跟踪更新、撤销及重新发布。 |
+| SWSR-DSM-025 输出参与 | 按现行配置覆盖启用与关闭 AO 两条端到端用例及输出绑定。 |
+
+同批 CT20 的 12 条原回归全部通过。实体传感器、物理 AO 与触点、整机响应时间及生产准入仍按各自证据验收。[原生比较与退出读回](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-legacy-ao-context-20261130-r1/current-output-candidate-readback.json>)
+
+## 2026-11-30 SWSR-DSM-021、053 会话配置封印与拒绝追溯
+
+[CT08 完整用例](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ct08-session-crc-20261130-r1/raw-direct-08-rawvalues/full-report.html#TestCase_1_SESSION08_ORDER_ALL_GROUPS>)在现行配置下通过 13 组原观察，附带 13 条首错检查，14 条、434 项原生比较全部匹配。
+
+| 需求子条件 | 主机实测 |
+| --- | --- |
+| SWSR-DSM-021 会话输入及配置身份 | 正常会话通过独立 SSCC 值、反码及身份校验。跨配置拼接即使用正确的候选校验值重封，仍拒绝。 |
+| SWSR-DSM-053 候选损坏及异常输入拒绝 | 改写方式 5 投影并重封后仍拒绝。完整输出源的 260 个单字节损坏逐一被拒绝。旧 HART 模式、美式电流制式和负量程下限在现行安全配置中分别返回对应拒绝字段，并清零独立输出。 |
+
+AO 原值保留和拒绝检查在主机运行。实际输出资格、设备参数和整机安全处置仍按软件集成及台架计划验证。[三组小端向量及退出读回](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ct08-session-crc-20261130-r1/current-ct08-readback.json>)
+
+## 2026-11-30 SWSR-DSM-021、025 输出配置冻结与发布追溯
+
+| 需求子条件 | CT35 主机实测 |
+| --- | --- |
+| SWSR-DSM-021 配置身份与发布 | 检查完整来源封印、健康状态、空指针和双向别名；执行实际失效、暂存、激活和捕获接口；新一代配置拒绝与旧测量快照混用，旧冻结输出保持原值。 |
+| SWSR-DSM-025 输出配置及诊断 | 检查四路参加与停用、错误通道和字段、半格与极值量化、安全 AO 及可选关闭。正向值经同一冻结配置产生软件 AO 目标和继电器目标。 |
+
+[CT35 九组原生用例](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ct35-current-output-contract-20261130-r1/raw-output-group-fullr2/full-report.html#TestCase_11_OUTPUT_ORDER35_ORDER_ALL_GROUPS>)与九条首错用例共完成 230 项比较。主机候选的通道停用检查验证配置及计算层语义；试跑 Profile 限定和正式四路要求仍由对应入口及台架证据验证。
+
+## 2026-11-30 SWSR-DSM-025 继电器目标与反馈组合追溯
+
+| 子条件 | 软件证据 |
+| --- | --- |
+| 四路参与时的未就绪及故障目标 | `CT37_ORDER_PASS_ALL` 验证四路均为报警断开、历史清零，启用 AO 时为 22.0 mA。仍保留全过程正常目标、坏输入和无部分结果的断言。 |
+| 工程试跑的停用通道计算 | 同一用例检查 48 组目标模式组合。参与通道按模式处理，停用通道从目标和反馈比较中排除。266,240 种反馈组合覆盖缺失、不一致及混合目标。 |
+| Profile 资格边界 | 普通 Debug 与工程 Debug 的链接路径分别核对。同期 Profile 主机用例检查默认生产查找及工程候选生产标志，实体通道资格与正式四路要求由相应入口和台架验收。 |
+
+[CT37 原生用例](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ct37-output-targets-20261130-r1/raw-direct-37-current/full-report.html#TestCase_1_CT37_ORDER_PASS_ALL>) · [退出及 ARM 对照](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ct37-output-targets-20261130-r1/current-ct37-readback.json>)

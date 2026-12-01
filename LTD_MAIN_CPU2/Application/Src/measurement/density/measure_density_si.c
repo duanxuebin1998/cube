@@ -358,15 +358,15 @@ static void SiProfile_AdvanceBottomDetectTriggerCount(uint8_t bottom_detect_requ
  * @brief 把探底记录的尺带长度换算为 SI Profile 的底部坐标。
  *
  * @details 调用场景：复用普通探底参考或本轮 SI 新探底成功后。
- * @note 关键约束：使用 tankHeight-TankHeight_GetBottomCableLength01mm()，并钳位到有符号位置可表达范围。
+ * @note 关键约束：和电机、编码器共用探头位置换算，SI 底部坐标钳位到非负范围。
  *
  * @param bottom_cable_01mm 探底流程记录的罐底尺带长度，单位 0.1 mm。
- * @return 返回 tankHeight 减尺带长度得到的 SI 底部坐标，单位 0.1 mm；结果钳位到 0 至 INT32_MAX。
+ * @return 返回尺带坐标罐高减尺带长度得到的 SI 底部坐标，单位 0.1 mm；结果钳位到 0 至 INT32_MAX。
  */
 static int32_t SiProfile_ResolveBottomPositionFromCable(int32_t bottom_cable_01mm)
 {
     int64_t resolved_bottom =
-            (int64_t)g_deviceParams.tankHeight - (int64_t)bottom_cable_01mm;
+            DeviceParams_GetCableCoordinateHeight01mm() - (int64_t)bottom_cable_01mm;
 
     if (resolved_bottom < 0) {
         resolved_bottom = 0;

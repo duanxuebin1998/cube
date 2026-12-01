@@ -30,7 +30,7 @@
 /* 历史有线温度无效哨兵值 0；保留用于旧接口兼容，不能与无线温度无效值 UNVALID_TEMPERATURE_WIRELESS 混用。 */
 #define UNVALID_TEMPERATURE 0
 #define MAX_MEASUREMENT_POINTS 200 /* 密度分布测量最大点数 */
-#define DEVICE_PROTOCOL_VERSION 40u /* 协议40追加AO安全界位来源；界位命令仍未准入。 */
+#define DEVICE_PROTOCOL_VERSION 47u /* 罐底坐标与液位修正分别标定。 */
 /* 故障自动恢复的默认重试次数 3；仅在参数缺省、越界或旧版本迁移时作为归一化值。 */
 #define FAULT_AUTO_RECOVERY_RETRY_DEFAULT 3u
 /* 故障自动恢复重试次数的配置硬上限 10；CPU3 菜单和参数校验不得允许写入超过该值的重试次数。 */
@@ -38,6 +38,7 @@
 
 /* AO 关闭状态使用的硬件目标电流 3.40 mA，线值单位为 0.01 mA；该值低于正常 4 mA 量程起点，用于表达禁用而非有效过程量。 */
 #define AO_DISABLED_CURRENT_MA_X100        340U
+#define AO_SAFETY_ALARM_CURRENT_MA_X100   2200U
 /* AO 上电初始电流允许下限 3.40 mA，线值单位为 0.01 mA；参数校验和旧结构迁移必须使用同一边界。 */
 #define AO_INITIAL_CURRENT_MIN_MA_X100     340U
 /* AO 上电初始电流允许上限 22.60 mA，线值单位为 0.01 mA；超过该值的持久化参数必须判无效或归一化。 */
@@ -119,7 +120,9 @@ typedef struct {
 
 typedef enum {
     RELAY_ALARM_OPERATING_DISABLED = 0u,       /* 禁用 */
-    RELAY_ALARM_OPERATING_OUTPUT_PASSIVE = 1u  /* 无源输出 */
+    RELAY_ALARM_OPERATING_OUTPUT_PASSIVE = 1u, /* 无源输出 */
+    RELAY_ALARM_OPERATING_OUTPUT_SIL = 2u,     /* SIL模式 */
+    RELAY_ALARM_OPERATING_INVALID = 3u         /* 非法配置隔离标记，不接受写入 */
 } RelayAlarmOperatingMode;
 
 typedef enum {
@@ -195,7 +198,8 @@ typedef enum {
     /* AO 工作模式，CPU2 与 CPU3 的数值约定必须一致。 */
     AO_WORK_MODE_DISABLED = 0u, /* 关闭 AO 输出服务并进入安全关闭路径。 */
     AO_WORK_MODE_CURRENT_OUTPUT = 1u, /* 启用 4～20 mA 电流输出路径。 */
-    AO_WORK_MODE_HART_SLAVE_OUTPUT = 2u /* 启用 HART 从站输出路径。 */
+    AO_WORK_MODE_HART_SLAVE_OUTPUT = 2u, /* 启用 HART 从站输出路径。 */
+    AO_WORK_MODE_SAFETY_OUTPUT = 3U /* 安全4～20 mA，不启用HART。 */
 } AoWorkMode;
 
 typedef enum {
@@ -211,7 +215,7 @@ typedef enum {
     AO_PROCESS_SOURCE_TANK_LEVEL = 0u, /* 以储罐油位作为 AO 过程量。 */
     AO_PROCESS_SOURCE_SENSOR_POSITION = 1u, /* 以传感器位置作为 AO 过程量。 */
     AO_PROCESS_SOURCE_WATER_LEVEL = 2u, /* 以水位作为 AO 过程量。 */
-    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3u /* 安全界位专用来源；普通过程输出按初始电流处理。 */
+    AO_PROCESS_SOURCE_SAFE_INTERFACE = 3U /* 安全输出的固定取值源。 */
 } AoProcessSource;
 
 /* AO 故障处理动作；决定故障期间输出配置的故障电流，或保持最近一次已经确认有效的输出。 */
@@ -237,6 +241,20 @@ typedef struct {
     uint32_t power_on_current_mA_x100;      /* 初始电流，保留原字段名和槽位 */
     uint32_t simulation_current_mA_x100; /* AO 仿真模式目标电流，单位为 0.01 mA。 */
 } AoOutputConfig;
+
+/* AO下发状态，与电流来源分开。本机和LTD使用同一组值。 */
+typedef enum {
+    AO_APPLY_UNCONFIRMED = 0U,
+    AO_APPLY_PENDING = 1U,
+    AO_APPLY_DISABLED = 2U,
+    AO_APPLY_ORDINARY = 3U,
+    AO_APPLY_STANDBY = 4U,
+    AO_APPLY_HANDOVER = 5U,
+    AO_APPLY_SAFETY_OWNED = 6U,
+    AO_APPLY_FAULT = 7U,
+    AO_APPLY_CONFIG_INVALID = 8U
+} AoApplyState;
+
 
 #define REPEATMAX 3 /* 重复性测试次数 */
 #define REALTEMPMAXSPOT 16 /* 实时温度计最多测量点数 */
@@ -662,6 +680,8 @@ typedef struct {
     uint32_t maintenance_mode_active;         /* /< 非阻塞维护模式，非持久化且不覆盖主运行状态 */
     uint32_t relay_alarm_inhibit_effective;   /* /< 维护模式造成的继电器最终动作屏蔽状态 */
     uint32_t relay_alarm_action_mask;         /* /< bit0~bit3为K1~K4最终逻辑报警动作 */
+    uint32_t relay_output_presentation;       /* /< K1~K4 命令及反馈，每路一字节 */
+    uint32_t relay_output_board_version;      /* /< CPU2 识别结果，0未知、1 V1、2 V2 */
 } DeviceStatus;
 
 /* 单点密度数据 */
@@ -815,8 +835,12 @@ typedef struct {
     int32_t percent_x100;                     /* 当前过程百分比，单位0.01% */
     uint32_t process_valid;                   /* 当前选中过程量有效标志 */
     uint32_t simulation_enabled;              /* AO仿真运行态开关，上电强制关闭 */
-    uint32_t dac_readback_mA_x100;            /* DAC回读预留值，单位0.01mA */
-    uint32_t dac_readback_valid;              /* DAC回读预留有效标志，当前固定为0 */
+    uint32_t dac_readback_mA_x100;            /* DAC确认值，单位0.01mA */
+    uint32_t dac_readback_valid;              /* DAC回读有效标志 */
+    uint32_t apply_state; /* AO下发状态，取值为AoApplyState。 */
+    uint32_t requested_generation; /* 本次上电的AO配置代次。 */
+    uint32_t applied_generation; /* 确认完成的AO配置代次，0表示没有确认。 */
+    uint32_t current_valid; /* 当前代次的下发电流可用，不代表端子实测。 */
 } AoOutputRuntime;
 
 /* 测量结果结构体，输入寄存器 */
@@ -919,8 +943,8 @@ typedef struct {
     uint32_t bottom_weight_threshold;     /* 触底减重量，候选下限=入口基准-本值；探底时须为1..INT32_MAX。 */
     uint32_t refreshTankHeightFlag;       /* 是否更新液位罐高 */
     uint32_t maxTankHeightDeviation;      /* 罐高最大变化范围 */
-    uint32_t initialTankHeight;           /* 初始实高 */
-    uint32_t currentTankHeight;           /* 当前实高 */
+    uint32_t initialTankHeight;           /* 罐高标定保存的实测罐高 */
+    uint32_t currentTankHeight;           /* 罐高标定保存的标定罐高 */
     uint32_t bottom_encoder_correction_enable; /* 罐底测量完成后修正编码器(0=不修正,1=修正) */
     uint32_t water_lag_cap_threshold;  /* 水位滞后电容阈值(x1000)，稳定监测中偏离目标超过该值后返回跟随 */
 
@@ -928,8 +952,15 @@ typedef struct {
     uint32_t densityCorrection;           /* 密度修正值、磁通量D */
     uint32_t temperatureCorrection;       /* 温度修正值、磁通量T */
 
-    uint32_t reserved18;                 /* 预留 */
-    uint32_t reserved19;                 /* 预留（新增） */
+    /* 保留原槽和高字在前的共享镜像，标定命令独占这两项的写入。 */
+    union {
+        uint32_t reserved18;
+        int32_t cableCoordinateOffset01mm; /* 换算尺带长度时加上的探底标定差值。 */
+    };
+    union {
+        uint32_t reserved19;
+        int32_t oilLevelCorrection01mm; /* 只加到普通液位输出。 */
+    };
 
     /* ===================== 分布/区间测量参数 ===================== */
     uint32_t requireBottomMeasurement;         /* 是否需要测量罐底 */

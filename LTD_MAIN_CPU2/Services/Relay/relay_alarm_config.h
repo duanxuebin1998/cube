@@ -47,6 +47,11 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
                                             uint16_t start,
                                             uint16_t count);
 
+/* 校验安全输出写入及涉及安全界位的整组模式切换；不修改候选值。 */
+bool RelayAlarmConfig_WriteTransitionIsValid(
+    const DeviceParameters *current, const DeviceParameters *candidate,
+    uint16_t start, uint16_t count, bool board_v2);
+
 /**
  * @brief 按字段修复旧 FRAM 中的非法继电器配置并报告通道掩码。
  *

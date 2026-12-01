@@ -1836,7 +1836,7 @@ static void update_sensor_height_from_encoder_impl(bool force_position_update)
 
     revolutions = (float_t)g_measurement.debug_data.current_encoder_value / (float_t)MAX_ANGLE;
     cable_length = (float_t)g_deviceParams.encoder_wheel_circumference_mm * revolutions / 100.0f;
-    current_height = (float_t)g_deviceParams.tankHeight - cable_length;
+    current_height = (float_t)DeviceParams_GetCableCoordinateHeight01mm() - cable_length;
     g_measurement.debug_data.cable_length = (int_fast32_t)cable_length;
     g_measurement.debug_data.sensor_position = (int_fast32_t)current_height;
 }
@@ -1879,7 +1879,7 @@ int32_t encoder_get_cable_length_01mm(void)
  */
 int32_t encoder_get_sensor_position_01mm(void)
 {
-    return (int32_t)g_deviceParams.tankHeight - encoder_get_cable_length_01mm();
+    return DeviceParams_PositionFromCableLength01mm(encoder_get_cable_length_01mm());
 }
 
 /**
@@ -1948,10 +1948,10 @@ uint32_t encoder_set_cable_length_01mm(int32_t cable_length_01mm)
     /* 与位置刷新使用相同的浮点换算，检查浮点舍入后的有符号尺寸范围。 */
     const float_t revolutions = (float_t)count_magnitude / (float_t)MAX_ANGLE;
     const float_t projected_length = (float_t)wheel_circumference * revolutions / 100.0f;
-    const uint32_t tank_height = g_deviceParams.tankHeight;
-    const float_t projected_height = (float_t)tank_height - projected_length;
+    const int64_t cable_datum = DeviceParams_GetCableCoordinateHeight01mm();
+    const float_t projected_height = (float_t)cable_datum - projected_length;
     if ((projected_length >= (float_t)signed_upper_bound) ||
-        (tank_height > (uint32_t)INT32_MAX) ||
+        (cable_datum < 0) || (cable_datum > INT32_MAX) ||
         (projected_height >= (float_t)signed_upper_bound)) {
         (void)printf("编码器校正失败：目标位置超出范围\r\n");
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
@@ -1966,9 +1966,8 @@ uint32_t encoder_set_cable_length_01mm(int32_t cable_length_01mm)
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
     const uint32_t current_wheel_circumference = g_deviceParams.encoder_wheel_circumference_mm;
-    const uint32_t current_tank_height = g_deviceParams.tankHeight;
     if ((current_wheel_circumference != wheel_circumference) ||
-        (current_tank_height != tank_height)) {
+        (DeviceParams_GetCableCoordinateHeight01mm() != cable_datum)) {
         __set_PRIMASK(primask);
         (void)printf("编码器修正失败：位置参数已变化\r\n");
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;

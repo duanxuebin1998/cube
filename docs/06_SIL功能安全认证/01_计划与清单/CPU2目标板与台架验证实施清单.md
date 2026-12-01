@@ -1,21 +1,26 @@
 # CPU2 目标板与台架验证实施清单
 
+版次 V1.1（2026-11-27）
+
 本清单对应全量计划 P4。执行对象为 CPU2 产品 Release 和独立接口工程 Debug。CPU1/DM4、CPU3 或可控通信对端只作为 CPU2 的接口条件。两套 CPU2 映像已编译并核对，当前版本的实体试验待执行。本清单供台架执行和独立复核，未签署。
+
+后续 SIL 台架与认证样机使用 **V2（继电器外置）**。V1（继电器板载）用于普通计量兼容验证。下表是该日早些时候登记的映像，PG3 双板候选见文末“PG3 识别与认证样机”。
 
 ## 映像和设备识别
 
 | 映像 | 用途 | HEX SHA-256 |
 | --- | --- | --- |
-| [CPU2 Release HEX](<../../../build/LTD_MAIN_CPU2/target-verification-20261123-r1/release/LTD_MAIN_CPU2_RELEASE.hex>) | 正式产品入口的普通通信、驱动、输出、存储和复位测试 | aff58f1da7148dfcd87f514d10345926c1ce1d54d9123d93bb2c764ea8e364e5 |
-| [CPU2 接口工程 Debug HEX](<../../../build/LTD_MAIN_CPU2/ssc1fix25r1/LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.hex>) | UART6 安全通信候选、独立工程路径及诊断观测 | 9fff26547de3ee635ff938af764fb1d293f6b0e2511dd95d90c49be9b622ba02 |
+| [CPU2 Release HEX](<../../../build/LTD_MAIN_CPU2/p4v15127r1/release/LTD_MAIN_CPU2_V1.51.0.0_RELEASE.hex>) | 正式产品入口的普通通信、驱动、输出、存储和复位测试 | 6869835595afcc6403a6b3cbe1970411802802b7fdfa1b80bc220b785194e0da |
+| [CPU2 接口工程 Debug HEX](<../../../build/LTD_MAIN_CPU2/p4v15127r1/engineering/LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.hex>) | UART6 安全通信候选、独立工程路径及诊断观测 | 0bdf8a1b2ea56f67170d24be912904a3f52669abd82102721ef3a1acd8738b4d |
 
-两套映像均标记 CPU2 V1.50.4.0，共享协议 40，参数版本 3。应以完整指纹区分映像。工程入口只链接进 Debug。本轮分别核对 152 和 169 个编译单元的工程宏，重新从 ELF 导出 HEX/BIN，检查 Flash 地址和启动向量。使用本机 Arm GNU Toolchain 15.2.Rel1。
+两套映像均标记 CPU2 V1.51.0.0，共享协议 40，参数版本 3。应以完整指纹区分映像。工程入口只链接进 Debug。本轮分别核对 152 和 169 个编译单元的工程宏，重新从 ELF 导出 HEX/BIN，核对 Flash 地址、启动向量及两个 BIN 中的版本字符串。使用本机 Arm GNU Toolchain 15.2.Rel1。
 
-- [两套映像、编译依赖和命令证据](<../../../outputs/cpu2-target-verification-20261123-r1/image-evidence.json>)
+- [V1.51.0.0 两套映像、编译依赖和命令证据](<../../../outputs/cpu2-p4-v151-20261127-r1/image-evidence.json>)
+- [V1.50.4.0 两套映像历史编译记录](<../../../outputs/cpu2-target-verification-20261123-r1/image-evidence.json>)
 - [本机连接观察记录](<../../../outputs/cpu2-target-verification-20261123-r1/host-connections.json>)
 - [台架逐项记录模板](<../../../outputs/cpu2-target-verification-20261123-r1/board-test-record-template.json>)
 - [P4 整体验收要求](CPU2全量单元与集成测试及SIL文档实施计划.md#3-阶段与完成条件)
-- [2-5 HSI](<../../../docs/06_SIL功能安全认证/07_北德SIL认证文件/2-5 软硬件接口规范 HSI_DSM_V1.0.docx>)
+- [2-5 HSI](<../../../docs/06_SIL功能安全认证/07_北德SIL认证文件/2-5 软硬件接口规范 HSI_DSM_V1.1.docx>)
 
 本机当前识别到 COM5、COM12 和 COM15。历史记录在 CPU2 V1.50.0.0 上把 COM12 用于 UART6/RS485 的 DM4 维护读取，当前映像与工装接线尚需当面确认。执行记录须绑定 CPU2 板号和硬件修订、实际映像完整哈希或烧录校验记录、现场端口到接口的对应关系、传感器型号/固件/契约摘要、负载、测量设备和采样精度。写入或掉电场景使用可恢复参数基线与受控台架。接线、供电、运动行程、急停和可控负载由台架负责人确认后执行。
 
@@ -94,8 +99,28 @@ Windows 当前枚举 COM5、COM12、COM15。COM12、COM15 均报告 CH340，COM5
 
 ## 2026-11-26 SSC1 发布时限修正后的待测工程映像
 
-11 月 25 日上午登记的工程映像早于已批准的 SSC1 发布时限修正。现用已复验的 SSC1 工程 Debug 候选替换上表待测链接。原工程映像记录保留供追溯。
+11 月 25 日上午登记的工程映像早于已批准的 SSC1 发布时限修正。11 月 26 日复验的 V1.50.4.0 工程 Debug 候选记录保留供追溯。
 
-对比上一份台架映像的编译依赖，普通 Release 的 308 份输入指纹一致，工程版的 346 份中只有 app_sensor_safe_bench.c 因时限修正变化。使用该候选原工程目录复查编译链接，从 ELF 独立导出的 HEX 与上表文件逐字节一致。实际烧录、板号识别、线上时序及停机验收为待执行。
+对比上一份台架映像的编译依赖，普通 Release 的 308 份输入指纹一致，工程版的 346 份中只有 app_sensor_safe_bench.c 因时限修正变化。使用该候选原工程目录复查编译链接，从 ELF 独立导出的 HEX 与当时登记的工程映像逐字节一致。
 
 - [工程映像复验及指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-engineering-test-scope-20261126-r1/engineering-image-readback-r2.json>) · [同一工程源的 35 条 VectorCAST 用例](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-gap-recovery-20261126-r1/native/full-report.html>)
+
+## 2026-11-27 V1.51.0.0 台架映像刷新
+
+基于提交 1add7e16c633 的现行 CPU2 输入分别构建普通 Release 和接口工程 Debug。独立从 ELF 导出的 HEX 与 BIN 均和构建产物逐字节一致。普通版和工程版分别登记了 308 和 346 份仓库依赖。普通版和工程版的映像指纹见本清单开头。
+
+当前工程映像的 V6.32 试验仍按 0x03、规则集 2 和 150 ms STOP 完整事务配置登记。清单所列规则集 3 的 499/500/501 ms 测试继续使用其单独的端点和固件配置。烧录、板号、端口映射、仪器对时及 P4-01 至 P4-08 实际执行仍待记录。
+
+- [两套现行映像的构建与读回记录](<../../../outputs/cpu2-p4-v151-20261127-r1/image-evidence.json>)
+
+## PG3 识别与认证样机
+
+候选基于 CPU2 V1.51.0.0（提交 1add7e16c633）工作区。Release 和接口工程 Debug 分别构建。使用完整映像指纹区分同版本号候选。引脚连接、P10 针脚和 V2 回读见[原理图对照](../../07_硬件原理图/2026-11-26_二代储罐自动计量仪原理图改动对照.md)。
+
+| 验证项 | 样机及记录要求 |
+| --- | --- |
+| CPU2-P4-01 板型和启动 | V1、V2 分别冷上电与复位。登记主板编号、PCB/BOM、固件指纹和 PG3 实测电平，并按对应映像核对串口打印的板型。记录识别前后的 GPIO 状态及 COM-NO 波形，重点核对 V2 第 2 路 PA15 在软件接管前的状态。 |
+| CPU2-P4-05 继电器 | V1 验证普通报警输出及测量启动，启用继电器时无需等待回读。V2 按 2-5 逐路记录 P10 控制、KI、ZT 和 P1～P4 的 COM-NO。释放和吸合的设计回读为 1/1、0/0。核对目标映像，记录开短路、固定回读、抖动、黏连、端子动作、锁存及恢复，波形使用统一时基。 |
+| CPU2-P4-08 安全确认范围 | 采用 V2 的 LTD-MAIN-60、LTD-MAIN-JDQ-10 和 DM4/CPU1，记录 PCB/BOM、PG3、P10、负载、AO 选项及供电。北德 2-5、1-8 和 3-7 以取证样机和目标映像记录为依据。 |
+
+旧板 ST-LINK 只读观察已完成，PG3 三次为高，GPIO 模式为无内部上下拉的输入。本次双板候选尚待烧录至受控台架实测。主机模拟和构建结果只用于证明软件选择、GPIO 调用次序与可编译链接。

@@ -115,10 +115,28 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
     /* 刷新离面位置仅用于安全检查，不能成为液位、密度液位缓存或AO的新过程样本。 */
     if (OilLevelReferenceRefresh_IsHolding()) { return; }
 
+    /* 同步读取液位修正和边界；运动坐标、剖面位置及安全界位使用各自的原始结果。 */
+    primask = __get_PRIMASK();
+    __disable_irq();
+    const int32_t correction = g_deviceParams.oilLevelCorrection01mm;
+    const uint32_t tank_height = g_deviceParams.tankHeight;
+    __set_PRIMASK(primask);
+    if ((correction != 0) && (oil_level != (int32_t)UNVALID_LEVEL)) {
+        const int64_t corrected = (int64_t)oil_level + correction;
+        const int32_t maximum = (tank_height > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)tank_height;
+        if (corrected < 0) {
+            effective_oil_level = 0;
+        } else if (corrected > maximum) {
+            effective_oil_level = maximum;
+        } else {
+            effective_oil_level = (int32_t)corrected;
+        }
+    }
+
     if (effective_oil_level < 0) {
         (void)printf("液位结果\t%s位置为负%ld(0.1mm)，按0上报\r\n",
                commit_reason,
-               (int32_t)effective_oil_level);
+               (long)effective_oil_level);
         effective_oil_level = 0;
     }
 
@@ -132,7 +150,7 @@ static void OilLevelRuntime_CommitConfigured(int32_t oil_level, const char *reas
     }
     g_measurement.oil_measurement.oil_level = (uint32_t)effective_oil_level;
     g_measurement.density_distribution.Density_oil_level =
-            g_measurement.oil_measurement.oil_level;
+            (oil_level >= 0) ? (uint32_t)oil_level : 0U;
     g_measurement.oil_measurement.probe_at_liquid_level = 1U;
     g_measurement.oil_measurement.liquid_stable = 1U;
 

@@ -280,7 +280,7 @@ void MotorCtrl_PrintPositionCompare(void)
         motor_source_length_01mm = s_motor_position.count_base_length_01mm +
             (int32_t)llround((current_model_mm - base_model_mm) * 10.0);
     }
-    motor_source_position_01mm = (int32_t)g_deviceParams.tankHeight - motor_source_length_01mm;
+    motor_source_position_01mm = DeviceParams_PositionFromCableLength01mm(motor_source_length_01mm);
     length_diff_01mm = motor_source_length_01mm - encoder_length_01mm;
     position_diff_01mm = motor_source_position_01mm - encoder_position_01mm;
 
@@ -1223,7 +1223,7 @@ void MotorPosition_UpdatePositionFromMotorSource(const MotorDrumState *drum)
 
     g_measurement.debug_data.cable_length = length_01mm;
     g_measurement.debug_data.sensor_position =
-        (int32_t)g_deviceParams.tankHeight - length_01mm;
+        DeviceParams_PositionFromCableLength01mm(length_01mm);
 }
 
 /**

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "../Public/safety_relay_output.h"
 #include "../Internal/safety_value_helpers.h"
+#include "../Internal/safety_relay_config_values.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -41,9 +42,8 @@ static bool SafetyRelayOutput_Active(
     bool was_active,
     bool high_limit)
 {
-    const int64_t lag = was_active ? (int64_t)hysteresis : INT64_C(0);
-    const int64_t release = high_limit ?
-        ((int64_t)threshold - lag) : ((int64_t)threshold + lag);
+    const int64_t release = SafetyRelayConfigValues_ReleaseBoundary(
+        threshold, was_active ? hysteresis : 0U, high_limit);
 
     return high_limit ? ((int64_t)position >= release) :
         ((int64_t)position <= release);
@@ -60,7 +60,6 @@ SafetyRelayOutputResult SafetyRelayOutput_Evaluate(
     uint32_t previous_active_mask,
     SafetyRelayOutputValue *out_value)
 {
-    static const uint32_t selection_masks[7] = {2U, 1U, 3U, 4U, 8U, 12U, 15U};
     SafetyRelayOutputResult result =
         SAFETY_RELAY_OUTPUT_RESULT_INVALID_ARGUMENT;
 
@@ -98,7 +97,7 @@ SafetyRelayOutputResult SafetyRelayOutput_Evaluate(
                         value.active_mask |= SAFETY_RELAY_OUTPUT_LL_MASK;
                     }
                     value.target =
-                        ((value.active_mask & selection_masks[config->digital_source - 1U]) != 0U) ?
+                        ((value.active_mask & SafetyRelayConfigValues_SelectionMask(config->digital_source)) != 0U) ?
                         SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM :
                         SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM;
                     *out_value = value;

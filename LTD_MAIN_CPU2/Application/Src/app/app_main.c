@@ -22,6 +22,7 @@
 #include "app_interface_engineering.h"
 #include "app_interface_platform.h"
 #include "app_interface_board_coordinator.h"
+#include "cpu2_board.h"
 #endif
 #include "Protocols/SensorSafe/Core/sensor_safe_frame.h"
 #include "main.h"
@@ -755,7 +756,9 @@ uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
     if (s_interface_runtime.state != SAFETY_RUNTIME_STATE_IDLE || s_interface_cancel_pending != 0U) {
         *reason = APP_INTERFACE_START_BUSY; return 1U;
     }
-    if (AppInterfaceBoardCoordinator_LookupProfile(&key, &contract) != SENSOR_SAFE_OK) {
+    /* 板型先于交接判定，拒绝旧板开始时不给普通测量写票加锁。 */
+    if ((Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) ||
+        (AppInterfaceBoardCoordinator_LookupProfile(&key, &contract) != SENSOR_SAFE_OK)) {
         *reason = APP_INTERFACE_START_NOT_ADMITTED; return 1U;
     }
     /* 原启动/异步锁存未由来源确认恢复前不能接受新安全请求；只读，不清故障或新增禁止机制。 */

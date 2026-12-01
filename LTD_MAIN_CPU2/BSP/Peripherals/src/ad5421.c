@@ -616,6 +616,28 @@ uint32_t AD5421_SetCurrentX1000(uint32_t mA_x1000)
     return AD5421_SetDacRaw(dac_value);
 }
 
+/*
+ * 函数用途：用AD5421专用回读核对DAC码。
+ * 调用场景：同一次普通AO服务完成待机电流写入后。
+ * 关键约束：沿用已有SPI登记和超时，回读仅确认寄存器，端子电流另测。
+ */
+uint32_t AD5421_VerifyDacCurrentX1000(uint32_t mA_x1000)
+{
+    const uint16_t expected = SafetyDacConversion_CurrentToCode(mA_x1000);
+    uint16_t readback = 0U;
+    uint32_t result = AD5421_ReadRegChecked(READDAC, &readback);
+    if ((result == (uint32_t)NO_ERROR) && (readback != expected)) {
+        ad5421_fault_flags |= AD5421_FAULT_FLAG_READBACK;
+        AD5421_SaveDiagnostic(AD5421_DIAG_STAGE_DAC_READBACK,
+            AD5421_DIAG_DIRECTION_READ, READDAC, (uint32_t)HAL_OK,
+            (uint32_t)AD5421_READBACK_ERROR, (uint32_t)AD5421_READBACK_ERROR,
+            expected, readback);
+        result = (uint32_t)AD5421_READBACK_ERROR;
+    }
+    return result;
+}
+
+
 /**
  * @brief 保留0.01mA旧接口并转调x1000整数输出路径。
  *

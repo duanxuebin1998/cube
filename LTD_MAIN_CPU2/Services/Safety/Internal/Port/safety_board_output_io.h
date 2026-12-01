@@ -38,6 +38,7 @@ typedef struct {
 } SafetyBoardAoDiagnostic;
 
 typedef struct {
+    /* Independent release/operate indications. The expansion board supplies KI/ZT. */
     uint32_t nc_high_mask;
     uint32_t no_high_mask;
     uint64_t captured_at_ms;

@@ -18,6 +18,8 @@
 /* CPU2 主板内部 Modbus 从站地址 0x01；保留历史拼写以兼容现有调用，构造请求帧时作为目标地址。 */
 #define ADERSS 0X01
 #define CPU2_RESPONSE_TIMEOUT_MS 1000U /* CPU2 单次响应等待超时，单位 ms。 */
+#define CPU2_AO_SNAPSHOT_MAX_AGE_MS 3000U /* 完整AO响应有效的最长时间。 */
+#define CPU2_AO_REFRESH_INTERVAL_MS 1500U /* 忙于其它轮询时补读完整AO块的间隔。 */
 #define CPU2_MODBUS_INTERFRAME_GAP_MS 3U /* 115200波特率下相邻板间事务发送前保留不少于约2ms的总线静默时间。 */
 #define CPU2_COMM_STATUS_LOG_INTERVAL_MS 5000U /* CPU2通信健康摘要周期，避免阻塞调试串口影响轮询。 */
 #define CPU2_COMM_RESYNC_FAILURE_LIMIT 3U /* 连续失败达到三次后才废弃快照并完整重同步。 */
@@ -50,6 +52,9 @@
 
 volatile bool wait_response = false; /* 主控板响应标志位 */
 static bool s_cpu2_has_status_snapshot = false; /* CPU3 本次上电是否收到过覆盖状态和错误码的 CPU2 响应。 */
+static bool s_cpu2_has_ao_snapshot; /* 当前会话有可发布的完整AO状态块。 */
+static uint32_t s_cpu2_ao_snapshot_tick; /* 最近一次完整AO响应发布时间。 */
+static uint32_t s_cpu2_ao_last_full_read_tick; /* 最近一次完整AO请求开始时间。 */
 static bool s_cpu2_has_parameter_snapshot = false; /* CPU3 是否已完整读取 CPU2 保持寄存器参数。 */
 static bool s_cpu2_has_protocol_snapshot = false; /* 当前 CPU2 连接是否已读回共享协议版本。 */
 static uint32_t s_cpu2_protocol_version = 0U; /* 当前连接独立探测到的 CPU2 共享协议版本。 */
@@ -559,6 +564,7 @@ static void CPU2_CommMarkValidResponse(void)
 static void CPU2_InvalidatePublicSnapshotFreshness(void)
 {
 	s_cpu2_has_status_snapshot = false;
+	s_cpu2_has_ao_snapshot = false;
 	s_cpu2_has_parameter_snapshot = false;
 	s_cpu2_has_protocol_snapshot = false;
 	s_cpu2_confirmed_command_argument_mask = 0U;
@@ -1059,11 +1065,48 @@ static bool CPU2_CommInputRangeTouchesFixedPoint(uint16_t startadd,
 		   ((range_start < result_end) && (range_end > result_start));
 }
 
+static bool CPU2_CommInputRangeTouchesAo(uint16_t startadd, uint16_t count)
+{
+	return (count != 0U) &&
+		   (startadd < REG_AO_OUTPUT_RUNTIME_BLOCK_END) &&
+		   ((uint32_t)startadd + count > REG_AO_OUTPUT_RUNTIME_BASE);
+}
+
+static void CPU2_CommBeginAoInputRead(uint16_t startadd, uint16_t count)
+{
+	if (CPU2_CommInputRangeTouchesAo(startadd, count)) {
+		/* 在发送前撤销旧确认，失败或只回读片段都不能发布旧块。 */
+		s_cpu2_has_ao_snapshot = false;
+		if (LtdModbus_RangeContains(startadd, count, REG_AO_OUTPUT_RUNTIME_BASE,
+				REG_AO_OUTPUT_RUNTIME_BLOCK_END - REG_AO_OUTPUT_RUNTIME_BASE)) {
+			s_cpu2_ao_last_full_read_tick = HAL_GetTick();
+		}
+	}
+}
+
+static void CPU2_CommPublishAoInputSnapshot(uint16_t startadd, uint16_t count)
+{
+	if (LtdModbus_RangeContains(startadd, count, REG_AO_OUTPUT_RUNTIME_BASE,
+			REG_AO_OUTPUT_RUNTIME_BLOCK_END - REG_AO_OUTPUT_RUNTIME_BASE)) {
+		s_cpu2_ao_snapshot_tick = HAL_GetTick();
+		s_cpu2_has_ao_snapshot = true;
+	}
+}
+
+static bool CPU2_CommHasFreshAoSnapshot(void)
+{
+	if (s_cpu2_has_ao_snapshot &&
+		((HAL_GetTick() - s_cpu2_ao_snapshot_tick) >= CPU2_AO_SNAPSHOT_MAX_AGE_MS)) {
+		s_cpu2_has_ao_snapshot = false;
+	}
+	return s_cpu2_has_ao_snapshot;
+}
+
 /**
  * @brief 从 CPU3 已确认的状态快照复制 LTD 输入寄存器。
  *
  * @details 调用场景：CPU3 对外以 LTD 协议独立响应 FC04 读请求时调用。
- * @note 关键约束：普通输入只依赖运行态；固定点范围还必须完成固定点一致性握手。
+ * @note 固定点范围须完成一致性握手；AO 范围须有未过期的完整响应。
  *
  * @param startadd 本次 Modbus 访问的起始寄存器地址。
  * @param registercnt 本次连续访问的寄存器数量。
@@ -1075,6 +1118,8 @@ bool CPU2_CommReadInputSnapshot(uint16_t startadd, uint16_t registercnt, uint16_
 	if ((out_regs == NULL) ||
 		!LtdModbus_RangeWithin(startadd, registercnt, INPUTREGISTER_AMOUNT) ||
 		(!CPU2_CommHasRuntimeSnapshot()) ||
+		(CPU2_CommInputRangeTouchesAo(startadd, registercnt) &&
+		 !CPU2_CommHasFreshAoSnapshot()) ||
 		(CPU2_CommInputRangeTouchesFixedPoint(startadd, registercnt) &&
 		 !CPU2_CommHasFixedPointSnapshot())) {
 		return false;
@@ -1094,6 +1139,7 @@ bool CPU2_CommReadInputSnapshot(uint16_t startadd, uint16_t registercnt, uint16_
 void CPU2_CommRequestParameterRefresh(void)
 {
 	s_cpu2_has_parameter_snapshot = false;
+	s_cpu2_has_ao_snapshot = false;
 	s_cpu2_parameter_refresh_requested = true;
 }
 
@@ -2237,8 +2283,6 @@ static const PollGroup poweron_groups[] = {
 	 REG_PROCESS_BLOCK_END - REG_OIL_MEASUREMENT_OIL_LEVEL},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_SINGLE_POINT_MEAS_TEMP,
 	 REG_FIXED_RESULT_BLOCK_END - REG_SINGLE_POINT_MEAS_TEMP},
-	{FUNCTIONCODE_READ_INPUTREGISTER, REG_AO_OUTPUT_RUNTIME_BASE,
-	 REG_AO_OUTPUT_RUNTIME_BLOCK_END - REG_AO_OUTPUT_RUNTIME_BASE},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_RELAY_ALARM_RUNTIME_BASE,
 	 REG_RELAY_ALARM_RUNTIME_BLOCK_END - REG_RELAY_ALARM_RUNTIME_BASE},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_WIRELESS_PAIRING_RESULT,
@@ -2284,8 +2328,6 @@ static const PollGroup runtime_groups[] = {
 	 REG_PROCESS_BLOCK_END - REG_OIL_MEASUREMENT_OIL_LEVEL},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_SINGLE_POINT_MEAS_TEMP,
 	 REG_FIXED_RESULT_BLOCK_END - REG_SINGLE_POINT_MEAS_TEMP},
-	{FUNCTIONCODE_READ_INPUTREGISTER, REG_AO_OUTPUT_RUNTIME_BASE,
-	 REG_AO_OUTPUT_RUNTIME_BLOCK_END - REG_AO_OUTPUT_RUNTIME_BASE},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_RELAY_ALARM_RUNTIME_BASE,
 	 REG_RELAY_ALARM_RUNTIME_BLOCK_END - REG_RELAY_ALARM_RUNTIME_BASE},
 	{FUNCTIONCODE_READ_INPUTREGISTER, REG_WIRELESS_PAIRING_RESULT,
@@ -2411,6 +2453,17 @@ void PollingInputData(void) {
 										   HOLDREGISTER_DEVICEPARAM_PROTOCOL_VERSION,
 										   REG_SIZE_U32,
 										   NULL);
+		return;
+	}
+
+	/* AO 单独读取。单项失败不占用必读组索引，也不消费固定点握手的步骤。 */
+	if (CPU2_CommHasRuntimeSnapshot() &&
+		((HAL_GetTick() - s_cpu2_ao_last_full_read_tick) >= CPU2_AO_REFRESH_INTERVAL_MS)) {
+		(void)CPU2_CombinatePackage_SendWire(FUNCTIONCODE_READ_INPUTREGISTER,
+				REG_AO_OUTPUT_RUNTIME_BASE,
+				REG_AO_OUTPUT_RUNTIME_BLOCK_END - REG_AO_OUTPUT_RUNTIME_BASE, NULL);
+		/* 从本次读结束计时，慢超时也给其它组留出下一次轮询机会。 */
+		s_cpu2_ao_last_full_read_tick = HAL_GetTick();
 		return;
 	}
 
@@ -2664,6 +2717,11 @@ bool CPU2_CombinatePackage_Send(uint8_t f_code,
 				g_measurement.device_status.device_state)) {
 			return false;
 		}
+		/* 参数可能改变AO应用状态；补读完整块前不向LTD或OLED提供旧状态。 */
+		if (LtdModbus_HoldingWriteTouchesPersistent(startadd, registercnt) ||
+		    LtdModbus_RangeContains(startadd, registercnt, HOLDREGISTER_AO_SIMULATION_ENABLE, REG_STRIDE)) {
+			s_cpu2_has_ao_snapshot = false;
+		}
 		return CPU2_CombinatePackage_SendWire(f_code, startadd, registercnt, holddata);
 	}
 	if ((f_code == FUNCTIONCODE_READ_HOLDREGISTER) &&
@@ -2769,6 +2827,9 @@ static bool CPU2_CombinatePackage_SendWire(uint8_t f_code,
 				  "发送",
 				  arr,
 				  (uint16_t)len);
+	if (f_code == FUNCTIONCODE_READ_INPUTREGISTER) {
+		CPU2_CommBeginAoInputRead(startadd, registercnt);
+	}
 	/* 先发布本次期望字段，避免极快响应到达时仍沿用上一请求。 */
 	RCV_functioncode = f_code;
 	RCV_startaddress = startadd;
@@ -2916,6 +2977,7 @@ static void CPU2_Response03Process(uint8_t const *revframe) {
 		s_cpu2_has_protocol_snapshot = true;
 		if ((!previous_protocol_valid) ||
 			(previous_protocol_version != s_cpu2_protocol_version)) {
+			s_cpu2_has_ao_snapshot = false;
 			if (s_cpu2_protocol_version == DEVICE_PROTOCOL_VERSION) {
 				CPU3_LOG_INFO("CPU2",
 							  "协议版本确认匹配 CPU2=%lu CPU3=%u",
@@ -2993,6 +3055,7 @@ static void CPU2_Response04Process(uint8_t const *revframe) {
 	/* 写保持寄存器 */
 	PresetRegister(true, SlaveTempBuffer);
 	read_measurement_result_from_InputRegisters(InputRegisterArray);
+	CPU2_CommPublishAoInputSnapshot((uint16_t)RCV_startaddress, (uint16_t)RCV_registercnt);
 	if (response_contains_profile_header) {
 		CPU2_ProfileObservePublicHeader();
 	}

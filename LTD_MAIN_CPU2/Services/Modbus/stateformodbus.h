@@ -366,6 +366,32 @@ static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(uint32_t ch)
 #define REG_OIL_MEASUREMENT_MANUAL_LEVEL_UPDATE_INHIBIT (INPUTREG_BASE_STATUS + 0x20U)
 /* CPU2 状态块中“罐高测量底部基准有效状态”字段的起始地址；该值随 CPU2 权威状态快照统一发布。 */
 #define REG_HEIGHT_MEASUREMENT_BOTTOM_REFERENCE_VALID  (INPUTREG_BASE_STATUS + 0x22U)
+
+/* 协议43保存状态：三项在同一输入寄存器响应内读取。 */
+#define REG_PARAMETER_SAVE_REQUESTED_GENERATION      (INPUTREG_BASE_STATUS + 0x24U)
+#define REG_PARAMETER_SAVE_COMPLETED_GENERATION      (INPUTREG_BASE_STATUS + 0x26U)
+#define REG_PARAMETER_SAVE_STATE                     (INPUTREG_BASE_STATUS + 0x28U)
+#define PARAMETER_SAVE_UNCONFIRMED                   0U
+#define PARAMETER_SAVE_PENDING                       1U
+#define PARAMETER_SAVE_VERIFIED                      2U
+#define PARAMETER_SAVE_FAILED                        3U
+
+/* 每路一字节，K1 为最低字节；命令、反馈同批发布。 */
+#define REG_RELAY_OUTPUT_PRESENTATION                 (INPUTREG_BASE_STATUS + 0x2AU)
+#define REG_RELAY_OUTPUT_BOARD_VERSION                (INPUTREG_BASE_STATUS + 0x2CU)
+#define RELAY_STATUS_OWNER_MASK                       0x03U
+#define RELAY_STATUS_SWITCHING                        0x00U
+#define RELAY_STATUS_ORDINARY                         0x01U
+#define RELAY_STATUS_SAFETY                           0x02U
+#define RELAY_STATUS_DISABLED                         0x03U
+#define RELAY_STATUS_COMMAND_KNOWN                    0x04U
+#define RELAY_STATUS_COMMAND_ENERGIZED                0x08U
+#define RELAY_STATUS_FEEDBACK_MASK                    0x30U
+#define RELAY_STATUS_FEEDBACK_PENDING                 0x10U
+#define RELAY_STATUS_FEEDBACK_CONFIRMED               0x20U
+#define RELAY_STATUS_FEEDBACK_FAULT                   0x30U
+#define RELAY_STATUS_CONFIG_INVALID                   0x40U
+
 /* CPU2 状态块中“单点测量完成代际计数”字段的起始地址；计数变化用于识别新一代快照，回绕时按无符号计数处理。 */
 #define REG_SINGLE_POINT_MEAS_COMPLETE_COUNTER         (INPUTREG_BASE_STATUS + 0x30U)
 /* CPU2 状态块中“单点监测采样代际计数”字段的起始地址；计数变化用于识别新一代快照，回绕时按无符号计数处理。 */
@@ -550,7 +576,11 @@ static inline uint32_t HOLDREGISTER_DEVICEPARAM_RELAY_CLEAR_ALARM(uint32_t ch)
 /* AO 运行状态块中“DAC 回读值有效标志”字段的起始地址；CPU3 读取时应结合更新计数和有效标志解释该值。 */
 #define REG_AO_OUTPUT_RUNTIME_DAC_READBACK_VALID      (REG_AO_OUTPUT_RUNTIME_BASE + 0x1CU)
 /* AO 运行状态块的排他结束地址；用于计算完整快照读取长度。 */
-#define REG_AO_OUTPUT_RUNTIME_BLOCK_END               (REG_AO_OUTPUT_RUNTIME_BASE + 0x1EU)
+#define REG_AO_OUTPUT_RUNTIME_APPLY_STATE              (REG_AO_OUTPUT_RUNTIME_BASE + 0x1EU)
+#define REG_AO_OUTPUT_RUNTIME_REQUESTED_GENERATION     (REG_AO_OUTPUT_RUNTIME_BASE + 0x20U)
+#define REG_AO_OUTPUT_RUNTIME_APPLIED_GENERATION       (REG_AO_OUTPUT_RUNTIME_BASE + 0x22U)
+#define REG_AO_OUTPUT_RUNTIME_CURRENT_VALID            (REG_AO_OUTPUT_RUNTIME_BASE + 0x24U)
+#define REG_AO_OUTPUT_RUNTIME_BLOCK_END               (REG_AO_OUTPUT_RUNTIME_BASE + 0x26U)
 
 /* 继电器运行状态：浮点数占2个寄存器，既有布尔状态各占1个寄存器 */
 /* 继电器报警运行快照的通道数量；与保持寄存器配置通道数共用同一常量，保证两侧通道一一对应。 */

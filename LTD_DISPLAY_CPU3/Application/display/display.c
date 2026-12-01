@@ -4190,6 +4190,7 @@ void RefreshScreen(void)
         if (DisplayTankOpera_IsMotorRunMonitorActive() ||
             DisplayTankOpera_IsDebugWeightWaitActive() ||
             DisplayTankOpera_IsAoRuntimeActive() ||
+            DisplayTankOpera_IsRelayRuntimeActive() ||
             DisplayTankOpera_IsCpu2CommHealthActive()) {
             if (!Display_PrepareForForegroundDraw(&frame_spi_error_start)) {
                 return;

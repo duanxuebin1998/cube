@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
+#include "cpu2_board.h"
 #include "main.h"
 #include "usart.h"
 #include "app_interface_sensor.h"
@@ -89,9 +90,11 @@ typedef struct {
     uint32_t fault_stop_result;
     uint32_t last_motion_error;
     uint8_t boot_ready;
+    uint8_t boot_open_confirmed;
     uint8_t uart_held;
     uint8_t motion_held;
     uint8_t output_held;
+    uint32_t ao_standby_generation;
     uint8_t promoted;
     uint8_t stop_submitted;
     uint8_t restore_submitted;
@@ -552,6 +555,37 @@ static uint8_t Coordinator_Put32(AppInterfaceBoardOrdinarySnapshot *snapshot,
     return 1U;
 }
 
+/*
+ * 函数用途：取得安全待机已确认的配置代次。
+ * 调用场景：预约交接前和普通域排空后；本地空白FRAM初始化不要求此确认。
+ * 关键约束：只读同一AO快照，旧代次、错误和缺DAC回读均不授予交接。
+ */
+static uint32_t Coordinator_AoStandbyGeneration(const AoOutputRuntime *ao)
+{
+    if ((ao->apply_state != AO_APPLY_STANDBY) || (ao->current_valid == 0U) ||
+        (ao->requested_generation != ao->applied_generation) || (ao->dac_readback_valid == 0U) ||
+        (ao->last_sent_mA_x1000 != SAFETY_AO_OUTPUT_FAULT_CURRENT_MA_X1000) ||
+        (ao->dac_readback_mA_x100 != AO_SAFETY_ALARM_CURRENT_MA_X100)) {
+        return 0U;
+    }
+    return ao->applied_generation;
+}
+
+/*
+ * 函数用途：确认本应禁用的AO当前仍禁用且已结清驱动保护。
+ * 调用场景：安全交接受理和普通域排空后。
+ * 关键约束：沿用普通AO保护关闭确认，只读短临界区，不访问AD5421。
+ */
+static uint32_t Coordinator_CheckDisabledAo(void)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    const uint32_t result = (g_deviceParams.ao_output.work_mode == (uint32_t)AO_WORK_MODE_DISABLED) ?
+        AoOutput_CheckMeasurementStart() : (uint32_t)STATE_SWITCH;
+    __set_PRIMASK(primask);
+    return result;
+}
+
 /* 采集原普通参数和输出设置，保留完整恢复来源。 */
 static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinator *context,
     const SafetyConfigSnapshot *measurement)
@@ -682,13 +716,32 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinato
     context->original_outputs.ao_participation = (p->ao_output.work_mode == AO_WORK_MODE_DISABLED) ?
         SAFETY_AO_PARTICIPATION_DISABLED : SAFETY_AO_PARTICIPATION_ENABLED;
     context->original_outputs.current_mA_x1000 = 0U;
+    context->ao_standby_generation = 0U;
     if (context->original_outputs.ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
         AoOutput_GetRuntimeSnapshot(&ao);
-        if (ao.last_error_code != NO_ERROR) { return APP_INTERFACE_OWNER_NOT_READY; }
+        if (measurement != NULL) {
+            /* 仅进入安全测量时冻结待机确认；本地维护保留实际普通下发值。 */
+            context->ao_standby_generation = Coordinator_AoStandbyGeneration(&ao);
+            if (context->ao_standby_generation == 0U) {
+                printf("界位交接拒绝：AO安全待机未确认，状态=%lu，错误=0x%08lX\r\n",
+                    (unsigned long)ao.apply_state, (unsigned long)ao.last_error_code);
+                return APP_INTERFACE_OWNER_NOT_READY;
+            }
+        } else if (ao.last_error_code != (uint32_t)NO_ERROR) {
+            return APP_INTERFACE_OWNER_NOT_READY;
+        }
         context->original_outputs.current_mA_x1000 = ao.last_sent_mA_x1000;
+    } else if (measurement != NULL) {
+        const uint32_t error = Coordinator_CheckDisabledAo();
+        if (error != (uint32_t)NO_ERROR) {
+            printf("界位交接拒绝：AO禁用未确认，错误=0x%08lX\r\n", (unsigned long)error);
+            return APP_INTERFACE_OWNER_NOT_READY;
+        }
     }
     for (index = 0U; index < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++index) {
-        if (p->relayAlarm[index].operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
+        const uint32_t mode = p->relayAlarm[index].operating_mode;
+        if ((mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+            (mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL)) {
             relay_mask |= UINT32_C(1) << index;
         }
     }
@@ -701,7 +754,13 @@ static AppInterfaceOwnerResult Coordinator_CaptureOrdinaryValues(BoardCoordinato
         const uint32_t bit = UINT32_C(1) << index;
         context->original_outputs.relay[index].target = SAFETY_RELAY_OUTPUT_TARGET_DISABLED;
         if ((relay_mask & bit) != 0U) {
-            context->original_outputs.relay[index].target = ((relays.command_mask & bit) != 0U) ?
+            const RelayAlarmConfig *config = &p->relayAlarm[index];
+            /* 交回普通测量即失去安全结果许可，恢复目标固定为失电报警。 */
+            const bool restore_energized =
+                (config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) &&
+                (config->alarm_source != (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
+                ((relays.command_mask & bit) != 0U);
+            context->original_outputs.relay[index].target = restore_energized ?
                 SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM : SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM;
         }
         context->original_outputs.relay[index].active_mask = 0U;
@@ -1623,6 +1682,7 @@ static AppInterfaceOwnerResult Coordinator_BindParameterCoordinate(BoardCoordina
     SafetyConfigSnapshot before = {0}, after = {0};
     SafetyPositionCoordinateConversion conversion = {0};
     uint32_t wheel, height, primask;
+    int64_t cable_datum;
     if (context->derive_encoder_coordinate != 1U) { return APP_INTERFACE_OWNER_OK; }
     if ((SafetyConfigSnapshot_Capture(&before) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) ||
         before.source_param_generation != context->measurement_config.source_param_generation ||
@@ -1633,13 +1693,16 @@ static AppInterfaceOwnerResult Coordinator_BindParameterCoordinate(BoardCoordina
     primask = __get_PRIMASK(); __disable_irq();
     wheel = g_deviceParams.encoder_wheel_circumference_mm;
     height = g_deviceParams.tankHeight;
+    /* 安全位置使用同一尺带基准，安装身份仍按既有比较规则复核。 */
+    cable_datum = DeviceParams_GetCableCoordinateHeight01mm();
     __set_PRIMASK(primask);
     if ((SafetyConfigSnapshot_Capture(&after) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) ||
         before.source_param_generation != after.source_param_generation ||
         before.source_param_crc != after.source_param_crc || before.config_crc32c != after.config_crc32c ||
-        wheel == 0U || height != source->tank_height_01mm || context->config.coordinate_generation == 0U ||
+        wheel == 0U || height != source->tank_height_01mm || cable_datum <= 0 ||
+        cable_datum > INT32_MAX || context->config.coordinate_generation == 0U ||
         context->config.coordinate_generation == UINT32_MAX) { return APP_INTERFACE_OWNER_NOT_READY; }
-    conversion.engineering_origin = height; conversion.raw_baseline_count = 0;
+    conversion.engineering_origin = cable_datum; conversion.raw_baseline_count = 0;
     conversion.polarity = SAFETY_POSITION_COORDINATE_POLARITY_SAME;
     conversion.scale_numerator = wheel; conversion.scale_denominator = UINT32_C(4096) * UINT32_C(100);
     conversion.rounding_rule = SAFETY_POSITION_COORDINATE_ROUND_NEAREST_TIES_AWAY;
@@ -1661,6 +1724,26 @@ static AppInterfaceOwnerResult Coordinator_BindParameterCoordinate(BoardCoordina
     return APP_INTERFACE_OWNER_OK;
 }
 
+static const char *Coordinator_RelaySettingName(SafetyOutputConfigCandidateField field)
+{
+    switch (field) {
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_SOURCE: return "报警来源";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_CONTACT: return "触点类型";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_ALARM_MODE: return "报警模式";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_DIGITAL: return "报警组合";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_ERROR_VALUE: return "故障动作";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_DAMPING: return "阻尼";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_CLEAR: return "清除报警";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_HH: return "HH 定值或解除点";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_H: return "H 定值或解除点";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_L: return "L 定值或解除点";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_LL: return "LL 定值或解除点";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_HYSTERESIS: return "回差";
+    case SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_THRESHOLD_ORDER: return "HH/H/L/LL 顺序";
+    default: return "配置";
+    }
+}
+
 /* 交接前冻结同代真实参数，缺安全限值仍拒绝。 */
 static AppInterfaceOwnerResult Coordinator_ProjectMeasurement(BoardCoordinator *context,
     const SafetyConfigSourceSnapshot *source, const SafetyConfigSnapshot *measurement,
@@ -1669,7 +1752,25 @@ static AppInterfaceOwnerResult Coordinator_ProjectMeasurement(BoardCoordinator *
     uint32_t relay_mask = 0U;
     uint32_t channel;
     /* 直接复用同次捕获的测量值；输出API仍独立核对源与测量绑定。 */
-    if (SafetyOutputConfigCandidate_Build(source, measurement, outputs).code != SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK) {
+    const SafetyOutputConfigCandidateResult config_result =
+        SafetyOutputConfigCandidate_Build(source, measurement, outputs);
+    if (config_result.code != SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK) {
+        if ((config_result.relay_channel != 0U) &&
+            (config_result.field == SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_WORK_MODE)) {
+            printf("界位启动拒绝\tDO%lu 工作模式应为禁用或安全输出\r\n",
+                (unsigned long)config_result.relay_channel);
+        } else if (config_result.relay_channel != 0U) {
+            printf("界位启动拒绝\tDO%lu %s不合格\t范围=%lu..%lu (0.1 mm)\r\n",
+                (unsigned long)config_result.relay_channel,
+                Coordinator_RelaySettingName(config_result.field),
+                (unsigned long)measurement->position_min_01mm,
+                (unsigned long)measurement->position_max_01mm);
+        } else if (config_result.field == SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_WORK_MODE) {
+            printf("界位启动拒绝\tAO工作模式应为禁用或安全输出\r\n");
+        } else {
+            printf("界位启动拒绝\tAO配置或参数快照不合格\t字段=%lu\r\n",
+                   (unsigned long)config_result.field);
+        }
         return APP_INTERFACE_OWNER_NOT_READY;
     }
     for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
@@ -1686,12 +1787,17 @@ static AppInterfaceOwnerResult Coordinator_ProjectMeasurement(BoardCoordinator *
         measurement->motion_command_max_raw > context->binding.input.motion_policy.maximum_speed_x100) {
         return APP_INTERFACE_OWNER_NOT_READY;
     }
-    /* 预检和正式冻结共用原纯值检查；不缺省修正/阻尼限值，不写硬件或修改原参数。 */
-    if (outputs->ao_participation == SAFETY_AO_PARTICIPATION_ENABLED &&
-        (outputs->ao.damping_x10_s > UINT32_MAX / 100U ||
-         !AppInterfaceOutputPort_AoProcessConfigValid(&context->config.ao_process_limits,
-             outputs->ao.current_correction_mA_x1000, outputs->ao.damping_x10_s * 100U))) {
-        return APP_INTERFACE_OWNER_NOT_READY;
+    /* 预检与冻结共用已批准的配置规则，同时保留工程合同校验。 */
+    if (outputs->ao_participation == SAFETY_AO_PARTICIPATION_ENABLED) {
+        if (outputs->ao.current_correction_mA_x1000 != 0 || outputs->ao.damping_x10_s != 0U) {
+            printf("界位启动拒绝：AO 0x0606修正=%ld，0x060E阻尼=%lu，安全输出要求两项为0\r\n",
+                (long)outputs->ao.current_correction_mA_x1000, (unsigned long)outputs->ao.damping_x10_s);
+            return APP_INTERFACE_OWNER_NOT_READY;
+        }
+        if (!AppInterfaceOutputPort_AoProcessConfigValid(&context->config.ao_process_limits,
+                outputs->ao.current_correction_mA_x1000, outputs->ao.damping_x10_s * 100U)) {
+            return APP_INTERFACE_OWNER_NOT_READY;
+        }
     }
     return APP_INTERFACE_OWNER_OK;
 }
@@ -1716,7 +1822,8 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_CheckMeasurementParameters(
     SafetyConfigSourceSnapshot source = {0};
     SafetyConfigSnapshot measurement = {0};
     SafetyOutputConfigCandidate outputs = {0};
-    if (AppInterfaceContext_IsThread() != 1U || context->installed != 1U ||
+    if (AppInterfaceContext_IsThread() != 1U ||
+        Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION || context->installed != 1U ||
         context->phase != APP_INTERFACE_BOARD_COORDINATOR_INSTALLED || context->first_error != 0U ||
         SafetyConfigSource_CaptureWithMeasurement(&source, &measurement) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) {
         return APP_INTERFACE_OWNER_NOT_READY;
@@ -2394,14 +2501,29 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_Bootstrap(void)
     return context->missing_mask ? APP_INTERFACE_OWNER_NOT_READY : APP_INTERFACE_OWNER_OK;
 }
 
-/* 应用线程按原日志推进启动，不自动清空坏介质。 */
-static AppInterfaceOwnerResult Coordinator_Boot(BoardCoordinator *context)
+/*
+ * 函数用途：查询启动封记所需的普通输出与独立保护就绪状态。
+ * 调用场景：分配启动身份前及同一次上电关闭已确认的OPEN标记前。
+ * 关键约束：只读现有状态，暂未就绪时可重试，不启动任何输出。
+ */
+static uint8_t Coordinator_BootOutputsReady(void)
+{
+    return (uint8_t)((AoOutput_CheckMeasurementStart() == NO_ERROR) &&
+        (RelayOutput_CheckMeasurementStart() == NO_ERROR) &&
+        (Coordinator_IndependentInhibit() == 0U));
+}
+
+/*
+ * 函数用途：验证上一轮持久记录，核就绪后分配本次身份并写入OPEN。
+ * 调用场景：应用线程首次准备安全交接，尚无本次已确认的OPEN标记。
+ * 关键约束：保留旧OPEN及故障门禁，暂未就绪时不改持久记录。
+ */
+static AppInterfaceOwnerResult Coordinator_OpenBoot(BoardCoordinator *context)
 {
     AppInterfaceBoardBootMarker marker = {0};
     AppInterfaceBoardJournalView previous = {0};
     size_t length = 0U;
     AppInterfaceOwnerResult result;
-    if (context->boot_ready == 1U) { return APP_INTERFACE_OWNER_OK; }
     result = AppInterfaceBoardPersistence_ReadPreviousMarker(&context->persistence, &marker);
     if (result != APP_INTERFACE_OWNER_OK) { return result; }
     result = AppInterfaceBoardPersistence_ReadPreviousJournal(&context->persistence,
@@ -2421,20 +2543,36 @@ static AppInterfaceOwnerResult Coordinator_Boot(BoardCoordinator *context)
         context->owner.cleanup_required = 1U;
         return Coordinator_Fail(context, COORDINATOR_FAULT);
     }
+    if (Coordinator_BootOutputsReady() == 0U) { return APP_INTERFACE_OWNER_NOT_READY; }
     result = AppInterfaceBoardPersistence_StartBoot(&context->persistence);
     if (result != APP_INTERFACE_OWNER_OK) { return result; }
-    result = AppInterfaceBoardPersistence_OpenBootMarker(&context->persistence,
+    return AppInterfaceBoardPersistence_OpenBootMarker(&context->persistence,
         context->persistence.previous_journal_sequence, context->persistence.previous_journal_crc32c);
-    if (result != APP_INTERFACE_OWNER_OK) { return result; }
-    if ((AoOutput_CheckMeasurementStart() != NO_ERROR) ||
-        (RelayOutput_CheckMeasurementStart() != NO_ERROR) ||
-        (Coordinator_IndependentInhibit() != 0U)) { return APP_INTERFACE_OWNER_NOT_READY; }
+}
+
+/*
+ * 函数用途：仅关闭本次上电已确认的启动标记，完成启动准备。
+ * 调用场景：申请安全交接；输出短暂未就绪后的重试沿用本次已确认身份。
+ * 关键约束：持久层仍核对实际标记和写入确定性，历史OPEN不能走本次续办。
+ */
+static AppInterfaceOwnerResult Coordinator_Boot(BoardCoordinator *context)
+{
+    AppInterfaceOwnerResult result;
+    if (context->boot_ready == 1U) { return APP_INTERFACE_OWNER_OK; }
+    if (context->boot_open_confirmed == 0U) {
+        result = Coordinator_OpenBoot(context);
+        if (result != APP_INTERFACE_OWNER_OK) { return result; }
+        context->boot_open_confirmed = 1U;
+    }
+    /* OPEN写入期间状态可能已经变化，结清前重新核对。 */
+    if (Coordinator_BootOutputsReady() == 0U) { return APP_INTERFACE_OWNER_NOT_READY; }
     context->boot_fence_prepared = 1U;
     result = AppInterfaceBoardPersistence_CloseBootMarker(&context->persistence);
+    context->boot_fence_prepared = 0U;
     if (result != APP_INTERFACE_OWNER_OK) { return result; }
     /* 启动CLOSED之后只发布RAM，不再执行可能失败的操作或让出调度。 */
     context->boot_ready = 1U;
-    context->boot_fence_prepared = 0U;
+    context->boot_open_confirmed = 0U;
     return APP_INTERFACE_OWNER_OK;
 }
 
@@ -2449,6 +2587,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_BeginHandover(uint64_t dead
     const SensorSafeProfileKey key = {SENSOR_SAFE_DM4_SENSOR_TYPE, SENSOR_SAFE_DM4_PROFILE_ID,
         SENSOR_SAFE_DM4_PROFILE_VERSION, SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER};
     if ((AppInterfaceContext_IsThread() != 1U) || (context->installed != 1U) ||
+        (Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) ||
         (context->phase != APP_INTERFACE_BOARD_COORDINATOR_INSTALLED) ||
         /* 安装可等待空白身份维护，但交接仍必须等可靠身份和实际端口全部就绪。 */
         (context->binding.identity == NULL) || (context->binding.identity->initialized != 1U) ||
@@ -2585,6 +2724,23 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_PollHandover(void)
             if (current_parameters.command != CMD_NONE) { return Coordinator_Fail(context, COORDINATOR_FAULT); }
             current_parameters.command = context->parameters.command;
             if (memcmp(&context->parameters, &current_parameters, sizeof(current_parameters)) != 0) {
+                return Coordinator_Fail(context, COORDINATOR_FAULT);
+            }
+        }
+        if (context->parameters.ao_output.work_mode == (uint32_t)AO_WORK_MODE_DISABLED) {
+            /* 排空会撤销旧刷新请求，禁用分支也必须确认已无驱动保护待办。 */
+            const uint32_t error = Coordinator_CheckDisabledAo();
+            if (error != (uint32_t)NO_ERROR) { return Coordinator_Fail(context, error); }
+        } else if (context->ao_standby_generation != 0U) {
+            AoOutputRuntime ao;
+            DeviceParameterSaveSnapshot saved;
+            AoOutput_GetRuntimeSnapshot(&ao);
+            DeviceParams_GetSaveSnapshot(&saved);
+            /* 排空后再核物理下发记录和冻结配置，涵盖快速改回相同参数。 */
+            if (Coordinator_AoStandbyGeneration(&ao) != context->ao_standby_generation ||
+                !saved.verified || saved.pending ||
+                saved.requested_generation != saved.completed_generation ||
+                saved.completed_generation != context->measurement_config.source_param_generation) {
                 return Coordinator_Fail(context, COORDINATOR_FAULT);
             }
         }
@@ -2872,6 +3028,43 @@ void AppInterfaceBoardCoordinator_ServiceFaultStop(void)
         (unsigned long)context->first_error, (unsigned long)context->fault_stop_result,
         (unsigned long)context->snapshot.persisted_obligations,
         context->fault_stop_result == NO_ERROR ? "仅确认请求下发，停稳仍待实际反馈" : "停止请求失败，原故障与清理债务保留");
+}
+
+/* 供现场只读状态判断当前输出由谁控制。 */
+AppInterfaceBoardCoordinatorPhase AppInterfaceBoardCoordinator_GetPhase(void)
+{
+    return s_coordinator.phase;
+}
+
+/*
+ * 函数用途：投影普通AO已关门期间的工程接管状态与首故障。
+ * 调用场景：共享输入寄存器生成时，调用方持有短临界区。
+ * 关键约束：只读RAM；普通域排空不构成接管完成。
+ */
+uint32_t AppInterfaceBoardCoordinator_ReadAoApplyState(uint32_t *error)
+{
+    const BoardCoordinator *context = &s_coordinator;
+    if (context->output.maintenance.fault_latched != 0U ||
+        context->phase == APP_INTERFACE_BOARD_COORDINATOR_FAULT ||
+        context->phase == APP_INTERFACE_BOARD_COORDINATOR_FENCED ||
+        context->owner.phase == APP_INTERFACE_OWNER_FAULT_LOCKED) {
+        *error = context->output.maintenance.first_error;
+        if (*error == (uint32_t)NO_ERROR) {
+            *error = (context->first_error != 0U) ? context->first_error :
+                context->owner.first_fault_code;
+        }
+        if (*error == (uint32_t)NO_ERROR) {
+            *error = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+        }
+        return AO_APPLY_FAULT;
+    }
+    if (context->phase == APP_INTERFACE_BOARD_COORDINATOR_RUNNING &&
+        context->owner.phase == APP_INTERFACE_OWNER_ACTIVE &&
+        context->promoted != 0U && context->output_held != 0U && context->output.held != 0U &&
+        context->handover_cancel_requested == 0U) {
+        return AO_APPLY_SAFETY_OWNED;
+    }
+    return AO_APPLY_HANDOVER;
 }
 
 /* 查询协调器未结束交接/恢复状态，不执行硬件操作。 */

@@ -5,11 +5,17 @@
  */
 #include "safety_output_config_candidate.h"
 #include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/safety_relay_config_values.h"
 #include "Core/sensor_safe_crc32c.h"
 
 #include <limits.h>
 #include <stddef.h>
 #include <string.h>
+
+/* 持久参数的工作模式编码；工程候选只消费提交快照。 */
+#define SAFETY_OUTPUT_CONFIG_CANDIDATE_AO_MODE_SAFETY 3U
+#define SAFETY_OUTPUT_CONFIG_CANDIDATE_RELAY_MODE_DISABLED 0U
+#define SAFETY_OUTPUT_CONFIG_CANDIDATE_RELAY_MODE_SIL     2U
 
 /* 外层七词及 AO 十三原字段、四路冻结配置各六词，包含独立域标签。 */
 #define SAFETY_OUTPUT_CONFIG_VALUE_WORD_COUNT \
@@ -100,56 +106,6 @@ static uint32_t SafetyOutputConfigCandidate_ContentCrc(
 }
 
 /*
- * 函数用途：把 IEEE-754 binary32 的 mm 位模式量化为 0.1 mm 有符号整数。
- * 调用场景：冻结继电器四级阈值和回差；只使用整数，不进行指针重解释。
- * 关键约束：NaN、无穷和越界拒绝；不沿用普通显示用途的零替代或饱和。
- */
-static bool SafetyOutputConfigCandidate_ToTenths(uint32_t raw, int32_t *value)
-{
-    const uint32_t exponent = (raw >> 23U) & 0xFFUL;
-    const bool negative = (raw & 0x80000000UL) != 0U;
-    const uint64_t limit = negative ? UINT64_C(2147483648) : UINT64_C(2147483647);
-    uint64_t magnitude = 0U;
-    bool valid = exponent != 255U;
-
-    *value = 0;
-    if (valid && (exponent != 0U)) {
-        const uint64_t scaled =
-            (uint64_t)((raw & 0x007FFFFFUL) | 0x00800000UL) * UINT64_C(10);
-
-        if (exponent >= 150U) {
-            const uint32_t shift = exponent - 150U;
-
-            if ((shift > 31U) || (scaled > (limit >> shift))) {
-                valid = false;
-            } else {
-                magnitude = scaled << shift;
-            }
-        } else {
-            const uint32_t shift = 150U - exponent;
-
-            /* 极小值必然不足半格；其余分支的移位量严格位于 1～63。 */
-            if (shift < 64U) {
-                magnitude = (scaled + (UINT64_C(1) << (shift - 1U))) >> shift;
-            }
-            if (magnitude > limit) {
-                valid = false;
-            }
-        }
-    }
-    if (valid) {
-        if (negative && (magnitude == UINT64_C(2147483648))) {
-            *value = INT32_MIN;
-        } else if (negative) {
-            *value = -(int32_t)magnitude;
-        } else {
-            *value = (int32_t)magnitude;
-        }
-    }
-    return valid;
-}
-
-/*
  * 函数用途：比较两个已经确认有限的 binary32 阈值，保留量化前的顺序。
  * 调用场景：四级阈值转换成功后；防止倒序的小差值因四舍五入而被掩盖。
  * 关键约束：正负零相等；负数的位模式顺序与数值顺序相反。
@@ -171,16 +127,16 @@ static bool SafetyOutputConfigCandidate_LessOrEqual(uint32_t first, uint32_t sec
 }
 
 /*
- * 函数用途：按严格兼容规则检查原通道，返回首个不兼容字段。
- * 调用场景：入口冻结前；无源输出、常闭、开启报警、全部故障报警必须显式配置。
- * 关键约束：不改写旧值，不接受普通来源、关闭、锁存、预留阻尼或待清除命令。
+ * 函数用途：校验参与安全测量的一路安全输出，返回首个不兼容字段。
+ * 调用场景：入口冻结前，显式禁用通道由调用方跳过。
+ * 关键约束：参与通道须为安全输出，并满足安全界位来源和报警参数约束。
  */
 static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckRelay(
     const SafetyRelayConfigSourceValues *input)
 {
     SafetyOutputConfigCandidateField field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE;
 
-    if (input->operating_mode != 1U) {
+    if (input->operating_mode != SAFETY_OUTPUT_CONFIG_CANDIDATE_RELAY_MODE_SIL) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_WORK_MODE;
     } else if (input->alarm_source != SAFETY_OUTPUT_CONFIG_CANDIDATE_RELAY_SOURCE_INTERFACE) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_SOURCE;
@@ -215,17 +171,17 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_ConvertRelay
     int32_t hysteresis = 0;
 
     output->digital_source = input->digital_source;
-    if (!SafetyOutputConfigCandidate_ToTenths(input->HH_alarm_value, &output->hh_threshold_01mm)) {
+    if (!SafetyRelayConfigValues_ToTenths(input->HH_alarm_value, &output->hh_threshold_01mm)) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_HH;
-    } else if (!SafetyOutputConfigCandidate_ToTenths(input->H_alarm_value, &output->h_threshold_01mm)) {
+    } else if (!SafetyRelayConfigValues_ToTenths(input->H_alarm_value, &output->h_threshold_01mm)) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_H;
-    } else if (!SafetyOutputConfigCandidate_ToTenths(input->L_alarm_value, &output->l_threshold_01mm)) {
+    } else if (!SafetyRelayConfigValues_ToTenths(input->L_alarm_value, &output->l_threshold_01mm)) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_L;
-    } else if (!SafetyOutputConfigCandidate_ToTenths(input->LL_alarm_value, &output->ll_threshold_01mm)) {
+    } else if (!SafetyRelayConfigValues_ToTenths(input->LL_alarm_value, &output->ll_threshold_01mm)) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_LL;
     } else if ((((input->alarm_hysteresis & 0x80000000UL) != 0U) &&
                 ((input->alarm_hysteresis & 0x7FFFFFFFUL) != 0U)) ||
-               !SafetyOutputConfigCandidate_ToTenths(input->alarm_hysteresis, &hysteresis)) {
+               !SafetyRelayConfigValues_ToTenths(input->alarm_hysteresis, &hysteresis)) {
         field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_HYSTERESIS;
     } else if (!SafetyOutputConfigCandidate_LessOrEqual(input->H_alarm_value, input->HH_alarm_value) ||
                !SafetyOutputConfigCandidate_LessOrEqual(input->L_alarm_value, input->H_alarm_value) ||
@@ -243,7 +199,7 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_ConvertRelay
  * 关键约束：关闭只跳过 AO 专属字段；修正、阻尼和校准限值仍由 Q01 验证。
  */
 static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckAo(
-    const SafetyAoConfigSourceValues *ao,
+    const SafetyAoConfigSourceValues *ao, uint32_t tank_height_01mm,
     SafetyAoParticipation *participation)
 {
     SafetyOutputConfigCandidateField field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE;
@@ -251,9 +207,9 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckAo(
     *participation = SAFETY_AO_PARTICIPATION_UNKNOWN;
     if (ao->work_mode == 0U) {
         *participation = SAFETY_AO_PARTICIPATION_DISABLED;
-    } else if ((ao->work_mode == 1U) || (ao->work_mode == 2U)) {
+    } else if (ao->work_mode == SAFETY_OUTPUT_CONFIG_CANDIDATE_AO_MODE_SAFETY) {
         *participation = SAFETY_AO_PARTICIPATION_ENABLED;
-        if (ao->current_mode > 2U) {
+        if (ao->current_mode != 2U) {
             field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_CURRENT_MODE;
         } else if (ao->output_source != 3U) {
             field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_SOURCE;
@@ -263,7 +219,10 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckAo(
             field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_INITIAL_CURRENT;
         } else if (ao->fault_current_mA_x100 != 2200U) {
             field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_FAULT_CURRENT;
-        } else if (ao->range_0_01mm == ao->range_100_01mm) {
+        } else if ((ao->range_0_01mm < 0) || (ao->range_100_01mm < 0) ||
+                   ((uint32_t)ao->range_0_01mm > tank_height_01mm) ||
+                   ((uint32_t)ao->range_100_01mm > tank_height_01mm) ||
+                   (ao->range_0_01mm == ao->range_100_01mm)) {
             field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_RANGE;
         } else {
             /* 仅已确认的基础参数兼容，不表示 Q01 或实际仿真/硬件资格通过。 */
@@ -281,6 +240,7 @@ static SafetyOutputConfigCandidateField SafetyOutputConfigCandidate_CheckAo(
  */
 static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValues(
     const SafetyConfigSourceSnapshot *source,
+    const SafetyConfigSnapshot *measurement,
     SafetyOutputConfigCandidate *candidate)
 {
     SafetyOutputConfigCandidateResult result = {
@@ -290,7 +250,7 @@ static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValu
     size_t channel;
 
     result.field = SafetyOutputConfigCandidate_CheckAo(
-        &source->output.ao, &candidate->ao_participation);
+        &source->output.ao, source->tank_height_01mm, &candidate->ao_participation);
     if (result.field != SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE) {
         result.code = (result.field == SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_AO_RANGE) ?
             SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_VALUE_INVALID :
@@ -304,7 +264,7 @@ static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValu
              ++channel) {
             const SafetyRelayConfigSourceValues *input = &source->output.relay[channel];
 
-            if (input->operating_mode == 0U) {
+            if (input->operating_mode == SAFETY_OUTPUT_CONFIG_CANDIDATE_RELAY_MODE_DISABLED) {
                 candidate->relay[channel].digital_source = SAFETY_RELAY_OUTPUT_SOURCE_DISABLED;
                 continue;
             }
@@ -313,6 +273,28 @@ static SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_ConvertValu
                 result.code = SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_RELAY_INCOMPATIBLE;
             } else {
                 result.field = SafetyOutputConfigCandidate_ConvertRelay(input, &candidate->relay[channel]);
+                if (result.field == SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE) {
+                    const uint32_t level = SafetyRelayConfigValues_Unreachable(
+                        &candidate->relay[channel], measurement->position_min_01mm,
+                        measurement->position_max_01mm);
+
+                    switch (level) {
+                    case SAFETY_RELAY_OUTPUT_HH_MASK:
+                        result.field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_HH;
+                        break;
+                    case SAFETY_RELAY_OUTPUT_H_MASK:
+                        result.field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_H;
+                        break;
+                    case SAFETY_RELAY_OUTPUT_L_MASK:
+                        result.field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_L;
+                        break;
+                    case SAFETY_RELAY_OUTPUT_LL_MASK:
+                        result.field = SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_LL;
+                        break;
+                    default:
+                        break;
+                    }
+                }
                 if (result.field != SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_NONE) {
                     result.code = SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_VALUE_INVALID;
                 }
@@ -408,7 +390,7 @@ SafetyOutputConfigCandidateResult SafetyOutputConfigCandidate_Build(
             } else {
                 SafetyOutputConfigCandidate candidate = {0};
 
-                result = SafetyOutputConfigCandidate_ConvertValues(&source_copy, &candidate);
+                result = SafetyOutputConfigCandidate_ConvertValues(&source_copy, &rebuilt, &candidate);
                 if (result.code == SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK) {
                     candidate.schema_version = SAFETY_OUTPUT_CONFIG_CANDIDATE_SCHEMA_VERSION;
                     candidate.struct_size = SAFETY_OUTPUT_CONFIG_CANDIDATE_STRUCT_SIZE;
@@ -440,7 +422,9 @@ bool SafetyOutputConfigCandidate_IsValidForMeasurement(
         size_t channel;
         SafetyAoParticipation expected_participation;
         const SafetyOutputConfigCandidateField ao_field =
-            SafetyOutputConfigCandidate_CheckAo(&config->ao, &expected_participation);
+            SafetyOutputConfigCandidate_CheckAo(&config->ao,
+                measurement_config->position_max_01mm + SAFETY_CONFIG_POSITION_TOP_GUARD_01MM,
+                &expected_participation);
 
         valid = SafetyConfigSnapshot_IsValid(measurement_config) &&
             (config->schema_version == SAFETY_OUTPUT_CONFIG_CANDIDATE_SCHEMA_VERSION) &&
@@ -467,7 +451,9 @@ bool SafetyOutputConfigCandidate_IsValidForMeasurement(
                 (relay->hysteresis_01mm <= (uint32_t)INT32_MAX) &&
                 (relay->hh_threshold_01mm >= relay->h_threshold_01mm) &&
                 (relay->h_threshold_01mm >= relay->l_threshold_01mm) &&
-                (relay->l_threshold_01mm >= relay->ll_threshold_01mm);
+                (relay->l_threshold_01mm >= relay->ll_threshold_01mm) &&
+                (SafetyRelayConfigValues_Unreachable(relay, measurement_config->position_min_01mm,
+                    measurement_config->position_max_01mm) == 0U);
         }
     }
     return valid;

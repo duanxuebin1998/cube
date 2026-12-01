@@ -1,6 +1,7 @@
 #include "relay_output.h"
 
 #include "main.h"
+#include "cpu2_board.h"
 #include "fault_manager.h"
 #include "error_log.h"
 #include "../Safety/Public/safety_output_access.h"
@@ -9,21 +10,17 @@
 #include <stdio.h>
 #include <string.h>
 #include "conditional_logic.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_interface_board_coordinator.h"
+#endif
 
-#define RELAY_OUTPUT_ACTIVE_LEVEL   GPIO_PIN_SET /* 继电器输出参数：继电器 输出 有效 液位。 */
-#define RELAY_OUTPUT_INACTIVE_LEVEL GPIO_PIN_RESET /* 继电器输出参数：继电器 输出 无效 液位。 */
+_Static_assert(RELAY_OUTPUT_COUNT == CPU2_BOARD_RELAY_COUNT, "CPU2 relay channel counts differ");
 
 typedef enum {
     /* 继电器报警阈值的比较方向。 */
     RELAY_COMPARE_GREATER = 0U, /* 过程量大于阈值时满足报警比较条件。 */
     RELAY_COMPARE_LESS = 1U /* 过程量小于阈值时满足报警比较条件。 */
 } RelayCompareType;
-
-typedef struct {
-    /* 继电器逻辑通道到 GPIO 端口和引脚的只读映射。 */
-    GPIO_TypeDef *port; /* 继电器通道对应的 GPIO 端口。 */
-    uint16_t pin; /* 继电器通道对应的 GPIO 引脚位掩码。 */
-} RelayOutputIo;
 
 typedef struct {
     /* 一次继电器判定使用的测量与抑制快照；整轮四通道计算必须复用同一份输入。 */
@@ -35,14 +32,6 @@ typedef struct {
     uint32_t water_level; /* 本轮继电器判定使用的水位过程量。 */
     int32_t sensor_position; /* 本轮继电器判定使用的有符号传感器位置。 */
 } RelayOutputMeasurementSnapshot;
-
-/* 四路继电器逻辑通道到 GPIO 端口和引脚的只读映射表。 */
-static const RelayOutputIo relay_output_ios[RELAY_OUTPUT_COUNT] = {
-    { RELAY1_GPIO_Port, RELAY1_Pin },
-    { RELAY2_GPIO_Port, RELAY2_Pin },
-    { RELAY3_GPIO_Port, RELAY3_Pin },
-    { RELAY4_GPIO_Port, RELAY4_Pin },
-};
 
 static volatile uint8_t relay_output_initialized = 0U; /* 继电器输出 GPIO 已完成安全初始态设置的标志。 */
 static volatile uint8_t relay_output_updating = 0U; /* 四路继电器输出正在整批更新的互斥标志。 */
@@ -62,30 +51,45 @@ typedef struct {
     uint8_t monitored;
 } RelayFeedbackChannel;
 
-/* 反馈映射直接使用现有八个输入引脚；第四路器件端接仍需实物/原理图补证。 */
-static const RelayOutputIo relay_feedback_nc_ios[RELAY_OUTPUT_COUNT] = {
-    { RELAY1_NC_GPIO_Port, RELAY1_NC_Pin }, { RELAY2_NC_GPIO_Port, RELAY2_NC_Pin },
-    { RELAY3_NC_GPIO_Port, RELAY3_NC_Pin }, { RELAY4_NC_GPIO_Port, RELAY4_NC_Pin }
-};
-static const RelayOutputIo relay_feedback_no_ios[RELAY_OUTPUT_COUNT] = {
-    { RELAY1_NO_GPIO_Port, RELAY1_NO_Pin }, { RELAY2_NO_GPIO_Port, RELAY2_NO_Pin },
-    { RELAY3_NO_GPIO_Port, RELAY3_NO_Pin }, { RELAY4_NO_GPIO_Port, RELAY4_NO_Pin }
-};
 static RelayFeedbackChannel relay_feedback_channels[RELAY_OUTPUT_COUNT];
 static RelayOutputFeedbackSnapshot relay_feedback_snapshot;
 static uint8_t relay_feedback_fault_mask = 0U;
 static uint8_t relay_feedback_release_pending = 0U;
+static volatile uint8_t relay_ordinary_command_valid = 0U;
+static uint8_t relay_ordinary_enabled_mask = 0U;
+static uint8_t relay_ordinary_invalid_mask = 0U;
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+typedef struct {
+    SafetyBoardOutputIoRequest request;
+    uint64_t applied_at_ms;
+    uint32_t issued_tick;
+    uint32_t budget_ms;
+    uint32_t sample_tick;
+    uint32_t matching_since[RELAY_OUTPUT_COUNT];
+    uint8_t participating_mask;
+    uint8_t command_known_mask;
+    uint8_t command_mask;
+    uint8_t matching_mask;
+    uint8_t confirmed_mask;
+    uint8_t fault_mask;
+} RelaySafetyPresentation;
+
+static RelaySafetyPresentation relay_safety_presentation;
+#endif
 
 /*
- * 函数用途：读取普通模式当前必须监督的通道；关闭通道不加入启动条件。
+ * 函数用途：读取普通模式已启用的继电器输出通道。
  * 调用场景：已登记的输出服务或短临界区内的就绪查询；不修改参数。
- * 关键约束：未知非零工作模式也保守监督，不把非法参数当关闭。
+ * 关键约束：仅启用的合法通道参与回读，非法模式由安全启动拒绝。
  */
 static uint8_t RelayOutput_EnabledMask(void)
 {
     uint8_t mask = 0U;
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
-        if (g_deviceParams.relayAlarm[channel].operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) {
+        const uint32_t mode = g_deviceParams.relayAlarm[channel].operating_mode;
+        if ((mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+            (mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL)) {
             mask |= (uint8_t)(1U << channel);
         }
     }
@@ -95,14 +99,14 @@ static uint8_t RelayOutput_EnabledMask(void)
 /*
  * 函数用途：普通触点故障时给已启用通道命令逻辑报警。
  * 调用场景：真实故障锁存后的唯一GPIO写口；不依赖错误值策略或维护抑制。
- * 关键约束：普通来源按触点配置，安全界位来源仍保持既定COM-NO断开；关闭通道释放。
+ * 关键约束：普通来源按触点配置，SIL模式和安全界位来源固定COM-NO断开；关闭通道释放。
  */
 static uint8_t RelayOutput_FaultAlarmMask(void)
 {
     uint8_t mask = 0U;
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         const volatile RelayAlarmConfig *cfg = &g_deviceParams.relayAlarm[channel];
-        if ((cfg->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED) &&
+        if ((cfg->operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
             (cfg->alarm_source != (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) &&
             (cfg->contact_type == (uint32_t)RELAY_ALARM_CONTACT_NORMALLY_OPEN)) {
             mask |= (uint8_t)(1U << channel);
@@ -118,6 +122,12 @@ static uint8_t RelayOutput_FaultAlarmMask(void)
  */
 static void RelayOutput_TrackCommand(uint8_t mask, uint32_t now)
 {
+    if (Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) {
+        /* V1 记录驱动命令供诊断查询。 */
+        relay_feedback_snapshot.command_mask = mask;
+        return;
+    }
+
     const uint8_t enabled = RelayOutput_EnabledMask();
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         RelayFeedbackChannel *state = &relay_feedback_channels[channel];
@@ -495,6 +505,9 @@ static void RelayOutput_WriteMask(uint8_t mask)
 {
     uint8_t local_mask = mask;
     uint8_t active_mask = 0U;
+
+    relay_ordinary_command_valid = 0U;
+    relay_ordinary_invalid_mask = 0U;
     /* 硬件锁存时所有普通入口都只能重申已配置报警，不能直接设置绕过。 */
     if (relay_feedback_fault_mask != 0U) {
         local_mask = RelayOutput_FaultAlarmMask();
@@ -502,15 +515,26 @@ static void RelayOutput_WriteMask(uint8_t mask)
 
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; channel++) {
         const uint8_t bit = (uint8_t)(1U << channel);
-        const GPIO_PinState level = ((local_mask & bit) != 0U) ?
-                                    RELAY_OUTPUT_ACTIVE_LEVEL :
-                                    RELAY_OUTPUT_INACTIVE_LEVEL;
-        HAL_GPIO_WritePin(relay_output_ios[channel].port, relay_output_ios[channel].pin, level);
+        const volatile RelayAlarmConfig *config = &g_deviceParams.relayAlarm[channel];
+        /* 普通驱动入口只允许有效的普通来源吸合，保护禁用、安全及非法档位。 */
+        if ((config->operating_mode != (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) ||
+            (config->alarm_source == (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
+            local_mask &= (uint8_t)~bit;
+        }
+        if (config->operating_mode > (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) {
+            relay_ordinary_invalid_mask |= bit;
+        }
+        Cpu2Board_WriteRelay(channel, ((local_mask & bit) != 0U) ? 1U : 0U);
         active_mask |= bit;
     }
 
     relay_output_state_mask = (uint8_t)(local_mask & active_mask);
     RelayOutput_TrackCommand(relay_output_state_mask, HAL_GetTick());
+    relay_ordinary_enabled_mask = RelayOutput_EnabledMask();
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    relay_safety_presentation = (RelaySafetyPresentation){0};
+#endif
+    relay_ordinary_command_valid = 1U;
 }
 
 /**
@@ -812,8 +836,10 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
     RelayOutput_CopyConfigSnapshot(channel, &cfg);
     RelayOutput_CopyRuntimeSnapshot(channel, &state);
 
-    /* 普通域没有可用安全结果：固定失电报警，不消费普通值、清除命令或维护屏蔽。 */
-    if (cfg.alarm_source == (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+    /* 普通域没有有效安全结果，SIL模式及旧安全界位来源均命令失电报警。 */
+    if ((cfg.operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_SIL) ||
+        ((cfg.operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) &&
+         (cfg.alarm_source == (uint32_t)RELAY_ALARM_SOURCE_SAFE_INTERFACE))) {
         RelayOutput_ResetRuntimeState(&state, &cfg);
         state.HH_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
         state.H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
@@ -829,7 +855,7 @@ static uint8_t RelayOutput_UpdateChannel(uint32_t channel,
         return 0U;
     }
     if ((relay_feedback_fault_mask != 0U) &&
-        (cfg.operating_mode != (uint32_t)RELAY_ALARM_OPERATING_DISABLED)) {
+        (cfg.operating_mode == (uint32_t)RELAY_ALARM_OPERATING_OUTPUT_PASSIVE)) {
         /* 真实输出故障绕过无效值/维护抑制，报警清除命令不能清硬件锁存。 */
         RelayOutput_ResetRuntimeState(&state, &cfg);
         state.HH_H_alarm = (uint32_t)RELAY_ALARM_STATE_ACTIVE;
@@ -966,6 +992,10 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
     uint8_t enabled;
     uint32_t now;
 
+    /* 只有 V2 的 KI 和 ZT 可用于继电器反馈监测。 */
+    if (Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) {
+        return;
+    }
     if ((((relay_output_initialized == 0U)) ? 1 : ((DeviceParams_IsReloadInProgress()) ? 1 : 0))) {
         return;
     }
@@ -984,19 +1014,16 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
     for (uint32_t channel = 0U; channel < (uint32_t)RELAY_OUTPUT_COUNT; ++channel) {
         RelayFeedbackChannel *state = &relay_feedback_channels[channel];
         const uint8_t bit = (uint8_t)(1U << channel);
-        uint8_t nc_high;
-        uint8_t no_high;
+        Cpu2BoardRelayFeedback feedback;
         uint8_t match;
         if ((enabled & bit) == 0U) {
             continue;
         }
-        nc_high = (HAL_GPIO_ReadPin(relay_feedback_nc_ios[channel].port,
-                                   relay_feedback_nc_ios[channel].pin) == GPIO_PIN_SET) ? 1U : 0U;
-        no_high = (HAL_GPIO_ReadPin(relay_feedback_no_ios[channel].port,
-                                   relay_feedback_no_ios[channel].pin) == GPIO_PIN_SET) ? 1U : 0U;
-        nc_mask |= (uint8_t)(nc_high << channel);
-        no_mask |= (uint8_t)(no_high << channel);
-        match = ((no_high == state->target_high) && (nc_high != state->target_high)) ? 1U : 0U;
+        feedback = Cpu2Board_ReadRelayFeedback(channel);
+        nc_mask |= (uint8_t)(feedback.released_high << channel);
+        no_mask |= (uint8_t)(feedback.operated_high << channel);
+        match = ((feedback.operated_high == state->target_high) &&
+                 (feedback.released_high != state->target_high)) ? 1U : 0U;
         if (match != 0U) {
             if (state->matching == 0U) {
                 state->matching = 1U;
@@ -1043,9 +1070,9 @@ void RelayOutput_PollFeedbackFromTim4Isr(void)
 }
 
 /*
- * 函数用途：新测量或维护运动前验证已启用通道的反馈确认及新鲜度。
+ * 函数用途：新测量或维护运动前检查继电器初始化与 V2 通道反馈。
  * 调用场景：线程态启动入口；只查询，不采样、不改变目标、不清故障。
- * 关键约束：故障锁存优先；全关闭且无历史硬件锁存时不新增启动条件。
+ * 关键约束：故障锁存优先。V1 的已启用通道只等待输出初始化。
  */
 uint32_t RelayOutput_CheckMeasurementStart(void)
 {
@@ -1054,17 +1081,18 @@ uint32_t RelayOutput_CheckMeasurementStart(void)
     uint32_t result = (uint32_t)NO_ERROR;
     if (relay_feedback_fault_mask != 0U) {
         result = (uint32_t)RELAY_CONTACT_FEEDBACK_ERROR;
-    } else if (((
-                   (enabled != 0U)) ? ((((
-                   (((((
-                        ((
-                            (relay_output_initialized == 0U)) ? 1 : ((
-                            (relay_feedback_snapshot.monitored_mask != enabled)) ? 1 : 0))) != 0)) ? 1 : ((((
-                        ((
-                            ((relay_feedback_snapshot.confirmed_mask & enabled) != enabled)) ? 1 : ((
-                            ((HAL_GetTick() - relay_feedback_snapshot.sample_tick) > RELAY_FEEDBACK_MAX_AGE_MS)) ? 1 : 0))) != 0)) ? 1 : 0)))) != 0)) ? 1 : 0) : 0)) {
-        /* 反馈尚未确认只拒绝本次启动；实际超时仍由反馈监督锁存专用故障。 */
-        result = (uint32_t)STATE_SWITCH;
+    } else if (enabled != 0U) {
+        if (relay_output_initialized == 0U) {
+            result = (uint32_t)STATE_SWITCH;
+        } else if (Cpu2Board_GetRevision() != CPU2_BOARD_LEGACY) {
+            const uint32_t sample_age = HAL_GetTick() - relay_feedback_snapshot.sample_tick;
+            if ((relay_feedback_snapshot.monitored_mask != enabled) ||
+                ((relay_feedback_snapshot.confirmed_mask & enabled) != enabled) ||
+                (sample_age > RELAY_FEEDBACK_MAX_AGE_MS)) {
+                /* 确认未完成时暂缓启动，反馈超时由 TIM4 监测锁存故障。 */
+                result = (uint32_t)STATE_SWITCH;
+            }
+        } else { /* V1 的驱动初始化已经完成。 */ }
     } else { /* No action. */ }
     RelayOutput_ExitCritical(primask);
     return result;
@@ -1113,6 +1141,70 @@ void RelayOutput_GetFeedbackSnapshot(RelayOutputFeedbackSnapshot *snapshot)
     }
     primask = RelayOutput_EnterCritical();
     *snapshot = relay_feedback_snapshot;
+    RelayOutput_ExitCritical(primask);
+}
+
+void RelayOutput_ReadPresentation(RelayOutputPresentation *snapshot)
+{
+    RelayOutputPresentation result = {0};
+    const uint32_t primask = RelayOutput_EnterCritical();
+    const uint32_t now = HAL_GetTick();
+    const SafetyOutputAccessResult admission = SafetyOutputAccess_CheckOrdinaryAdmission();
+
+    if (admission == SAFETY_OUTPUT_ACCESS_GRANTED) {
+        result.alarm_mask = (uint8_t)g_measurement.device_status.relay_alarm_action_mask;
+        result.alarm_inhibited = (uint8_t)g_measurement.device_status.relay_alarm_inhibit_effective;
+    } else {
+        /* 兼容报警位在接管/输出命令不明时对安全通道报告报警。 */
+        for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
+            if (g_deviceParams.relayAlarm[channel].operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) {
+                result.alarm_mask |= (uint8_t)(1U << channel);
+            }
+        }
+    }
+
+    if ((admission == SAFETY_OUTPUT_ACCESS_GRANTED) && (relay_output_updating == 0U) &&
+        (relay_ordinary_command_valid != 0U) && (relay_output_initialized != 0U) &&
+        !DeviceParams_IsReloadInProgress()) {
+        result.available = 1U;
+        result.enabled_mask = relay_ordinary_enabled_mask;
+        result.invalid_mask = relay_ordinary_invalid_mask;
+        result.command_known_mask = UINT8_C(0x0F);
+        result.command_mask = relay_feedback_snapshot.command_mask;
+        if (Cpu2Board_GetRevision() == CPU2_BOARD_RELAY_EXPANSION) {
+            result.monitored_mask = result.enabled_mask;
+            if ((now - relay_feedback_snapshot.sample_tick) <= RELAY_FEEDBACK_MAX_AGE_MS) {
+                result.confirmed_mask = relay_feedback_snapshot.confirmed_mask;
+            }
+            result.fault_mask = (uint8_t)(relay_feedback_snapshot.fault_mask & result.enabled_mask);
+        }
+    }
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+    else if ((admission == SAFETY_OUTPUT_ACCESS_CLOSED) && (relay_output_updating == 0U)) {
+        const AppInterfaceBoardCoordinatorPhase phase = AppInterfaceBoardCoordinator_GetPhase();
+        const RelaySafetyPresentation *observed = &relay_safety_presentation;
+
+        if ((phase == APP_INTERFACE_BOARD_COORDINATOR_RUNNING) ||
+            (phase == APP_INTERFACE_BOARD_COORDINATOR_FAULT)) {
+            result.available = 1U;
+            result.safety_owner = 1U;
+            result.enabled_mask = RelayOutput_EnabledMask();
+            result.monitored_mask = result.enabled_mask;
+            result.command_known_mask = observed->command_known_mask;
+            result.command_mask = observed->command_mask;
+            if ((now - observed->sample_tick) <= RELAY_FEEDBACK_MAX_AGE_MS) {
+                result.confirmed_mask = observed->confirmed_mask;
+            }
+            result.fault_mask = observed->fault_mask;
+            if ((observed->command_known_mask != 0U) &&
+                ((now - observed->issued_tick) >= observed->budget_ms)) {
+                result.fault_mask |= (uint8_t)(observed->participating_mask & ~observed->confirmed_mask);
+            }
+            result.alarm_mask &= (uint8_t)~result.command_mask;
+        }
+    }
+#endif
+    *snapshot = result;
     RelayOutput_ExitCritical(primask);
 }
 
@@ -1245,7 +1337,8 @@ static uint32_t RelayOutput_SafetyCheck(const SafetyBoardOutputIoRequest *reques
         SENSOR_SAFE_DM4_PROFILE_ID, SENSOR_SAFE_DM4_PROFILE_VERSION,
         SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER };
     const SensorSafeProfileContract *contract = NULL;
-    if (SensorSafeProfile_Lookup(&key, 1U, &contract) != SENSOR_SAFE_OK) {
+    if ((Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) ||
+        (SensorSafeProfile_Lookup(&key, 1U, &contract) != SENSOR_SAFE_OK)) {
         return SYSTEM_CALL_CONDITION_ERROR;
     }
     if ((relay_safety_prepared == 0U) || (request == NULL) ||
@@ -1294,6 +1387,47 @@ static void RelayOutput_SafetyEnd(void)
     __set_PRIMASK(primask);
 }
 
+/* 仅同一动作与实际写入之后的采样可更新安全输出显示。 */
+static uint8_t RelayOutput_SafetyPresentationMatches(const SafetyBoardOutputIoRequest *request)
+{
+    const SafetyBoardOutputIoRequest *applied = &relay_safety_presentation.request;
+
+    return (uint8_t)((request->scope == SAFETY_BOARD_OUTPUT_IO_ACTION) &&
+        (request->owner == applied->owner) && (request->ticket == applied->ticket) &&
+        (request->generation == applied->generation) && (request->action_id == applied->action_id));
+}
+
+static void RelayOutput_SafetyPresentFeedback(const SafetyBoardRelayObservation *feedback)
+{
+    RelaySafetyPresentation *snapshot = &relay_safety_presentation;
+    const uint32_t now = HAL_GetTick();
+    const uint32_t command = snapshot->command_mask;
+    const uint32_t matches = ~((feedback->no_high_mask ^ command) |
+                               (feedback->nc_high_mask ^ ~command));
+
+    if ((now - snapshot->sample_tick) > RELAY_FEEDBACK_MAX_AGE_MS) {
+        snapshot->confirmed_mask = 0U;
+        snapshot->matching_mask = 0U;
+    }
+    for (uint32_t channel = 0U; channel < RELAY_OUTPUT_COUNT; ++channel) {
+        const uint8_t bit = (uint8_t)(1U << channel);
+
+        if ((snapshot->command_known_mask & bit) == 0U) {
+            continue;
+        }
+        if ((matches & bit) == 0U) {
+            snapshot->matching_mask &= (uint8_t)~bit;
+            snapshot->confirmed_mask &= (uint8_t)~bit;
+        } else if ((snapshot->matching_mask & bit) == 0U) {
+            snapshot->matching_mask |= bit;
+            snapshot->matching_since[channel] = now;
+        } else if ((now - snapshot->matching_since[channel]) >= RELAY_OUTPUT_FEEDBACK_STABLE_MS) {
+            snapshot->confirmed_mask |= bit;
+        }
+    }
+    snapshot->sample_tick = now;
+}
+
 /* 原动作窗内只写参与的继电器，成功才返回实际时间。 */
 uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
     uint32_t participating_mask, uint32_t coil_high_mask, uint64_t *out_applied_at_ms)
@@ -1309,15 +1443,33 @@ uint32_t RelayOutput_SafetyWriteMask(const SafetyBoardOutputIoRequest *request,
     *out_applied_at_ms = 0U;
     result = RelayOutput_SafetyBegin(request);
     if (result != NO_ERROR) { return result; }
+    /* 交接后原普通命令和确认已不能代表实物。 */
+    relay_ordinary_command_valid = 0U;
+    relay_feedback_snapshot.confirmed_mask = 0U;
+    (void)memset(relay_feedback_channels, 0, sizeof(relay_feedback_channels));
+    relay_safety_presentation = (RelaySafetyPresentation){0};
+    relay_safety_presentation.request = *request;
+    relay_safety_presentation.participating_mask = (uint8_t)participating_mask;
     for (channel = 0U; channel < 4U; channel++) {
         if ((participating_mask & (1UL << channel)) == 0U) { continue; }
         result = RelayOutput_SafetyCheck(request, &now_ms);
         if (result != NO_ERROR) { break; }
-        HAL_GPIO_WritePin(relay_output_ios[channel].port, relay_output_ios[channel].pin,
-            ((coil_high_mask & (1UL << channel)) != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        Cpu2Board_WriteRelay(channel, ((coil_high_mask & (1UL << channel)) != 0U) ? 1U : 0U);
     }
     if (result == NO_ERROR) { result = RelayOutput_SafetyCheck(request, &now_ms); }
-    if (result == NO_ERROR) { *out_applied_at_ms = now_ms; }
+    if (result == NO_ERROR) {
+        const uint64_t remaining = request->deadline_ms - now_ms;
+
+        *out_applied_at_ms = now_ms;
+        relay_safety_presentation.applied_at_ms = now_ms;
+        relay_safety_presentation.issued_tick = HAL_GetTick();
+        relay_safety_presentation.budget_ms = (remaining <= UINT32_MAX) ?
+            (uint32_t)remaining : UINT32_MAX;
+        relay_safety_presentation.command_known_mask = (uint8_t)participating_mask;
+        relay_safety_presentation.command_mask = (uint8_t)coil_high_mask;
+    } else {
+        relay_safety_presentation.fault_mask = (uint8_t)participating_mask;
+    }
     RelayOutput_SafetyEnd();
     return result;
 }
@@ -1339,16 +1491,20 @@ uint32_t RelayOutput_SafetyReadFeedback(const SafetyBoardOutputIoRequest *reques
         if ((participating_mask & (1UL << channel)) == 0U) { continue; }
         result = RelayOutput_SafetyCheck(request, &now_ms);
         if (result != NO_ERROR) { break; }
-        if (HAL_GPIO_ReadPin(relay_feedback_nc_ios[channel].port,
-            relay_feedback_nc_ios[channel].pin) == GPIO_PIN_SET) {
-            feedback.nc_high_mask |= 1UL << channel;
-        }
-        if (HAL_GPIO_ReadPin(relay_feedback_no_ios[channel].port,
-            relay_feedback_no_ios[channel].pin) == GPIO_PIN_SET) {
-            feedback.no_high_mask |= 1UL << channel;
-        }
+        const Cpu2BoardRelayFeedback sampled = Cpu2Board_ReadRelayFeedback(channel);
+        feedback.nc_high_mask |= (uint32_t)sampled.released_high << channel;
+        feedback.no_high_mask |= (uint32_t)sampled.operated_high << channel;
     }
     if (result == NO_ERROR) { result = RelayOutput_SafetyCheck(request, &feedback.captured_at_ms); }
+    if (RelayOutput_SafetyPresentationMatches(request) != 0U) {
+        if ((result == NO_ERROR) &&
+            (feedback.captured_at_ms > relay_safety_presentation.applied_at_ms) &&
+            (participating_mask == relay_safety_presentation.command_known_mask)) {
+            RelayOutput_SafetyPresentFeedback(&feedback);
+        } else if (result != NO_ERROR) {
+            relay_safety_presentation.fault_mask |= (uint8_t)participating_mask;
+        } else { /* 同一时刻或不同通道集合的观察不发布。 */ }
+    }
     RelayOutput_SafetyEnd();
     if (result == NO_ERROR) { *out_feedback = feedback; }
     return result;

@@ -27,6 +27,9 @@ typedef enum {
  */
 uint32_t SearchBottom(void);
 
+/* 使用同一探底与抬升流程，保留本次可信触底尺带参考供标定命令使用。 */
+uint32_t SearchBottomForCalibration(void);
+
 /**
  * @brief 采集并保存探底流程使用的陀螺仪零位参考。
  * @return NO_ERROR 表示稳定参考已保存；离散度超限或传感器错误返回对应错误码。
@@ -38,6 +41,9 @@ uint32_t Bottom_SaveGyroZeroRef(void);
  * @return 罐底尺带长度，单位 0.1 mm；尚未建立时返回负的内部无效值。
  */
 int32_t TankHeight_GetBottomCableLength01mm(void);
+
+/* 测量与标定共用的触底尺带长度加探头距差换算，输入和输出单位均为 0.1 mm。 */
+uint32_t TankHeight_FromBottomCableLength01mm(int32_t cable_length_01mm);
 
 /**
  * @brief 更新罐底尺带参考并同步给电机丢步检测模块。

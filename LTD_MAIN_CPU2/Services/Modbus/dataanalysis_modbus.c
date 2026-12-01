@@ -11,6 +11,12 @@
 #include "encoder.h"
 #include "motor_ctrl.h"
 #include "AoOutput/ao_output.h"
+#include "Safety/Internal/Port/safety_output_access_internal.h"
+#include "Relay/relay_output.h"
+#include "cpu2_board.h"
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_interface_board_coordinator.h"
+#endif
 
 /* ===================== 通用寄存器读写函数 ===================== */
 
@@ -554,6 +560,39 @@ uint32_t ReadDeviceParamsFromHoldingRegisters(const uint16_t *HoldingRegisterArr
 
 /* ===================== MeasurementResult <-> 输入寄存器映射 ===================== */
 
+static uint32_t relay_presentation_word(const RelayOutputPresentation *state)
+{
+    uint32_t packed = 0U;
+    if (state->available == 0U) {
+        return RELAY_STATUS_SWITCHING;
+    }
+    for (uint32_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; ++channel) {
+        const uint32_t bit = UINT32_C(1) << channel;
+        uint32_t word = RELAY_STATUS_DISABLED;
+
+        if ((state->enabled_mask & bit) != 0U) {
+            word = (state->safety_owner != 0U) ? RELAY_STATUS_SAFETY : RELAY_STATUS_ORDINARY;
+        }
+        if ((state->invalid_mask & bit) != 0U) {
+            word = RELAY_STATUS_ORDINARY | RELAY_STATUS_CONFIG_INVALID;
+        }
+        if ((state->command_known_mask & bit) != 0U) {
+            word |= RELAY_STATUS_COMMAND_KNOWN;
+            if ((state->command_mask & bit) != 0U) {
+                word |= RELAY_STATUS_COMMAND_ENERGIZED;
+            }
+        }
+        if ((state->fault_mask & bit) != 0U) {
+            word |= RELAY_STATUS_FEEDBACK_FAULT;
+        } else if ((state->monitored_mask & bit) != 0U) {
+            word |= ((state->confirmed_mask & bit) != 0U) ?
+                RELAY_STATUS_FEEDBACK_CONFIRMED : RELAY_STATUS_FEEDBACK_PENDING;
+        }
+        packed |= word << (channel * 8U);
+    }
+    return packed;
+}
+
 /**
  * @brief 将全局测量结果写入输入寄存器数组。
  *
@@ -722,7 +761,41 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 
 	/* ==== AO运行状态固定块：0x1400 ==== */
 	AoOutputRuntime ao_runtime;
+	const uint32_t ao_primask = __get_PRIMASK();
+	__disable_irq();
 	AoOutput_GetRuntimeSnapshot(&ao_runtime);
+	if (g_deviceParams.ao_output.work_mode == (uint32_t)AO_WORK_MODE_SAFETY_OUTPUT) {
+	    const SafetyOutputCloseStatus close_status = SafetyOutputAccess_GetCloseStatus();
+	    if (close_status != SAFETY_OUTPUT_CLOSE_OPEN) {
+	        /* 普通快照不再提供当前电流，保留驱动诊断和配置代次。 */
+	        ao_runtime.source = (uint32_t)AO_OUTPUT_SOURCE_SAFETY_HANDOVER;
+	        ao_runtime.apply_state = AO_APPLY_HANDOVER;
+	        ao_runtime.target_mA_x1000 = 0U;
+	        ao_runtime.current_valid = 0U;
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+	        ao_runtime.apply_state = AppInterfaceBoardCoordinator_ReadAoApplyState(&ao_runtime.last_error_code);
+#endif
+	        if (close_status == SAFETY_OUTPUT_CLOSE_FAULT) {
+	            ao_runtime.apply_state = AO_APPLY_FAULT;
+	            if (ao_runtime.last_error_code == (uint32_t)NO_ERROR) {
+	                ao_runtime.last_error_code = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
+	            }
+	        }
+	    }
+	}
+	__set_PRIMASK(ao_primask);
+	if (ao_runtime.apply_state == AO_APPLY_CONFIG_INVALID) {
+	    ao_runtime.last_error_code = (uint32_t)PARAM_RANGE_ERROR;
+	}
+	if (ao_runtime.current_valid == 0U) {
+	    ao_runtime.last_sent_mA_x1000 = 0U;
+	    ao_runtime.last_sent_tick = 0U;
+	    ao_runtime.process_value_01mm = 0;
+	    ao_runtime.percent_x100 = 0;
+	    ao_runtime.process_valid = 0U;
+	    ao_runtime.dac_readback_mA_x100 = 0U;
+	    ao_runtime.dac_readback_valid = 0U;
+	}
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_TARGET_MA_X1000, ao_runtime.target_mA_x1000);
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_LAST_SENT_MA_X1000, ao_runtime.last_sent_mA_x1000);
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_SOURCE, ao_runtime.source);
@@ -745,6 +818,10 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_SIMULATION_ENABLED, ao_runtime.simulation_enabled);
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_DAC_READBACK_MA_X100, ao_runtime.dac_readback_mA_x100);
 	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_DAC_READBACK_VALID, ao_runtime.dac_readback_valid);
+	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_APPLY_STATE, ao_runtime.apply_state);
+	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_REQUESTED_GENERATION, ao_runtime.requested_generation);
+	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_APPLIED_GENERATION, ao_runtime.applied_generation);
+	write_u32_to_regs(regs, REG_AO_OUTPUT_RUNTIME_CURRENT_VALID, ao_runtime.current_valid);
 
 	/* 固定点六字段先发布，代际计数器最后映射，供CPU3执行前后双读一致性校验。 */
 	write_u32_to_regs(regs, REG_SINGLE_POINT_MEAS_COMPLETE_COUNTER, g_measurement.measurement_complete_counter);
@@ -752,9 +829,21 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 
 	/* 维护与继电器状态槽随同一CPU2快照发布；当前预留值保持0。 */
 	write_u32_to_regs(regs, REG_MAINTENANCE_MODE_ACTIVE, g_measurement.device_status.maintenance_mode_active);
-	write_u32_to_regs(regs, REG_RELAY_ALARM_INHIBIT_EFFECTIVE, g_measurement.device_status.relay_alarm_inhibit_effective);
-	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL1, (g_measurement.device_status.relay_alarm_action_mask >> 0U) & 1U);
-	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL2, (g_measurement.device_status.relay_alarm_action_mask >> 1U) & 1U);
-	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL3, (g_measurement.device_status.relay_alarm_action_mask >> 2U) & 1U);
-	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL4, (g_measurement.device_status.relay_alarm_action_mask >> 3U) & 1U);
+    RelayOutputPresentation relay;
+    DeviceParameterSaveSnapshot save;
+
+    RelayOutput_ReadPresentation(&relay);
+    DeviceParams_GetSaveSnapshot(&save);
+    write_u32_to_regs(regs, REG_PARAMETER_SAVE_REQUESTED_GENERATION, save.requested_generation);
+    write_u32_to_regs(regs, REG_PARAMETER_SAVE_COMPLETED_GENERATION, save.completed_generation);
+    write_u32_to_regs(regs, REG_PARAMETER_SAVE_STATE, save.failed ? PARAMETER_SAVE_FAILED :
+        (save.verified ? PARAMETER_SAVE_VERIFIED :
+         (save.pending ? PARAMETER_SAVE_PENDING : PARAMETER_SAVE_UNCONFIRMED)));
+    write_u32_to_regs(regs, REG_RELAY_OUTPUT_PRESENTATION, relay_presentation_word(&relay));
+    write_u32_to_regs(regs, REG_RELAY_OUTPUT_BOARD_VERSION, (uint32_t)Cpu2Board_GetRevision());
+	write_u32_to_regs(regs, REG_RELAY_ALARM_INHIBIT_EFFECTIVE, relay.alarm_inhibited);
+	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL1, ((uint32_t)relay.alarm_mask >> 0U) & 1U);
+	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL2, ((uint32_t)relay.alarm_mask >> 1U) & 1U);
+	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL3, ((uint32_t)relay.alarm_mask >> 2U) & 1U);
+	write_u32_to_regs(regs, REG_RELAY_ALARM_ACTION_CHANNEL4, ((uint32_t)relay.alarm_mask >> 3U) & 1U);
 }

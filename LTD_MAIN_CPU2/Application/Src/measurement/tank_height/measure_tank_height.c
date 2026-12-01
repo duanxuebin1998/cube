@@ -83,7 +83,7 @@ static int_fast32_t SearchBottomRough(int32_t *trigger_position_01mm, int32_t *s
 static int_fast32_t SearchBottomPrecise(int32_t reference_position_01mm,
                                int32_t *trigger_position_01mm,
                                int32_t *stop_position_01mm); /* 精确搜索罐底 */
-static int32_t GetRealHeightCalibrationOffset(void);
+static int64_t GetRealHeightCalibrationOffset(void);
 static uint32_t ApplyRealHeightCalibration(uint32_t raw_real_height);
 /**
  * @brief 采集陀螺仪零点参考平均值，用于罐底测量前的姿态基准确认。
@@ -101,7 +101,6 @@ static uint32_t Bottom_ApplyWeightApproachSpeedLimit(uint32_t speed_x100,
                                                     int32_t reference_position_01mm);
 static uint32_t Bottom_PrepareWeightSearchWindow(void);
 static uint32_t Bottom_ReleaseForNextProbe(int32_t trigger_position_01mm);
-static uint32_t BuildTankHeightFromCableLength(int32_t cable_length_01mm);
 static uint32_t check_bottom_status(Weight_StateTypeDef *status);
 /**
  * @brief 计算探底流程允许使用的最大尺带长度，单位 0.1 mm。
@@ -109,12 +108,13 @@ static uint32_t check_bottom_status(Weight_StateTypeDef *status);
  */
 static uint32_t Bottom_GetMaxCableLength01mm(void)
 {
-    const uint32_t tank_height = g_deviceParams.tankHeight;
-    const uint32_t max_down_distance = g_deviceParams.maxDownDistance;
-    uint64_t max_cable_length =
-        (uint64_t)tank_height + (uint64_t)max_down_distance;
+    const int64_t max_cable_length = DeviceParams_GetCableCoordinateHeight01mm() +
+            (int64_t)g_deviceParams.maxDownDistance;
 
-    if (max_cable_length > (uint64_t)UINT32_MAX) {
+    if (max_cable_length <= 0) {
+        return 0U;
+    }
+    if (max_cable_length > (int64_t)UINT32_MAX) {
         return UINT32_MAX;
     }
 
@@ -169,7 +169,7 @@ static uint32_t Bottom_ApplyNearSensorSpeedLimit(uint32_t speed_x100)
  * @param cable_length_01mm 尺带长度定点值，单位 0.1 mm；函数结合浮子和安装偏移换算储罐高度并执行范围检查。
  * @return 罐高，单位0.1 mm；超出范围时钳位到0或UINT32_MAX。
  */
-static uint32_t BuildTankHeightFromCableLength(int32_t cable_length_01mm)
+uint32_t TankHeight_FromBottomCableLength01mm(int32_t cable_length_01mm)
 {
     int32_t local_cable_length_01mm = cable_length_01mm;
     if (local_cable_length_01mm < 0) {
@@ -234,12 +234,13 @@ static uint32_t Bottom_PrepareWeightSearchWindow(void)
         (s_bottom_cable_length_01mm > 0)) {
         expected_position_01mm = s_bottom_cable_length_01mm;
     } else {
-        if (g_deviceParams.tankHeight == 0U) {
-            (void)printf("罐底测量\t称重探底缺少预计罐底位置，拒绝全行程高灵敏检测\r\n");
+        const int64_t cable_origin = DeviceParams_GetCableCoordinateHeight01mm();
+        if ((cable_origin <= 0) || (cable_origin > (int64_t)UINT32_MAX)) {
+            (void)printf("罐底测量\t称重探底缺少有效的尺带基准，拒绝全行程高灵敏检测\r\n");
             return (uint32_t)MEASUREMENT_WEIGHT_DOWN_FAIL;
         }
         const uint32_t candidate_position_01mm =
-            BuildBottomCableLengthFromTankHeight(g_deviceParams.tankHeight);
+            BuildBottomCableLengthFromTankHeight((uint32_t)cable_origin);
         if (candidate_position_01mm > (uint32_t)INT32_MAX) {
             /* 预期罐底位置超出有符号位置模型，沿用无效位置的失败出口。 */
             (void)printf("罐底测量\t称重探底预计罐底位置无效 | 位置=%lu(0.1mm)\r\n",
@@ -374,25 +375,15 @@ static uint32_t Bottom_ReleaseForNextProbe(int32_t trigger_position_01mm)
     return (uint32_t)NO_ERROR;
 }
 
-/**
- * @brief 在触底结果中应用编码器罐高修正值。
- *
- * @param fallback_tank_height 兜底值高度。
- */
-static void ApplyBottomEncoderCorrection(uint32_t fallback_tank_height);
-/**
- * @brief 读取应用编码器修正后的探底罐高。
- *
- * @param fallback_tank_height 兜底值高度。
- * @return 返回可用的编码器修正罐高，单位 0.1 mm；修正值无效时返回调用方提供的 fallback_tank_height。
- */
-static uint32_t GetBottomEncoderCorrectionTankHeight(uint32_t fallback_tank_height)
+/* 读取原始尺带坐标中的校尺目标；兼容未配置独立校尺目标的设备。 */
+static uint32_t GetBottomEncoderCorrectionTankHeight(void)
 {
     if (g_deviceParams.bottom_encoder_correction_tank_height != 0U) {
         return g_deviceParams.bottom_encoder_correction_tank_height;
     }
 
-    return fallback_tank_height;
+    const int64_t cable_origin = DeviceParams_GetCableCoordinateHeight01mm();
+    return ((cable_origin > 0) && (cable_origin <= (int64_t)UINT32_MAX)) ? (uint32_t)cable_origin : 0U;
 }
 
 /**
@@ -406,130 +397,106 @@ static uint32_t CalcAbsU32Diff(uint32_t a, uint32_t b)
 {
     return (a >= b) ? (a - b) : (b - a);
 }
-/**
- * @brief 计算真实罐高标定相对探底罐高的偏移量。
- * @return 返回当前真实罐高与初始罐高之差，单位 0.1 mm；标定条件不成立时返回 0。
- */
-static int32_t GetRealHeightCalibrationOffset(void)
+/* 兼容旧实高偏移；统一罐高基准已由校尺链处理，避免再叠加同一差值。 */
+static int64_t GetRealHeightCalibrationOffset(void)
 {
-    if (((
-            (g_deviceParams.initialTankHeight == 0U)) ? 1 : ((
-            (g_deviceParams.currentTankHeight == 0U)) ? 1 : 0)))
-    {
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    const uint32_t measured_height = g_deviceParams.initialTankHeight;
+    const uint32_t calibrated_height = g_deviceParams.currentTankHeight;
+    const uint32_t encoder_reference = g_deviceParams.bottom_encoder_correction_tank_height;
+    const int32_t cable_offset = g_deviceParams.cableCoordinateOffset01mm;
+    __set_PRIMASK(primask);
+    if (cable_offset != 0) {
+        return (int64_t)cable_offset;
+    }
+    if ((measured_height == 0U) || (calibrated_height == 0U) ||
+        (encoder_reference == calibrated_height)) {
         return 0;
     }
-
-    const int32_t current_tank_height =
-        (int32_t)g_deviceParams.currentTankHeight;
-    const int32_t initial_tank_height =
-        (int32_t)g_deviceParams.initialTankHeight;
-    return current_tank_height - initial_tank_height;
+    return (int64_t)calibrated_height - (int64_t)measured_height;
 }
 
-/**
- * @brief 把真实罐高标定偏移应用到测量位置。
- *
- * @param raw_real_height 原始高度。
- * @return 返回叠加真实罐高标定偏移后的测量位置，单位 0.1 mm；负值和溢出分别钳位到 0 与 UINT32_MAX。
- */
+/* 对原始实高应用标定差值，防止无符号罐高转为有符号后产生溢出。 */
 static uint32_t ApplyRealHeightCalibration(uint32_t raw_real_height)
 {
-    int32_t corrected_real_height =
-            (int32_t)raw_real_height + GetRealHeightCalibrationOffset();
+    const int64_t corrected_real_height =
+        (int64_t)raw_real_height + GetRealHeightCalibrationOffset();
 
-    if (corrected_real_height < 0)
-    {
-        corrected_real_height = 0;
+    if (corrected_real_height < 0) {
+        return 0U;
     }
-
+    if (corrected_real_height > (int64_t)UINT32_MAX) {
+        return UINT32_MAX;
+    }
     return (uint32_t)corrected_real_height;
 }
 
-/**
- * @brief 在触底结果中应用编码器罐高修正值。
- *
- * @param fallback_tank_height 兜底值高度。
+/*
+ * 普通探底确认触底后，按编码器在触底点的原始尺带读数检查漂移。
+ * 称重的确认触底点可能早于停稳点，校正停稳点时保留这段实际位移。
  */
-static void ApplyBottomEncoderCorrection(uint32_t fallback_tank_height)
+static void ApplyBottomEncoderCorrection(int32_t confirmed_bottom_01mm)
 {
-    int32_t old_encoder_count;
-    int32_t old_cable_length;
-    int32_t target_cable_length;
-    uint32_t correction_tank_height;
-    uint32_t measured_real_height;
-    uint32_t real_height_deviation;
-
-    (void)printf("罐底编码器修正开关=%lu\r\n", (uint32_t)g_deviceParams.bottom_encoder_correction_enable);
-
+    (void)printf("罐底编码器修正开关=%lu\r\n",
+        (unsigned long)g_deviceParams.bottom_encoder_correction_enable);
     if (g_deviceParams.bottom_encoder_correction_enable != BOTTOM_ENCODER_CORRECTION_ENABLE) {
         return;
     }
 
-    correction_tank_height = GetBottomEncoderCorrectionTankHeight(fallback_tank_height);
-    if (correction_tank_height == 0U) {
-        (void)printf("罐底编码器修正跳过：目标罐高为0，不修改编码值\r\n");
+    const uint32_t correction_height = GetBottomEncoderCorrectionTankHeight();
+    if ((correction_height == 0U) || (confirmed_bottom_01mm < 0)) {
+        (void)printf("罐底编码器修正跳过：目标罐高或触底位置无效\r\n");
         return;
     }
 
-    measured_real_height = g_measurement.height_measurement.current_real_height;
-    real_height_deviation = CalcAbsU32Diff(measured_real_height, correction_tank_height);
-    if (((
-            (g_deviceParams.maxTankHeightDeviation != 0U)) ? ((
-            (real_height_deviation > g_deviceParams.maxTankHeightDeviation)) ? 1 : 0) : 0)) {
-        (void)printf("罐底编码器修正跳过：实高偏差超限 | 测量实高=%.1fmm | 目标罐高=%.1fmm | 偏差=%.1fmm | 最大允许=%.1fmm\r\n",
-               (double_t)measured_real_height * 0.1,
-               (double_t)correction_tank_height * 0.1,
-               (double_t)real_height_deviation * 0.1,
-               (double_t)g_deviceParams.maxTankHeightDeviation * 0.1);
+    const int32_t old_cable = encoder_get_cable_length_01mm();
+    const int64_t stop_delta = (int64_t)g_measurement.debug_data.cable_length - confirmed_bottom_01mm;
+    const int64_t measured_bottom_cable = (int64_t)old_cable - stop_delta;
+    if ((measured_bottom_cable < 0) || (measured_bottom_cable > INT32_MAX)) {
+        (void)printf("罐底编码器修正跳过：触底尺带位置超范围\r\n");
+        return;
+    }
+    const uint32_t raw_height = TankHeight_FromBottomCableLength01mm((int32_t)measured_bottom_cable);
+    const uint32_t deviation = CalcAbsU32Diff(raw_height, correction_height);
+    const uint32_t maximum = g_deviceParams.maxTankHeightDeviation;
+    if ((maximum != 0U) && (deviation > maximum)) {
+        (void)printf("罐底编码器修正跳过：触底偏差超限 | 实测=%.1fmm | 基准=%.1fmm | 最大允许=%.1fmm\r\n",
+            (double_t)raw_height * 0.1, (double_t)correction_height * 0.1, (double_t)maximum * 0.1);
         return;
     }
 
-    old_encoder_count = g_encoder_count;
-    old_cable_length = encoder_get_cable_length_01mm();
-    const uint32_t candidate_cable_length =
-        BuildBottomCableLengthFromTankHeight(correction_tank_height);
-    if (candidate_cable_length > (uint32_t)INT32_MAX) {
-        /* 超出位置表示范围时保留现有编码值，避免负值被编码器接口钳位为零。 */
-        (void)printf("罐底编码器修正跳过：目标尺带超上限 | 目标尺带=%lu(0.1mm)\r\n",
-                     candidate_cable_length);
+    const int64_t target_bottom_cable =
+        (int64_t)correction_height - (int64_t)(int32_t)g_deviceParams.liquid_sensor_distance_diff;
+    const int64_t target_cable = target_bottom_cable + stop_delta;
+    if ((target_bottom_cable < 0) || (target_bottom_cable > INT32_MAX) ||
+        (target_cable < 0) || (target_cable > INT32_MAX)) {
+        (void)printf("罐底编码器修正跳过：目标尺带超范围\r\n");
         return;
     }
-    target_cable_length = (int32_t)candidate_cable_length;
-
-    /* 罐底测量完成时探头位于罐底；不修改罐高，只把编码器当前尺带长度修正到罐高扣除探头距差后的值。 */
-    const uint32_t correction_status = encoder_set_cable_length_01mm(target_cable_length);
-    if (correction_status != (uint32_t)NO_ERROR) {
-        (void)printf("罐底编码器修正未确认 | 错误=0x%08lX\r\n",
-                     correction_status);
+    if (target_cable == old_cable) {
         return;
     }
 
-    const int32_t new_encoder_count = g_encoder_count;
-    const uint32_t tank_height = g_deviceParams.tankHeight;
-    const uint32_t configured_correction_height =
-        g_deviceParams.bottom_encoder_correction_tank_height;
-    (void)printf("罐底编码器修正完成 | 原编码=%ld | 新编码=%ld | 原尺带：%.1fmm | 目标尺带：%.1fmm | 液位罐高=%.1fmm | 修正罐高=%.1fmm | 采用罐高=%.1fmm | 实高偏差=%.1fmm\r\n",
-           (int32_t)old_encoder_count,
-           new_encoder_count,
-           (double_t)old_cable_length * 0.1,
-           (double_t)target_cable_length * 0.1,
-           (double_t)tank_height * 0.1,
-           (double_t)configured_correction_height * 0.1,
-           (double_t)correction_tank_height * 0.1,
-           (double_t)real_height_deviation * 0.1);
+    const uint32_t status = encoder_set_cable_length_01mm((int32_t)target_cable);
+    if (status != (uint32_t)NO_ERROR) {
+        (void)printf("罐底编码器修正未确认 | 错误=0x%08lX\r\n", (unsigned long)status);
+        return;
+    }
+    (void)printf("罐底编码器修正完成 | 尺带=%.1fmm -> %.1fmm | 触底基准=%.1fmm\r\n",
+        (double_t)old_cable * 0.1, (double_t)target_cable * 0.1, (double_t)correction_height * 0.1);
 }
 /**
  * @brief 罐底测量函数 - 执行完整的罐底搜索流程
  *        包含：粗找罐底（3次重试） + 两次精找（各3次重试）
  *        状态切换时不重试
  *
+ * @param allow_encoder_correction 普通探底允许按配置校尺，标定探底只取本次触底位置。
  * @return uint32_t 错误代码（NO_ERROR表示成功）
  */
-uint32_t SearchBottom(void)
+static uint32_t SearchBottomInternal(bool allow_encoder_correction)
 {
     uint32_t ret;
-    uint32_t pending_calibration_tank_height = 0U;
-    uint8_t pending_calibration_tank_height_valid = 0U;
     uint8_t try_times = 0;
     int32_t rough_trigger_01mm = 0;
     int32_t rough_stop_01mm = 0;
@@ -797,42 +764,36 @@ uint32_t SearchBottom(void)
             bottom_cable_length_s = 0;
         }
         uint32_t bottom_cable_length = (uint32_t)bottom_cable_length_s;
-        uint32_t raw_real_height = BuildTankHeightFromCableLength(bottom_cable_length_s);
-        uint32_t corrected_real_height =
-                ApplyRealHeightCalibration(raw_real_height);
+        uint32_t raw_real_height = TankHeight_FromBottomCableLength01mm(bottom_cable_length_s);
+        const uint32_t reported_real_height = allow_encoder_correction ?
+                ApplyRealHeightCalibration(raw_real_height) : raw_real_height;
 
-        g_measurement.height_measurement.current_real_height = corrected_real_height;
+        if (allow_encoder_correction) {
+            g_measurement.height_measurement.current_real_height = reported_real_height;
+        }
         (void)printf("罐底测量\t尺带长度：%lu(0.1mm)\t探头距差=%ld(0.1mm)\t原始罐高=%lu(0.1mm)\t修正罐高=%lu(0.1mm)",
                (uint32_t)bottom_cable_length,
                (int32_t)(int32_t)g_deviceParams.liquid_sensor_distance_diff,
                (uint32_t)raw_real_height,
-               (uint32_t)corrected_real_height); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
-        if(g_measurement.device_status.device_state == STATE_CALIBRATIONOILING)
-        {
-            /*
-             * 先保留候选罐高；安全抬升失败时不得让标定结果在 RAM 中半生效。
-             */
-            pending_calibration_tank_height = raw_real_height;
-            pending_calibration_tank_height_valid = 1U;
-        }
+               reported_real_height); MotorCtrl_PrintPositionRefs(); (void)printf("\r\n");
     }
-    /* 电机上行，完成流程 */
-    /* 编码器修正会平移当前坐标，称重触发参考必须同步平移才能计算同一释放目标。 */
-    {
-        int32_t before_correction_01mm = g_measurement.debug_data.cable_length;
-        ApplyBottomEncoderCorrection(
-            (pending_calibration_tank_height_valid != 0U) ?
-            pending_calibration_tank_height : g_deviceParams.tankHeight);
-        if (g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT) {
-            int64_t corrected_bottom_01mm;
+    if (allow_encoder_correction) {
+        /* 编码器修正会平移当前坐标，任何探底方式保存的触底参考需跟随同一次平移。 */
+        const int32_t confirmed_bottom = TankHeight_GetBottomCableLength01mm();
+        const int32_t before_correction = g_measurement.debug_data.cable_length;
+        ApplyBottomEncoderCorrection(confirmed_bottom);
+        const bool weight_based = g_deviceParams.bottom_detect_mode == (uint32_t)BOTTOM_DET_BY_WEIGHT;
+        if (weight_based || (g_measurement.debug_data.cable_length != before_correction)) {
             MotorCtrl_RefreshPositionFromActiveSource();
-            corrected_bottom_01mm = (int64_t)TankHeight_GetBottomCableLength01mm() +
-                    (int64_t)g_measurement.debug_data.cable_length - before_correction_01mm;
-            if ((corrected_bottom_01mm <= BOTTOM_WEIGHT_RELEASE_MARGIN_01MM) ||
-                (corrected_bottom_01mm > INT32_MAX)) {
-                /* 固定故障码非零，直接执行原返回出口。 */ return (uint32_t)FaultManager_HandleReturnError((uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+            const int64_t corrected_bottom = (int64_t)confirmed_bottom +
+                    (int64_t)g_measurement.debug_data.cable_length - before_correction;
+            const int32_t minimum = weight_based ? BOTTOM_WEIGHT_RELEASE_MARGIN_01MM + 1 : 0;
+            if ((corrected_bottom < minimum) || (corrected_bottom > INT32_MAX)) {
+                return (uint32_t)FaultManager_HandleReturnError(
+                    (uint32_t)MEASUREMENT_BOTTOM_RELEASE_FAIL, GetShortFilename(__FILE__),
+                    (uint32_t)__LINE__, __func__);
             }
-            TankHeight_SetBottomCableLength01mm((int32_t)corrected_bottom_01mm);
+            TankHeight_SetBottomCableLength01mm((int32_t)corrected_bottom);
         }
     }
 
@@ -845,39 +806,23 @@ uint32_t SearchBottom(void)
                                              MotorCtrl_GetDefaultSpeedX100());
     }
     CHECK_ERROR(ret);
-
-    if (pending_calibration_tank_height_valid != 0U)
-    {
-        /* 仅在释放成功后的有限写回登记，不跨探底或释放运动持有参数票。 */
-        SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
-        if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-            (void)printf("罐底标定\t参数写入登记未获准\t返回=%lu\r\n", (uint32_t)mutation.result);
-            return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
-        }
-        g_measurement.height_measurement.calibrated_liquid_level =
-                pending_calibration_tank_height;
-        g_deviceParams.tankHeight = pending_calibration_tank_height;
-        /* 安全抬升成功后再提交罐高并同步归一化 AO 量程。 */
-        if (normalize_ao_params_after_write(mutation) < 0) {
-            (void)printf("罐底标定\t模拟量量程同步失败，不报告标定完成\r\n");
-            (void)DeviceParams_EndMutation(mutation);
-            return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
-        }
-        MotorCtrl_RefreshPositionFromActiveSource();    /* 罐高变化后按当前记步源刷新当前位置 */
-        if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
-            (void)printf("罐底标定\t参数事务归还未确认，不报告标定完成\r\n");
-            return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
-        }
-        (void)printf("罐底测量\t罐高标定完成，罐高=%ld(0.1mm)\r\n",
-               g_deviceParams.tankHeight);
-    }
-
-    g_measurement.height_measurement.bottom_reference_valid = 1U;
     s_bottom_weight_window_valid = 0U;
+    g_measurement.height_measurement.bottom_reference_valid = 1U;
     (void)printf("罐底测量\t电机上行完成，流程结束\r\n");
 
     return (uint32_t)NO_ERROR;
 }
+
+uint32_t SearchBottom(void)
+{
+    return SearchBottomInternal(true);
+}
+
+uint32_t SearchBottomForCalibration(void)
+{
+    return SearchBottomInternal(false);
+}
+
 /**
  * @brief 粗略搜索罐底 - 快速下探直到检测到罐底
  *

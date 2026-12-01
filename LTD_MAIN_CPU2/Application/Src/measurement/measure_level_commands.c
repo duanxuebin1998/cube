@@ -20,59 +20,70 @@
 #include "system_parameter.h"
 #include "conditional_logic.h"
 
-/**
- * @brief 标定罐高：先测出原始实高，再用标定罐高值修正“当前实高”显示链路。
- */
-void CMD_CalibrateTankHeight(void)
+/* 两种探底标定在成功抬升后提交。输入为零表示采用本次实测罐高。 */
+static uint32_t SaveBottomCalibration(uint32_t calibrated_height)
 {
-    uint32_t ret = 0;
-    uint32_t raw_real_height;
-    SafetyOutputAccessLease mutation;
-
-
-    if (DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT) == 0U) {
-        /* 本文件提示输出仅供观察，不参与动作或故障判断。 */ (void)printf("标定罐高值为0，无法执行罐高标定\r\n");
-        { /* 固定故障码不含正常或命令切换，保留原故障发布和退出。 */ FaultManager_SetErrorState((uint32_t)MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__); return; }
-    }
-
-    g_measurement.device_status.device_state = STATE_CALIBRATE_TANKHEIGHTING;
-
-    ret = SearchBottom();
-    if (ret == (uint32_t)STATE_SWITCH) {
-        /* 命令切换属于正常退出，不继续使用旧的罐高数据。 */
-        (void)printf("实高标定\t命令切换，结束当前阶段\r\n");
-        return;
-    }
-    if (ret != (uint32_t)NO_ERROR) {
-        FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
-        return;
-    }
-
-    raw_real_height = (TankHeight_GetBottomCableLength01mm() > 0) ? (uint32_t)TankHeight_GetBottomCableLength01mm()
-                                         : (uint32_t)g_measurement.debug_data.cable_length;
-    if (raw_real_height == 0U) {
-        (void)printf("原始实高为0，无法执行实高校正\r\n");
-        { /* 固定故障码不含正常或命令切换，保留原故障发布和退出。 */ FaultManager_SetErrorState((uint32_t)MEASUREMENT_TANK_HEIGHT_RESULT_INVALID, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__); return; }
-    }
-
-    mutation = DeviceParams_BeginMutation();
+    SafetyOutputAccessLease mutation = DeviceParams_BeginMutation();
     if (mutation.result != SAFETY_OUTPUT_ACCESS_GRANTED) {
-        (void)printf("实高标定\t参数写入登记未获准\t返回=%lu\r\n", (uint32_t)mutation.result);
-        { /* 固定故障码不含正常或命令切换，保留原故障发布和退出。 */ FaultManager_SetErrorState((uint32_t)SYSTEM_CALL_CONDITION_ERROR, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__); return; }
+        (void)printf("罐高标定\t参数写入登记未获准\t返回=%lu\r\n", (unsigned long)mutation.result);
+        return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    g_deviceParams.initialTankHeight = raw_real_height;
-    g_deviceParams.currentTankHeight = DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT);
-    g_measurement.height_measurement.current_real_height =
-            g_deviceParams.currentTankHeight;
-    ret = DeviceParams_SaveInMutation(mutation);
+
+    const int32_t bottom_cable_length = TankHeight_GetBottomCableLength01mm();
+    const uint32_t measured_height = (bottom_cable_length >= 0) ?
+        TankHeight_FromBottomCableLength01mm(bottom_cable_length) : 0U;
+    uint32_t ret;
+    if ((g_measurement.height_measurement.bottom_reference_valid == 0U) || (measured_height == 0U)) {
+        (void)printf("罐高标定\t触底参考无效或实测罐高为0\r\n");
+        ret = (uint32_t)MEASUREMENT_TANK_HEIGHT_RESULT_INVALID;
+    } else {
+        const uint32_t target_height = (calibrated_height != 0U) ? calibrated_height : measured_height;
+        ret = DeviceParams_ApplyBottomCalibrationInMutation(mutation, measured_height, target_height);
+        if (ret == (uint32_t)NO_ERROR) {
+            if (calibrated_height == 0U) {
+                g_measurement.height_measurement.calibrated_liquid_level = target_height;
+            }
+            MotorCtrl_RefreshPositionFromActiveSource();
+            ret = DeviceParams_SaveInMutation(mutation);
+        }
+    }
     if (DeviceParams_EndMutation(mutation) != SAFETY_OUTPUT_ACCESS_RELEASED) {
         ret = (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
-    SET_ERROR(ret);
+    if (ret == (uint32_t)NO_ERROR) {
+        (void)printf("罐高标定\t参数事务完成\t实测罐高=%lu\t本次采用=%lu (0.1mm)\r\n",
+            (unsigned long)measured_height,
+            (unsigned long)((calibrated_height != 0U) ? calibrated_height : measured_height));
+    }
+    return ret;
+}
+
+/* 按现场录入的罐高标定，探底实测值保留用于核对和偏差检查。 */
+void CMD_CalibrateTankHeight(void)
+{
+    const uint32_t calibrated_height = DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_TANK_HEIGHT);
+    if (calibrated_height == 0U) {
+        (void)printf("标定罐高值为0，无法执行罐高标定\r\n");
+        FaultManager_SetErrorState((uint32_t)MEASUREMENT_TANK_HEIGHT_NOT_CONFIGURED,
+            GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
+
+    g_measurement.device_status.device_state = STATE_CALIBRATE_TANKHEIGHTING;
+    uint32_t ret = SearchBottomForCalibration();
+    if (ret == (uint32_t)NO_ERROR) {
+        ret = SaveBottomCalibration(calibrated_height);
+    }
+    if (ret == (uint32_t)STATE_SWITCH) {
+        (void)printf("罐高标定\t命令切换，结束当前阶段\r\n");
+        return;
+    }
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        return;
+    }
 
     g_measurement.device_status.device_state = STATE_CALIBRATE_TANKHEIGHT_OVER;
-    (void)printf("实高标定\t参数事务已完成\t原始实高=%lu(0.1mm)\t标定实高=%lu(0.1mm)\r\n",
-        (uint32_t)raw_real_height, (uint32_t)g_deviceParams.currentTankHeight);
 }
 
 /**
@@ -308,7 +319,7 @@ void CMD_MeasureBottom(void) {
 		return;
 	}
 
-    /* 该兼容分支仅在参数值为 1 且未收到命令切换时，将探底结果修正为有效参考值时，使用标定罐高或当前罐高覆盖失败或偏差过大的结果。 */
+    /* 该兼容分支仅在参数值为 1 且未收到命令切换时，将探底结果修正为有效参考值时，使用本次标定罐高值或已保存的标定罐高作为回退参考。 */
     /* 命令切换已在上方退出；称重保护错误仍不得进入参考值回退。 */
     if ((g_deviceParams.error_stop_measurement == 1U) ?
         ((g_deviceParams.bottom_detect_mode != (uint32_t)BOTTOM_DET_BY_WEIGHT) ? 1 :
@@ -494,59 +505,43 @@ void CMD_MeasureAndFollowOilLevel(void) {
     return;
 }
 
-/**
- * @brief 启动液位标定；跟随态直接修正后继续跟随，其他状态先探底再重新搜索液位。
- *
- * @note 所有测量、探底、液位搜索和跟随错误均通过 SET_ERROR 进入统一停机与错误状态；命令参数为 0 时先用探底结果修正并保存罐高。
- */
-void CMD_CalibrateOilLevel(void) {
-	uint32_t ret = 0;
+/* 标定液位值为零时先探底；非零时保留按已知液位修正的流程。 */
+void CMD_CalibrateOilLevel(void)
+{
+    const bool calibrate_from_bottom =
+        (DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL) == 0U);
+    uint32_t ret;
 
-    if (g_measurement.device_status.device_state == STATE_FLOWOIL) {
-		(void)printf("当前处于液位跟随状态，执行液位修正操作\r\n");
-		ret = CorrectOilLevelProcess();
-		SET_ERROR(ret);
-		/* 继续液位跟随 */
-		ret = FollowOilLevel();
-		if (ret == (uint32_t)STATE_SWITCH) {
-        (void)printf("液位标定\t命令切换，结束当前阶段\r\n");
-			return;
-		}
-		if (ret != (uint32_t)NO_ERROR) {
-		    FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
-		    return;
-		}
-		return;
-	}
-    else
-    {
+    if (!calibrate_from_bottom && (g_measurement.device_status.device_state == STATE_FLOWOIL)) {
+        (void)printf("当前处于液位跟随状态，执行液位修正操作\r\n");
+        ret = CorrectOilLevelProcess();
+        SET_ERROR(ret);
+        ret = FollowOilLevel();
+    } else {
         g_measurement.device_status.device_state = STATE_CALIBRATIONOILING;
-        /* 标定液位为0为实高标定液位 */
-        if(DeviceCommandArguments_Get(DEVICE_COMMAND_ARG_CALIBRATE_OIL_LEVEL) == 0U)
-        {
-            ret = SearchBottom();
-			if (ret == (uint32_t)STATE_SWITCH) {
-        (void)printf("液位标定\t命令切换，结束当前阶段\r\n");
-				return;
-			}
-            if (ret != (uint32_t)NO_ERROR) {
-                FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+        if (calibrate_from_bottom) {
+            ret = SearchBottomForCalibration();
+            if (ret == (uint32_t)NO_ERROR) {
+                ret = SaveBottomCalibration(0U);
+            }
+            if (ret == (uint32_t)STATE_SWITCH) {
+                (void)printf("液位标定\t命令切换，结束当前阶段\r\n");
                 return;
             }
-            ret = save_device_params(); /* 独立保存结果也必须传播，不能继续伪报本次流程成功。 */
-            SET_ERROR(ret);
+            if (ret != (uint32_t)NO_ERROR) {
+                FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
+                return;
+            }
             g_measurement.device_status.device_state = STATE_FINDOIL;
         }
         ret = SearchAndFollowOilLevel();
-		if (ret == (uint32_t)STATE_SWITCH) {
+    }
+    if (ret == (uint32_t)STATE_SWITCH) {
         (void)printf("液位标定\t命令切换，结束当前阶段\r\n");
-			return;
-		}
-        if (ret != (uint32_t)NO_ERROR) {
-            FaultManager_SetErrorState((uint32_t)ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
-            return;
-        }
         return;
+    }
+    if (ret != (uint32_t)NO_ERROR) {
+        FaultManager_SetErrorState(ret, GetShortFilename(__FILE__), (uint32_t)__LINE__, __func__);
     }
 }
 

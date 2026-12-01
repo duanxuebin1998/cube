@@ -210,6 +210,9 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_ReadHandoverCancelWindow(
 AppInterfaceEngineeringPortResult AppInterfaceBoardCoordinator_RegisterCancelSensor(
     const AppInterfaceEngineeringActivity *, const SafetyRuntimeAction *);
 uint8_t AppInterfaceBoardCoordinator_IsActive(void);
+AppInterfaceBoardCoordinatorPhase AppInterfaceBoardCoordinator_GetPhase(void);
+/* 只读已登记的安全AO接管状态和故障，调用方持有短临界区。 */
+uint32_t AppInterfaceBoardCoordinator_ReadAoApplyState(uint32_t *error);
 /* Engine只消费一次已证明授票，不重复签发。 */
 AppInterfaceEngineeringPortResult AppInterfaceBoardCoordinator_TakeReadyGrant(
     const SafetyRuntimeConfig *config, AppInterfaceEngineeringActivity *out_activity);

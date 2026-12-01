@@ -20,7 +20,7 @@
 
 ## 受控来源
 
-[2-13受控原文](<D:/CUBE/docs/06_SIL功能安全认证/07_北德SIL认证文件/2-13 软件安全需求规范 SWSR_DSM_V1.0.docx>)  SHA-256 `9881993344272266be8bcb1944f8914db4b92e9cd5c68bec81d8fba3451dad10`
+[2-13受控原文](<D:/CUBE/docs/06_SIL功能安全认证/07_北德SIL认证文件/历史文档/2-13 软件安全需求规范 SWSR_DSM_V1.0_需求追溯基线.docx>)  SHA-256 `9881993344272266be8bcb1944f8914db4b92e9cd5c68bec81d8fba3451dad10`
 
 [41条需求索引](<D:/CUBE/VectorCAST/inventory/cpu2-safety-requirements-index.json>)  SHA-256 `b613e971397d0b8af18980a186e05f5d6293f1e86069766714b888089f5686b2`
 

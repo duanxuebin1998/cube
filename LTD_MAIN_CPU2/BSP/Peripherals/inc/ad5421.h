@@ -19,6 +19,7 @@
 #define AD5421_DIAG_STAGE_CONTROL_READBACK 5U
 /* AD5421 诊断阶段编码：器件故障状态寄存器报告异常；该编码写入结构化诊断信息，用于区分同一错误码发生在哪个硬件访问阶段。 */
 #define AD5421_DIAG_STAGE_FAULT_STATUS     6U
+#define AD5421_DIAG_STAGE_DAC_READBACK     7U /* DAC回读码不匹配。 */
 
 /* AD5421 诊断访问方向。 */
 #define AD5421_DIAG_DIRECTION_NONE  0U
@@ -58,6 +59,7 @@ typedef struct {
 #define WRITECONTROL 0x02u /* AD5421 写控制寄存器命令。 */
 #define RESETAD5421REG 0x07u /* AD5421 复位寄存器命令。 */
 #define NOOPAD5421 0x09u /* AD5421 空操作命令。 */
+#define READDAC 0x81u /* AD5421 读DAC寄存器命令。 */
 #define READCONTROL 0x82u /* AD5421 读控制寄存器命令。 */
 #define READFAULT 0x85u /* AD5421 读故障寄存器命令。 */
 /* SPI 看门狗开关 */
@@ -113,6 +115,9 @@ uint32_t AD5421_SetCurrentX100(uint32_t mA_x100);
  * @return NO_ERROR表示目标已换算并写入，其他值透传驱动错误。
  */
 uint32_t AD5421_SetCurrentX1000(uint32_t mA_x1000);
+
+/* 读回已下发目标对应的DAC码；只在持有普通AO访问登记时调用。 */
+uint32_t AD5421_VerifyDacCurrentX1000(uint32_t mA_x1000);
 /**
  * @brief 按指定目标电流恢复 AD5421 输出。
  *

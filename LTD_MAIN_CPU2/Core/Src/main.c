@@ -31,6 +31,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_main.h"
+#include "cpu2_board.h"
 #include "motor_ctrl.h"
 #include <stdio.h>
 /* USER CODE END Includes */
@@ -86,7 +87,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  Cpu2Board_ParkRelayPins();
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -144,6 +145,11 @@ int main(void)
     }
     s_cpu2_init_stage = "应用初始化";
     (void)printf("外设初始化完成，进入应用初始化\r\n");
+    {
+        const Cpu2BoardRevision revision = Cpu2Board_Init();
+        (void)printf("CPU2 board: %s\r\n",
+            (revision == CPU2_BOARD_RELAY_EXPANSION) ? "V2 (继电器外置)" : "V1 (继电器板载)");
+    }
 	App_Init();
     s_cpu2_init_stage = "应用主循环";
   /* USER CODE END 2 */

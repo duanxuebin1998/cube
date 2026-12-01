@@ -5,6 +5,7 @@
  */
 #include "../Public/safety_config_snapshot.h"
 #include "../Internal/safety_value_helpers.h"
+#include "../Internal/safety_relay_config_values.h"
 #include "../Public/safety_config_source_integrity.h"
 
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"
@@ -27,8 +28,6 @@
 #define SAFETY_CONFIG_STABLE_SAMPLE_COUNT 3UL
 /* 候选搜索超时；生产运行态准入接入前必须由安全需求冻结确认。 */
 #define SAFETY_CONFIG_SEARCH_TIMEOUT_CANDIDATE_MS 600000UL
-/* 罐顶保留距离，单位 0.1 mm；沿用现有普通测量的 100 mm 保护距离。 */
-#define SAFETY_CONFIG_POSITION_TOP_GUARD_01MM 1000UL
 /* 运行核位置类型为 int32_t，快照边界不得超出其正值范围。 */
 #define SAFETY_CONFIG_POSITION_MAX_01MM ((uint32_t)INT32_MAX)
 /* CRC 规范化数据包含除 config_crc32c 外的十四个 32 位字段。 */

@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "main.h"
+#include "cpu2_board.h"
 #include "app_interface_board_coordinator.h"
 #include "Protocols/SensorSafe/Profiles/sensor_safe_profile.h"
 #include "Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.h"
@@ -548,6 +549,11 @@ AppInterfaceEngineeringStartResult AppInterfaceEngineering_RequestStart(void)
     if ((s_engineering.busy != 0U) || (AppInterfaceEngineering_IsActive() != 0U)) {
         printf("界位启动拒绝\t原因：已有安全活动或正在处理上一请求\r\n");
         return APP_INTERFACE_ENGINEERING_START_BUSY;
+    }
+    if (Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) {
+        s_engineering.last_error = APP_INTERFACE_ENGINEERING_ERROR_CONFIG;
+        printf("界位安全启动拒绝\t仅新版主板支持该入口\r\n");
+        return APP_INTERFACE_ENGINEERING_START_NOT_ADMITTED;
     }
     if (AppInterfaceBoardCoordinator_LookupProfile(&profile_key, &contract) != SENSOR_SAFE_OK) {
         s_engineering.last_error = APP_INTERFACE_ENGINEERING_ERROR_PROFILE;
