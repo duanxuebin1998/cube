@@ -22,6 +22,7 @@
 | `CPU2目标系统架构整理文档.html` | 基于硬件原理图、当前代码和 SIL2 要求整理的 CPU2 目标系统架构、诊断闭环和证据边界 |
 | [界位安全测量需求与实施方案](界位安全测量需求与实施方案.md) | 当前需求、总体架构、运行流程、文件分工、精简方向、实施顺序和验收条件 |
 | [继电器配置与安全测量门禁](继电器配置与安全测量门禁.html) | 共享协议 47 的四路配置寄存器、AO 状态回读、FRAM 保存、标定与安全入口逻辑 |
+| [安全测量进入条件与门限](安全测量进入条件与门限.md) | 协议 47 的启动入口、罐高与定频门限、DO/AO 配置和资格、交接及首个结果判定 |
 | [界位安全测量实施与验证记录](界位安全测量实施与验证记录.md) | 历次确认、实际改动、验证计划/结果、证据出处、详细技术核查和原章节迁移对照 |
 | `Services/Safety/Measure/InterfaceLevel/safety_fixed_frequency.c` | 产品方式 5 纯算法及只读 canonical validator。输入/输出别名、失败清零、固定上界扫描和共享 evaluator 拓扑均由主机与静态变异锁定；本轮 4 个 CMake 双轴身份的最终 ELF 对未接入的 Step/validator 均为零命中，统一绑定 `source_hash=bc5c012e198593f40cfa146395c4dcc567d49695287160bd9853b70ebaf7001d`。其中两个交叉轴只作当前稳健性观测并按 Decision 20 目标范围排除，4 个 CubeIDE 身份也已完成当前工作树构建及对象/MAP闭包，但不承载本段 CMake 专属的最终 ELF 符号零命中结论；该结论不代表正式构建身份、WCET/MISRA 闭环或生产准入 |
 | `Services/Safety/Config/safety_config_snapshot.c` | `SafetyConfigSnapshot_Build()` 在首次读取源或写输出前拒绝精确及双向部分重叠并保持完整存储表示；双向紧邻对象仍可成功。空源及提交、冗余、范围、完整性失败继续清零独立输出。host-only 重叠测试 `union` 为 MISRA C:2012 Rule 19.2 Advisory 偏离候选，产品接入前还须确认线性地址比较 WCET |

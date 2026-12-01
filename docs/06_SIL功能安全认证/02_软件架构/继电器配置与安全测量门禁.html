@@ -306,9 +306,10 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
     <h1>继电器、AO 与安全测量门禁</h1>
     <p class="subtitle">查阅屏幕和 LTD 的配置写入、FRAM 保存、继电器反馈、AO 电流与安全测量门禁。</p>
     <dl class="baseline">
-      <div><dt>源码日期</dt><dd>2026-11-28</dd></div>
-      <div><dt>共享协议</dt><dd>44 · 工作区候选</dd></div>
-      <div><dt>Git 基线</dt><dd><code>1add7e16</code> + 当前工作区改动</dd></div>
+      <div><dt>源码日期</dt><dd>2026-12-01</dd></div>
+      <div><dt>固件版本</dt><dd>CPU2 V1.53.0.0 / CPU3 V1.48.0.0</dd></div>
+      <div><dt>共享协议</dt><dd>47</dd></div>
+      <div><dt>Git 基线</dt><dd><code>a9d1a8c5</code> + 本次工作区改动</dd></div>
     </dl>
   </div>
 </header>
@@ -439,7 +440,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
         <article>
           <h3>哪些操作要一起写</h3>
           <ul>
-            <li><strong>屏幕配置安全输出。</strong>V2 可选择安全输出。上下换字段，确定修改，选中“保存配置”再确定。组合、定值、回差和顺序有问题时定位到相关字段并保留草稿。定值和回差均用 mm，保存页提示“失电报警 COM-NO”。初次切入及屏幕修改已启用的安全输出均用整路 26 个寄存器提交。CPU2 复核固定字段、组合、定值和回差。</li>
+            <li><strong>屏幕配置安全输出。</strong>V2 可选择安全输出。CPU3 在草稿中补齐固定项，逐页显示原值和设定值。上下换字段，确定修改，最后确定保存。组合、定值、回差和顺序有问题时定位到相关字段并保留草稿。原取值源不是安全界位时，须重新输入选中的定值和回差。定值和回差均用 mm，保存页提示“失电报警 COM-NO”。初次切入及屏幕修改已启用的安全输出均用整路 26 个寄存器提交。CPU2 复核固定字段、组合、定值和回差。</li>
             <li><strong>从安全界位切回普通来源。</strong>同样整路提交，重新核对来源单位、报警模式与接点。屏幕切换到普通输出时采用整路向导。</li>
             <li><strong>禁用或改一个字段。</strong>禁用只写工作模式。处于禁用时可逐项配置草稿。通过协议单字段修改已启用通道时，仍要通过同路完整校验。安全输出的固定字段继续受限。</li>
           </ul>
@@ -543,7 +544,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
             <tr><th scope="row"><code>0</code>　禁用</th><td>关闭 AO 服务和仿真。禁用快照中的 3.400 mA 为名义目标，禁用分支无该电流的驱动下发。</td><td>上电已禁用时可跳过 AO 动作。从启用切到禁用时，先确认 AD5421 的通信保护已关闭，再检查继电器与整机条件。</td></tr>
             <tr><th scope="row"><code>1</code>　普通 4–20 mA</th><td>正常配置从液位、传感器位置或水位取值。无有效过程数据时走保持或初始电流。</td><td>以 AO 工作模式不合格拒绝。</td></tr>
             <tr><th scope="row"><code>2</code>　HART＋普通输出</th><td>电流逻辑同模式 1，并响应 HART。</td><td>以 AO 工作模式不合格拒绝。</td></tr>
-            <tr><th scope="row"><code>3</code>　安全 4–20 mA</th><td>普通服务持有驱动期间请求 22.000 mA 待机报警。安全工程目标接管后，合格界位映射 4–20 mA。未就绪、故障及停止使用报警目标。</td><td>检查整组 AO 参数、输出资格、V2、同代已保存配置及同一 AO 配置代次的 22.000 mA DAC 确认，排空普通域后复核，再完成安全动作回读。</td></tr>
+            <tr><th scope="row"><code>3</code>　安全 4–20 mA</th><td>普通服务持有驱动期间请求 22.000 mA 待机报警。安全工程目标接管后，合格界位映射 4–20 mA。未就绪、故障及停止使用报警目标。</td><td>按板型检查继电器模式，并独立检查整组 AO 参数、输出资格、同代已保存配置及同一 AO 配置代次的 22.000 mA DAC 确认，排空普通域后复核，再完成安全动作回读。</td></tr>
           </tbody>
         </table>
       </div>
@@ -577,7 +578,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
         <article>
           <h3>切换和保存</h3>
           <ol class="steps">
-            <li>OLED 选择安全输出后，复核安全界位、0% 和 100% 端点，以及电流修正和阻尼的原值与目标值。在「保存配置」页确认 22 mA 报警和两项设为 0。</li>
+            <li>OLED 选择安全输出后，逐页核对固定项的原值和设定值，再核对 0% 和 100% 端点。原取值源不是安全界位时，须重新输入两个端点。最后一页提示 22 mA 待机，一次确认后保存整组。</li>
             <li>从 <code>0x0600</code> 整组 FC10 写 26 个持久寄存器。OLED 写 28 个，包含 <code>0x061A = 0</code>。CPU2 校验通过后发布运行参数。首次单写 3 返回异常 <code>0x03</code>。</li>
             <li>CPU2 发布参数后立即投递 AO 应用。安全输出重新写入 22.000 mA 并核对 DAC 码。双槽读回通过且同代整组参数匹配后，OLED 显示「已保存」，下一行显示本次 AO 状态。</li>
             <li>安全模式改量程须一起写 <code>0x060A～0x060D</code>。改罐高导致端点超界时，CPU2 拒绝该笔写入。改回普通输出时确认来源、电流模式、初始电流和故障动作，并按所选模式确认固定或故障电流。核对端点，再整组保存。</li>
@@ -649,7 +650,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
       <ol class="gate-list">
         <li>
           <h3>入口检查</h3>
-          <p>工程入口检查运行核初始化、上一任务、工程绑定、异步故障、DM4 档案和板型。当前源码对 V1 整板拒绝，包括四路全禁用的情形；这一点与此前希望只免除 V1 继电器监测的要求有差异。</p>
+          <p>工程入口检查运行核初始化、上一任务、工程绑定、异步故障、DM4 档案和板型。V1 的 K1～K4 全部禁用时通过板型和继电器模式检查，AO 按其本身的配置与资格检查。V2 可使用安全继电器输出。产品屏幕说明页支持逐路查看阻挡启动的输出模式。</p>
         </li>
         <li>
           <h3>同代参数预检</h3>
@@ -731,7 +732,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
       <div class="issue-list">
         <article><h3>先改配置，后改线圈</h3><p>FC10 改 RAM 后，正常 GPIO 刷新仍走约 2 s 的业务周期。原来吸合的一路改为禁用或安全输出，旧命令可以延续到下个刷新周期。约 250 ms 的普通反馈轮询在此期间仍可能核对旧命令。</p><p class="source-line"><a href="#src-write">运行参数生效</a> · <a href="#src-feedback">刷新和反馈</a></p></article>
         <article><h3>保存失败后，当前与重启可能不同</h3><p>FRAM 失败或只剩单槽冗余时，已改 RAM 的配置可以生效。若 A 槽仍存旧的有效镜像，重启优先使用 A。例如一条已在运行中禁用的通道可能按旧配置重新启用。</p><p class="source-line"><a href="#src-store">保存及装载</a></p></article>
-        <article><h3>V1 工程入口仍按整板拦截</h3><p>当前预检和交接都要求 V2。即使四路全部禁用，V1 也在参与遮罩判断前被拦截。文档按现有代码展示此差异。</p><p class="source-line"><a href="#src-gate">工程入口</a></p></article>
+        <article><h3>V1 工程测量的输出范围</h3><p>V1 要求四路继电器禁用并已下发释放命令，安全测量跳过继电器驱动和反馈。AO 可按其配置和资格参与。SIL 认证范围为 V2。</p><p class="source-line"><a href="#src-gate">工程入口</a></p></article>
         <article><h3>清全部锁存会留下安全通道请求</h3><p>命令 119 给四路设置瞬时请求。安全输出分支会提前返回而保留请求，后续单改阈值或回差时可能因字段仍为 1 被拒绝。</p><p class="source-line"><a href="#src-ordinary">普通更新提前返回</a> · <a href="#src-write">安全固定字段</a></p></article>
         <article><h3>任意报警缺少整组正常区间校验</h3><p>当前只校验各已选级能单独触发和解除。例如 H = L = 500 mm、回差 0，且高低单级均通过有效范围检查，组合 7 仍会在所有位置报警。</p><p class="source-line"><a href="#src-range">安全阈值算法</a></p></article>
         <article><h3>禁用后可能看不见已锁存的反馈故障</h3><p>代码要求原故障通道仍参加真实确认才能解除整机反馈故障。禁用后状态快照过滤该路故障位，状态页可只显示该路已禁用，而整机仍拒绝测量。</p><p class="source-line"><a href="#src-feedback">锁存、恢复及状态投影</a></p></article>

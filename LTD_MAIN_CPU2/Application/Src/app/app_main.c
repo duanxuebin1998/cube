@@ -756,8 +756,9 @@ uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
     if (s_interface_runtime.state != SAFETY_RUNTIME_STATE_IDLE || s_interface_cancel_pending != 0U) {
         *reason = APP_INTERFACE_START_BUSY; return 1U;
     }
-    /* 板型先于交接判定，拒绝旧板开始时不给普通测量写票加锁。 */
-    if ((Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) ||
+    /* 已识别的 V1/V2 继续检查同代输出参数，未知板型在交接前拒绝。 */
+    const Cpu2BoardRevision board = Cpu2Board_GetRevision();
+    if (((board != CPU2_BOARD_LEGACY) && (board != CPU2_BOARD_RELAY_EXPANSION)) ||
         (AppInterfaceBoardCoordinator_LookupProfile(&key, &contract) != SENSOR_SAFE_OK)) {
         *reason = APP_INTERFACE_START_NOT_ADMITTED; return 1U;
     }

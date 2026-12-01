@@ -453,7 +453,8 @@ typedef enum {
     RELAY_SETUP_SPAN,
     RELAY_SETUP_LIMIT,
     RELAY_SETUP_HYSTERESIS,
-    RELAY_SETUP_RELEASE
+    RELAY_SETUP_RELEASE,
+    RELAY_SETUP_SITE_VALUE
 } RelaySetupProblem;
 
 #define RELAY_SETUP_TOP_GUARD_01MM 1000U
@@ -469,6 +470,9 @@ typedef struct {
     size_t step;
     RelaySetupProblem problem;
     uint8_t problem_field;
+    uint32_t pending_safety_values;
+    uint32_t tank_height;
+    uint32_t blind_zone;
     int edit_place;
     int edit_magnitude;
     bool edit_negative;
@@ -501,6 +505,7 @@ static struct {
     size_t step;
     size_t edit_field;
     uint32_t reviewed_fields;
+    uint32_t tank_height;
     uint32_t original[AO_SETUP_WORD_COUNT];
     uint32_t draft[AO_SETUP_WORD_COUNT];
 } ao_setup;
@@ -747,8 +752,8 @@ struct KeyMenu keymenu[KEYNUM_END] = {
           USE_KEY_BACK | USE_KEY_UP | USE_KEY_DOWN | USE_KEY_SURE, menu_measure_water },
 
     [KEYNUM_MEASURE_INTERFACE_CLOSED] =
-        { measuremenu, NULL, NULL, measuremenu,
-          USE_KEY_BACK | USE_KEY_SURE, menu_measure_interface_closed },
+        { measuremenu, menu_measure_interface_closed, menu_measure_interface_closed, measuremenu,
+          USE_KEY_BACK | USE_KEY_UP | USE_KEY_DOWN | USE_KEY_SURE, menu_measure_interface_closed },
 
     [KEYNUM_MEASURE_DENSITY_SINGLE] =
         { menu_measure_density_single, menu_measure_density_single, menu_measure_density_single, menu_measure_density_single,
@@ -4144,7 +4149,10 @@ static int32_t ao_range_max_01mm(void)
 
 	const uint32_t output_source = ao_setup.active ? ao_setup.draft[AO_SETUP_SOURCE] :
 	    g_deviceParams.ao_output.output_source;
-	if (output_source == AO_PROCESS_SOURCE_WATER_LEVEL) {
+	const bool safety = ao_setup.active && (ao_setup.draft[AO_SETUP_MODE] == AO_WORK_MODE_SAFETY_OUTPUT);
+	if (safety) {
+		maximum = ao_setup.tank_height;
+	} else if (output_source == AO_PROCESS_SOURCE_WATER_LEVEL) {
 		maximum = g_deviceParams.water_tank_height;
 		if (maximum == 0U) {
 			maximum = g_deviceParams.tankHeight;
@@ -4153,7 +4161,7 @@ static int32_t ao_range_max_01mm(void)
 		maximum = g_deviceParams.tankHeight;
 	}
 
-	if (maximum == 0U) {
+	if ((maximum == 0U) && !safety) {
 		maximum = 1U;
 	}
 	if (maximum > 2147483647U) {
@@ -4593,6 +4601,13 @@ static bool RelaySetup_CurrentIsSafety(void)
          (g_deviceParams.relayAlarm[channel].operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL));
 }
 
+/* 菜单和安全草稿共用固定字段定义，只有现场值允许编辑。 */
+static bool RelaySetup_IsFixedField(int field)
+{
+    return ((field >= RELAY_FIELD_CONTACT) && (field <= RELAY_FIELD_SOURCE)) ||
+           (field == RELAY_FIELD_DAMPING) || (field == RELAY_FIELD_CLEAR);
+}
+
 static bool RelayParam_IsFixedForSafety(int operaNum)
 {
     const int channel = RelayParam_ChannelOf(operaNum);
@@ -4600,9 +4615,7 @@ static bool RelayParam_IsFixedForSafety(int operaNum)
 
     return ((channel >= 0) &&
             (g_deviceParams.relayAlarm[channel].operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) &&
-            ((field == RELAY_FIELD_CONTACT) || (field == RELAY_FIELD_ALARM_MODE) ||
-             (field == RELAY_FIELD_FAULT) || (field == RELAY_FIELD_SOURCE) ||
-             (field == RELAY_FIELD_DAMPING) || (field == RELAY_FIELD_CLEAR)));
+            RelaySetup_IsFixedField(field));
 }
 
 static uint32_t RelaySetup_Unpack(const uint16_t *words)
@@ -4736,7 +4749,8 @@ static bool RelaySetup_Save(uint16_t base, uint16_t field, uint16_t count,
     return true;
 }
 
-static const uint8_t *RelaySetup_ReviewFields(size_t *count)
+/* 先列出自动改动的固定项，再核对现场值，最后显示整组保存。 */
+static size_t RelaySetup_ReviewFields(uint8_t *fields)
 {
     static const uint8_t safety_fields[] = {
         RELAY_FIELD_COMBINATION, RELAY_FIELD_HH, RELAY_FIELD_H, RELAY_FIELD_L,
@@ -4747,19 +4761,24 @@ static const uint8_t *RelaySetup_ReviewFields(size_t *count)
         RELAY_FIELD_ALARM_MODE, RELAY_FIELD_FAULT, RELAY_FIELD_HH, RELAY_FIELD_H,
         RELAY_FIELD_L, RELAY_FIELD_LL, RELAY_FIELD_HYSTERESIS, RELAY_FIELD_MODE
     };
-    static const uint8_t disabled_fields[] = {RELAY_FIELD_MODE};
     const uint32_t mode = relay_setup.draft[RELAY_FIELD_MODE];
 
     if (mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) {
-        *count = sizeof(safety_fields);
-        return safety_fields;
+        size_t count = 0U;
+        for (uint8_t field = RELAY_FIELD_CONTACT; field <= RELAY_FIELD_CLEAR; ++field) {
+            if (RelaySetup_IsFixedField(field) && relay_setup.original[field] != relay_setup.draft[field]) {
+                fields[count++] = field;
+            }
+        }
+        memcpy(&fields[count], safety_fields, sizeof(safety_fields));
+        return count + sizeof(safety_fields);
     }
     if (mode == RELAY_ALARM_OPERATING_OUTPUT_PASSIVE) {
-        *count = sizeof(ordinary_fields);
-        return ordinary_fields;
+        memcpy(fields, ordinary_fields, sizeof(ordinary_fields));
+        return sizeof(ordinary_fields);
     }
-    *count = sizeof(disabled_fields);
-    return disabled_fields;
+    fields[0] = RELAY_FIELD_MODE;
+    return 1U;
 }
 
 static uint8_t RelaySetup_AlarmMask(uint32_t combination)
@@ -4863,6 +4882,27 @@ static RelaySetupProblem RelaySetup_CheckDraft(const uint32_t *draft, uint32_t t
     return RELAY_SETUP_OK;
 }
 
+/* 复用写入前的数值校验；其他测量量的定值须重新输入实际安全界位值。 */
+static void RelaySetup_CheckReview(void)
+{
+    relay_setup.problem = RelaySetup_CheckDraft(relay_setup.draft, relay_setup.tank_height,
+                                                relay_setup.blind_zone, &relay_setup.problem_field);
+    if (relay_setup.problem != RELAY_SETUP_OK || relay_setup.pending_safety_values == 0U) {
+        return;
+    }
+
+    const uint32_t alarm_mask = RelaySetup_AlarmMask(relay_setup.draft[RELAY_FIELD_COMBINATION]);
+    const uint32_t required = (alarm_mask << RELAY_FIELD_HH) | (UINT32_C(1) << RELAY_FIELD_HYSTERESIS);
+    const uint32_t pending = required & relay_setup.pending_safety_values;
+    for (uint8_t field = RELAY_FIELD_HH; field <= RELAY_FIELD_HYSTERESIS; ++field) {
+        if ((pending & (UINT32_C(1) << field)) != 0U) {
+            relay_setup.problem = RELAY_SETUP_SITE_VALUE;
+            relay_setup.problem_field = field;
+            return;
+        }
+    }
+}
+
 static void RelaySetup_DrawProblem(RelaySetupProblem problem)
 {
     static uint8_t *const labels[][2] = {
@@ -4874,6 +4914,7 @@ static void RelaySetup_DrawProblem(RelaySetupProblem problem)
         [RELAY_SETUP_LIMIT] = {(uint8_t*)"定值超范围", (uint8_t*)"Setpoint range"},
         [RELAY_SETUP_HYSTERESIS] = {(uint8_t*)"回差无效", (uint8_t*)"Invalid deadband"},
         [RELAY_SETUP_RELEASE] = {(uint8_t*)"回差过大", (uint8_t*)"Deadband high"},
+        [RELAY_SETUP_SITE_VALUE] = {(uint8_t*)"需输入界位值", (uint8_t*)"Enter safe value"},
     };
     uint8_t *label = labels[problem][DisplayLanguage_GetLegacyColumn(screen_parameter.language)];
     OledDisplayLineWords(oled_fit_text(label, OLED_LINE8_END), OLED_LINE8_1, OLED_ROW4_3, 0);
@@ -4881,8 +4922,8 @@ static void RelaySetup_DrawProblem(RelaySetupProblem problem)
 
 static void RelaySetup_Focus(uint8_t field)
 {
-    size_t count;
-    const uint8_t *fields = RelaySetup_ReviewFields(&count);
+    uint8_t fields[HOLDREGISTER_RELAY_ALARM_FIELD_COUNT];
+    const size_t count = RelaySetup_ReviewFields(fields);
     for (size_t step = 0U; step < count; ++step) {
         if (fields[step] == field) {
             relay_setup.step = step;
@@ -4914,30 +4955,35 @@ static void RelaySetup_ShowReview(void)
     RelaySetup_Page();
 }
 
+/* 打开安全输出草稿及确认提交前读取当前罐高。继电器还须在同帧取得盲区。 */
+static bool OutputSetup_ReadTankLimits(uint32_t *tank_height, uint32_t *blind_zone)
+{
+    const uint16_t start = HOLDREGISTER_DEVICEPARAM_TANKHEIGHT;
+    const uint16_t blind_offset = HOLDREGISTER_DEVICEPARAM_BLINDZONE - HOLDREGISTER_DEVICEPARAM_TANKHEIGHT;
+    uint16_t words[HOLDREGISTER_DEVICEPARAM_BLINDZONE - HOLDREGISTER_DEVICEPARAM_TANKHEIGHT + REG_STRIDE];
+    const uint16_t count = (blind_zone == NULL) ? REG_STRIDE : (blind_offset + REG_STRIDE);
+    if (!CPU2_CombinatePackage_Send(FUNCTIONCODE_READ_HOLDREGISTER, start, count, NULL) ||
+        !CPU2_CommReadHoldingSnapshot(start, count, words)) {
+        return false;
+    }
+    *tank_height = RelaySetup_Unpack(words);
+    if (blind_zone != NULL) {
+        *blind_zone = RelaySetup_Unpack(&words[blind_offset]);
+    }
+    return true;
+}
+
 static void RelaySetup_CommitDraft(void)
 {
     const uint32_t mode = relay_setup.draft[RELAY_FIELD_MODE];
-    uint32_t tank_height = 0U;
-    uint32_t blind_zone = 0U;
-
-    if (mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) {
-        /* 同一次补读罐高及盲区，避免用进菜单时的量程判定当前定值。 */
-        const uint16_t start = HOLDREGISTER_DEVICEPARAM_TANKHEIGHT;
-        const uint16_t blind_offset = HOLDREGISTER_DEVICEPARAM_BLINDZONE - HOLDREGISTER_DEVICEPARAM_TANKHEIGHT;
-        uint16_t words[HOLDREGISTER_DEVICEPARAM_BLINDZONE - HOLDREGISTER_DEVICEPARAM_TANKHEIGHT + REG_STRIDE];
-        const uint16_t count = (uint16_t)(sizeof(words) / sizeof(words[0]));
-        if (!CPU2_CombinatePackage_Send(FUNCTIONCODE_READ_HOLDREGISTER, start, count, NULL) ||
-            !CPU2_CommReadHoldingSnapshot(start, count, words)) {
-            display_cpu2_comm_failure();
-            RelaySetup_ShowReview();
-            return;
-        }
-        tank_height = RelaySetup_Unpack(words);
-        blind_zone = RelaySetup_Unpack(&words[blind_offset]);
+    if ((mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) &&
+        !OutputSetup_ReadTankLimits(&relay_setup.tank_height, &relay_setup.blind_zone)) {
+        display_cpu2_comm_failure();
+        RelaySetup_ShowReview();
+        return;
     }
 
-    relay_setup.problem = RelaySetup_CheckDraft(relay_setup.draft, tank_height, blind_zone,
-                                                &relay_setup.problem_field);
+    RelaySetup_CheckReview();
     if (relay_setup.problem != RELAY_SETUP_OK) {
         RelaySetup_Focus(relay_setup.problem_field);
         RelaySetup_ShowReview();
@@ -5022,10 +5068,45 @@ static void RelaySetup_NumberPage(void)
     }
 }
 
+/* 原值和设定值各占一行，给单位和较长的枚举名称留出空间。 */
+static uint8_t OutputSetup_ValueColumn(bool original, uint8_t row)
+{
+    uint8_t *label = original ? returnWordType((uint8_t*)"原 ", (uint8_t*)"Old ") :
+                                returnWordType((uint8_t*)"设 ", (uint8_t*)"Set ");
+    return OledDisplayLineWords(label, OLED_LINE8_1, row, 0);
+}
+
+/* 复核页按原报警来源显示旧定值，避免把温度等数值误显示为界位。 */
+static void RelaySetup_DrawValue(uint8_t field, const uint32_t *values, uint8_t line, uint8_t row)
+{
+    const uint32_t raw = values[field];
+    if ((field >= RELAY_FIELD_HH) && (field <= RELAY_FIELD_HYSTERESIS)) {
+        int32_t tenths;
+        if (RelaySetup_ToTenths(RelaySetup_RawNumber(raw), &tenths) &&
+            (tenths >= -RELAY_SETUP_MAX_NUMBER) && (tenths <= RELAY_SETUP_MAX_NUMBER)) {
+            OledValueDisplay(tenths, line, row, 0, 1U, relay_alarm_source_unit(values[RELAY_FIELD_SOURCE]));
+            return;
+        }
+    } else if (field == RELAY_FIELD_DAMPING && raw <= INT32_MAX) {
+        OledValueDisplay((int32_t)raw, line, row, 0, 0U, NULL);
+        return;
+    } else {
+        int unused;
+        int length;
+        uint8_t *(*choices)[2] = dtm_disarr(&unused, &length);
+        if ((choices != NULL) && (raw < (uint32_t)length)) {
+            uint8_t *label = choices[raw][DisplayLanguage_GetLegacyColumn(screen_parameter.language)];
+            OledDisplayLineWords(oled_fit_text(label, OLED_LINE8_END - line), line, row, 0);
+            return;
+        }
+    }
+    DisplayLangaugeLineWords((uint8_t*)"数值无效", line, row, 0, (uint8_t*)"Invalid value");
+}
+
 static void RelaySetup_Page(void)
 {
-    size_t count;
-    const uint8_t *fields = RelaySetup_ReviewFields(&count);
+    uint8_t fields[HOLDREGISTER_RELAY_ALARM_FIELD_COUNT];
+    const size_t count = RelaySetup_ReviewFields(fields);
     const uint32_t mode = relay_setup.draft[RELAY_FIELD_MODE];
     const bool safety = mode == RELAY_ALARM_OPERATING_OUTPUT_SIL;
     const bool disable = mode == RELAY_ALARM_OPERATING_DISABLED;
@@ -5045,6 +5126,7 @@ static void RelaySetup_Page(void)
 
     const uint8_t field = fields[relay_setup.step];
     const uint32_t raw = relay_setup.draft[field];
+    const bool read_only = safety && RelaySetup_IsFixedField(field);
     const bool number = (field >= RELAY_FIELD_HH) && (field <= RELAY_FIELD_HYSTERESIS);
     int32_t tenths = 0;
     const bool displayable = number && RelaySetup_ToTenths(RelaySetup_RawNumber(raw), &tenths) &&
@@ -5054,6 +5136,9 @@ static void RelaySetup_Page(void)
     func_index = KEYNUM_RELAY_SETUP;
     if (NowKeyPress == USE_KEY_SURE) {
         NowKeyPress = 0;
+        if (read_only) {
+            return;
+        }
         if (field == RELAY_FIELD_MODE) {
             RelaySetup_CommitDraft();
         } else if (number) {
@@ -5071,8 +5156,12 @@ static void RelaySetup_Page(void)
     oled_clear();
     RelaySetup_DrawTitle();
     if (field == RELAY_FIELD_MODE) {
-        DisplayLangaugeLineWords((uint8_t*)(disable ? "确认禁用" : "保存配置"),
-            OLED_LINE8_1, OLED_ROW4_2, 0, (uint8_t*)(disable ? "Confirm disable" : "Save settings"));
+        if (safety && relay_setup.original[field] != raw) {
+            RelaySetup_DrawValue(field, relay_setup.original, OutputSetup_ValueColumn(true, OLED_ROW4_2), OLED_ROW4_2);
+        } else {
+            DisplayLangaugeLineWords((uint8_t*)(disable ? "确认禁用" : "保存配置"),
+                OLED_LINE8_1, OLED_ROW4_2, 0, (uint8_t*)(disable ? "Confirm disable" : "Save settings"));
+        }
     } else {
         RelaySetup_DrawFieldName();
         if (safety && (field >= RELAY_FIELD_HH) && (field <= RELAY_FIELD_LL) &&
@@ -5088,25 +5177,18 @@ static void RelaySetup_Page(void)
             DisplayLangaugeLineWords((uint8_t*)"失电报警 COM-NO", OLED_LINE8_1, OLED_ROW4_3, 0,
                                      (uint8_t*)"Alarm: COM-NO");
         }
-    } else if (number) {
-        if (displayable) {
-            OledValueDisplay(tenths, OLED_LINE8_1, OLED_ROW4_3, 0, 1U, dtm_unit());
-        } else {
-            RelaySetup_DrawProblem(RELAY_SETUP_NUMBER);
-        }
+    } else if (safety && (relay_setup.original[field] != raw)) {
+        const uint8_t old_column = OutputSetup_ValueColumn(true, OLED_ROW4_3);
+        const uint8_t new_column = OutputSetup_ValueColumn(false, OLED_ROW4_4);
+        RelaySetup_DrawValue(field, relay_setup.original, old_column, OLED_ROW4_3);
+        RelaySetup_DrawValue(field, relay_setup.draft, new_column, OLED_ROW4_4);
+        return;
+    } else if (!safety && (field == RELAY_FIELD_SOURCE) && (raw >= RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
+        RelaySetup_DrawProblem(RELAY_SETUP_SOURCE);
+    } else if ((field == RELAY_FIELD_COMBINATION) && (raw > RELAY_ALARM_DIGITAL_ANY)) {
+        RelaySetup_DrawProblem(RELAY_SETUP_COMBINATION);
     } else {
-        int unused;
-        int length;
-        uint8_t *(*choices)[2] = dtm_disarr(&unused, &length);
-        if ((field == RELAY_FIELD_SOURCE) && (raw >= RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
-            RelaySetup_DrawProblem(RELAY_SETUP_SOURCE);
-        } else if ((field == RELAY_FIELD_COMBINATION) &&
-                   ((raw > RELAY_ALARM_DIGITAL_ANY) || (safety && (raw == RELAY_ALARM_DIGITAL_NONE)))) {
-            RelaySetup_DrawProblem(RELAY_SETUP_COMBINATION);
-        } else if ((choices != NULL) && (raw < (uint32_t)length)) {
-            uint8_t *label = choices[raw][DisplayLanguage_GetLegacyColumn(screen_parameter.language)];
-            OledDisplayLineWords(oled_fit_text(label, OLED_LINE8_END), OLED_LINE8_1, OLED_ROW4_3, 0);
-        }
+        RelaySetup_DrawValue(field, relay_setup.draft, OLED_LINE8_1, OLED_ROW4_3);
     }
     DisplayLangaugeLineWords((uint8_t*)(disable ? "返回" : "上下切换"), OLED_LINE8_1, OLED_ROW4_4, 0,
                              (uint8_t*)(disable ? "Back" : "Up/Down"));
@@ -5130,6 +5212,16 @@ static void RelaySetup_Begin(uint16_t base, int field, uint32_t mode, const uint
         relay_setup.draft[RELAY_FIELD_ALARM_MODE] = RELAY_ALARM_MODE_ON;
         relay_setup.draft[RELAY_FIELD_FAULT] = RELAY_ALARM_ERROR_ALL_ALARMS;
         relay_setup.draft[RELAY_FIELD_DAMPING] = 0U;
+        if (original[RELAY_FIELD_SOURCE] != RELAY_ALARM_SOURCE_SAFE_INTERFACE) {
+            /* HH/H/L/LL 与回差的旧单位或含义可能不同，选中的级别须重新输入。 */
+            relay_setup.pending_safety_values = UINT32_C(0x1F) << RELAY_FIELD_HH;
+        }
+        if (!OutputSetup_ReadTankLimits(&relay_setup.tank_height, &relay_setup.blind_zone)) {
+            display_cpu2_comm_failure();
+            RelaySetup_Close();
+            return;
+        }
+        RelaySetup_CheckReview();
     }
     if (field != RELAY_FIELD_MODE) {
         RelaySetup_Focus((uint8_t)field);
@@ -5179,7 +5271,8 @@ static void RelaySetup_HandleEdit(int channel, int field, int index)
 
     if (relay_setup.active) {
         relay_setup.draft[field] = raw;
-        relay_setup.problem = RELAY_SETUP_OK;
+        relay_setup.pending_safety_values &= ~(UINT32_C(1) << field);
+        RelaySetup_CheckReview();
         RelaySetup_ShowReview();
         return;
     }
@@ -5414,7 +5507,37 @@ static void AoSetup_ApplyEdit(void)
     AoSetup_ShowReview();
 }
 
-/* 每页占四行。切回普通输出须确认普通专用设定，再提交整组。 */
+/* 复核页复用 AO 参数的枚举、倍率和单位，原值与设定值使用相同格式。 */
+static void AoSetup_DrawValue(size_t field, uint32_t raw, uint8_t line, uint8_t row)
+{
+    uint8_t *label = NULL;
+    int unused;
+    int length;
+    uint8_t *(*choices)[2] = dtm_disarr(&unused, &length);
+    if (choices != NULL) {
+        label = choices[(raw < (uint32_t)length) ? raw : (uint32_t)length - 1U]
+                       [DisplayLanguage_GetLegacyColumn(screen_parameter.language)];
+    } else if (field == AO_SETUP_SIMULATION) {
+        label = (raw == 0U) ? returnWordType((uint8_t*)"关闭", (uint8_t*)"Off") :
+                             returnWordType((uint8_t*)"开启", (uint8_t*)"On");
+    }
+    if (label != NULL) {
+        OledDisplayLineWords(oled_fit_text(label, OLED_LINE8_END - line), line, row, 0);
+        return;
+    }
+
+    if (((field != AO_SETUP_CORRECTION) && (raw > INT32_MAX)) || (raw == UINT32_C(0x80000000))) {
+        DisplayLangaugeLineWords((uint8_t*)"数值无效", line, row, 0, (uint8_t*)"Invalid value");
+    } else if ((field == AO_SETUP_RANGE_0) || (field == AO_SETUP_RANGE_100)) {
+        OledValueDisplay((int32_t)raw, line, row, 0, 1U, (uint8_t*)"mm");
+    } else if (field == AO_SETUP_DAMPING) {
+        OledValueDisplay((int32_t)raw, line, row, 0, 1U, (uint8_t*)"s");
+    } else {
+        OledValueDisplay((int32_t)raw, line, row, 0, (field == AO_SETUP_CORRECTION) ? 3U : 2U, (uint8_t*)"mA");
+    }
+}
+
+/* 每页占四行。安全固定项显示原值和设定值，现场量程仍由操作员核对。 */
 static void AoSetup_Page(void)
 {
     static const int operations[AO_SETUP_WORD_COUNT] = {
@@ -5428,24 +5551,40 @@ static void AoSetup_Page(void)
         [AO_SETUP_FIXED_CURRENT] = COM_NUM_DEVICEPARAM_AO_FIXED_CURRENT_MA_X100,
         [AO_SETUP_INITIAL_CURRENT] = COM_NUM_DEVICEPARAM_AO_POWER_ON_CURRENT_MA_X100,
         [AO_SETUP_FAULT_MODE] = COM_NUM_DEVICEPARAM_AO_FAULT_MODE,
-        [AO_SETUP_FAULT_CURRENT] = COM_NUM_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100
+        [AO_SETUP_FAULT_CURRENT] = COM_NUM_DEVICEPARAM_AO_FAULT_CURRENT_MA_X100,
+        [AO_SETUP_SIMULATION] = COM_NUM_AO_SIMULATION_ENABLE
     };
-    size_t fields[AO_SETUP_WORD_COUNT] = {AO_SETUP_SOURCE, AO_SETUP_RANGE_0, AO_SETUP_RANGE_100};
-    size_t count = 3U;
+    static const size_t safety_fixed_fields[] = {
+        AO_SETUP_SOURCE, AO_SETUP_CURRENT_MODE, AO_SETUP_FAULT_MODE, AO_SETUP_INITIAL_CURRENT,
+        AO_SETUP_FAULT_CURRENT, AO_SETUP_CORRECTION, AO_SETUP_DAMPING, AO_SETUP_SIMULATION
+    };
+    size_t fields[AO_SETUP_WORD_COUNT];
+    size_t count = 0U;
     const bool safety = ao_setup.draft[AO_SETUP_MODE] == AO_WORK_MODE_SAFETY_OUTPUT;
     const uint32_t source = ao_setup.draft[AO_SETUP_SOURCE];
     const uint32_t range0 = ao_setup.draft[AO_SETUP_RANGE_0];
     const uint32_t range100 = ao_setup.draft[AO_SETUP_RANGE_100];
-    const uint32_t maximum = (uint32_t)ao_range_max_01mm();
     const bool source_valid = safety || (source < AO_PROCESS_SOURCE_SAFE_INTERFACE);
-    const bool range_valid = (range0 <= maximum) && (range100 <= maximum) && (range0 != range100);
-    const uint8_t language = DisplayLanguage_GetLegacyColumn(screen_parameter.language);
     uint32_t required = 0U;
 
     if (safety) {
-        fields[count++] = AO_SETUP_CORRECTION;
-        fields[count++] = AO_SETUP_DAMPING;
+        for (size_t i = 0U; i < sizeof(safety_fixed_fields) / sizeof(safety_fixed_fields[0]); ++i) {
+            const size_t field = safety_fixed_fields[i];
+            if (ao_setup.original[field] != ao_setup.draft[field]) {
+                fields[count++] = field;
+            }
+        }
+        if (ao_setup.original[AO_SETUP_SOURCE] != AO_PROCESS_SOURCE_SAFE_INTERFACE) {
+            /* 量程来自其他测量量时，两个端点都要按安全界位重新输入。 */
+            required = (UINT32_C(1) << AO_SETUP_RANGE_0) | (UINT32_C(1) << AO_SETUP_RANGE_100);
+        }
     } else {
+        fields[count++] = AO_SETUP_SOURCE;
+    }
+    const size_t range_step = count;
+    fields[count++] = AO_SETUP_RANGE_0;
+    fields[count++] = AO_SETUP_RANGE_100;
+    if (!safety) {
         fields[count++] = AO_SETUP_CURRENT_MODE;
         fields[count++] = AO_SETUP_INITIAL_CURRENT;
         fields[count++] = AO_SETUP_FAULT_MODE;
@@ -5476,12 +5615,21 @@ static void AoSetup_Page(void)
 
     const size_t field = fields[ao_setup.step];
     const bool save = field == AO_SETUP_MODE;
+    const bool range = (field == AO_SETUP_RANGE_0) || (field == AO_SETUP_RANGE_100);
     const bool reviewed = (ao_setup.reviewed_fields & required) == required;
-    const bool read_only = safety &&
-        (field == AO_SETUP_SOURCE || field == AO_SETUP_CORRECTION || field == AO_SETUP_DAMPING);
+    const bool read_only = safety && !save && !range;
     const bool choice = (field == AO_SETUP_SOURCE || field == AO_SETUP_CURRENT_MODE || field == AO_SETUP_FAULT_MODE);
     now_Opera_Num = operations[field];
     func_index = KEYNUM_AO_SETUP;
+    if (safety && save && (NowKeyPress == USE_KEY_SURE) &&
+        !OutputSetup_ReadTankLimits(&ao_setup.tank_height, NULL)) {
+        display_cpu2_comm_failure();
+        AoSetup_ShowReview();
+        return;
+    }
+
+    const uint32_t maximum = (uint32_t)ao_range_max_01mm();
+    const bool range_valid = (range0 <= maximum) && (range100 <= maximum) && (range0 != range100);
     if (NowKeyPress == USE_KEY_SURE) {
         NowKeyPress = 0;
         if (save) {
@@ -5493,7 +5641,7 @@ static void AoSetup_Page(void)
             if (!source_valid) {
                 ao_setup.step = 0U;
             } else if (!range_valid) {
-                ao_setup.step = (range100 > maximum) ? 2U : 1U;
+                ao_setup.step = (range0 <= maximum && range100 > maximum) ? range_step + 1U : range_step;
             } else {
                 const uint32_t missing = required & ~ao_setup.reviewed_fields;
                 for (size_t i = 0U; i < count; ++i) {
@@ -5521,50 +5669,44 @@ static void AoSetup_Page(void)
     DisplayLangaugeLineWords((uint8_t*)(safety ? "AO安全输出" : "AO普通输出"),
         OLED_LINE8_1, OLED_ROW4_1, 0, (uint8_t*)(safety ? "AO Safety Out" : "AO Normal Out"));
     if (save) {
-        DisplayLangaugeLineWords((uint8_t*)"保存配置", OLED_LINE8_1, OLED_ROW4_2, 0, (uint8_t*)"Save settings");
-        if (!source_valid || !reviewed) {
-            DisplayLangaugeLineWords((uint8_t*)"需确认参数", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Review values");
-        } else if (!range_valid) {
+        if (safety && ao_setup.original[field] != ao_setup.draft[field]) {
+            AoSetup_DrawValue(field, ao_setup.original[field], OutputSetup_ValueColumn(true, OLED_ROW4_2), OLED_ROW4_2);
+        } else {
+            DisplayLangaugeLineWords((uint8_t*)"保存配置", OLED_LINE8_1, OLED_ROW4_2, 0, (uint8_t*)"Save settings");
+        }
+        if (!range_valid) {
             DisplayLangaugeLineWords((uint8_t*)"量程无效", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Invalid range");
+        } else if (!source_valid || !reviewed) {
+            DisplayLangaugeLineWords((uint8_t*)"需确认参数", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Review values");
         } else if (safety) {
-            DisplayLangaugeLineWords((uint8_t*)"22mA 修正阻尼0", OLED_LINE8_1, OLED_ROW4_3, 0,
-                (uint8_t*)"22mA Trim/Damp 0");
+            DisplayLangaugeLineWords((uint8_t*)"待机22mA", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Standby 22mA");
         }
     } else {
         const uint32_t raw = ao_setup.draft[field];
         OledDisplayLineWords(oled_fit_text(dtm_operaname(now_Opera_Num), OLED_LINE8_END),
             OLED_LINE8_1, OLED_ROW4_2, 0);
-        if (field == AO_SETUP_SOURCE) {
-            if (source_valid) {
-                OledDisplayLineWords(arr_ao_output_source[source][language], OLED_LINE8_1, OLED_ROW4_3, 0);
-            } else {
-                DisplayLangaugeLineWords((uint8_t*)"需普通源", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Set normal src");
-            }
-        } else if (field == AO_SETUP_CURRENT_MODE) {
-            OledDisplayLineWords(arr_ao_current_mode[raw < AO_CURRENT_MODE_FIXED + 1U ?
-                raw : AO_CURRENT_MODE_FIXED + 1U][language], OLED_LINE8_1, OLED_ROW4_3, 0);
-        } else if (field == AO_SETUP_FAULT_MODE) {
-            OledDisplayLineWords(arr_ao_fault_mode[raw < AO_FAULT_ACTION_HOLD_LAST_VALID + 1U ?
-                raw : AO_FAULT_ACTION_HOLD_LAST_VALID + 1U][language], OLED_LINE8_1, OLED_ROW4_3, 0);
-        } else if (read_only) {
-            const bool trim = field == AO_SETUP_CORRECTION;
-            OledValueDisplay((int32_t)ao_setup.original[field], OLED_LINE8_1, OLED_ROW4_3, 0,
-                trim ? 3U : 1U, (uint8_t*)(trim ? "mA" : "s"));
-            display_right_aligned_action((uint8_t*)"改为0", (uint8_t*)"Set 0", OLED_ROW4_3, 0);
-        } else if (field == AO_SETUP_RANGE_0 || field == AO_SETUP_RANGE_100) {
-            OledValueDisplay((int32_t)raw, OLED_LINE8_1, OLED_ROW4_3, 0, 1U, (uint8_t*)"mm");
+        if (read_only || (safety && range && (ao_setup.original[field] != raw))) {
+            AoSetup_DrawValue(field, ao_setup.original[field], OutputSetup_ValueColumn(true, OLED_ROW4_3), OLED_ROW4_3);
+            AoSetup_DrawValue(field, raw, OutputSetup_ValueColumn(false, OLED_ROW4_4), OLED_ROW4_4);
+            return;
+        }
+        if ((field == AO_SETUP_SOURCE) && !source_valid) {
+            DisplayLangaugeLineWords((uint8_t*)"需普通源", OLED_LINE8_1, OLED_ROW4_3, 0, (uint8_t*)"Set normal src");
         } else {
-            OledValueDisplay((int32_t)raw, OLED_LINE8_1, OLED_ROW4_3, 0, 2U, (uint8_t*)"mA");
+            AoSetup_DrawValue(field, raw, OLED_LINE8_1, OLED_ROW4_3);
+        }
+        if (safety && range && (!range_valid || ((required & ~ao_setup.reviewed_fields & (UINT32_C(1) << field)) != 0U))) {
+            DisplayLangaugeLineWords((uint8_t*)"需输入", OLED_LINE8_1, OLED_ROW4_4, 0, (uint8_t*)"Enter");
+            display_right_aligned_action((uint8_t*)"确定修改", (uint8_t*)"OK: Edit", OLED_ROW4_4, 0);
+            return;
         }
     }
     DisplayLangaugeLineWords((uint8_t*)"上下切换", OLED_LINE8_1, OLED_ROW4_4, 0, (uint8_t*)"Up/Down");
-    if (!read_only) {
-        if (save && (!source_valid || !range_valid || !reviewed)) {
-            display_right_aligned_action((uint8_t*)"确认参数", (uint8_t*)"OK: Review", OLED_ROW4_4, 0);
-        } else {
-            display_right_aligned_action((uint8_t*)(save ? "确定保存" : "确定修改"),
-                                         (uint8_t*)(save ? "OK: Save" : "OK: Edit"), OLED_ROW4_4, 0);
-        }
+    if (save && (!source_valid || !range_valid || !reviewed)) {
+        display_right_aligned_action((uint8_t*)"确认参数", (uint8_t*)"OK: Review", OLED_ROW4_4, 0);
+    } else {
+        display_right_aligned_action((uint8_t*)(save ? "确定保存" : "确定修改"),
+                                     (uint8_t*)(save ? "OK: Save" : "OK: Edit"), OLED_ROW4_4, 0);
     }
 }
 
@@ -5578,7 +5720,8 @@ static bool AoSetup_OpenForMode(uint32_t mode)
         return false;
     }
     NowKeyPress = 0;
-    if (!CPU2_CommIsAvailable() || !AoSetup_ReadConfig(ao_setup.original)) {
+    if (!CPU2_CommIsAvailable() || !AoSetup_ReadConfig(ao_setup.original) ||
+        (safety && !OutputSetup_ReadTankLimits(&ao_setup.tank_height, NULL))) {
         display_cpu2_comm_failure();
         displaypara();
         return true;
@@ -6538,22 +6681,83 @@ static void measuremenu(void)
 }
 
 /*
- * 函数用途：显示界位测量的未准入状态，返回测量菜单。
- * 调用场景：操作者选择新增界位测量入口；尚未完成实物验证时使用。
- * 关键约束：无等待、参数写入或启动命令，确认键也只能返回，不影响普通测量。
+ * 函数用途：显示界位测量的未准入状态和阻挡启动的输出模式。
+ * 调用场景：操作者进入界位测量说明页，上下逐项查看。
+ * 关键约束：只读当前有效快照；返回和确认均回测量菜单，无参数写入或启动命令。
  */
 static void menu_measure_interface_closed(void)
 {
+    static size_t page = 0U;
+    uint8_t blocked[RELAY_ALARM_CHANNEL_COUNT + 1U];
+    size_t count = 0U;
+    const uint32_t board = g_measurement.device_status.relay_output_board_version;
+
+    if (func_index != KEYNUM_MEASURE_INTERFACE_CLOSED) {
+        page = 0U;
+    }
     oled_clear();
     func_index = KEYNUM_MEASURE_INTERFACE_CLOSED;
     DisplayLangaugeLineWords((uint8_t*)"界位测量", OLED_LINE8_1, OLED_ROW4_1, 0,
                             (uint8_t*)"Safe Level");
     DisplayLangaugeLineWords((uint8_t*)"安全功能未准入", OLED_LINE8_1, OLED_ROW4_2, 0,
                             (uint8_t*)"Not Admitted");
-    DisplayLangaugeLineWords((uint8_t*)"当前禁止启动", OLED_LINE8_1, OLED_ROW4_3, 0,
-                            (uint8_t*)"Start Disabled");
-    DisplayLangaugeLineWords((uint8_t*)"返回", OLED_LINE8_1, OLED_ROW4_4, 0,
-                            (uint8_t*)"Back");
+    if (!CPU2_CommIsAvailable() || ((board != 1U) && (board != 2U))) {
+        DisplayLangaugeLineWords((uint8_t*)"配置待确认", OLED_LINE8_1, OLED_ROW4_3, 0,
+                                (uint8_t*)"Config Unknown");
+        DisplayLangaugeLineWords((uint8_t*)"返回", OLED_LINE8_1, OLED_ROW4_4, 0, (uint8_t*)"Back");
+        return;
+    }
+
+    for (uint8_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; ++channel) {
+        const uint32_t mode = g_deviceParams.relayAlarm[channel].operating_mode;
+        if ((mode != RELAY_ALARM_OPERATING_DISABLED) &&
+            ((board == 1U) || (mode != RELAY_ALARM_OPERATING_OUTPUT_SIL))) {
+            blocked[count++] = channel;
+        }
+    }
+    const uint32_t ao_mode = g_deviceParams.ao_output.work_mode;
+    if ((ao_mode != AO_WORK_MODE_DISABLED) && (ao_mode != AO_WORK_MODE_SAFETY_OUTPUT)) {
+        blocked[count++] = RELAY_ALARM_CHANNEL_COUNT;
+    }
+    if (count == 0U) {
+        DisplayLangaugeLineWords((uint8_t*)"输出模式通过", OLED_LINE8_1, OLED_ROW4_3, 0,
+                                (uint8_t*)"Output Modes OK");
+        DisplayLangaugeLineWords((uint8_t*)"返回", OLED_LINE8_1, OLED_ROW4_4, 0, (uint8_t*)"Back");
+        return;
+    }
+
+    /* 快照变化时先收敛页号。本页只描述模式，资格和实物状态由 CPU2 检查。 */
+    if (page >= count) {
+        page = 0U;
+    }
+    if (NowKeyPress == USE_KEY_UP) {
+        page = (page + count - 1U) % count;
+    } else if (NowKeyPress == USE_KEY_DOWN) {
+        page = (page + 1U) % count;
+    }
+    NowKeyPress = 0;
+
+    const uint8_t channel = blocked[page];
+    const uint8_t language = DisplayLanguage_GetLegacyColumn(screen_parameter.language);
+    char label[32];
+    if (channel < RELAY_ALARM_CHANNEL_COUNT) {
+        const uint32_t mode = g_deviceParams.relayAlarm[channel].operating_mode;
+        const uint32_t index = (mode <= RELAY_ALARM_OPERATING_OUTPUT_SIL) ? mode : RELAY_ALARM_OPERATING_INVALID;
+        snprintf(label, sizeof(label), "K%u %s", (unsigned)(channel + 1U),
+                 (const char*)arr_relay_operating[index][language]);
+    } else {
+        const uint32_t index = (ao_mode <= AO_WORK_MODE_SAFETY_OUTPUT) ? ao_mode : AO_WORK_MODE_SAFETY_OUTPUT + 1U;
+        snprintf(label, sizeof(label), "AO %s", (const char*)arr_ao_work_mode[index][language]);
+    }
+    OledDisplayLineWords(oled_fit_text((uint8_t*)label, OLED_LINE8_END), OLED_LINE8_1, OLED_ROW4_3, 0);
+    const bool disable_only = (board == 1U) && (channel < RELAY_ALARM_CHANNEL_COUNT);
+    DisplayLangaugeLineWords((uint8_t*)(disable_only ? "应设禁用" : "禁用/安全输出"),
+                             OLED_LINE8_1, OLED_ROW4_4, 0,
+                             (uint8_t*)(disable_only ? "Set Disabled" : "Disable or Safe"));
+    if (count > 1U) {
+        snprintf(label, sizeof(label), "%u/%u", (unsigned)(page + 1U), (unsigned)count);
+        display_right_aligned_action((uint8_t*)label, (uint8_t*)label, OLED_ROW4_1, 0);
+    }
 }
 
 /**

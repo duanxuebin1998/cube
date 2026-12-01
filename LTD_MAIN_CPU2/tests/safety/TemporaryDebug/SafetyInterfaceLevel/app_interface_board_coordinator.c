@@ -1751,6 +1751,20 @@ static AppInterfaceOwnerResult Coordinator_ProjectMeasurement(BoardCoordinator *
 {
     uint32_t relay_mask = 0U;
     uint32_t channel;
+    const Cpu2BoardRevision board = Cpu2Board_GetRevision();
+
+    /* 预检与冻结共用同一板型规则。V1 只能在全部继电器禁用时参加安全测量。 */
+    if ((board != CPU2_BOARD_LEGACY) && (board != CPU2_BOARD_RELAY_EXPANSION)) {
+        return APP_INTERFACE_OWNER_NOT_READY;
+    }
+    if (board == CPU2_BOARD_LEGACY) {
+        for (channel = 0U; channel < SAFETY_OUTPUT_TARGETS_RELAY_COUNT; ++channel) {
+            if (source->output.relay[channel].operating_mode != RELAY_ALARM_OPERATING_DISABLED) {
+                printf("界位启动拒绝\tV1 DO%lu 工作模式应为禁用\r\n", (unsigned long)(channel + 1U));
+                return APP_INTERFACE_OWNER_NOT_READY;
+            }
+        }
+    }
     /* 直接复用同次捕获的测量值；输出API仍独立核对源与测量绑定。 */
     const SafetyOutputConfigCandidateResult config_result =
         SafetyOutputConfigCandidate_Build(source, measurement, outputs);
@@ -1823,7 +1837,7 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_CheckMeasurementParameters(
     SafetyConfigSnapshot measurement = {0};
     SafetyOutputConfigCandidate outputs = {0};
     if (AppInterfaceContext_IsThread() != 1U ||
-        Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION || context->installed != 1U ||
+        context->installed != 1U ||
         context->phase != APP_INTERFACE_BOARD_COORDINATOR_INSTALLED || context->first_error != 0U ||
         SafetyConfigSource_CaptureWithMeasurement(&source, &measurement) != SAFETY_CONFIG_SNAPSHOT_RESULT_OK) {
         return APP_INTERFACE_OWNER_NOT_READY;
@@ -2587,7 +2601,6 @@ AppInterfaceOwnerResult AppInterfaceBoardCoordinator_BeginHandover(uint64_t dead
     const SensorSafeProfileKey key = {SENSOR_SAFE_DM4_SENSOR_TYPE, SENSOR_SAFE_DM4_PROFILE_ID,
         SENSOR_SAFE_DM4_PROFILE_VERSION, SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER};
     if ((AppInterfaceContext_IsThread() != 1U) || (context->installed != 1U) ||
-        (Cpu2Board_GetRevision() != CPU2_BOARD_RELAY_EXPANSION) ||
         (context->phase != APP_INTERFACE_BOARD_COORDINATOR_INSTALLED) ||
         /* 安装可等待空白身份维护，但交接仍必须等可靠身份和实际端口全部就绪。 */
         (context->binding.identity == NULL) || (context->binding.identity->initialized != 1U) ||
