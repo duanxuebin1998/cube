@@ -12,6 +12,8 @@
 /* 2026-09-07确认的台架初值，尚不代表现场最大允许失联时间。 */
 #define OIL_LEVEL_REFRESH_TOTAL_MS (300000U)
 #define OIL_LEVEL_REFRESH_HOLD_MS (300000U)
+/* 方法5台架候选：整轮及保持10分钟，预留2分钟回退。 */
+#define OIL_LEVEL_REFRESH_CONTINUOUS_FIXED_TOTAL_MS (600000U)
 #define OIL_LEVEL_REFRESH_ROLLBACK_MS (120000U)
 #define OIL_LEVEL_REFRESH_ATTEMPTS_MAX (3U)
 
@@ -105,6 +107,8 @@ OilLevelRefreshCandidateResult OilLevelRefresh_BuildFrequencyCandidate(
         uint32_t method, uint32_t air, uint32_t oil, uint32_t fixed_target,
         OilLevelRefreshCandidate *candidate);
 
+/* 按测量方法获取本轮频率矫正预算。 */
+OilLevelRefreshLimits OilLevelRefresh_GetFrequencyLimits(uint32_t method);
 /* 每轮仅初始化一次；全部时限非零且小于半个tick周期，回退须小于保持上限。 */
 bool OilLevelRefresh_StartBudget(OilLevelRefreshBudget *budget,
                                  const OilLevelRefreshLimits *limits, uint32_t now);

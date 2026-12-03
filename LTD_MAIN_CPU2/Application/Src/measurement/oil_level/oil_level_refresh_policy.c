@@ -156,6 +156,19 @@ OilLevelRefreshCandidateResult OilLevelRefresh_BuildFrequencyCandidate(
     return OIL_LEVEL_REFRESH_CANDIDATE_OK;
 }
 
+OilLevelRefreshLimits OilLevelRefresh_GetFrequencyLimits(uint32_t method)
+{
+    OilLevelRefreshLimits limits = {
+        OIL_LEVEL_REFRESH_TOTAL_MS, OIL_LEVEL_REFRESH_HOLD_MS, OIL_LEVEL_REFRESH_ROLLBACK_MS
+    };
+
+    if (method == OIL_LEVEL_METHOD_CONTINUOUS_FIXED_FREQ) {
+        limits.total_ms = OIL_LEVEL_REFRESH_CONTINUOUS_FIXED_TOTAL_MS;
+        limits.hold_ms = OIL_LEVEL_REFRESH_CONTINUOUS_FIXED_TOTAL_MS;
+    }
+    return limits;
+}
+
 /* 不填入产品默认时限；缺失或矛盾配置必须拒绝启动预算。 */
 bool OilLevelRefresh_StartBudget(OilLevelRefreshBudget *budget,
                                  const OilLevelRefreshLimits *limits, uint32_t now)

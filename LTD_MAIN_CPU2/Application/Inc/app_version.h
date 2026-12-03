@@ -14,7 +14,7 @@
 #define CPU2_APP_VERSION_MAJOR      1u /* CPU2 应用主版本号。 */
 #define CPU2_APP_VERSION_MINOR      53u /* CPU2 应用次版本号。 */
 #define CPU2_APP_VERSION_PATCH      0u /* CPU2 应用修订版本号。 */
-#define CPU2_APP_VERSION_BUILD      0u /* CPU2 应用构建版本号。 */
+#define CPU2_APP_VERSION_BUILD      1u /* CPU2 应用构建版本号。 */
 /* 32位版本编码：0xMMmmppbb，例如 V1.2.3 build 4 = 0x01020304 */
 /* CPU2 应用版本号的 32 位打包值。 */
 #define CPU2_APP_VERSION_U32 \
@@ -23,7 +23,7 @@
      ((uint32_t)CPU2_APP_VERSION_PATCH << 8)  | \
      ((uint32_t)CPU2_APP_VERSION_BUILD))
 
-#define CPU2_APP_VERSION_STRING "V1.53.0.0" /* CPU2 应用版本字符串。 */
+#define CPU2_APP_VERSION_STRING "V1.53.0.1" /* CPU2 应用版本字符串。 */
 /* 固件版本仅用于显示和追踪发布；跨CPU能力兼容由DeviceParameters.protocolVersion判断。 */
 
 

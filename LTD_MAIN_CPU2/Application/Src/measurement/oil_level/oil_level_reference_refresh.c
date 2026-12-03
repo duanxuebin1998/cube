@@ -278,13 +278,10 @@ static uint32_t RefreshPublish(const OilLevelRefreshCandidate *reference)
     return g_measurement.device_status.error_code;
 }
 
-/* 单轮频率刷新事务：3次含首次共用180秒，失败只允许在剩余总预算内按可用旧目标回退。 */
+/* 各次采样定位共享本轮截止时间，失败后按有效旧目标在剩余预算内回退。 */
 static uint32_t RefreshFrequencyRound(WeightCollisionSnapshot *collision_snapshot)
 {
     OilLevelRefreshBudget budget;
-    const OilLevelRefreshLimits limits = {
-        OIL_LEVEL_REFRESH_TOTAL_MS, OIL_LEVEL_REFRESH_HOLD_MS, OIL_LEVEL_REFRESH_ROLLBACK_MS
-    };
     OilLevelRefreshSearch search = {0};
     /* 保留原三次易变读取，不把候选组装解释为并发一致快照。 */
     const uint32_t previous_air_frequency = g_measurement.oil_measurement.air_frequency;
@@ -297,6 +294,7 @@ static uint32_t RefreshFrequencyRound(WeightCollisionSnapshot *collision_snapsho
     uint32_t ret = (uint32_t)NO_ERROR;
     bool old_disproved = false;
     const uint32_t method = s_config.liquidLevelMeasurementMethod;
+    const OilLevelRefreshLimits limits = OilLevelRefresh_GetFrequencyLimits(method);
     const uint32_t start = HAL_GetTick();
 
     if (((
@@ -307,9 +305,12 @@ static uint32_t RefreshFrequencyRound(WeightCollisionSnapshot *collision_snapsho
     }
     s_holding = true;
     search.deadline.start_tick = start;
-    search.deadline.timeout_ms = OIL_LEVEL_REFRESH_TOTAL_MS - OIL_LEVEL_REFRESH_ROLLBACK_MS;
-    (void)printf("液位定时矫正\t开始\t方法=%lu\t轮=%lu\t总计300秒/采样定位180秒/回退最多120秒\r\n",
-           (uint32_t)method, (uint32_t)s_schedule.failed_rounds + 1UL);
+    search.deadline.timeout_ms = limits.total_ms - limits.rollback_ms;
+    (void)printf("液位定时矫正\t开始\t方法=%lu\t轮=%lu\t总计%lu秒/采样定位%lu秒/回退最多%lu秒\r\n",
+                 (unsigned long)method, (unsigned long)s_schedule.failed_rounds + 1UL,
+                 (unsigned long)(limits.total_ms / 1000U),
+                 (unsigned long)(search.deadline.timeout_ms / 1000U),
+                 (unsigned long)(limits.rollback_ms / 1000U));
 
     bool sample_next_attempt = true;
     for (uint32_t attempt = 1U; (attempt <= OIL_LEVEL_REFRESH_ATTEMPTS_MAX) && sample_next_attempt; ++attempt) {
@@ -369,9 +370,9 @@ static uint32_t RefreshFrequencyRound(WeightCollisionSnapshot *collision_snapsho
     }
     search.reference = old;
     search.deadline.start_tick = budget.rollback_tick;
-    search.deadline.timeout_ms = OIL_LEVEL_REFRESH_TOTAL_MS - (budget.rollback_tick - start);
-    if (search.deadline.timeout_ms > OIL_LEVEL_REFRESH_ROLLBACK_MS) {
-        search.deadline.timeout_ms = OIL_LEVEL_REFRESH_ROLLBACK_MS;
+    search.deadline.timeout_ms = limits.total_ms - (budget.rollback_tick - start);
+    if (search.deadline.timeout_ms > limits.rollback_ms) {
+        search.deadline.timeout_ms = limits.rollback_ms;
     }
     (void)printf("液位定时矫正\t按旧目标回退\t剩余=%lums\r\n", (uint32_t)search.deadline.timeout_ms);
     ret = RefreshLocate(&search, collision_snapshot);
