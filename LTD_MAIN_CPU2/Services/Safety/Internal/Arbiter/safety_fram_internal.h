@@ -23,7 +23,7 @@ typedef enum {
     SAFETY_FRAM_OWNER_RESTORE_JOURNAL,
     SAFETY_FRAM_OWNER_SENSOR_IDENTITY,
     SAFETY_FRAM_OWNER_FINAL_PARAMETER
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     , SAFETY_FRAM_OWNER_ENGINEERING_LEGACY_READ
 #endif
 } SafetyFramOwner;
@@ -51,7 +51,7 @@ SafetyFramStatus SafetyFram_End(SafetyFramTransaction transaction);
 /* S1交接端关闭新普通写，允许已登记事务收尾；此接口不开放或改变电源禁止。 */
 SafetyFramStatus SafetyFram_CloseOrdinaryWrites(void);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "../Port/safety_output_access_internal.h"
 /* 与普通输出门相同的工程域合同；这些入口只改仲裁准入，不清BSP电源禁止。 */
 SafetyEngineeringGateLease SafetyFram_EngineeringCloseOrdinary(const void *owner);

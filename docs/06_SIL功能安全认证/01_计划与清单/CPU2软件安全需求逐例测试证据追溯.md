@@ -1,5 +1,7 @@
 # CPU2软件安全需求逐例测试证据追溯（待评审）
 
+> 现行 2-13 SWSR V1.1 的逐条对应关系及新增测试证据见 [逐例证据追溯补充](CPU2软件安全需求逐例测试证据追溯补充.md)。下文保留 2026-11-15 复核的 V1.0 基线及当时的用例索引。
+
 本稿已由不同执行方完成需求原文、用例存在与通过状态、引用文件身份及逐例辅助函数定位核对。33条需求具有局部软件证据关联，8条继续列明缺口，41条的完整充分性、适用性批准和正式签署均待责任人员确认。
 
 [逐例输入与预期查阅补充](../../../outputs/cpu2-swreq41-trace-helper-addendum-20261115-r2/41条逐例输入预期查阅更正补充.md) · [逐例机器索引](../../../outputs/cpu2-swreq41-trace-helper-addendum-20261115-r2/per-case-helper-and-numeric-authority-addendum.json) · [本轮复核记录](../../../outputs/cpu2-swreq41-root-review-20261115-r1/root-partial-trace-review.json)

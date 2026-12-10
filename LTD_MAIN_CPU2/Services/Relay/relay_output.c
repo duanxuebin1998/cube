@@ -1,5 +1,5 @@
 #include "relay_output.h"
-
+#include "../Safety/Internal/Port/safety_board_output_driver_internal.h"
 #include "main.h"
 #include "cpu2_board.h"
 #include "fault_manager.h"
@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "conditional_logic.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "app_interface_board_coordinator.h"
 #endif
 
@@ -59,7 +59,7 @@ static volatile uint8_t relay_ordinary_command_valid = 0U;
 static uint8_t relay_ordinary_enabled_mask = 0U;
 static uint8_t relay_ordinary_invalid_mask = 0U;
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 typedef struct {
     SafetyBoardOutputIoRequest request;
     uint64_t applied_at_ms;
@@ -531,7 +531,7 @@ static void RelayOutput_WriteMask(uint8_t mask)
     relay_output_state_mask = (uint8_t)(local_mask & active_mask);
     RelayOutput_TrackCommand(relay_output_state_mask, HAL_GetTick());
     relay_ordinary_enabled_mask = RelayOutput_EnabledMask();
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     relay_safety_presentation = (RelaySafetyPresentation){0};
 #endif
     relay_ordinary_command_valid = 1U;
@@ -1179,7 +1179,7 @@ void RelayOutput_ReadPresentation(RelayOutputPresentation *snapshot)
             result.fault_mask = (uint8_t)(relay_feedback_snapshot.fault_mask & result.enabled_mask);
         }
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     else if ((admission == SAFETY_OUTPUT_ACCESS_CLOSED) && (relay_output_updating == 0U)) {
         const AppInterfaceBoardCoordinatorPhase phase = AppInterfaceBoardCoordinator_GetPhase();
         const RelaySafetyPresentation *observed = &relay_safety_presentation;
@@ -1311,7 +1311,7 @@ const volatile RelayAlarmRuntimeState *RelayOutput_GetRuntimeState(uint32_t chan
     return &g_measurement.relay_alarm_runtime[channel];
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "../Safety/Internal/Port/safety_output_access_internal.h"
 #include "../Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.h"
 #include "../Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile.h"

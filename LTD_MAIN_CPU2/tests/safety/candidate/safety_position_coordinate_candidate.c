@@ -4,7 +4,7 @@
  * 权限边界：CRC32C 只检测随机损坏，不签发 authority、receipt、运动许可或结果发布许可。
  */
 #include "safety_position_coordinate_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 #include "safety_position_coordinate.h"

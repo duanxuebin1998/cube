@@ -4,8 +4,8 @@
  * 算法边界：本模块不读取普通测量方式、不启动电机，也不访问传感器或 FRAM。
  */
 #include "../Public/safety_config_snapshot.h"
-#include "../Internal/safety_value_helpers.h"
-#include "../Internal/safety_relay_config_values.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
+#include "../Internal/Config/safety_relay_config_values_internal.h"
 #include "../Public/safety_config_source_integrity.h"
 
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"

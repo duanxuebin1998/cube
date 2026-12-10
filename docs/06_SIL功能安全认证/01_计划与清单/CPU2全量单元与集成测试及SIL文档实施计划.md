@@ -1,14 +1,16 @@
 # CPU2 全量单元与集成测试及 SIL 文档实施计划
 
-更新日期为 2026-11-09。状态为执行中。
+更新日期为 2026-12-09。状态为执行中。
 
 ## 1. 范围和基线
 
 本计划依据用户于 2026-11-05 的决定，测试对象限定为 CPU2。覆盖 `LTD_MAIN_CPU2/` 中的自编实现、修改过的生成代码、头文件中的自编内联实现，以及实际参与 CPU2 构建的测试专用适配边界。CPU3、CPU1、CPUW 作为 CPU2 的外部交互对象建模。板间协议在本轮测试中保持现有定义。
 
-用户最新决定直接删除 CPU2 原有手写单元测试，后续统一使用 VectorCAST。原 48 个独立 C 测试驱动已删除，其中 `LTD_MAIN_CPU2/tests/` 下 45 个、本机 `tools/` 下 3 个，对应 CMake 测试目标已退役。同时退役 17 个纯 CPU2 Python 行为用例驱动及 2 个原生测试编排脚本，9 个混合检查脚本已拆分 CPU2 独立行为用例，CPU3/双端契约和工具自检按组成保留，残余范围及检查拒绝记录见执行台账。原始内容及 SHA-256 留作只读迁移证据，后续按模块补齐原始向量、断言、故障检出及安全门禁依赖。尚未替代的覆盖登记为待迁移，依赖旧输入的安全门禁当前因缺失输入拒绝。`tests/` 内被 CPU2 构建引用的候选实现、Debug 端口和静态门禁按各自用途登记。迁移记录见 `VectorCAST/inventory/legacy-test-migration.json`。
+用户最新决定直接删除 CPU2 原有手写单元测试，后续统一使用 VectorCAST。原 48 个独立 C 测试驱动已删除，其中 `LTD_MAIN_CPU2/tests/` 下 45 个、本机 `tools/` 下 3 个，对应 CMake 测试目标已退役。同时退役 17 个纯 CPU2 Python 行为用例驱动及 2 个原生测试编排脚本，9 个混合检查脚本已拆分 CPU2 独立行为用例，CPU3/双端契约和工具自检按组成保留，残余范围及检查拒绝记录见执行台账。原始内容及 SHA-256 留作只读迁移证据，后续按模块补齐原始向量、断言、故障检出及安全门禁依赖。尚未替代的覆盖登记为待迁移。四套正式门禁已通过 39 项原合同和 37 项原故障的 VectorCAST 证据入口；后续检查的复验状态见执行台账。`tests/` 内被 CPU2 构建引用的候选实现、Debug 端口和静态门禁按各自用途登记。迁移记录见 `VectorCAST/inventory/legacy-test-migration.json`。
 
-当前实施输入为 CPU2 V1.50.3.0 的工作树，共享协议为 40，CPU2 参数版本为 3。本轮起始 Git HEAD 为 `e2fad63de9b7`，执行期间记录到 `f5624f6a`，逐模块结论绑定实际源码及配置指纹。工作树和暂存区包含已有改动，HEAD 单独不能复现本次输入。每次执行记录相关源文件 SHA-256、宏、编译器、命令及实际结果。已有送审快照保持自身身份，后续送审基线按变更控制另行确认。
+实施起始输入为 CPU2 V1.50.3.0 的工作树，共享协议为 40，CPU2 参数版本为 3。本轮起始 Git HEAD 为 `e2fad63de9b7`，执行期间记录到 `f5624f6a`，逐模块结论绑定实际源码及配置指纹。工作树和暂存区包含已有改动，HEAD 单独不能复现本次输入。每次执行记录相关源文件 SHA-256、宏、编译器、命令及实际结果。已有送审快照保持自身身份，后续送审基线按变更控制另行确认。
+
+2026-12-09 重新对账 CPU2 V1.53.0.1、共享协议 48 的工作区，共 483 份 C、头文件和汇编，包括 261 份自编文件、28 份生成与自编混合文件、98 份第三方依赖和 96 份测试或候选文件。普通构建为 169 个编译单元，接口工程 Debug 为 171 个。各类源码的已观察编译范围及当前见证见 3.1 节。[当前执行与证据台账](CPU2测试执行与证据台账.md)
 
 功能安全目标沿用 SIL2。CPU2 安全相关闭包和普通业务分别记录，CPU2 对外部非安全输入的隔离、拒绝和非干扰行为纳入集成测试。
 
@@ -24,7 +26,7 @@
 | 历史手写主机测试证据及退役源码归档 | `VectorCAST/reports/cpu2-host-20261105-r2/`、`VectorCAST/reports/legacy-cpu2-unit-sources-20261105.zip` |
 | SIL 受控文件 | `docs/06_SIL功能安全认证/07_北德SIL认证文件/` |
 
-工程、用例和清单参与版本管理。本机工作区、报告、缓存和数据库按现有忽略规则保存。正式文档保留既有北德编号、模板和审批状态。
+VectorCAST 工程、用例、清单、数据库和报告统一保存在本机 VectorCAST/，按仓库规则整体忽略。正式项目文档继续在 docs/ 受控维护。正式文档保留既有北德编号、模板和审批状态。
 
 ## 3. 阶段与完成条件
 
@@ -38,6 +40,14 @@
 | P5 文档与关闭 | 持续回填需求、设计、工具评估、代码基线、测试和缺陷状态，汇总评审输入 | 每项结论可定位原始证据，未执行项明确，独立评审和签署由相应责任人完成 |
 
 P2 与 P3 按模块批次持续推进，P5 随每批结果同步。阶段的局部通过只关闭对应范围。
+
+### 3.1 现行验收证据
+
+2026-12-09 主工程登记 129 个正常环境、16,378 条通过用例、1,094,635 项通过比较。按实际普通与工程构建逐文件核对，146 份非第三方可执行 C 文件全部能定位到绑定当前源码指纹、至少一项比较通过且有语句命中的原生结果。其中 73 份由主工程直接取证，73 份由已有独立工作区取证。9 份头文件的 75 个内联实现也已核对到当前源码与原生执行的绑定记录。这些数量表示逐文件或逐内联实现的通过见证。完整函数、分支、MC/DC、配置和需求关联按 P2、P3 的条目验收。
+
+实际构建之外的 44 份测试和候选 C 文件分为 15 个只包含现行实现的兼容转接文件和 29 个独立主机实现。29 个独立主机实现中，7 个已有现行 VectorCAST 插桩命中，另 19 个在原合同的 VectorCAST 复跑中由 GCC 计数证实执行。另外 3 个主机模拟实现从既有命令行和模拟器 DLL 入口完成两次清洁构建和主机集成复验，36 条／组通过，52 个函数均有执行命中。[主机模拟集成证据](<../../../outputs/cpu2-simulation-host-coverage-20261209-r1/counters-clean/simulation-integration-evidence.json>)。[现行主机候选执行证据](<../../../outputs/cpu2-host-contract-coverage-20261209-r1/current-host-candidate-coverage.json>)。原 39 项合同、37 项故障和 CT35–CT37 的证据入口已复验。四套完整门禁、用户执行的正式静态分析、8 项实板与台架试验以及独立签署仍待完成。
+
+[主工程原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-output-target-main-registration-20261209-r1/r2/main-status.html>) · [483 份文件及构建清单](<../../../outputs/cpu2-current-scope-closeout-20261209-r1/current-source-census.json>) · [73 份主工程见证](<../../../outputs/cpu2-current-scope-closeout-20261209-r1/current-main-source-evidence.json>) · [其余 73 份源码与内联见证](<../../../outputs/cpu2-current-scope-closeout-20261209-r1/retained-source-and-inline-evidence.json>) · [主机候选和模拟实现](<../../../outputs/cpu2-current-scope-closeout-20261209-r1/host-only-source-evidence.json>) · [台架与静态分析证据索引](<../../../outputs/cpu2-acceptance-audit-20261209-r1/CPU2验收收尾证据索引.md>)
 
 ## 4. 用例设计和优先顺序
 
@@ -2116,3 +2126,141 @@ VectorCAST自动生成用例功能已在原Density155已资格环境的独立副
 第 102 轮循环上限、10 次稳定退出及先到截止时间三条在独立 VectorCAST 工程实测通过。第 431 行先前缺少的 1 条语句和 1 个分支方向均命中。经核对 39 个产品函数及覆盖点模型相同，与原 394 条结果合并为语句 1,003/1,003、分支结果 699/699。新增用例的正式纳入、适用变体、板上时序及 SIL 评审继续按本计划执行。
 
 - [覆盖点合并证据](<../../../VectorCAST/reports/cpu2-batch18-20261109/oil-loop-guard-20261123-r1/gap431-coverage-readback.json>)
+
+## 2026-12-04 CPU2 B02 停止静默与快照撤销边界
+
+复用 B02 默认配置，新增 3 条及 32 项比较通过，整批 303 条、3,285 项比较通过。语句 533 / 553 (96%)，分支 352 / 370 (95%)，原 300 条的逐例 XML 字节一致。
+
+| 要求与场景 | 原生用例 | 实际核对 |
+| --- | --- | --- |
+| STOP 静默窗口收到控制响应，且活动索引越界 | B02_SILENCE_BAD_ACTIVE_INDEX_INVALIDATES_ALL_SILENCE | 清除待确认事务和旧静默证据，撤销快照，进入总线恢复。 |
+| 同一故障发生在正常代次上限 | B02_SILENCE_BAD_ACTIVE_INDEX_LOCKS_AT_GENERATION_LIMIT | 锁存总线、禁传、清事务，禁止重用原快照。 |
+| 正常代次上限时读取含未准入 DM4 Profile 的缓存 | B02_SNAPSHOT_UNADMITTED_LOCKS_AT_GENERATION_LIMIT | 负载与元数据清零，撤销快照、锁存总线并禁传。 |
+
+主工程同名监控已刷新，逐项核对其余 126 个环境。基本路径工具对初始化生成 6 个候选，其中 5 个需要人工补齐。缺发送与缺接收回调均已有实测。初始化剩余分支由内部非空实参及固定有效传输模式约束，留待覆盖评审。复用先前工程配置的 SSC1 快报发布、读取和撤销证据，10 条、470 项比较，85 份登记输入指纹均吻合。新增工程补测仅针对尚缺的发布前再次读时钟分支。UART6 硬件和目标板时序仍待实测。
+
+VectorCAST 在执行开始前自动重链。两轮映像只改变 PE 时间戳和校验和字段，首次目标进程启动晚于重链写入，两轮 303 份逐例 XML 一致。运行与归档文件的身份信息见执行和覆盖记录。
+
+[协议要求](<../../01_协议与寄存器/传感器通信协议/传感器安全协议SIL/01_现行协议/传感器安全通信协议.md>) · [原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-b02-boundaries-20261204-r1/native-r6/full-report.html>) · [执行和覆盖记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-b02-boundaries-20261204-r1/native-r6/invocation.json>) · [主工程记录](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-b02-boundaries-20261204-r1/main-registration-r2/invocation.json>) · [工程版既有证据复用](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-b02-boundaries-20261204-r1/ssc1-snapshot-evidence-reuse.json>)
+
+## 2026-12-04 CPU2 SSC1 发布时钟回读与十毫秒边界
+
+复用 CPU2_ENGINEERING_OUTPUT_CONFIG_R2，在现行 HOST Debug 软件配置真实执行 UART6 接收、DM4 验证、Service 发布和 Monitor 读取。新增 12 条、444 项比较，连同原 10 条整批 22 条、914 项比较通过，实跑 19.7 秒。原集成用例的逐项比较保持一致。原工作区 52 条及数据库和配置已按启动快照恢复。
+
+| 验证要求 | 实测路径 |
+| --- | --- |
+| 首帧发布预算小于 10 ms | 距末字节 9 ms 发布。10 ms 和 11 ms 拒绝，读不到负载或元数据。回读等于处理入口时刻可接受。 |
+| 活动流的后续帧执行同一预算 | 前一快照有效时，9 ms 发布下一快照，样本号由 500 递增到 501。10 ms 或时钟不可用撤销旧快照，业务输出清零。 |
+| 重新采样时间可证明单调 | 回读失败或倒退立即结束发布，禁止提交新样本。接受时，发布槽记录的有效年龄使用重新采样的时刻。 |
+| 数据验收先于发布时钟采样 | CRC 错误、信号质量 99 或必需字段缺失均返回具体拒绝结果，发布时钟回调未调用。 |
+
+Service 快报函数的 GCC 产品覆盖与 12 月 2 日同源码归档对比，行 33/65 → 40/65，分支结果 19/52 → 27/52。时钟不可用判断和回退判断均命中两个结果。主机用例使用可控的 UART、DMA 和时钟边界。台架实测与独立评审继续按总体计划执行。
+
+[传感器安全通信协议](<../../01_协议与寄存器/传感器通信协议/传感器安全协议SIL/01_现行协议/传感器安全通信协议.md>) · [VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-publish-clock-20261204-r1/native-publish-r1/full-report.html>) · [逐项复核和产品覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-ssc1-publish-clock-20261204-r1/native-publish-r1/verified-publication-clock.json>)
+
+## 2026-12-04 CPU2 FRAM 工程门关写与凭据交回复验
+
+复用 CPU2_ENGINEERING_FRAM_HANDOVER 的已构建现行 HOST Debug 环境。新增 15 条用例及 255 项比较，连同原 45 条，合计 60 条及 734 项通过。原 45 条逐例 XML 字节一致，测试报告独立归档后按启动快照恢复原工作区。
+
+| 产品函数 | 语句结果 | 分支结果 |
+| --- | --- | --- |
+| SafetyFram_EngineeringCloseOrdinary | 0/29 → 24/29 | 0/13 → 9/13 |
+| SafetyFram_EngineeringCheckGate | 0/8 → 5/8 | 0/9 → 7/9 |
+| SafetyFram_EngineeringCheckFinalize | 0/6 → 6/6 | 0/5 → 5/5 |
+| SafetyFram_EngineeringFinalize | 0/3 → 3/3 | 0/1 → 1/1 |
+| SafetyFram_EngineeringPreparePublication | 0/6 → 6/6 | 0/3 → 3/3 |
+| SafetyFram_EngineeringCommitPublication | 8/8 → 8/8 | 2/3 → 3/3 |
+
+原普通写票在关门后仍可完成。它归还前，新的普通写继续被拒绝，交回准备报告忙。票据或代次错误、授权撤销、回执缺失和回执身份不符均不能准备交回。回执正确且完成准备时，单独调用历史交回接口仍不开放普通写。只有在已授权的同一发布阶段，普通写才重新获得许可，原票失效且下一次关门使用新票据和新代次。
+
+测试用装置提供板级所有者和已持久结束的回执字段。实际运行 FRAM 仲裁以及板级门身份、准备和发布检查。回执的实际介质写入、器件掉电和实板时序由原联测及台架活动分别取证。
+
+[工程交回要求](<../02_软件架构/界位安全测量实施与验证记录.md>) · [VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-engineering-gate-20261204-r1/native-r2/full-report.html>) · [逐例执行及覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-fram-engineering-gate-20261204-r1/native-r2/invocation.json>)
+
+## 2026-12-04 CPU2 板级双门排空与共同发布复验
+
+复用 CPU2_ENGINEERING_FRAM_HANDOVER，编译并链接现行板级门和所有者 C 文件，实际调用已插桩的输出活动、普通输出和 FRAM 仲裁。新增 11 条、275 项，整批 56 条、754 项通过。原 45 条 XML 字节一致，执行后按基线恢复原工作区。
+
+[三个旧票并行在途](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_50_DUAL_PUBLICATION_WAIT_ALL_THEN_DRAIN_IN_ORDER>)时，按输出、活动、FRAM 的顺序归还。前两次归还后仍等待，最后一张旧票归还后才能准备双门。[输出门旧票](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_51_DUAL_PUBLICATION_REJECT_STALE_OUTPUT_GATE_TICKET>)或[FRAM 门旧代次](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_52_DUAL_PUBLICATION_REJECT_STALE_FRAM_GATE_GENERATION>)均拒绝并锁存板级故障。
+
+[准备完成并允许发布](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_46_DUAL_PUBLICATION_VALID_PREPARE_AND_PUBLICATION>)后两门同步开放。[共同禁止](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_53_DUAL_PUBLICATION_EXTERNAL_INHIBITION_KEEPS_BOTH_CLOSED>)、[末端输出故障](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_54_DUAL_PUBLICATION_OUTPUT_FAULT_AFTER_PREPARE_KEEPS_BOTH_CLOSED>)和[末端 FRAM 故障](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_55_DUAL_PUBLICATION_FRAM_FAULT_AFTER_PREPARE_KEEPS_BOTH_CLOSED>)均保持两门关闭。
+[预先屏蔽中断调用公开准备入口](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html#TestCase_56_DUAL_PUBLICATION_MASKED_PUBLIC_PREPARE_REJECTS_THEN_THREAD_ACCEPTS>)返回未就绪并保持原屏蔽状态，恢复线程上下文后准备通过。函数内部按合同使用短临界区。
+
+| 现行板级函数 | GCC 行覆盖 | GCC 分支结果 |
+| --- | --- | --- |
+| AppInterfaceBoardOwnerGate_CheckClosed | 22/38 | 22/34 |
+| AppInterfaceBoardOwnerGate_PreparePublication | 41/43 | 21/42 |
+| AppInterfaceBoardOwnerGate_CommitPublication | 14/14 | 2/2 |
+
+首轮完整链接发现三处入场依赖。复验为这三处未访问边界配置硬失败，全部测试进程正常退出。持久 CLOSED 回执和中断寄存器由主机装置提供，掉电、实体 FRAM 及输出端实际时序由台架验收。
+
+[板级交回要求](<../02_软件架构/界位安全测量实施与验证记录.md>) · [VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/full-report.html>) · [逐例验证及原始覆盖](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-board-dual-publication-20261204-r1/native-r2/verified-joint-publication.json>)
+
+## 2026-12-04 CPU2 参数 A/B 槽完整性与混合故障诊断
+
+复用 CPU2_ENGINEERING_OUTPUT_CONFIG_R2，编译并链接现行 system_parameter.c 中槽校验及错误选择函数。执行时间 20.6 秒，36 条、504 项比较全部通过。结束后恢复同一工作区，52 条原有用例及其结果逐项保留。
+
+对未初始化、尺寸不符、版本不符、CRC 失败和读取超时做了 25 种有序 A/B 组合。诊断依次优先报告 CRC、尺寸、版本。双槽空白报告未初始化，空白和读取异常混合时区分介质读写错误。[A 槽 CRC 对 B 槽版本](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-parameter-slot-fault-matrix-20261204-r1/native-r2/full-report.html#TestCase_70_PARAM_SLOT_CRC_A_VERSION_B>)和[A 槽版本对 B 槽 CRC](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-parameter-slot-fault-matrix-20261204-r1/native-r2/full-report.html#TestCase_66_PARAM_SLOT_VERSION_A_CRC_B>)均命中同一优先级。
+
+另有 11 条对照，覆盖[两个有效槽](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-parameter-slot-fault-matrix-20261204-r1/native-r2/full-report.html#TestCase_78_PARAM_SLOT_VALID_BOTH>)、暂忙、单槽多个非法字段、静默读取及底层 HAL 错误。每次校验拒绝均核对整个输出保持，合法记录逐字节复制。观察端核对 FRAM 起始地址、读取长度、CRC 覆盖区间、警告类型和打印次数。
+
+以历史合格槽的原始字节作主机输入，沿用主机 CRC 模型。本批核对实际函数入口及比较结果，产品对象的语句或分支率由相应插桩环境统计。槽修复和优先读取的整体行为另见 CT38 与冷启动联测。目标板 SPI、硬件 CRC 和掉电验证继续按 P4-06 执行。
+
+[软件架构](<../02_软件架构/界位安全测量实施与验证记录.md>) · [VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-parameter-slot-fault-matrix-20261204-r1/native-r2/full-report.html>) · [输入与逐项验证](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-parameter-slot-fault-matrix-20261204-r1/native-r2/verified-slot-fault-matrix.json>)
+
+## 2026-12-04 CPU2 参数启动混合故障、恢复与停机
+
+复用 CPU2_SYSTEM_PARAMETER_DEFAULT_R1 按现行 V1.53.0.1 / 协议 48 重建，执行原 init_device_params、装载、双槽校验及恢复出厂路径。新增 12 条、276 项比较通过。原 CT38 的 42 条比较用例、126 项比较和 42 条退出顺序均按原定义复验。本轮结束后恢复同一工作环境。
+
+合并原生报告中 init_device_params 为 38/38 条语句、15/15 个分支。RestoreFactoryParamsConfig 为 149/156 条语句、13/25 个分支，余项继续按恢复和保存路径核对。
+
+[交替故障](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html#TestCase_90_CPU2_PARAM_BOOT_MIXED_CHANGING_FAILURES>)按 CRC、版本、尺寸逐次记录，不同原因仍累计为 3 次确定失败。恢复出厂时核对两个槽的结构、版本、magic、CRC 与默认罐高，恢复后保留最后一次读取故障。[恢复出厂许可被拒](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html#TestCase_95_CPU2_PARAM_BOOT_MIXED_FACTORY_REFUSAL_REPORTS_NEW_ERROR>)保留主机门禁并上报实际拒绝码。
+
+[A 槽 99 次忙后恢复](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html#TestCase_91_CPU2_PARAM_BOOT_MIXED_A_BUSY99_THEN_VALID>)不读 B 槽，也不写入默认值。[B 槽 100 次忙](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html#TestCase_92_CPU2_PARAM_BOOT_MIXED_B_BUSY100_STOPS>)进入停机处理，确认没有记入介质读取失败。[两次确定失败后经忙状态转用 B 槽](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html#TestCase_94_CPU2_PARAM_BOOT_MIXED_TWO_FAILURES_THEN_BUSY_THEN_VALID_B>)核对重试记录和参数装载。每条均核对主机参数访问门禁及临界区和许可归还。
+
+FRAM、CRC、许可、延时、日志和停机出口采用主机模型。成功装载时模拟紧急保留以隔离自动修槽，已有冷启动联测继续提供自动修槽证据。真实耗时、FRAM SPI、硬件 CRC、停机与掉电按 CPU2-P4-06 及启动台架项验收。
+
+普通 Release 和接口工程 Debug 的现行 ARM 映像均在主机通信初始化前调用参数启动路径，并链接介质读取、恢复出厂保存及停机入口。
+
+[VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/full-report.html>) · [逐例原始比较与证据指纹](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/verified-boot-mixed.json>) · [两套 ARM 映像的静态调用核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-param-boot-mixed-faults-20261204-r1/native-r3/../arm/arm-startup-readback.json>)
+
+## 2026-12-04 CPU2 恢复出厂释放许可异常
+
+复用 CPU2_ENGINEERING_OUTPUT_CONFIG_R2 作为执行环境。按 CT38 默认主机编译配置生成独立产品对象，执行现行参数恢复出厂、保存、重绑定及归还路径。新增 9 条、162 项比较通过，实跑 18.9 秒。原环境的 52 条用例及历史结果逐字节保留。
+
+[保存和激活后归还许可失败](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-factory-exit-faults-20261204-r1/native-r3/full-report.html#TestCase_57_PARAM_FACTORY_END_REFUSES_AFTER_PERSISTENCE_AND_ACTIVATION>)返回 0x00160002。在归还回调到达前，两个槽已写后读回确认，模拟配置源已接受激活，RAM 已应用出厂默认值。[保存许可和归还均拒绝](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-factory-exit-faults-20261204-r1/native-r3/full-report.html#TestCase_58_PARAM_FACTORY_SAVE_DENIED_AND_END_REFUSES>)同样返回 0x00160002，两槽仍为原确认镜像，恢复标志保持，并记录归还诊断。
+
+入口忙时核对线程、屏蔽和中断三种上下文。仅普通线程记录拒绝日志，三种情形均保留原 RAM、介质及配置源状态。另核对双槽保存成功而配置源暂存拒绝时的状态，以及主机参数访问尚未开放时的 AO 刷新边界。
+
+FRAM、CRC、访问许可、配置源和 AO 通知使用主机模型。本轮证据提供明确场景及实际比较，产品分支计数继续采用参数专用插桩环境。
+
+首轮四条仅装置自检比较失败。补接保存路径的时钟读取，使用原默认值 0，按完全一致的用例定义复验。
+
+[原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-factory-exit-faults-20261204-r1/native-r3/full-report.html>) · [逐例核对](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-factory-exit-faults-20261204-r1/native-r3/verified-factory-exit.json>) · [首轮原生报告](<../../../VectorCAST/reports/cpu2-batch18-20261109/cpu2-factory-exit-faults-20261204-r1/native-r3/../native-r2/full-report.html>)
+
+## 2026-12-04 CPU2 主工程原生用例定义归档完成
+
+从主工程监控环境的隔离副本补齐 79 个环境的原生 .tst，共 3,568 条已通过用例及 361,859 项已有比较。逐例按环境、单元、函数和用例名对照，检查导出前后活动数据的指纹、用例状态及原生比较数。
+
+当前 127 个主工程环境均有相应 .tst。原有 48 个环境的脚本指纹经复核一致。主工程 Native 状态为 127 个正常环境、16,077 条工具登记通过和 1,078,997 项通过比较。本轮只恢复已有定义，新增实际测试结果为 0。
+
+109 个监控环境和 18 个由主工程构建的环境均逐名核对实际数据库的用例身份。三个源目录另保留 73 条未登记到相应活动数据库的定义。串口解析库另含 18 条仅供复合用例调用的定义，当前主工程仍按实际独立执行单元统计。
+
+空目录重建还需逐环境核对编译配置、当前产品源码、桩和测试装置。源输入等价、真正空目录重建和原生结果复验继续按计划执行。
+
+[工程源索引](<../../../VectorCAST/inventory/cpu2-native-definition-archive-20261204-r2.json>) · [原生导出归档](<../../../VectorCAST/reports/cpu2-native-definition-archive-20261204-r2/native-definitions.zip>) · [本轮主工程原生状态](<../../../VectorCAST/reports/cpu2-native-definition-archive-20261204-r2/project-before.html>) · [已有脚本与活动库对照](<../../../VectorCAST/reports/cpu2-native-definition-archive-20261204-r2/existing-script-reconciliation.json>)
+
+## 2026-12-04 CPU2 串口解析环境空目录重建
+
+按主工程 CPU2_SERIAL_PARSER 的默认 MinGW Native 配置，在空目录复制现行解析 C 文件及两份产品头文件，生成环境并重新导入原 .tst。工程源目录保留带可替换路径的编译、环境模板和准备脚本。
+
+235 份定义一致，包括 18 条仅供复合用例调用的定义。217 条独立执行场景、403 项比较全部通过。原生语句覆盖 270 / 294 (91%)，分支覆盖 272 / 297 (91%)。空目录构建 199.3 秒，原生执行 31.9 秒。
+
+重建使用三份现行产品源输入。与主工程历史结果逐项核对 403 项实际值、预期值及匹配状态，其中 217 份原生 XML 逐字节一致。历史数据库指纹复核一致。实测覆盖串口命令识别、参数解析及接收缓冲的软件入口。工程版命令派发和实体 UART 继续按各自场景核验。
+
+[重建说明](<../../../VectorCAST/CUBE_UnitTests/environment/CPU2_SERIAL_PARSER/README.md>) · [VectorCAST 原生报告](<../../../VectorCAST/reports/cpu2-serial-parser-rebuild-20261204-r1/full-report.html>) · [原始结果及输入归档](<../../../VectorCAST/reports/cpu2-serial-parser-rebuild-20261204-r1/native-evidence.zip>)
+
+## 2026-12-04 CPU2 V4 与 BJ 串口解析基本路径补测
+
+默认主机 CPU2_SERIAL_PARSER 工作区已验证 21 条新路径及 217 条原回归，共 238 条和 445 项比较。V4 由语句 29/36，分支 48/53提升至语句 36/36，分支 53/53，BJ 由语句 8/11，分支 6/9提升至语句 11/11，分支 9/9。
+测试定义及相同配置的原生覆盖变化见执行台账。后续补测优先复用匹配的现有环境，采用可具体化的基本路径输入，按协议或接口约定建立预期。

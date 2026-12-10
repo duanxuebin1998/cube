@@ -13,7 +13,7 @@
 #include "Relay/relay_alarm_config.h"
 #include "cpu2_board.h"
 #include "fault_recovery.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "app_main.h"
 #include "conditional_logic.h"
 #endif
@@ -388,7 +388,7 @@ int_fast32_t Response10Process(uint8_t const *revframe, uint8_t *sendframe)
 
     startAddr = ((uint16_t)revframe[2] << 8) | revframe[3];
     regCount  = ((uint16_t)revframe[4] << 8) | revframe[5];
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     /* 精确命令16先登记当前安全活动的取消；ACK只表示登记，不表示停稳，也不写普通参数槽。 */
     if (startAddr == HOLDREGISTER_DEVICEPARAM_COMMAND && regCount == REG_STRIDE &&
         revframe[6] == 4U &&

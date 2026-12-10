@@ -4,7 +4,7 @@
  * 权限边界：上下文和期望代际均由调用方提供，本模块不实现不可回滚 authority。
  */
 #include "safety_runtime_owner_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

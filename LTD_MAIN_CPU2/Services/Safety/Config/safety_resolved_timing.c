@@ -4,7 +4,7 @@
  * 权限边界：本模块不建立正式 receipt，不启动 SensorSafe，也不签发 arm、permit 或任何副作用权限。
  */
 #include "../Internal/Config/safety_resolved_timing_internal.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"
 #include "../../Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile.h"

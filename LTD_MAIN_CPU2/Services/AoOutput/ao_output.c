@@ -1,6 +1,6 @@
 #include <math.h>
 #include "ao_output.h"
-
+#include "../Safety/Internal/Port/safety_board_output_driver_internal.h"
 #include "ad5421.h"
 #include "encoder.h"
 #include "error_log.h"
@@ -166,7 +166,7 @@ static AoOutputSourceTransition ao_output_source_transition_snapshot = {0};
  *       两者都先在短临界区取得整次更新登记并设置 ao_output_update_busy，最后提交运行态后才归还。
  */
 static uint32_t AoOutput_UpdateInternal(uint8_t allow_driver_init);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 static uint32_t AoOutput_EngineeringPollInherited(uint8_t *handled);
 #endif
 
@@ -2237,7 +2237,7 @@ bool AoOutput_IsConfigApplyBusy(void)
  */
 uint32_t AoOutput_ProcessPendingTimerRefresh(void)
 {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     uint8_t inherited_handled = 0U;
     const uint32_t inherited_result = AoOutput_EngineeringPollInherited(&inherited_handled);
     if (inherited_handled != 0U) { return inherited_result; }
@@ -2557,7 +2557,7 @@ float_t AoOutput_GetPercentOfRange(void)
     return ((float_t)snapshot.percent_x100) / 100.0f;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "../Safety/Internal/Port/safety_output_access_internal.h"
 
 #define AO_ENGINEERING_MAINTENANCE_STATE_ERROR UINT32_C(0x414F0101)

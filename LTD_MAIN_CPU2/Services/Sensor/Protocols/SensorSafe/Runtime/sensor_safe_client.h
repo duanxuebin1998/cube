@@ -11,7 +11,7 @@
 
 #if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)
 #if defined(__arm__) || defined(__thumb__) || defined(__ARM_ARCH) || \
-    defined(__ARMCC_VERSION) || defined(CPU2_INTERFACE_LEVEL_ENGINEERING)
+    defined(__ARMCC_VERSION) || defined(CPU2_INTERFACE_LEVEL_ENGINEERING) || defined(CPU2_INTERFACE_LEVEL_HOST)
 #error "SensorSafe RAM simulation entry points are host-only"
 #endif
 #endif
@@ -20,7 +20,12 @@
 extern "C" {
 #endif
 
-typedef uint8_t (*SensorSafeClientClockFn)(void *context, uint64_t *now_ms);
+typedef struct {
+    uint8_t reserved;
+} SensorSafeClientClockContext;
+
+typedef uint8_t (*SensorSafeClientClockFn)(
+    SensorSafeClientClockContext *context, uint64_t *now_ms);
 
 typedef struct {
     SensorSafeBusContext *bus;
@@ -34,9 +39,10 @@ typedef struct {
     SensorSafeResult last_result;
     uint8_t initialized;
     SensorSafeClientClockFn read_clock;
-    void *clock_context;
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+    SensorSafeClientClockContext *clock_context;
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     const SensorSafeProfileContract *candidate_contract;
 #endif
 } SensorSafeClientContext;
@@ -77,9 +83,10 @@ SensorSafeResult SensorSafeClient_SendStart(
     uint64_t now_ms,
     uint32_t timeout_ms);
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
-/* 服务绑定的候选契约共用发送逻辑；仅供电脑模拟或独立Debug通信调用。 */
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+/* 服务绑定的候选契约共用发送逻辑；仅供显式测量联调或模拟通信调用。 */
 SensorSafeResult SensorSafeClient_SendCandidateStart(
     SensorSafeClientContext *context,
     uint8_t endpoint_index,

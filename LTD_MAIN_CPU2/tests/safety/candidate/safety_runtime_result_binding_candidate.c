@@ -4,7 +4,7 @@
  * 权限边界：成功仍未签发端口能力、执行结果发布或提交结果门，产品准入保持关闭。
  */
 #include "safety_runtime_result_binding_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

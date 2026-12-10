@@ -3,7 +3,7 @@
  * 实现边界：无内部状态、普通域依赖或硬件动作；计算成功不是物理输出许可。
  */
 #include "safety_output_binding_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 #include "safety_position_input_binding_candidate.h"
 
 #include <limits.h>

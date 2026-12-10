@@ -307,9 +307,9 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
     <p class="subtitle">查阅屏幕和 LTD 的配置写入、FRAM 保存、继电器反馈、AO 电流与安全测量门禁。</p>
     <dl class="baseline">
       <div><dt>源码日期</dt><dd>2026-12-01</dd></div>
-      <div><dt>固件版本</dt><dd>CPU2 V1.53.0.0 / CPU3 V1.48.0.0</dd></div>
-      <div><dt>共享协议</dt><dd>47</dd></div>
-      <div><dt>Git 基线</dt><dd><code>a9d1a8c5</code> + 本次工作区改动</dd></div>
+      <div><dt>已提交固件（协议 47）</dt><dd>CPU2 V1.53.0.0 / CPU3 V1.48.0.0</dd></div>
+      <div><dt>工作区共享协议</dt><dd>48 · 首个正式固件组合待提交</dd></div>
+      <div><dt>Git 基线</dt><dd><code>01df0105</code> + 本次工作区改动</dd></div>
     </dl>
   </div>
 </header>
@@ -412,7 +412,8 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
         </article>
         <article>
           <h3>安全定值如何复核</h3>
-          <p>四级定值都要有限、可表示且满足 <code>HH ≥ H ≥ L ≥ LL</code>，回差非负。安全量化单位是 0.1 mm，半格远离零。</p>
+          <p>仅校验「输出报警组合」选中的定值和本路回差。已选定值须有限，多个已选级别按 <code>HH ≥ H ≥ L ≥ LL</code> 的相对顺序排列。回差须有限且非负。定值和回差均须可量化到 0.1 mm，半格远离零。</p>
+          <p>例如在 300～7900 mm 的窗口内，只选 H 并设为 6500 mm、回差设为 50 mm，HH 可以保留 0。若改选 H 和 HH，HH 同时接受定值、顺序和可达性检查。未选级别保留配置原值，可用 FC03 读回，安全输出只计算已选级别的报警。</p>
           <p>有效界位窗口为 <strong>液位盲区 ～ 液位罐高减 100 mm</strong>。对已选报警级执行下表检查。改罐高或盲区后，下一次安全启动会用同代新参数复核。</p>
           <div class="table-wrap">
             <table class="tight">
@@ -440,7 +441,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
         <article>
           <h3>哪些操作要一起写</h3>
           <ul>
-            <li><strong>屏幕配置安全输出。</strong>V2 可选择安全输出。CPU3 在草稿中补齐固定项，逐页显示原值和设定值。上下换字段，确定修改，最后确定保存。组合、定值、回差和顺序有问题时定位到相关字段并保留草稿。原取值源不是安全界位时，须重新输入选中的定值和回差。定值和回差均用 mm，保存页提示“失电报警 COM-NO”。初次切入及屏幕修改已启用的安全输出均用整路 26 个寄存器提交。CPU2 复核固定字段、组合、定值和回差。</li>
+            <li><strong>屏幕配置安全输出。</strong>V2 可选择安全输出。CPU3 在草稿中补齐固定项，逐页显示原值和设定值。上下换字段，确定修改，最后确定保存。组合、定值、回差和顺序有问题时定位到相关字段并保留草稿。增加报警级别时须确认新增级别的定值。原取值源不是安全界位时，须重新输入选中的定值和回差。定值和回差均用 mm，保存页提示“失电报警 COM-NO”。初次切入及屏幕修改已启用的安全输出均用整路 26 个寄存器提交。CPU2 复核固定字段、组合、定值和回差。</li>
             <li><strong>从安全界位切回普通来源。</strong>同样整路提交，重新核对来源单位、报警模式与接点。屏幕切换到普通输出时采用整路向导。</li>
             <li><strong>禁用或改一个字段。</strong>禁用只写工作模式。处于禁用时可逐项配置草稿。通过协议单字段修改已启用通道时，仍要通过同路完整校验。安全输出的固定字段继续受限。</li>
           </ul>
@@ -535,7 +536,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
 
     <section id="ao" aria-labelledby="ao-title">
       <h2 id="ao-title">AO 配置与输出</h2>
-      <p class="intro">当前开发协议 47 沿用协议 45 的 AO 工作模式、下发确认和故障状态。<code>0x0600 = 3</code> 为安全 4–20 mA。HART 从站只在工作模式 2 响应。模式 3 的取值源固定为安全界位，由 CPU2 校验。</p>
+      <p class="intro">当前开发协议 48 沿用协议 45 的 AO 工作模式、下发确认和故障状态。<code>0x0600 = 3</code> 为安全 4–20 mA。HART 从站只在工作模式 2 响应。模式 3 的取值源固定为安全界位，由 CPU2 校验。</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="AO 工作模式和门禁">
         <table class="gate-map">
           <caption class="sr-only">AO 工作模式、电流行为与工程安全启动</caption>
@@ -596,7 +597,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
       </div>
 
       <div class="note">
-        <p><strong>旧配置。</strong>保留「模式 1/2＋来源 3」与模式 3 的历史非零修正或阻尼供排查。上述配置请求 22.000 mA 并阻止工程安全启动。操作员核对整组后可重新选择安全输出或普通输出。CPU2、CPU3 使用同一开发协议 47。</p>
+        <p><strong>旧配置。</strong>保留「模式 1/2＋来源 3」与模式 3 的历史非零修正或阻尼供排查。上述配置请求 22.000 mA 并阻止工程安全启动。操作员核对整组后可重新选择安全输出或普通输出。CPU2、CPU3 使用同一开发协议 48。</p>
         <p><strong>审核例。</strong>罐高 8000 mm，0% 为 1000.0 mm、100% 为 5500.0 mm，同帧分别写入 10000 和 55000。修正、阻尼都是 0 时，合格安全界位 3250.0 mm 对应 12.000 mA。无可发布安全结果时使用 22.000 mA 目标。端子电流、处置时序和接收端报警判据需实板确认。</p>
       </div>
       <h3 id="height-calibration">液位与罐高标定</h3>
@@ -619,7 +620,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
       <p>主罐高标定检查偏差、位置范围、普通液位继电器定值和受影响的安全电流量程。水位标定用 64 位计算水位罐高，并检查普通水位继电器定值。超出范围返回错误并保留上一组有效参数。安全继电器定值在安全测量启动时按当前罐高和有效位置范围复核。</p>
       <p>升级会保留旧罐高和校尺参数，并将两个新增修正量初始化为 0。重新执行标定后建立新基准。参数是否已在 FRAM 双槽确认，由保存状态报告。</p>
       <h3>本次验证</h3>
-      <p>CPU2 默认 Debug、独立安全工程目标和 CPU3 Debug 均已构建。主机回归通过，覆盖整组参数校验、12.000 mA 切到 22.000 mA、同电流重新下发、快速切换代次、DAC 写入与回读失败及重试、探底标定的 7900/8000 mm 换算、校尺漂移、液位独立修正、继电器定值拒绝、水位越界及 AO 单项失败后的其他轮询。真实探底抬升、编码器修正、授权维护初始化、FRAM 掉电、OLED、HART、端子电流和响应时间仍需 V2 台架实测。</p>
+      <p>协议 47 基线的 CPU2 默认 Debug、独立安全工程目标和 CPU3 Debug 均已构建。该基线主机回归通过，覆盖整组参数校验、12.000 mA 切到 22.000 mA、同电流重新下发、快速切换代次、DAC 写入与回读失败及重试、探底标定的 7900/8000 mm 换算、校尺漂移、液位独立修正、继电器定值拒绝、水位越界及 AO 单项失败后的其他轮询。真实探底抬升、编码器修正、授权维护初始化、FRAM 掉电、OLED、HART、端子电流和响应时间仍需 V2 台架实测。</p>
       <h3>AO 下发状态寄存器</h3>
       <p>下列 FC04 字段各占两个 16 位寄存器，高字在前。CPU2 为状态来源，CPU3 OLED 与 LTD 读取同一块。</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="AO 下发状态">
@@ -770,7 +771,7 @@ footer { text-align: right; padding: 2px 5px; font-size: .88rem; }
 
     <section id="sources" aria-labelledby="sources-title">
       <h2 id="sources-title">源码与资料</h2>
-      <p>本文是协议 47 工作区的代码审核稿。物理时序、OLED 显示、RS485 和 FRAM 掉电行为以目标板验证记录为准。</p>
+      <p>本文是协议 48 工作区的代码审核稿。物理时序、OLED 显示、RS485 和 FRAM 掉电行为以目标板验证记录为准。</p>
       <dl class="sources">
         <div id="src-map"><dt>地址、映射与发布</dt><dd><a href="../../../LTD_MAIN_CPU2/Services/Modbus/stateformodbus.h">CPU2 共享寄存器头</a> · <a href="../../../LTD_DISPLAY_CPU3/Application/system_param/stateformodbus.h">CPU3 共享寄存器头</a> · <a href="../../../LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c">CPU2 取值与状态编码</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/ltd_modbus/ltd_modbus_slave.c">LTD 转发</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/lh_modbus/lh_register_map.h">LH 地址</a> · <a href="../../../LTD_DISPLAY_CPU3/Communication/external/lh_modbus/lh_modbus_slave.c">LH 转换</a></dd></div>
         <div id="src-board"><dt>CPU2 板型</dt><dd><a href="../../../LTD_MAIN_CPU2/BSP/Peripherals/src/cpu2_board.c">PG3 识别和反馈映射</a></dd></div>

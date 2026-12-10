@@ -7,6 +7,9 @@
 #include "Platform/sensor_safe_uart6_rx.h"
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 #include "app_sensor_safe_hello_probe.h"
+#endif
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 #include "Profiles/sensor_safe_profile_dm4.h"
 #endif
 
@@ -36,14 +39,17 @@ typedef struct {
 
 struct SensorSafeTransportPlatformContext {
     SensorSafeUart6ClockFn clock;
-    void *clock_context;
+    SensorSafeUart6ClockContext *clock_context;
     SensorSafeUart6AuthorityFn authority;
-    void *authority_context;
+    SensorSafeUart6AuthorityContext *authority_context;
     const SensorSafeProfileContract *contract;
     uint32_t tx_budget_ms;
     uint32_t generation;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     uint8_t candidate_communication;
+#endif
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     uint8_t hello_probe_active;
     uint8_t hello_probe_allow_start;
     uint64_t hello_probe_last_io_ms;
@@ -80,8 +86,9 @@ static uint8_t SensorSafeUart6_IsThread(void)
 /* 首先检查不可变生产合同，未准入时不读取 owner 或 UART 寄存器。 */
 static SensorSafeResult SensorSafeUart6_CheckAdmission(void)
 {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-    /* 候选只由显式台架接管设置；仍须原真实UART所有权及每次代次核验。 */
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+    /* 候选只由显式测量或台架接管设置；仍须原真实UART所有权及每次代次核验。 */
     if (s_uart6.candidate_communication == 1U && s_uart6.contract != NULL &&
         s_uart6.contract->production_admitted == 0U) { return SENSOR_SAFE_OK; }
 #endif
@@ -274,8 +281,8 @@ static SensorSafeResult SensorSafeUart6_Receive(
 }
 
 SensorSafeResult SensorSafeUart6_Prepare(
-    SensorSafeUart6ClockFn read_clock, void *clock_context,
-    SensorSafeUart6AuthorityFn authority, void *authority_context,
+    SensorSafeUart6ClockFn read_clock, SensorSafeUart6ClockContext *clock_context,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context,
     uint32_t tx_budget_ms)
 {
     if ((read_clock == NULL) || (s_uart6.prepared != 0U)) {
@@ -348,7 +355,8 @@ static SensorSafeResult SensorSafeUart6_ActivateContract(
         return result;
     }
     s_uart6.receive.wire_format_version = contract->wire_format_version;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     /* 实际预留交接在深度一提升为安全owner；调用入口已分别核生产或候选合同，上方已核真实权威。 */
     if (SensorUart6Owner_Transition(SENSOR_UART6_OWNER_ENGINEERING_HANDOVER,
                                   SENSOR_UART6_OWNER_SENSOR_SAFE) == 0U) {
@@ -360,13 +368,16 @@ static SensorSafeResult SensorSafeUart6_ActivateContract(
     }
 #endif
     s_uart6.contract = contract;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     s_uart6.candidate_communication = candidate_communication;
+#else
+    (void)candidate_communication;
+#endif
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     s_uart6.hello_probe_active = 0U;
     s_uart6.hello_probe_allow_start = 0U;
     s_uart6.hello_probe_last_io_ms = now_ms;
-#else
-    (void)candidate_communication;
 #endif
     s_uart6.wire_baud_rate = huart6.Init.BaudRate;
     s_uart6.generation = generation;
@@ -386,7 +397,8 @@ SensorSafeResult SensorSafeUart6_Activate(const SensorSafeProfileKey *profile_ke
     return (result == SENSOR_SAFE_OK) ? SensorSafeUart6_ActivateContract(contract, 0U) : result;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 通信台架和完整测量共用同一清理；只处理旧接收状态，不重置已锁存故障。 */
 SensorSafeResult SensorSafeUart6_PrepareHandover(
     uint32_t idle_guard_ms, uint32_t budget_ms, uint64_t *now_ms, bool (*cancelled)(void))
@@ -436,10 +448,12 @@ SensorSafeResult SensorSafeUart6_CheckControlIdle(
     if (result != SENSOR_SAFE_OK) { return result; }
     primask = __get_PRIMASK();
     __disable_irq();
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
     if (s_uart6.hello_probe_receive_mode == SENSOR_SAFE_PROBE_RECEIVE_STOP_ACK &&
         s_uart6.hello_probe_last_io_ms > last_frame_complete_ms) {
         last_frame_complete_ms = s_uart6.hello_probe_last_io_ms;
     }
+#endif
     if (s_uart6.faulted != 0U) {
         result = SENSOR_SAFE_STATE_ERROR;
     } else if (s_uart6.byte_count != 0U || s_uart6.receive.partial_length != 0U ||
@@ -452,6 +466,7 @@ SensorSafeResult SensorSafeUart6_CheckControlIdle(
     return result;
 }
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 /* 仅独立Debug显式通信入口；不改变生产Profile，不签发运动或输出资格。 */
 SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *profile_key)
 {
@@ -459,8 +474,9 @@ SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *p
     SensorSafeResult result = SensorSafeProfile_Lookup(profile_key, 0U, &contract);
     return (result == SENSOR_SAFE_OK) ? SensorSafeUart6_ActivateCandidateContract(contract) : result;
 }
+#endif
 
-/* 独立 Debug 已选定的候选契约仍要通过一致性和真实线路归属检查。 */
+/* 显式测量选定的候选契约仍要通过一致性和真实线路归属检查。 */
 SensorSafeResult SensorSafeUart6_ActivateCandidateContract(const SensorSafeProfileContract *contract)
 {
     SensorSafeResult result;
@@ -468,7 +484,11 @@ SensorSafeResult SensorSafeUart6_ActivateCandidateContract(const SensorSafeProfi
     if ((contract == NULL) || (contract->production_admitted != 0U)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    result = SensorSafeProfileDm4_CheckMeasurementContract(contract);
+#else
     result = SensorSafeProfile_ValidateContract(contract, 0U);
+#endif
     return (result == SENSOR_SAFE_OK) ? SensorSafeUart6_ActivateContract(contract, 1U) : result;
 }
 #endif
@@ -479,7 +499,8 @@ uint8_t SensorSafeUart6_IsActive(void)
     return (((s_uart6.prepared != 0U) && (s_uart6.active != 0U)) ? 1U : 0U);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 应用线程短临界区读取真实UART资源，不消费SR/DR、不取票、不等待或打印。 */
 SensorSafeResult SensorSafeUart6_ReadEngineeringResourceSnapshot(
     SensorSafeUart6EngineeringResourceSnapshot *out_snapshot)
@@ -632,8 +653,9 @@ static uint8_t SensorSafeUart6_ServiceStopped(const SensorSafeServiceContext *se
         (service->transport.ops.send != &SensorSafeUart6_Send) ||
         (service->transport.ops.receive != &SensorSafeUart6_Receive) ||
         ((service->bus.state != SENSOR_SAFE_BUS_CONTROL_READY)
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-         /* Debug沿原STOP完成的OFFLINE静默事实交回；不能单凭枚举值释放资源。 */
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+         /* 沿原STOP完成的OFFLINE静默事实交回；不能单凭枚举值释放资源。 */
          && (service->bus.state != SENSOR_SAFE_BUS_OFFLINE)
 #endif
         ) ||

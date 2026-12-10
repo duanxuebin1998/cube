@@ -554,7 +554,7 @@ SafetyOutputCloseStatus SafetyOutputAccess_CloseOrdinary(void)
     return SafetyOutputAccess_GetCloseStatus();
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 工程准入独立生命周期；普通旧票不能重开原单向门，所有调用共用调用者PRIMASK。 */
 static const void *s_engineering_gate_owner;
 static uint64_t s_engineering_gate_next = UINT64_C(1);

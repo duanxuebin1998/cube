@@ -4,7 +4,7 @@
  * 隔离边界：本文件无 HAL、协议、存储、日志、动态分配、浮点和全局可变状态。
  */
 #include "../Internal/Core/safety_runtime_internal.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"
 #include "../Internal/Core/safety_deadline_internal.h"
 
@@ -742,7 +742,7 @@ static uint8_t SafetyRuntime_IsLifecycleValid(
         }
         if ((runtime->pending_action ==
              SAFETY_RUNTIME_ACTION_SENSOR_STOP) &&
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
             /* 尚未提交START的取消仍须真实静默确认；保持sensor_active=0，不编造安全流曾经启动。 */
             (((runtime->sensor_active == 0U) && (runtime->cancel_requested == 0U)) ||
@@ -759,7 +759,7 @@ static uint8_t SafetyRuntime_IsLifecycleValid(
             ((runtime->sensor_active == 0U) ||
              (runtime->motion_direction ==
               SAFETY_FIXED_FREQUENCY_DIRECTION_STOPPED
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
               /* 取消已提交但尚无MOVE回执时，保留旧确认方向；待决STOP本身仍欠真实停稳回执。 */
               && runtime->cancel_requested == 0U
@@ -2244,7 +2244,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
     SafetyRuntime *next_runtime,
     SafetyRuntimeAction *action,
     SafetyRuntimeTickObservation *observation
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
     , uint32_t unsubmitted_action_id, uint32_t submitted_motion_action_id
 #endif
@@ -2347,7 +2347,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
     runtime = *current_runtime;
     SafetyRuntime_ClearAction(action);
     event_is_canonical = SafetyRuntime_IsEventCanonical(event);
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
     /* 额外事实仅属于当前CANCEL和当前待决START/MOVE；错号/错型走原非规范事件收容。 */
     if (unsubmitted_action_id != 0U &&
@@ -2610,7 +2610,7 @@ static SafetyRuntimeResult SafetyRuntime_TickCore(
             if (runtime.state == SAFETY_RUNTIME_STATE_IDLE) {
                 break;
             }
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
             if (unsubmitted_action_id != 0U) {
                 const SafetyRuntimeActionType cancelled_type = runtime.pending_action;
@@ -2706,7 +2706,7 @@ SafetyRuntimeResult SafetyRuntime_Tick(
         next_runtime,
         action,
         NULL
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
         , 0U, 0U
 #endif
@@ -2736,14 +2736,14 @@ SafetyRuntimeResult SafetyRuntime_TickObserved(
         next_runtime,
         action,
         out_observation
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
         , 0U, 0U
 #endif
         );
 }
 
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
 /*
  * 函数用途：将端口提供的同号未提交事实带入同一个Tick内核。

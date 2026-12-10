@@ -5,8 +5,8 @@
  */
 #include <stdint.h>
 #include "../Public/safety_relay_output.h"
-#include "../Internal/safety_value_helpers.h"
-#include "../Internal/safety_relay_config_values.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
+#include "../Internal/Config/safety_relay_config_values_internal.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -50,7 +50,7 @@ static bool SafetyRelayOutput_Active(
 }
 
 /*
- * 函数用途：计算四级报警并选择既有 1～7 报警组合，不依赖普通服务。
+ * 函数用途：按既有 1～7 报警组合计算已选级别的报警和回差。
  * 调用场景：四路通道各调用一次，位图由上层按同一安全会话分别保存。
  * 关键约束：只有成功结果可作为正常目标；失败的 INVALID 绝非无报警。
  */
@@ -69,36 +69,28 @@ SafetyRelayOutputResult SafetyRelayOutput_Evaluate(
 
         *out_value = zero;
         if (config != NULL) {
+            const uint32_t selected = SafetyRelayConfigValues_SelectionMask(config->digital_source);
             result = SAFETY_RELAY_OUTPUT_RESULT_CONFIG_INVALID;
-            if ((config->digital_source >= 1U) && (config->digital_source <= 7U) &&
+            if ((selected != 0U) &&
                 (config->hysteresis_01mm <= (uint32_t)INT32_MAX) &&
-                (config->hh_threshold_01mm >= config->h_threshold_01mm) &&
-                (config->h_threshold_01mm >= config->l_threshold_01mm) &&
-                (config->l_threshold_01mm >= config->ll_threshold_01mm)) {
+                SafetyRelayConfigValues_Ordered(config, selected)) {
                 result = SAFETY_RELAY_OUTPUT_RESULT_STATE_INVALID;
                 if ((previous_active_mask & 0xFFFFFFF0UL) == 0U) {
                     SafetyRelayOutputValue value = {0};
-                    const uint32_t lag = config->hysteresis_01mm;
+                    const int32_t thresholds[] = {
+                        config->hh_threshold_01mm, config->h_threshold_01mm,
+                        config->l_threshold_01mm, config->ll_threshold_01mm
+                    };
 
-                    if (SafetyRelayOutput_Active(value_01mm,
-                        config->hh_threshold_01mm, lag, (previous_active_mask & 1U) != 0U, true)) {
-                        value.active_mask |= SAFETY_RELAY_OUTPUT_HH_MASK;
+                    for (uint32_t level = 0U; level < 4U; ++level) {
+                        const uint32_t bit = UINT32_C(1) << level;
+                        if (((selected & bit) != 0U) && SafetyRelayOutput_Active(value_01mm,
+                            thresholds[level], config->hysteresis_01mm,
+                            (previous_active_mask & bit) != 0U, level < 2U)) {
+                            value.active_mask |= bit;
+                        }
                     }
-                    if (SafetyRelayOutput_Active(value_01mm,
-                        config->h_threshold_01mm, lag, (previous_active_mask & 2U) != 0U, true)) {
-                        value.active_mask |= SAFETY_RELAY_OUTPUT_H_MASK;
-                    }
-                    if (SafetyRelayOutput_Active(value_01mm,
-                        config->l_threshold_01mm, lag, (previous_active_mask & 4U) != 0U, false)) {
-                        value.active_mask |= SAFETY_RELAY_OUTPUT_L_MASK;
-                    }
-                    if (SafetyRelayOutput_Active(value_01mm,
-                        config->ll_threshold_01mm, lag, (previous_active_mask & 8U) != 0U, false)) {
-                        value.active_mask |= SAFETY_RELAY_OUTPUT_LL_MASK;
-                    }
-                    value.target =
-                        ((value.active_mask & SafetyRelayConfigValues_SelectionMask(config->digital_source)) != 0U) ?
-                        SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM :
+                    value.target = (value.active_mask != 0U) ? SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM :
                         SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM;
                     *out_value = value;
                     result = SAFETY_RELAY_OUTPUT_RESULT_OK;

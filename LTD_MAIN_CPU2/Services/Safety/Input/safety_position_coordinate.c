@@ -4,7 +4,7 @@
  * 集成边界：本模块不读取参数、位置端口或硬件，不选择来源，也不签发 authority、receipt 或 permit。
  */
 #include "../Public/safety_position_coordinate.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

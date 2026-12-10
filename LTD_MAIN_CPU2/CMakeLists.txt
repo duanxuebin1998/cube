@@ -38,7 +38,27 @@ file(GLOB CORE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_LIST_DIR}/Core/Src/*.c
 )
 
+set(INTERFACE_LEVEL_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_engineering.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_sensor_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_motion_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_input_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_output_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_restore_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_trip_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_platform.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_owner.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_journal.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_output.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_owner_gate.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_persistence.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_coordinator.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_dm4_pair.c
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/safety_output_config_candidate.c
+)
+
 set(APP_SOURCES
+    ${INTERFACE_LEVEL_SOURCES}
     ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/app_main.c
     ${CMAKE_CURRENT_LIST_DIR}/Application/Src/commands/serial_command.c
     ${CMAKE_CURRENT_LIST_DIR}/Application/Src/commands/serial_command_parser.c
@@ -100,12 +120,13 @@ file(GLOB BSP_PERIPHERAL_SOURCES CONFIGURE_DEPENDS
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set(CPU2_UTF8_STRING_SOURCES
         ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_sensor_safe_bench.c
+        ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_dm4_pair.c
         ${CMAKE_CURRENT_LIST_DIR}/Core/Src/tim.c
         ${CMAKE_CURRENT_LIST_DIR}/Services/Utilities/my_crc.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_persistence.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_engineering.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_trip_port.c
+        ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_coordinator.c
+        ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_board_persistence.c
+        ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_engineering.c
+        ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level/app_interface_trip_port.c
     )
     set_property(SOURCE ${CPU2_UTF8_STRING_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -fexec-charset=GBK)
 endif()
@@ -124,6 +145,7 @@ add_executable(${TARGET}
 )
 
 target_compile_definitions(${TARGET} PRIVATE
+    CPU2_INTERFACE_LEVEL_HOST=1
     USE_HAL_DRIVER
     STM32F429xx
     $<$<STREQUAL:${CPU2_BUILD_VARIANT_LOWER},debug>:DEBUG>
@@ -132,6 +154,8 @@ target_compile_definitions(${TARGET} PRIVATE
 target_include_directories(${TARGET} PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Core/Inc
     ${CMAKE_CURRENT_LIST_DIR}/Application/Inc
+    ${CMAKE_CURRENT_LIST_DIR}/Application/Src/app/interface_level
+    ${CMAKE_CURRENT_LIST_DIR}/Services/Safety/Public
     ${CMAKE_CURRENT_LIST_DIR}/Drivers/STM32F4xx_HAL_Driver/Inc
     ${CMAKE_CURRENT_LIST_DIR}/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy
     ${CMAKE_CURRENT_LIST_DIR}/Drivers/CMSIS/Device/ST/STM32F4xx/Include
@@ -190,7 +214,7 @@ add_custom_command(TARGET ${TARGET} POST_BUILD
     VERBATIM
 )
 
-# 专用工程仅显式构建；默认固件和 Release 不包含此入口及编排源。
+# 独立工程额外包含台架串口命令和模拟端点。实板测量调度由两种目标共享。
 if(CPU2_BUILD_VARIANT_LOWER STREQUAL "debug")
     set(INTERFACE_LEVEL_ENGINEERING_TARGET LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.elf)
     add_executable(${INTERFACE_LEVEL_ENGINEERING_TARGET} EXCLUDE_FROM_ALL
@@ -201,25 +225,11 @@ if(CPU2_BUILD_VARIANT_LOWER STREQUAL "debug")
         ${BSP_PERIPHERAL_SOURCES}
         ${HAL_SOURCES}
         ${STARTUP_SOURCE}
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_engineering.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_sensor_port.c
         ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_simulation_peer.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_motion_port.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_input_port.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_output_port.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_restore_port.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_trip_port.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_platform.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_owner.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_journal.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_output.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_owner_gate.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_persistence.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_board_coordinator.c
-        ${CMAKE_CURRENT_LIST_DIR}/tests/safety/candidate/safety_output_config_candidate.c
     )
     get_target_property(INTERFACE_LEVEL_ENGINEERING_INCLUDES ${TARGET} INCLUDE_DIRECTORIES)
     get_target_property(INTERFACE_LEVEL_ENGINEERING_DEFINITIONS ${TARGET} COMPILE_DEFINITIONS)
+    list(REMOVE_ITEM INTERFACE_LEVEL_ENGINEERING_DEFINITIONS CPU2_INTERFACE_LEVEL_HOST=1)
     get_target_property(INTERFACE_LEVEL_ENGINEERING_OPTIONS ${TARGET} COMPILE_OPTIONS)
     get_target_property(INTERFACE_LEVEL_ENGINEERING_LINK_OPTIONS ${TARGET} LINK_OPTIONS)
     list(FILTER INTERFACE_LEVEL_ENGINEERING_LINK_OPTIONS EXCLUDE REGEX "^-Wl,-Map=")

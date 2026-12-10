@@ -4,7 +4,7 @@
  * 集成边界：本模块只解码冻结 SensorSafe 值，不调用 Monitor、编码器、电机或硬件，不签发具有授权含义的 receipt。
  */
 #include "../Internal/Input/safety_input_snapshot_internal.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"
 #include "../../Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.h"

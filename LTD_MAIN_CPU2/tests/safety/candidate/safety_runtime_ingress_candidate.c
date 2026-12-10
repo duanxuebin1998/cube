@@ -4,7 +4,7 @@
  * 权限边界：上下文、期望代际、限制和单位均由调用方提供，本模块不建立产品 authority。
  */
 #include "safety_runtime_ingress_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stddef.h>
 #include <string.h>

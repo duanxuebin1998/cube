@@ -1,6 +1,0 @@
-*.h text eol=crlf
-*.c text eol=crlf
-*.tst text eol=crlf
-*.in text eol=crlf
-*.txt text eol=crlf
-byte-observer.h text eol=lf

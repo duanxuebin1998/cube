@@ -4,7 +4,7 @@
  * 权限边界：本模块不捕获参数、不访问硬件，不签发 admission、arm、receipt 或 permit。
  */
 #include "safety_session_config_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "safety_fixed_frequency_config_internal.h"
 

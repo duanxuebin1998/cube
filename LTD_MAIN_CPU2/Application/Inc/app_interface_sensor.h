@@ -15,6 +15,7 @@ extern "C" {
 
 /* 统一的 ISR-safe 上电单调毫秒回调；仅取时，不授予活动或硬件权限。 */
 uint8_t App_CaptureInterfaceMonotonicClock(void *context, uint64_t *out_now_ms);
+uint8_t App_CaptureUart6MonotonicClock(SensorSafeUart6ClockContext *context, uint64_t *out_now_ms);
 
 /*
  * 函数用途：一次性绑定真实平台回调和已提交的端点身份、Profile 及参数摘要。
@@ -34,7 +35,7 @@ SensorSafeResult App_ConfigureInterfaceSensor(
  */
 SensorSafeResult App_ConfigureInterfaceUart6(
     SensorSafeUart6AuthorityFn authority,
-    void *authority_context,
+    SensorSafeUart6AuthorityContext *authority_context,
     uint32_t tx_budget_ms,
     const SensorSafeEndpointConfig *endpoint_configs,
     size_t endpoint_count);
@@ -48,13 +49,16 @@ SensorSafeResult App_ReadInterfaceSensor(
     SensorSafeDm4Payload *payload,
     SensorSafeSnapshot *metadata);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 #include "app_interface_sensor_port.h"
-#include "app_interface_simulation_peer.h"
-/* 只在独立Debug显式接入候选；原UART绑定及正常/Release服务选择保持不变。 */
+
+/* 以已配对端点绑定真实 UART6；启动权限仍由主程序单独检查。 */
 SensorSafeResult App_ConfigureInterfaceCandidateUart6(
-    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context, uint32_t tx_budget_ms,
     const SensorSafeEndpointConfig *endpoint, const SensorSafeProfileContract *candidate);
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#include "app_interface_simulation_peer.h"
 /* 一次性将完整RAM对端绑定到应用原服务；仅数据源，不取得板端活动、UART或输出资格。 */
 SensorSafeResult App_ConfigureInterfaceSimulatedSensor(
     const AppInterfaceSimulationPeerConfig *config, const SensorSafeDm4Payload *sample);
@@ -66,6 +70,7 @@ SensorSafeResult App_ConfigureInterfaceDm4Simulator(
     uint32_t period_ms);
 SensorSafeResult App_UpdateInterfaceDm4Simulator(const SensorSafeDm4Payload *sample);
 void App_StopInterfaceDm4Simulator(void);
+#endif
 
 /* 借用应用唯一服务，不向外提供可任意替换的服务对象或普通访问票。 */
 AppInterfaceEngineeringPortResult App_PrepareInterfaceSensorPort(

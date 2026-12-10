@@ -236,8 +236,9 @@ static SensorSafeResult SensorSafeClient_BeginStart(
     uint16_t transaction_seq;
     SensorSafeResult result;
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if (contract == context->candidate_contract) {
         result = SensorSafeEndpoint_CheckStartReadyCandidate(endpoint, contract,
             safety_param_crc32);
@@ -304,8 +305,9 @@ SensorSafeResult SensorSafeClient_SendStart(
         safety_param_crc32, now_ms, timeout_ms);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 仅使用服务自有候选契约；不改注册表，也不把候选指针传入原生产入口。 */
 SensorSafeResult SensorSafeClient_SendCandidateStart(
     SensorSafeClientContext *context,
@@ -520,8 +522,9 @@ SensorSafeResult SensorSafeClient_HandleResponse(
         }
         if (result == SENSOR_SAFE_OK) {
             SensorSafeBus_EndTransaction(context->bus);
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
             if (context->pending_start_contract == context->candidate_contract) {
                 result = SensorSafeMonitor_ArmCandidate(
                     context->monitor, endpoint->config.address, endpoint->session_id,

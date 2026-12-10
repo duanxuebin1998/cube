@@ -8,7 +8,7 @@
 #include "../../../Services/Safety/Public/safety_dac_conversion.h"
 #include "../../../Services/Safety/Public/safety_output_access.h"
 #include "conditional_logic.h"
-
+#include "../../../Services/Safety/Internal/Port/safety_board_output_driver_internal.h"
 static uint32_t AD5421_WriteReg(uint8_t reg, uint16_t value);
 extern uint16_t AD5421_ReadReg(uint8_t reg);
 static uint32_t AD5421_SetDacRaw(uint16_t value);
@@ -1054,7 +1054,7 @@ uint32_t AD5421_DisableCommunicationProtection(void)
     return WriteControlRegister(CUR_SPIOFF_READBACK_COMMAND);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "../../../Services/Safety/Internal/Port/safety_output_access_internal.h"
 #include "../../../Services/Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.h"
 #include "../../../Services/Sensor/Protocols/SensorSafe/Profiles/sensor_safe_profile.h"

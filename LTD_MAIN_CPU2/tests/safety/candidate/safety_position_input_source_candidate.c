@@ -4,7 +4,7 @@
  * 权限边界：本实现仅形成候选主机证据，不授予 production admission、arm 或发布权限。
  */
 #include "safety_position_input_source_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

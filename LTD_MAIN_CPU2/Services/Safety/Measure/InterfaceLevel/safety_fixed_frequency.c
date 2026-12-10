@@ -4,7 +4,7 @@
  * 安全约束：重复样本不推进状态，离开死区立即撤销结果，任何反向运动必须先停机。
  */
 #include "../../Public/safety_fixed_frequency.h"
-#include "../../Internal/safety_value_helpers.h"
+#include "../../Internal/Core/safety_value_helpers_internal.h"
 
 #include <stddef.h>
 #include <stdint.h>

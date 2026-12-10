@@ -4,7 +4,7 @@
  */
 #include <stdint.h>
 #include "../Public/safety_output_targets.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include <limits.h>
 #include <stddef.h>

@@ -4,7 +4,7 @@
  * 安全边界：写侧由调用方在同一 IRQ 临界区串行化；捕获前后复核修订代次，变化时失败关闭。
  */
 #include "../Public/safety_config_snapshot.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

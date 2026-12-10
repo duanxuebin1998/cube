@@ -3,7 +3,7 @@
  * 失败策略：回退、同代不同内容、损坏或锁定后的新事件都不修改原状态。
  */
 #include "safety_config_generation_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stddef.h>
 #include <string.h>

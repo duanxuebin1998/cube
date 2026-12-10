@@ -4,7 +4,7 @@
  * 权限边界：fake receipt 仅支持候选验证，不是动作接受、动作应用或运动事实 authority。
  */
 #include "safety_motion_input_source_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

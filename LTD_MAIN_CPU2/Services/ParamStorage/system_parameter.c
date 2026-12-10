@@ -24,7 +24,7 @@
 #include "main.h"
 #include "stateformodbus.h"
 #include "serial_command.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "app_main.h"
 #endif
 #include <stdint.h>
@@ -687,7 +687,7 @@ bool DeviceCommand_Queue(CommandType command)
     return true;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /*
  * 函数用途：真实安全关门后作废尚未执行的普通命令及其pending参数，防止退出后重放。
  * 调用场景：板级门已关闭新普通准入的同一线程短临界区。
@@ -718,7 +718,7 @@ bool HasEffectiveCommandSwitchRequest(void)
     uint32_t primask = __get_PRIMASK();
     bool switch_requested = false;
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     /* 已知拒绝的17先由原入口回复，不能仅因原始帧到达便中断普通测量；不在临界区打印。 */
     SerialCommand_PrecheckInterfaceReady();
 #endif
@@ -726,7 +726,7 @@ bool HasEffectiveCommandSwitchRequest(void)
     pending_command = g_deviceParams.command;
     current_command = g_measurement.device_status.current_command;
     if (
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
         /* 已实际受理或进入收容时旧流程让出；单纯收到17不能视为已接受。 */
         App_IsInterfaceLevelActive() != 0U ||
 #endif
@@ -747,7 +747,7 @@ bool HasEffectiveCommandSwitchRequest(void)
             switch_requested = true;
         }
     } else if ((((new_command_ready != 0U)) ? (((SerialCommand_DeferReadOnlyReadyLocked() == 0U)) ? 1 : 0) : 0)) {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
         /* 拒绝回复期间新帧可能到达；只读再判，不消费控制帧，也不在临界区调用provider。 */
         switch_requested = (SerialCommand_InterfaceReadyMaySwitchOrdinary() == 1U);
 #else
@@ -1417,8 +1417,10 @@ static int_fast32_t apply_protocol_version_runtime(volatile DeviceParameters *pa
         params->liquidLevelReferenceRefreshIntervalMin = 1440U;
     }
     /* 协议 47 才启用这两个槽。升级保留原罐高和校尺设置，旧保留值不能作为修正量。 */
-    params->cableCoordinateOffset01mm = 0;
-    params->oilLevelCorrection01mm = 0;
+    if ((old_protocol < 47U) || (old_protocol > DEVICE_PROTOCOL_VERSION)) {
+        params->cableCoordinateOffset01mm = 0;
+        params->oilLevelCorrection01mm = 0;
+    }
     params->protocolVersion = DEVICE_PROTOCOL_VERSION;
     return 1;
 }

@@ -3,7 +3,7 @@
  * 安全边界：全部后继值先在局部对象中形成；本文件不发布 payload，不保留指针或私有状态。
  */
 #include "safety_result_invalidate_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

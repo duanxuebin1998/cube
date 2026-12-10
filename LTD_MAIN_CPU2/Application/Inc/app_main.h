@@ -59,7 +59,8 @@ typedef enum {
  * 关键约束：拒绝不改变普通命令、自动恢复和硬件；未具备安全运行资格时不能报告接受。
  */
 AppInterfaceStartResult App_RequestInterfaceLevelStart(void);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 #include "../../Services/Safety/Public/safety_output_access.h"
 /* 借读线程实际原活动；存在时仍须检查result，调用方不得归还或另造替代票。 */
 uint8_t App_ReadCurrentOrdinaryActivity(SafetyOutputActivityLease *activity);

@@ -4,7 +4,7 @@
  * 集成边界：本模块不访问端口、运行核、位置来源、物理方向、运动控制或结果门。
  */
 #include "../../Internal/Measure/safety_motion_protection_internal.h"
-#include "../../Internal/safety_value_helpers.h"
+#include "../../Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

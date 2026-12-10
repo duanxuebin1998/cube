@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "recordType": "CPU2_ORDINARY_COMMAND_LIFECYCLE_STATIC_INVENTORY",
   "status": "static_inventory_gate_neutral",
   "basis": {
@@ -11,11 +11,12 @@
     "compilerSemanticDumpEvaluated": 0,
     "semanticPointerAliasProofClaimed": 0,
     "memberDerivedContainerOfAliasProofClaimed": 0,
-    "parentAddressEscapePolicy": "raw_C_exact_allowlist_new_root_or_device_status_escape_fails_closed",
+    "parentAddressEscapePolicy": "exact_local_callee_or_full_read_only_byte_loop_binding",
+    "openRiskObservations": "historical_baseline_descriptions_retained_require_target_revalidation_before_any_closure",
     "controlledMarkerPrefilterPolicy": "public_and_private_capture_names_device_parameter_and_measurement_roots_fail_closed_with_selection_mutations",
     "controlledMemberAmpersandPolicy": "conservative_lexical_rejection_for_command_members_and_measurement_first_leaf_including_binary_bitwise_reads",
     "measurementFirstLeafAddressPolicy": "device_status_work_mode_address_rejected_because_nested_first_members_share_the_measurement_parent_address",
-    "readOnlyParentCalleePolicy": "exact_canonical_token_hash_for_entry_and_transitive_local_read_only_chain",
+    "readOnlyParentCalleePolicy": "exact_canonical_token_hash_after_reviewed_AO_cast_normalization",
     "writableParentCalleePolicy": "member_multiset_no_parameter_forwarding_and_exact_canonical_token_hash",
     "commandArgumentCaptureCalleePolicy": "exact_canonical_token_hash_for_public_interrupt_wrapper_private_capture_body_captured_field_projection_internal_atomic_queue_and_factory_restore_rebind",
     "controlledMemoryDestinationPolicy": "reject_macro_or_non_direct_standard_and_GNU_builtin_memory_designators_and_destinations_referencing_any_controlled_root_or_subobject",
@@ -26,13 +27,13 @@
     "sourceCount": 12,
     "riskEvidenceSourceCount": 7,
     "routeCount": 16,
-    "scannedProductFileCount": 336,
-    "scannedProductFileManifestSha256": "7fd7292f00dc2f108e4bf7a7284956f48132fce07f8cde7804125aff291239c7",
+    "scannedProductFileCount": 386,
+    "scannedProductFileManifestSha256": "f6fe7c83018de12d0951354c92030b076596a219e9d44b16ea7d13d9e4d2a4a2",
     "queueProducerCallsiteCount": 7,
-    "privateCaptureHelperCallsiteCount": 3,
+    "privateCaptureHelperCallsiteCount": 4,
     "directCommandMemberWriteCount": 9,
     "directCurrentCommandWriteCount": 12,
-    "wholeDeviceParameterWriteCount": 10,
+    "wholeDeviceParameterWriteCount": 7,
     "wholeMeasurementResultWriteCount": 1,
     "wholeMeasurementDeviceStatusWriteCount": 0,
     "deviceParameterParentAddressEscapeCount": 5,
@@ -51,51 +52,51 @@
   "sources": [
     {
       "path": "LTD_MAIN_CPU2/Application/Src/app/app_main.c",
-      "sha256": "afd9e30119b21b5a46dadbc196a598c4ee7e923848a4c45568d9288b837acbba"
+      "sha256": "dd30c627ccd225b9fb5976f594de6454ac4d2e5684cfe3aae1feece7d7fc0649"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-      "sha256": "13945b306f859a79c151b3d2def137c69ea6bd13a65e9f84a6e28a488774504c"
+      "sha256": "019f1e085697905b800f1ae17c62770b3798c08d181da5840a67cfd8228e3828"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/diagnostics/fault_recovery.c",
-      "sha256": "fd78d05e3283a495abb56062e53f48d3aa040b815c5eb2239361ebb198bb249c"
+      "sha256": "1a4984d758b2e6c92dc9a250591ab26745873e020aa08752a461b836d3ec3947"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_commands.c",
-      "sha256": "0de3547cfb3da34c6e10c76fc099780ed0ab818a4d67ae4e93e0ff91c8dac4b8"
+      "sha256": "36fd263462a68b9188da270206e15fe9feab599d938ba9c7c97a270dcf160203"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_si.c",
-      "sha256": "b672fb11e8e01a05e90b9977729b040467b85ea8557e63b3610a7ce54a479c4f"
+      "sha256": "809fa372ba2993af3c7ab7ff7234b1b1360e641fe9f1d2f1e9d9634057764dc5"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/measure_maintenance_commands.c",
-      "sha256": "a371ae51aa27ac691e2ec6c3c782091e04b39eab9e25871a867d629ef17e88af"
+      "sha256": "bc2059c14c9d63975ec46850aa56d6b5a5f6d903069553573be4fcfcf03869a8"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.c",
-      "sha256": "b12fe7c7295f5c59100e4216e77f4d82449a7f2090fd0e1bf6b41b51f371a538"
+      "sha256": "de74cb849b0ccb298282ceb471dc68fb9f96dad18b6d505bea395c869b2bfce9"
     },
     {
       "path": "LTD_MAIN_CPU2/Application/Src/service_debug/service_debug_storage.c",
-      "sha256": "93f37445df88e498395115149c2e59bc9057982deb85f72fd1c028e560e92e06"
+      "sha256": "a845a74f9acc9668bb944f153ed41f4af8312d2603be7214847f2929a59b8b6d"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c",
-      "sha256": "368455008157192c22f6fc611dc05701351852e72694a961a3ac83523191314e"
+      "sha256": "962d5606b7015861a7fcd48734a9d22f341676afbc4122dab1e029472f750496"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu.c",
-      "sha256": "e0db0b3ccd98d431c9979c3c7b9e13a92972b0eb23dff91d64c852cb8a22f781"
+      "sha256": "d71be1952665fcc985e492c9bd63335e5f465e51674309e8b021bdeca86d7f35"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-      "sha256": "e0c901237ac5f97c51b7a5d814b4705101ff679f4388cb7d6af2129dce8166ab"
+      "sha256": "b1b06edb0172e6e4eea9e457bd125512535b11e9c0edf5411583a98fadaf1be6"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
-      "sha256": "07dc3bc9ca38e944cb53595d8b7eb2c801fe0c152dcfdf5f019147bd41a36a1a"
+      "sha256": "078d1271d16efb064e840cef5490833fe7e5f40d0d3038707283171ba33b94a4"
     }
   ],
   "riskEvidenceSources": [
@@ -105,27 +106,27 @@
     },
     {
       "path": "LTD_MAIN_CPU2/Core/Src/stm32f4xx_it.c",
-      "sha256": "55aa4f2ebcfc0940e9bd1f3a26c9f3c327c04083778221866d24e741b3b9a7a8"
+      "sha256": "5072fa8ccc4171163ebec2cdc13d1e283c6bc3d7541e50d99d92ecb9d6f55d5c"
     },
     {
       "path": "LTD_MAIN_CPU2/Core/Src/tim.c",
-      "sha256": "3748d546273038f205074f287c3479652a0e5eb90f0c165b086a9136ed4a6e00"
+      "sha256": "1af465f32423f869d110d1ce4c3bd716181335e22210c94950c365d9ca317c88"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/AoOutput/ao_output.c",
-      "sha256": "6d62fc6f3dc27650448f98eb2933644c31e136f11ea5b0d4b742a37515f4f62d"
+      "sha256": "e382fe04fc406078b2db14b861ca9801323f845ec4816ff2ed4c65b3df8f4c48"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_driver_param.c",
-      "sha256": "e5d90dc31e23e999ea86f8cd1e46b45c74e28427beea33f4abcd131fc92a27f7"
+      "sha256": "6faeab9db2ae6776f7ef60b7bb296436e2e541237a447cdbb3ae9d9cdee038ea"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/MotorControl/motor_ctrl_position_model.c",
-      "sha256": "8bc84ddadbf3a3248a6d2316d0d37984585675af5d62ca0aa100f1e06e9d60a9"
+      "sha256": "03c638df8c3d26173a8681d8f4ca9e1ec70db7349f4a5dabd2531c71aa7c3326"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/Relay/relay_output.c",
-      "sha256": "864ada55ac6fac98119f923f98d4cf09634d3a7a5ecfd89753561e9133e6a9f6"
+      "sha256": "0b162e6356ad0e305e1a9193f5a16d7602a646ac82b335aaa51f292ed255f7d1"
     }
   ],
   "routes": [
@@ -147,14 +148,14 @@
       "id": "serial_formal_enqueue",
       "kind": "producer",
       "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-      "enclosingFunction": "SerialCommand_Process",
+      "enclosingFunction": "SerialCommand_DispatchParsed",
       "operation": "queue_validated_formal_command"
     },
     {
       "id": "serial_stop_enqueue",
       "kind": "producer",
       "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-      "enclosingFunction": "SerialCommand_Process",
+      "enclosingFunction": "SerialCommand_DispatchParsed",
       "operation": "queue_cancel_measurement"
     },
     {
@@ -246,14 +247,14 @@
     {
       "id": "serial_formal_enqueue",
       "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-      "enclosingFunction": "SerialCommand_Process",
+      "enclosingFunction": "SerialCommand_DispatchParsed",
       "argument": "formal_command",
       "occurrenceIndexInFunction": 1
     },
     {
       "id": "serial_stop_enqueue",
       "path": "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-      "enclosingFunction": "SerialCommand_Process",
+      "enclosingFunction": "SerialCommand_DispatchParsed",
       "argument": "CMD_CANCEL_MEASUREMENT",
       "occurrenceIndexInFunction": 2
     },
@@ -313,6 +314,13 @@
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
       "enclosingFunction": "DeviceCommand_Queue",
       "argument": "command",
+      "occurrenceIndexInFunction": 1
+    },
+    {
+      "id": "safety_handover_discard_pending",
+      "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
+      "enclosingFunction": "DeviceCommand_DiscardPendingForSafetyHandoverLocked",
+      "argument": "CMD_NONE",
       "occurrenceIndexInFunction": 1
     }
   ],
@@ -374,11 +382,11 @@
       "classification": "factory_default_after_bulk_zero"
     },
     {
-      "id": "fc10_candidate_command_parse",
-      "path": "LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c",
-      "enclosingFunction": "ReadDeviceParamsFromHoldingRegisters",
-      "rightHandSide": "(CommandType)tmp32",
-      "classification": "live_parse_before_final_validation_not_acceptance_point"
+      "id": "safety_handover_discard_pending",
+      "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
+      "enclosingFunction": "DeviceCommand_DiscardPendingForSafetyHandoverLocked",
+      "rightHandSide": "CMD_NONE",
+      "classification": "ordinary_closed_engineering_handover"
     }
   ],
   "directCurrentCommandWrites": [
@@ -497,27 +505,6 @@
       "classification": "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored"
     },
     {
-      "id": "fc10_ao_validation_rollback",
-      "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-      "enclosingFunction": "Response10Process",
-      "rightHandSide": "previous_params",
-      "classification": "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored"
-    },
-    {
-      "id": "fc10_relay_validation_rollback",
-      "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-      "enclosingFunction": "Response10Process",
-      "rightHandSide": "previous_params",
-      "classification": "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored"
-    },
-    {
-      "id": "fc10_ao_simulation_rollback",
-      "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-      "enclosingFunction": "Response10Process",
-      "rightHandSide": "previous_params",
-      "classification": "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored"
-    },
-    {
       "id": "fc10_candidate_commit",
       "path": "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
       "enclosingFunction": "Response10Process",
@@ -580,20 +567,26 @@
     {
       "id": "oil_refresh_snapshot_compare_source",
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.c",
-      "enclosingFunction": "OilLevelReferenceRefresh_EnterFollow",
-      "callee": "memcmp",
-      "argumentIndex": 2,
-      "argument": "(const void *)&g_deviceParams",
-      "accessPolicy": "read_only_library_source"
+      "enclosingFunction": "RefreshConfigMatches",
+      "bindingKind": "local_byte_loop_source",
+      "sourceDeclaration": "const volatile uint8_t *current = (const volatile uint8_t *)&g_deviceParams;",
+      "loopBound": "sizeof(s_config)",
+      "localStorage": "s_config",
+      "accessPolicy": "compare_read_only",
+      "reachableFrom": "OilLevelReferenceRefresh_EnterFollow",
+      "canonicalFunctionTokenSha256": "aa061be15c2485c92c5e084b83b562174fad2ceef5ad2054d0bdfa69eac250ad"
     },
     {
       "id": "oil_refresh_snapshot_copy_source",
       "path": "LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.c",
-      "enclosingFunction": "OilLevelReferenceRefresh_EnterFollow",
-      "callee": "memcpy",
-      "argumentIndex": 2,
-      "argument": "(const void *)&g_deviceParams",
-      "accessPolicy": "read_only_library_source"
+      "enclosingFunction": "RefreshCaptureConfig",
+      "bindingKind": "local_byte_loop_source",
+      "sourceDeclaration": "const volatile uint8_t *current = (const volatile uint8_t *)&g_deviceParams;",
+      "loopBound": "sizeof(s_config)",
+      "localStorage": "s_config",
+      "accessPolicy": "copy_read_only_source",
+      "reachableFrom": "OilLevelReferenceRefresh_EnterFollow",
+      "canonicalFunctionTokenSha256": "0dccfef72d6325a6e065a19962cb15a463cb2dd118f401066ed7d5378dd8b856"
     }
   ],
   "readOnlyDeviceParameterCalleeTokenLocks": [
@@ -626,7 +619,7 @@
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
       "function": "apply_protocol_version_runtime",
-      "canonicalTokenSha256": "b6b5596ab95e84066e50ec278087b4293cc571f41efe5891f4799aa5f7c65b51",
+      "canonicalTokenSha256": "81be5ee024ba76daf3075d031160f1e3a4af4f323bda4f9ffe18e0910c2515a6",
       "role": "protocol_migration_member_allowlist"
     }
   ],
@@ -634,14 +627,16 @@
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
       "function": "DeviceCommandArguments_ReadGlobal",
-      "canonicalTokenSha256": "a76dc77ba17c147eee9401765e677e7937d2a680d6f04fde9ce8ba39c9b7d5cd",
-      "role": "captured_field_projection"
+      "canonicalTokenSha256": "7f30cfdfbe44a62ac1dbd3ebd80efa252ab75cf5f7ee2875ee312f1780a67b78",
+      "role": "captured_field_projection",
+      "compatiblePriorTokenSha256": "a76dc77ba17c147eee9401765e677e7937d2a680d6f04fde9ce8ba39c9b7d5cd"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
       "function": "DeviceCommandArguments_CapturePendingLocked",
-      "canonicalTokenSha256": "9b9737079449008fde803bafe9f6988dcd22455b8e1f89c754a0418ba45414ca",
-      "role": "private_capture_body"
+      "canonicalTokenSha256": "9603e4f1b9ddb77b518ca05fff9d4d62dced326fb2b4f0eef998a2ec67fa2f93",
+      "role": "private_capture_body",
+      "compatiblePriorTokenSha256": "9b9737079449008fde803bafe9f6988dcd22455b8e1f89c754a0418ba45414ca"
     },
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
@@ -658,13 +653,14 @@
     {
       "path": "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c",
       "function": "DeviceCommandArguments_RebindAfterFactoryRestore",
-      "canonicalTokenSha256": "cae59095d2996b5aaf05cd64a6f8ec83858d7728589e08c50b238dd297e117a9",
-      "role": "factory_restore_atomic_rebind"
+      "canonicalTokenSha256": "8df8eecce3895e6b28d90466e67fdfbe3058fb8c6c8cca0a07265f69bffb1d73",
+      "role": "factory_restore_atomic_rebind",
+      "compatiblePriorTokenSha256": "cae59095d2996b5aaf05cd64a6f8ec83858d7728589e08c50b238dd297e117a9"
     }
   ],
   "retainedSemantics": {
     "activeCommandArgumentsAfterOrdinaryCleanup": "inactive_by_current_command_mismatch_retained_for_recovery",
-    "fc10CandidateParse": "live_parse_before_final_validation_not_an_acceptance_point",
+    "fc10CandidateParse": "request_decoded_to_local_candidate_AO_relay_and_simulation_checks_precede_RAM_commit",
     "ordinaryExecutionOwner": "App_ExecuteMeasureCommand"
   },
   "knownOpenRisks": [

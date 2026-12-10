@@ -4,7 +4,7 @@
  * 权限边界：本模块不调用 SafetyRuntime_Tick，不访问硬件，也不授予产品运行权限。
  */
 #include "safety_runtime_projection_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "safety_position_input_binding_candidate.h"
 

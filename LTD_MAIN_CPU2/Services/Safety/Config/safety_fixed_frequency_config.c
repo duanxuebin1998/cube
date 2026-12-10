@@ -5,7 +5,7 @@
  */
 #include <stdint.h>
 #include "../Internal/Config/safety_fixed_frequency_config_internal.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include <stddef.h>
 #include <string.h>

@@ -14,7 +14,7 @@
 #include "Safety/Internal/Port/safety_output_access_internal.h"
 #include "Relay/relay_output.h"
 #include "cpu2_board.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 #include "app_interface_board_coordinator.h"
 #endif
 
@@ -772,7 +772,7 @@ void write_measurement_result_to_InputRegisters(uint16_t *regs) {
 	        ao_runtime.apply_state = AO_APPLY_HANDOVER;
 	        ao_runtime.target_mA_x1000 = 0U;
 	        ao_runtime.current_valid = 0U;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 	        ao_runtime.apply_state = AppInterfaceBoardCoordinator_ReadAoApplyState(&ao_runtime.last_error_code);
 #endif
 	        if (close_status == SAFETY_OUTPUT_CLOSE_FAULT) {

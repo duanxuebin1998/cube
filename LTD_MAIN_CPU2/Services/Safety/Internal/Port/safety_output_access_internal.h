@@ -34,7 +34,7 @@ SafetyOutputCloseStatus SafetyOutputAccess_CloseActivity(void);
 /* 返回活动是否归还；QUIESCENT不代表输出、UART、持久化或电机已排空。 */
 SafetyOutputCloseStatus SafetyOutputAccess_GetOrdinaryActivityCloseStatus(void);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 独立工程关门身份，不是普通活动或输出票；既有单向Close不能生成此凭据。 */
 typedef struct {
     SafetyOutputAccessResult result;

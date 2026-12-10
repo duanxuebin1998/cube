@@ -4,7 +4,7 @@
  * 权限边界：本模块不访问产品运行态，不实现原子 CAS、内存屏障、正式 receipt 或 permit。
  */
 #include "safety_result_gate_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

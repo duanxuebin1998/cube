@@ -18,6 +18,7 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -123,11 +124,10 @@ ORDINARY_COMMAND_LIFECYCLE_INVENTORY = (
 ORDINARY_COMMAND_SEMANTIC_DUMP_CHECKER = (
     CANDIDATE_VALIDATION / "tools/check_ordinary_command_semantics.py"
 )
-A0_ASYNC_INVENTORY_OBSERVATION = (
-    ROOT
-    / "outputs/safety-comment-compliance-20261011/"
-    "async_inventory_observation-v3.json"
-)
+A0_ASYNC_INVENTORY_OBSERVATION = ROOT / 'outputs/cpu2-cubeide-gate-adoption-20261208-r1/cmake-discovery-candidate-binding/debug-debug/observation.json'
+A0_ASYNC_CLASSIFICATION_CAPTURE = ROOT / 'outputs/cpu2-ordinary-checker-candidate-20261208-r2/following-a0-rx-collector-candidates/debug-debug/capture/cmake_build_identity_capture_report.json'
+A0_ASYNC_CLASSIFICATION_CAPTURE_SHA256 = 'd167b43e7058a2670f64221f027dbdcaed330bd69bf7aea56db330e6f994022b'
+A0_ASYNC_CLASSIFICATION_CONFIGURATION = 'Debug/debug'
 A0_ASYNC_UNRESOLVED_CLASSIFICATION_TABLE = (
     ROOT
     / "docs/06_SIL功能安全认证/02_软件架构/"
@@ -202,20 +202,16 @@ ORDINARY_COMMAND_LIFECYCLE_ROUTE_SPECS = (
             "deferred_FRAM_outcome_is_known"
         ),
     ),
-    (
-        "serial_formal_enqueue",
-        "producer",
-        "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-        "SerialCommand_Process",
-        "queue_validated_formal_command",
-    ),
-    (
-        "serial_stop_enqueue",
-        "producer",
-        "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-        "SerialCommand_Process",
-        "queue_cancel_measurement",
-    ),
+    ('serial_formal_enqueue',
+     'producer',
+     'LTD_MAIN_CPU2/Application/Src/commands/serial_command.c',
+     'SerialCommand_DispatchParsed',
+     'queue_validated_formal_command'),
+    ('serial_stop_enqueue',
+     'producer',
+     'LTD_MAIN_CPU2/Application/Src/commands/serial_command.c',
+     'SerialCommand_DispatchParsed',
+     'queue_cancel_measurement'),
     (
         "maintenance_cancel_clear_current",
         "active_command_cancel",
@@ -318,20 +314,16 @@ ORDINARY_COMMAND_LIFECYCLE_ROUTE_SPECS = (
 )
 
 ORDINARY_COMMAND_QUEUE_CALLSITE_SPECS = (
-    (
-        "serial_formal_enqueue",
-        "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-        "SerialCommand_Process",
-        "formal_command",
-        1,
-    ),
-    (
-        "serial_stop_enqueue",
-        "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c",
-        "SerialCommand_Process",
-        "CMD_CANCEL_MEASUREMENT",
-        2,
-    ),
+    ('serial_formal_enqueue',
+     'LTD_MAIN_CPU2/Application/Src/commands/serial_command.c',
+     'SerialCommand_DispatchParsed',
+     'formal_command',
+     1),
+    ('serial_stop_enqueue',
+     'LTD_MAIN_CPU2/Application/Src/commands/serial_command.c',
+     'SerialCommand_DispatchParsed',
+     'CMD_CANCEL_MEASUREMENT',
+     2),
     (
         "boot_default_enqueue",
         "LTD_MAIN_CPU2/Application/Src/app/app_main.c",
@@ -403,6 +395,11 @@ ORDINARY_PRIVATE_CAPTURE_CALLSITE_SPECS = (
         "command",
         1,
     ),
+    ('safety_handover_discard_pending',
+     'LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c',
+     'DeviceCommand_DiscardPendingForSafetyHandoverLocked',
+     'CMD_NONE',
+     1),
 )
 
 ORDINARY_DEVICE_PARAMETER_PARENT_ADDRESS_ESCAPE_SPECS = (
@@ -433,31 +430,34 @@ ORDINARY_DEVICE_PARAMETER_PARENT_ADDRESS_ESCAPE_SPECS = (
         "&g_deviceParams",
         "read_only_local_callee_parameter",
     ),
-    (
-        "oil_refresh_snapshot_compare_source",
-        (
-            "LTD_MAIN_CPU2/Application/Src/measurement/oil_level/"
-            "oil_level_reference_refresh.c"
-        ),
-        "OilLevelReferenceRefresh_EnterFollow",
-        "memcmp",
-        2,
-        "(const void *)&g_deviceParams",
-        "read_only_library_source",
-    ),
-    (
-        "oil_refresh_snapshot_copy_source",
-        (
-            "LTD_MAIN_CPU2/Application/Src/measurement/oil_level/"
-            "oil_level_reference_refresh.c"
-        ),
-        "OilLevelReferenceRefresh_EnterFollow",
-        "memcpy",
-        2,
-        "(const void *)&g_deviceParams",
-        "read_only_library_source",
-    ),
 )
+
+ORDINARY_OIL_SNAPSHOT_READS = ({'id': 'oil_refresh_snapshot_compare_source',
+  'path': 'LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.c',
+  'enclosingFunction': 'RefreshConfigMatches',
+  'bindingKind': 'local_byte_loop_source',
+  'sourceDeclaration': 'const volatile uint8_t *current = (const volatile uint8_t '
+                       '*)&g_deviceParams;',
+  'loopBound': 'sizeof(s_config)',
+  'localStorage': 's_config',
+  'accessPolicy': 'compare_read_only',
+  'reachableFrom': 'OilLevelReferenceRefresh_EnterFollow',
+  'canonicalFunctionTokenSha256': 'aa061be15c2485c92c5e084b83b562174fad2ceef5ad2054d0bdfa69eac250ad'},
+ {'id': 'oil_refresh_snapshot_copy_source',
+  'path': 'LTD_MAIN_CPU2/Application/Src/measurement/oil_level/oil_level_reference_refresh.c',
+  'enclosingFunction': 'RefreshCaptureConfig',
+  'bindingKind': 'local_byte_loop_source',
+  'sourceDeclaration': 'const volatile uint8_t *current = (const volatile uint8_t '
+                       '*)&g_deviceParams;',
+  'loopBound': 'sizeof(s_config)',
+  'localStorage': 's_config',
+  'accessPolicy': 'copy_read_only_source',
+  'reachableFrom': 'OilLevelReferenceRefresh_EnterFollow',
+  'canonicalFunctionTokenSha256': '0dccfef72d6325a6e065a19962cb15a463cb2dd118f401066ed7d5378dd8b856'})
+
+ORDINARY_CAPTURE_PREDECESSOR_TOKEN_SHA256 = {'DeviceCommandArguments_ReadGlobal': 'a76dc77ba17c147eee9401765e677e7937d2a680d6f04fde9ce8ba39c9b7d5cd',
+ 'DeviceCommandArguments_CapturePendingLocked': '9b9737079449008fde803bafe9f6988dcd22455b8e1f89c754a0418ba45414ca',
+ 'DeviceCommandArguments_RebindAfterFactoryRestore': 'cae59095d2996b5aaf05cd64a6f8ec83858d7728589e08c50b238dd297e117a9'}
 
 ORDINARY_READ_ONLY_DEVICE_PARAMETER_CALLEE_SPECS = (
     (
@@ -483,24 +483,18 @@ ORDINARY_MUTABLE_DEVICE_PARAMETER_CALLEE_SPECS = (
         "407c4f0aad7235146be849ab090b7395ee9dc9481c985975b5d1913012ea9ef6",
         "firmware_version_member_allowlist",
     ),
-    (
-        "apply_protocol_version_runtime",
-        "b6b5596ab95e84066e50ec278087b4293cc571f41efe5891f4799aa5f7c65b51",
-        "protocol_migration_member_allowlist",
-    ),
+    ('apply_protocol_version_runtime',
+     '81be5ee024ba76daf3075d031160f1e3a4af4f323bda4f9ffe18e0910c2515a6',
+     'protocol_migration_member_allowlist'),
 )
 
 ORDINARY_COMMAND_ARGUMENT_CAPTURE_CALLEE_SPECS = (
-    (
-        "DeviceCommandArguments_ReadGlobal",
-        "a76dc77ba17c147eee9401765e677e7937d2a680d6f04fde9ce8ba39c9b7d5cd",
-        "captured_field_projection",
-    ),
-    (
-        "DeviceCommandArguments_CapturePendingLocked",
-        "9b9737079449008fde803bafe9f6988dcd22455b8e1f89c754a0418ba45414ca",
-        "private_capture_body",
-    ),
+    ('DeviceCommandArguments_ReadGlobal',
+     '7f30cfdfbe44a62ac1dbd3ebd80efa252ab75cf5f7ee2875ee312f1780a67b78',
+     'captured_field_projection'),
+    ('DeviceCommandArguments_CapturePendingLocked',
+     '9603e4f1b9ddb77b518ca05fff9d4d62dced326fb2b4f0eef998a2ec67fa2f93',
+     'private_capture_body'),
     (
         "DeviceCommandArguments_CapturePending",
         "d7315773fbbf1ea8573af221adc9f7d6f0bbd6c607b50677d6d1494e3df54964",
@@ -511,11 +505,9 @@ ORDINARY_COMMAND_ARGUMENT_CAPTURE_CALLEE_SPECS = (
         "bc1ff0040bcf77a6da8b7ed4715319f1db07f12b156a7aa490a04c5506081203",
         "internal_atomic_command_and_argument_queue",
     ),
-    (
-        "DeviceCommandArguments_RebindAfterFactoryRestore",
-        "cae59095d2996b5aaf05cd64a6f8ec83858d7728589e08c50b238dd297e117a9",
-        "factory_restore_atomic_rebind",
-    ),
+    ('DeviceCommandArguments_RebindAfterFactoryRestore',
+     '8df8eecce3895e6b28d90466e67fdfbe3058fb8c6c8cca0a07265f69bffb1d73',
+     'factory_restore_atomic_rebind'),
 )
 
 ORDINARY_CONTROLLED_MEMORY_DESTINATION_SYMBOLS = (
@@ -587,13 +579,11 @@ ORDINARY_COMMAND_MEMBER_WRITE_SPECS = (
         "CMD_NONE",
         "factory_default_after_bulk_zero",
     ),
-    (
-        "fc10_candidate_command_parse",
-        "LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c",
-        "ReadDeviceParamsFromHoldingRegisters",
-        "(CommandType)tmp32",
-        "live_parse_before_final_validation_not_acceptance_point",
-    ),
+    ('safety_handover_discard_pending',
+     'LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c',
+     'DeviceCommand_DiscardPendingForSafetyHandoverLocked',
+     'CMD_NONE',
+     'ordinary_closed_engineering_handover'),
 )
 
 ORDINARY_CURRENT_COMMAND_WRITE_SPECS = (
@@ -710,27 +700,6 @@ ORDINARY_DEVICE_PARAMETER_BULK_WRITE_SPECS = (
     ),
     (
         "fc10_application_failure_rollback",
-        "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-        "Response10Process",
-        "previous_params",
-        "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored",
-    ),
-    (
-        "fc10_ao_validation_rollback",
-        "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-        "Response10Process",
-        "previous_params",
-        "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored",
-    ),
-    (
-        "fc10_relay_validation_rollback",
-        "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-        "Response10Process",
-        "previous_params",
-        "fc10_struct_rollback_derived_and_intermediate_state_not_fully_restored",
-    ),
-    (
-        "fc10_ao_simulation_rollback",
         "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
         "Response10Process",
         "previous_params",
@@ -8185,9 +8154,10 @@ CURRENT_WORKTREE_BINDING_VERIFIED = "verified_current_worktree"
 CURRENT_WORKTREE_BINDING_HISTORICAL = (
     "not_established_after_product_source_change"
 )
-A0_CUBEIDE_CURRENT_EVIDENCE_ROOT = (
+A0_CUBEIDE_HISTORICAL_EVIDENCE_ROOT = (
     "outputs/safety-runtime-stopping-states-20261012/cubeide-r1"
 )
+A0_CUBEIDE_CURRENT_EVIDENCE_ROOT = 'outputs/cpu2-cubeide-gate-adoption-20261208-r1/observations'
 CURRENT_WORKTREE_BINDINGS = frozenset(
     {
         CURRENT_WORKTREE_BINDING_VERIFIED,
@@ -9670,6 +9640,18 @@ def include_arguments() -> list[str]:
     return [f"-I{path}" for path in include_dirs]
 
 
+def verify_vectorcast_host_entry() -> None:
+    path = TESTS / "tools/verify_vectorcast_host_entry.py"
+    spec = importlib.util.spec_from_file_location("cube_vectorcast_host_entry", path)
+    require(spec is not None and spec.loader is not None, "VectorCAST host-entry verifier is missing")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        module.verify_entry(ROOT, SCOPE_MATRIX, {test.name: test.test_source for test in HOST_TESTS})
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"safety-interface host-test admission: {error}") from error
+
+
 def verify_inputs() -> None:
     host_test_names = [test.name for test in HOST_TESTS]
     host_test_sources = [test.test_source for test in HOST_TESTS]
@@ -9687,17 +9669,12 @@ def verify_inputs() -> None:
         "HOST_TESTS contains duplicate source entries",
     )
     require(
-        actual_sources == manifest_sources,
-        "HOST_TESTS source manifest mismatch: "
-        f"missing={sorted(manifest_sources - actual_sources)}, "
-        f"unexpected={sorted(actual_sources - manifest_sources)}",
+        not actual_sources,
+        f"Retired standalone host-test sources remain in the migrated directory: {sorted(actual_sources)}",
     )
 
     missing: list[Path] = []
     for test in HOST_TESTS:
-        test_path = TESTS / test.test_source
-        if not test_path.is_file():
-            missing.append(test_path)
         for relative in test.production_sources:
             source = resolve_production_source(relative)
             if not source.is_file():
@@ -9725,6 +9702,7 @@ def verify_inputs() -> None:
         A0_CUBEIDE_BUILD_IDENTITY_CAPTURE.is_file(),
         "A0 CubeIDE build identity collector is missing",
     )
+    verify_vectorcast_host_entry()
 
 
 def validate_candidate_include_boundary(
@@ -10661,7 +10639,7 @@ def validate_stable_result_unique_owner_contract(
         extract_crc_serialization_contract(
             source_text,
             "SafetyStableResultCandidate_CalculateCrc",
-            "SafetyStableResultCandidate",
+            "SafetyValue",
         )
         == (
             "SSRC",
@@ -10763,7 +10741,7 @@ def validate_stable_result_unique_owner_contract(
         extract_crc_serialization_contract(
             content_source_text,
             "SafetyResultContent_CalculateCrc",
-            "SafetyResultContent",
+            "SafetyValue",
         )
         == (
             "SRCC",
@@ -10933,15 +10911,15 @@ static void (*stable_result_tick_reference_mutation)(void) =
         "#define SAFETY_STABLE_RESULT_CANDIDATE_CRC_BYTE_COUNT 116UL"
     )
     stable_crc_order = (
-        "    SafetyStableResultCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->post_stop_required);\n"
-        "    SafetyStableResultCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->post_stop_counter_present);"
     )
     stable_crc_order_swapped = (
-        "    SafetyStableResultCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->post_stop_counter_present);\n"
-        "    SafetyStableResultCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->post_stop_required);"
     )
     content_epoch_declaration = "uint32_t closed_gate_epoch;"
@@ -10950,15 +10928,15 @@ static void (*stable_result_tick_reference_mutation)(void) =
         "#define SAFETY_RESULT_CONTENT_CRC_BYTE_COUNT 36UL"
     )
     content_crc_order = (
-        "    SafetyResultContent_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, content->closed_gate_epoch);\n"
-        "    SafetyResultContent_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, content->reserved_zero);"
     )
     content_crc_order_swapped = (
-        "    SafetyResultContent_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, content->reserved_zero);\n"
-        "    SafetyResultContent_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, content->closed_gate_epoch);"
     )
     content_epoch_maximum = "(UINT32_MAX - 2UL)"
@@ -11476,7 +11454,7 @@ def validate_result_gate_closed_epoch_contract(
         extract_crc_serialization_contract(
             gate_source_text,
             "SafetyResultGateCandidate_CalculateCrc",
-            "SafetyResultGateCandidate",
+            "SafetyValue",
         )
         == (
             "SRGC",
@@ -11711,15 +11689,15 @@ def verify_result_gate_closed_epoch_mutations() -> None:
         "#define SAFETY_RESULT_GATE_CANDIDATE_CRC_BYTE_COUNT 124UL"
     )
     gate_crc_order = (
-        "    SafetyResultGateCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->gate_state);\n"
-        "    SafetyResultGateCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->gate_epoch);"
     )
     gate_crc_order_swapped = (
-        "    SafetyResultGateCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->gate_epoch);\n"
-        "    SafetyResultGateCandidate_AppendU32Le(\n"
+        "    SafetyValue_AppendU32Le(\n"
         "        bytes, &offset, state->gate_state);"
     )
     gate_maximum_alias = (
@@ -12692,6 +12670,7 @@ def validate_result_snapshot_candidate_contract(
 def validate_runtime_owner_candidate_contract(
     header_text: str,
     source_text: str,
+    shared_alias_text: str,
 ) -> None:
     """Freeze the host-only runtime owner layout, API, and commit ordering."""
 
@@ -13051,7 +13030,7 @@ typedef enum {
             split_top_level_c_comma_list(value)
             for value in extract_identifier_parenthesized_lists(
                 action_ticket_crc_definition,
-                "SafetyRuntimeOwnerCandidate_AppendU64Le",
+                "SafetyValue_AppendU64Le",
             )
         )
     )
@@ -13077,7 +13056,7 @@ typedef enum {
             split_top_level_c_comma_list(value)
             for value in extract_identifier_parenthesized_lists(
                 action_ticket_crc_definition,
-                "SafetyRuntimeOwnerCandidate_AppendU32Le",
+                "SafetyValue_AppendU32Le",
             )
         )
     )
@@ -13145,47 +13124,47 @@ typedef enum {
             "bytes[offset] = (uint8_t); offset++;"
             "bytes[offset] = (uint8_t); offset++;"
             "bytes[offset] = (uint8_t); offset++;",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->schema_version);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->struct_size);",
-            "SafetyRuntimeOwnerCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes, &offset, ticket->boot_incarnation_id);",
-            "SafetyRuntimeOwnerCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes, &offset, ticket->safety_session_epoch_id);",
-            "SafetyRuntimeOwnerCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes, &offset, ticket->runtime_generation);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->time_domain_id);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->config_generation);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->config_crc32c);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->action_type);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->action_id);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->direction);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->speed_x100);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->frequency_hz_x1000);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->sample_counter);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, (uint32_t)ticket->position_01mm);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->fault_reason);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->external_fault_code);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->source_input_crc32c);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->position_value_crc32c);",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes, &offset, ticket->retry_generation);",
-            "SafetyRuntimeOwnerCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes, &offset, ticket->input_consume_deadline_ms);",
             "if (offset != sizeof(bytes)) { return 0U; }",
             "return SensorSafeCrc32c_Calculate(bytes, sizeof(bytes));",
@@ -13215,7 +13194,7 @@ typedef enum {
             split_top_level_c_comma_list(value)
             for value in extract_identifier_parenthesized_lists(
                 runtime_crc_definition,
-                "SafetyRuntimeOwnerCandidate_AppendU32Le",
+                "SafetyValue_AppendU32Le",
             )
         )
     )
@@ -13278,7 +13257,7 @@ typedef enum {
             split_top_level_c_comma_list(value)
             for value in extract_identifier_parenthesized_lists(
                 runtime_crc_definition,
-                "SafetyRuntimeOwnerCandidate_AppendU64Le",
+                "SafetyValue_AppendU64Le",
             )
         )
     )
@@ -13310,7 +13289,7 @@ typedef enum {
         + tuple(("U32", call) for call in expected_runtime_crc_u32_calls[23:])
     )
     ordered_runtime_crc_anchors = tuple(
-        "SafetyRuntimeOwnerCandidate_Append"
+        "SafetyValue_Append"
         + width
         + "Le("
         + ",".join(call)
@@ -13374,7 +13353,7 @@ typedef enum {
     )
     require(
         binding_crc_definition.count(
-            "SafetyRuntimeOwnerCandidate_AppendU32Le(bytes,&offset,"
+            "SafetyValue_AppendU32Le(bytes,&offset,"
             "binding->captured_runtime_logical_crc32c);"
         )
         == 1,
@@ -13685,17 +13664,17 @@ typedef enum {
 
     overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyRuntimeOwnerCandidate_ObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_ObjectsOverlap",
             include_declaration_prefix=True,
         )
     )
     require(
         "for(index=0U;index<first_size;index++)"
-        "{if(&first_object[index]==second_object){overlaps=1U;}}"
+        "{if(&first_object[index]==second_object){overlaps=true;}}"
         in overlap_definition
         and "for(index=0U;index<second_size;index++)"
-        "{if(&second_object[index]==first_object){overlaps=1U;}}"
+        "{if(&second_object[index]==first_object){overlaps=true;}}"
         in overlap_definition,
         "runtime-owner overlap helper must compare all bounded byte addresses "
         "without short-circuiting",
@@ -13707,19 +13686,21 @@ typedef enum {
     )
     non_null_overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_NonNullObjectsOverlap",
             include_declaration_prefix=True,
         )
     )
     require(
-        "constunsignedchar*first_object" in non_null_overlap_definition
-        and "constunsignedchar*second_object" in non_null_overlap_definition
+        "constuint8_t*first_object" in non_null_overlap_definition
+        and "constuint8_t*second_object" in non_null_overlap_definition
         and "constvoid*" not in non_null_overlap_definition
         and "(constunsignedchar*)" not in non_null_overlap_definition
+        and "(constuint8_t*)" not in non_null_overlap_definition
         and (
-            "SafetyRuntimeOwnerCandidate_ObjectsOverlap(first_object,"
-            "first_size,second_object,second_size)"
+            "return(first_object!=NULL)&&(second_object!=NULL)&&"
+            "SafetyValue_ObjectsOverlap(first_object,"
+            "first_size,second_object,second_size);"
             in non_null_overlap_definition
         ),
         "runtime-owner non-null overlap adapter must receive character "
@@ -13732,7 +13713,7 @@ typedef enum {
     )
     init_overlap_calls = extract_identifier_parenthesized_lists(
         init_overlap_definition,
-        "SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap",
+        "SafetyValue_NonNullObjectsOverlap",
     )
     require(len(init_overlap_calls) == 1, "runtime-owner Init alias pair changed")
     require_exact_c_list(
@@ -13753,7 +13734,7 @@ typedef enum {
         split_top_level_c_comma_list(value)
         for value in extract_identifier_parenthesized_lists(
             tick_overlap_definition,
-            "SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap",
+            "SafetyValue_NonNullObjectsOverlap",
         )
     )
     expected_tick_overlap_calls = tuple(
@@ -13806,9 +13787,9 @@ typedef enum {
         "for(first_index=0U;first_index<4U;first_index++)",
         "for(second_index=first_index+1U;second_index<4U;"
         "second_index++)",
-        "overlaps|=SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap("
+        "overlaps=(uint8_t)(overlaps|SafetyValue_NonNullObjectsOverlap("
         "objects[first_index],sizes[first_index],objects[second_index],"
-        "sizes[second_index]);",
+        "sizes[second_index]));",
     ):
         fragment = canonical_c_token_text(raw_fragment)
         require(
@@ -13996,7 +13977,7 @@ SafetyRuntimeOwnerCandidate_ValidatePendingActionTicket(
     SafetyRuntimeOwnerCandidateState state_copy;
     SafetyRuntimeOwnerCandidateActionTicket ticket_copy;
 
-    if (SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap(
+    if (SafetyValue_NonNullObjectsOverlap(
             (const unsigned char *)current_state,
             sizeof(*current_state),
             (const unsigned char *)action_ticket,
@@ -14052,18 +14033,18 @@ SafetyRuntimeOwnerCandidate_ValidatePendingActionTicket(
     evidence_overlap_anchors = tuple(
         canonical_c_token_text(fragment)
         for fragment in (
-            "overlaps |= SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap("
+            "overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap("
             "(const unsigned char *)current_state,sizeof(*current_state),"
             "(const unsigned char *)action_ticket,"
-            "sizeof(*action_ticket));",
-            "overlaps |= SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap("
+            "sizeof(*action_ticket)));",
+            "overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap("
             "(const unsigned char *)current_state,sizeof(*current_state),"
             "(const unsigned char *)out_action_ticket,"
-            "sizeof(*out_action_ticket));",
-            "overlaps |= SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap("
+            "sizeof(*out_action_ticket)));",
+            "overlaps = (uint8_t)(overlaps | SafetyValue_NonNullObjectsOverlap("
             "(const unsigned char *)action_ticket,sizeof(*action_ticket),"
             "(const unsigned char *)out_action_ticket,"
-            "sizeof(*out_action_ticket));",
+            "sizeof(*out_action_ticket)));",
         )
     )
     require(
@@ -14613,9 +14594,10 @@ typedef enum {
         function_name: str,
         expected_body: str,
         diagnostic: str,
+        definition_source: str = source_text,
     ) -> None:
         definition = extract_named_c_function_definition(
-            source_text,
+            definition_source,
             function_name,
         )
         body_start = definition.find("{")
@@ -14632,27 +14614,27 @@ typedef enum {
             diagnostic,
         )
 
+    shared_alias_text = decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h")
+    require_exact_function_body(
+        "SafetyValue_ObjectsOverlap",
+        "size_tindex;booloverlaps=false;"
+        "for(index=0U;index<first_size;index++){"
+        "if(&first_object[index]==second_object){overlaps=true;}}"
+        "for(index=0U;index<second_size;index++){"
+        "if(&second_object[index]==first_object){overlaps=true;}}"
+        "returnoverlaps;",
+        "runtime-ingress overlap helper must compare addresses and scan "
+        "both complete objects",
+        shared_alias_text,
+    )
+    require_exact_function_body(
+        "SafetyValue_NonNullObjectsOverlap",
+        "return(first_object!=NULL)&&(second_object!=NULL)&&"
+        "SafetyValue_ObjectsOverlap(first_object,first_size,second_object,second_size);",
+        "runtime-ingress non-null overlap adapter contract changed",
+        shared_alias_text,
+    )
     helper_body_contracts = (
-        (
-            "SafetyRuntimeIngressCandidate_ObjectsOverlap",
-            "size_tindex;uint8_toverlaps=0U;"
-            "for(index=0U;index<first_size;index++){"
-            "if(&first_object[index]==second_object){overlaps=1U;}}"
-            "for(index=0U;index<second_size;index++){"
-            "if(&second_object[index]==first_object){overlaps=1U;}}"
-            "returnoverlaps;",
-            "runtime-ingress overlap helper must compare addresses and scan "
-            "both complete objects",
-        ),
-        (
-            "SafetyRuntimeIngressCandidate_NonNullObjectsOverlap",
-            "uint8_toverlaps=0U;"
-            "if((first_object!=NULL)&&(second_object!=NULL)){"
-            "overlaps=SafetyRuntimeIngressCandidate_ObjectsOverlap("
-            "first_object,first_size,second_object,second_size);}"
-            "returnoverlaps;",
-            "runtime-ingress non-null overlap adapter contract changed",
-        ),
         (
             "SafetyRuntimeIngressCandidate_ExternalObjectsOverlap",
             "size_tfirst_index;size_tsecond_index;uint8_toverlaps=0U;"
@@ -14662,10 +14644,10 @@ typedef enum {
             "for(first_index=0U;first_index<object_count;first_index++){"
             "for(second_index=first_index+1U;"
             "second_index<object_count;second_index++){"
-            "overlaps|=SafetyRuntimeIngressCandidate_"
-            "NonNullObjectsOverlap(objects[first_index],"
+            "overlaps=(uint8_t)(overlaps|"
+            "SafetyValue_NonNullObjectsOverlap(objects[first_index],"
             "sizes[first_index],objects[second_index],"
-            "sizes[second_index]);}}}returnoverlaps;",
+            "sizes[second_index]));}}}returnoverlaps;",
             "runtime-ingress external-object helper must retain the fixed "
             "bound and full unordered-pair scan",
         ),
@@ -15339,7 +15321,7 @@ typedef enum {
                     source_text,
                     "SafetyRuntimeResultBindingCandidate_CalculateCrc",
                 ),
-                "SafetyRuntimeResultBindingCandidate_AppendU32Le",
+                "SafetyValue_AppendU32Le",
             )
         )
     )
@@ -15377,7 +15359,7 @@ typedef enum {
                     source_text,
                     "SafetyRuntimeResultBindingCandidate_CalculateCrc",
                 ),
-                "SafetyRuntimeResultBindingCandidate_AppendU64Le",
+                "SafetyValue_AppendU64Le",
             )
         )
     )
@@ -15403,7 +15385,7 @@ typedef enum {
         + (("U64", expected_crc_u64_arguments[2]),)
     )
     ordered_crc_anchors = tuple(
-        "SafetyRuntimeResultBindingCandidate_Append"
+        "SafetyValue_Append"
         + width
         + "Le("
         + ",".join(call)
@@ -16421,39 +16403,39 @@ def verify_runtime_result_binding_static_mutations(
                 variant_header,
                 replace_once(
                     variant_source,
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.boot_incarnation_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.safety_session_epoch_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.time_domain_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.config_generation);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, binding->input_context.config_crc32c);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.consume_deadline_ms);",
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.boot_incarnation_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.safety_session_epoch_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU64Le(\n"
+                    "    SafetyValue_AppendU64Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.consume_deadline_ms);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.time_domain_id);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, "
                     "binding->input_context.config_generation);\n"
-                    "    SafetyRuntimeResultBindingCandidate_AppendU32Le(\n"
+                    "    SafetyValue_AppendU32Le(\n"
                     "        bytes, &offset, binding->input_context.config_crc32c);",
                     "SRB1 CRC interleaving",
                 ),
@@ -16494,6 +16476,7 @@ def validate_runtime_result_port_candidate_contract(
     header_text: str,
     source_text: str,
     owner_source_text: str,
+    shared_alias_text: str,
 ) -> None:
     """Freeze the host-only one-shot RESULT_PUBLISH port state machine."""
 
@@ -16603,11 +16586,11 @@ typedef enum {
     )
     require_exact_c_list(
         extract_named_typedef_struct_declarations(
-            source_text,
-            "SafetyRuntimeResultPortCandidateObjectDescriptor",
+            shared_alias_text,
+            "SafetyValueObjectDescriptor",
         ),
         (
-            "const unsigned char *bytes",
+            "const uint8_t *bytes",
             "size_t size",
         ),
         "runtime result-port byte descriptor changed",
@@ -16818,25 +16801,38 @@ typedef enum {
 
     overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyRuntimeResultPortCandidate_ObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_ObjectsOverlap",
             include_declaration_prefix=True,
         )
     )
     require(
-        "for(index=0U;index<left_size;index++)"
-        "{if(&left_bytes[index]==right_bytes){overlaps=true;}}"
+        "for(index=0U;index<first_size;index++)"
+        "{if(&first_object[index]==second_object){overlaps=true;}}"
         in overlap_definition
-        and "for(index=0U;index<right_size;index++)"
-        "{if(&right_bytes[index]==left_bytes){overlaps=true;}}"
+        and "for(index=0U;index<second_size;index++)"
+        "{if(&second_object[index]==first_object){overlaps=true;}}"
         in overlap_definition,
         "runtime result-port overlap helper must compare every bounded byte "
         "address",
     )
     require(
-        re.search(r"(?<!&)left_bytes\[index\]", overlap_definition) is None
-        and re.search(r"(?<!&)right_bytes\[index\]", overlap_definition) is None,
+        re.search(r"(?<!&)first_object\[index\]", overlap_definition) is None
+        and re.search(r"(?<!&)second_object\[index\]", overlap_definition) is None,
         "runtime result-port overlap helper must not read object content",
+    )
+    non_null_overlap = canonical_c_token_text(
+        extract_named_c_function_definition(
+            shared_alias_text,
+            "SafetyValue_NonNullObjectsOverlap",
+            include_declaration_prefix=True,
+        )
+    )
+    require(
+        "return(first_object!=NULL)&&(second_object!=NULL)&&"
+        "SafetyValue_ObjectsOverlap(first_object,first_size,second_object,second_size);"
+        in non_null_overlap,
+        "runtime result-port shared guard must reject null pairs before scanning",
     )
     object_set_definition = canonical_c_token_text(
         extract_named_c_function_definition(
@@ -16847,9 +16843,7 @@ typedef enum {
     for raw_fragment in (
         "for(left_index=0U;left_index<object_count;left_index++)",
         "for(right_index=left_index+1U;right_index<object_count;right_index++)",
-        "if((objects[left_index].bytes!=NULL)&&"
-        "(objects[right_index].bytes!=NULL)&&"
-        "SafetyRuntimeResultPortCandidate_ObjectsOverlap("
+        "if(SafetyValue_NonNullObjectsOverlap("
         "objects[left_index].bytes,objects[left_index].size,"
         "objects[right_index].bytes,"
         "objects[right_index].size))"
@@ -16862,7 +16856,7 @@ typedef enum {
         )
     alias_contracts = {
         "SafetyRuntimeResultPortCandidate_IssueObjectsOverlap": (
-            "const SafetyRuntimeResultPortCandidateObjectDescriptor objects["
+            "const SafetyValueObjectDescriptor objects["
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_ISSUE_OBJECT_COUNT]="
             "{{(const unsigned char*)current_owner,sizeof(*current_owner)},"
             "{(const unsigned char*)input_context,sizeof(*input_context)},"
@@ -16875,7 +16869,7 @@ typedef enum {
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_ISSUE_OBJECT_COUNT)",
         ),
         "SafetyRuntimeResultPortCandidate_PrepareObjectsOverlap": (
-            "const SafetyRuntimeResultPortCandidateObjectDescriptor objects["
+            "const SafetyValueObjectDescriptor objects["
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_PREPARE_OBJECT_COUNT]="
             "{{(const unsigned char*)expected_owner_context,"
             "sizeof(*expected_owner_context)},"
@@ -16891,7 +16885,7 @@ typedef enum {
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_PREPARE_OBJECT_COUNT)",
         ),
         "SafetyRuntimeResultPortCandidate_CommitObjectsOverlap": (
-            "const SafetyRuntimeResultPortCandidateObjectDescriptor objects["
+            "const SafetyValueObjectDescriptor objects["
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_COMMIT_OBJECT_COUNT]="
             "{{(const unsigned char*)expected_owner_context,"
             "sizeof(*expected_owner_context)},"
@@ -16908,7 +16902,7 @@ typedef enum {
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_COMMIT_OBJECT_COUNT)",
         ),
         "SafetyRuntimeResultPortCandidate_ConsumeObjectsOverlap": (
-            "const SafetyRuntimeResultPortCandidateObjectDescriptor objects["
+            "const SafetyValueObjectDescriptor objects["
             "SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_CONSUME_OBJECT_COUNT]="
             "{{(const unsigned char*)expected_owner_context,"
             "sizeof(*expected_owner_context)},"
@@ -16943,17 +16937,17 @@ typedef enum {
     tag_anchors = tuple(
         canonical_c_token_text(fragment)
         for fragment in (
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,port_incarnation_id);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,capability->type);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,capability->slot);",
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,capability->authority_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,capability->retry_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,capability->reserved_zero);",
             "return SensorSafeCrc32c_Calculate(bytes,offset);",
         )
@@ -17034,41 +17028,41 @@ typedef enum {
     prepared_crc_anchors = tuple(
         canonical_c_token_text(fragment)
         for fragment in (
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,port_incarnation_id);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->schema_version);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->struct_size);",
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,prepared_publish->expected_runtime_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,prepared_publish->completed_at_ms);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->retry_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->reserved_zero);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->owner_state_crc32c);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->owner_state_crc32c_inverse);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->binding_crc32c);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->binding_crc32c_inverse);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.type);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.slot);",
-            "SafetyRuntimeResultPortCandidate_AppendU64Le("
+            "SafetyValue_AppendU64Le("
             "bytes,&offset,prepared_publish->capability.authority_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.retry_generation);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.reserved_zero);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.integrity_tag);",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le("
+            "SafetyValue_AppendU32Le("
             "bytes,&offset,prepared_publish->capability.integrity_tag_inverse);",
             "return SensorSafeCrc32c_Calculate(bytes,offset);",
         )
@@ -17963,6 +17957,7 @@ def verify_runtime_result_port_static_mutations(
     source_text: str,
     owner_header_text: str,
     owner_source_text: str,
+    shared_alias_text: str,
 ) -> None:
     """Prove one-shot capability, deadline, and owner topology checks are live."""
 
@@ -18344,6 +18339,7 @@ def verify_runtime_result_port_static_mutations(
                     mutated_header,
                     mutated_source,
                     mutated_owner_source,
+                    shared_alias_text,
                 )
             except AssertionError as error:
                 require(
@@ -18368,6 +18364,8 @@ def validate_result_publish_candidate_contract(
     source_text: str,
 ) -> None:
     """Freeze the host-only two-phase result publication coordinator."""
+
+    shared_alias_text = decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h")
 
     require(
         "source_param_generation" not in strip_block_comments(source_text),
@@ -18445,10 +18443,10 @@ typedef enum {
     )
     require_exact_c_list(
         extract_named_typedef_struct_declarations(
-            source_text,
-            "SafetyResultPublishCandidateObjectDescriptor",
+            shared_alias_text,
+            "SafetyValueObjectDescriptor",
         ),
-        ("const unsigned char *bytes", "size_t size"),
+        ("const uint8_t *bytes", "size_t size"),
         "result publish object descriptor changed",
     )
     for macro_name, expected_value in {
@@ -18570,31 +18568,43 @@ typedef enum {
 
     overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultPublishCandidate_ObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_ObjectsOverlap",
         )
     )
     require(
-        "for(index=0U;index<left_size;index++)"
-        "{if(&left_bytes[index]==right_bytes){overlaps=true;}}"
+        "for(index=0U;index<first_size;index++)"
+        "{if(&first_object[index]==second_object){overlaps=true;}}"
         in overlap_definition
-        and "for(index=0U;index<right_size;index++)"
-        "{if(&right_bytes[index]==left_bytes){overlaps=true;}}"
+        and "for(index=0U;index<second_size;index++)"
+        "{if(&second_object[index]==first_object){overlaps=true;}}"
         in overlap_definition
-        and re.search(r"(?<!&)left_bytes\[index\]", overlap_definition) is None
-        and re.search(r"(?<!&)right_bytes\[index\]", overlap_definition) is None,
+        and re.search(r"(?<!&)first_object\[index\]", overlap_definition) is None
+        and re.search(r"(?<!&)second_object\[index\]", overlap_definition) is None,
         "result publish overlap helper must compare addresses without reads",
+    )
+    shared_non_null = canonical_c_token_text(
+        extract_named_c_function_definition(
+            shared_alias_text,
+            "SafetyValue_NonNullObjectsOverlap",
+        )
+    )
+    require(
+        "return(first_object!=NULL)&&(second_object!=NULL)&&"
+        "SafetyValue_ObjectsOverlap(first_object,first_size,second_object,second_size);"
+        in shared_non_null,
+        "result alias guard must check null pointers before scanning",
     )
     object_set_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultPublishCandidate_ObjectSetOverlaps",
+            shared_alias_text,
+            "SafetyValue_ObjectSetOverlaps",
         )
     )
     for fragment in (
         "for(left_index=0U;left_index<object_count;left_index++)",
         "for(right_index=left_index+1U;right_index<object_count;right_index++)",
-        "SafetyResultPublishCandidate_ObjectsOverlap("
+        "SafetyValue_NonNullObjectsOverlap("
         "objects[left_index].bytes,objects[left_index].size,"
         "objects[right_index].bytes,objects[right_index].size)",
     ):
@@ -18644,7 +18654,7 @@ typedef enum {
         )
         require(
             definition.count(
-                "constSafetyResultPublishCandidateObjectDescriptorobjects["
+                "constSafetyValueObjectDescriptorobjects["
                 + count_macro
                 + "]="
             )
@@ -18664,7 +18674,7 @@ typedef enum {
             and tuple(definition.find(fragment) for fragment in object_fragments)
             == tuple(sorted(definition.find(fragment) for fragment in object_fragments))
             and definition.count(
-                "SafetyResultPublishCandidate_ObjectSetOverlaps(objects,"
+                "SafetyValue_ObjectSetOverlaps(objects,"
                 + count_macro
                 + ")"
             )
@@ -19071,6 +19081,8 @@ def validate_result_update_publish_candidate_contract(
 ) -> None:
     """Freeze the host-only TRACK result-update publication coordinator."""
 
+    shared_alias_text = decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h")
+
     require(
         "source_param_generation" not in strip_block_comments(source_text),
         "result update publish candidate must bind the runtime safety "
@@ -19151,10 +19163,10 @@ typedef enum {
     )
     require_exact_c_list(
         extract_named_typedef_struct_declarations(
-            source_text,
-            "SafetyResultUpdatePublishCandidateObjectDescriptor",
+            shared_alias_text,
+            "SafetyValueObjectDescriptor",
         ),
-        ("const unsigned char *bytes", "size_t size"),
+        ("const uint8_t *bytes", "size_t size"),
         "result update publish object descriptor changed",
     )
     for macro_name, expected_value in {
@@ -19275,31 +19287,43 @@ typedef enum {
 
     overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultUpdatePublishCandidate_ObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_ObjectsOverlap",
         )
     )
     require(
-        "for(index=0U;index<left_size;index++)"
-        "{if(&left_bytes[index]==right_bytes){overlaps=true;}}"
+        "for(index=0U;index<first_size;index++)"
+        "{if(&first_object[index]==second_object){overlaps=true;}}"
         in overlap_definition
-        and "for(index=0U;index<right_size;index++)"
-        "{if(&right_bytes[index]==left_bytes){overlaps=true;}}"
+        and "for(index=0U;index<second_size;index++)"
+        "{if(&second_object[index]==first_object){overlaps=true;}}"
         in overlap_definition
-        and re.search(r"(?<!&)left_bytes\[index\]", overlap_definition) is None
-        and re.search(r"(?<!&)right_bytes\[index\]", overlap_definition) is None,
+        and re.search(r"(?<!&)first_object\[index\]", overlap_definition) is None
+        and re.search(r"(?<!&)second_object\[index\]", overlap_definition) is None,
         "result update publish overlap helper must compare addresses without reads",
+    )
+    shared_non_null = canonical_c_token_text(
+        extract_named_c_function_definition(
+            shared_alias_text,
+            "SafetyValue_NonNullObjectsOverlap",
+        )
+    )
+    require(
+        "return(first_object!=NULL)&&(second_object!=NULL)&&"
+        "SafetyValue_ObjectsOverlap(first_object,first_size,second_object,second_size);"
+        in shared_non_null,
+        "result alias guard must check null pointers before scanning",
     )
     object_set_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultUpdatePublishCandidate_ObjectSetOverlaps",
+            shared_alias_text,
+            "SafetyValue_ObjectSetOverlaps",
         )
     )
     for fragment in (
         "for(left_index=0U;left_index<object_count;left_index++)",
         "for(right_index=left_index+1U;right_index<object_count;right_index++)",
-        "SafetyResultUpdatePublishCandidate_ObjectsOverlap("
+        "SafetyValue_NonNullObjectsOverlap("
         "objects[left_index].bytes,objects[left_index].size,"
         "objects[right_index].bytes,objects[right_index].size)",
     ):
@@ -19349,7 +19373,7 @@ typedef enum {
         )
         require(
             definition.count(
-                "constSafetyResultUpdatePublishCandidateObjectDescriptorobjects["
+                "constSafetyValueObjectDescriptorobjects["
                 + count_macro
                 + "]="
             )
@@ -19370,7 +19394,7 @@ typedef enum {
             and tuple(definition.find(fragment) for fragment in object_fragments)
             == tuple(sorted(definition.find(fragment) for fragment in object_fragments))
             and definition.count(
-                "SafetyResultUpdatePublishCandidate_ObjectSetOverlaps(objects,"
+                "SafetyValue_ObjectSetOverlaps(objects,"
                 + count_macro
                 + ")"
             )
@@ -20145,6 +20169,8 @@ def validate_result_invalidate_candidate_contract(
 ) -> None:
     """Freeze the host-only RESULT_INVALIDATE owner/gate coordinator."""
 
+    shared_alias_text = decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h")
+
     canonical_header = canonical_c_token_text(strip_block_comments(header_text))
     canonical_source = canonical_c_token_text(
         strip_c_comments_preserve_layout(source_text)
@@ -20190,10 +20216,10 @@ typedef enum {
     )
     require_exact_c_list(
         extract_named_typedef_struct_declarations(
-            source_text,
-            "SafetyResultInvalidateCandidateObjectDescriptor",
+            shared_alias_text,
+            "SafetyValueObjectDescriptor",
         ),
-        ("const unsigned char *bytes", "size_t size"),
+        ("const uint8_t *bytes", "size_t size"),
         "result invalidate object descriptor changed",
     )
     require(
@@ -20263,31 +20289,43 @@ typedef enum {
 
     overlap_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultInvalidateCandidate_ObjectsOverlap",
+            shared_alias_text,
+            "SafetyValue_ObjectsOverlap",
         )
     )
     require(
-        "for(index=0U;index<left_size;index++)"
-        "{if(&left_bytes[index]==right_bytes){overlaps=true;}}"
+        "for(index=0U;index<first_size;index++)"
+        "{if(&first_object[index]==second_object){overlaps=true;}}"
         in overlap_definition
-        and "for(index=0U;index<right_size;index++)"
-        "{if(&right_bytes[index]==left_bytes){overlaps=true;}}"
+        and "for(index=0U;index<second_size;index++)"
+        "{if(&second_object[index]==first_object){overlaps=true;}}"
         in overlap_definition
-        and re.search(r"(?<!&)left_bytes\[index\]", overlap_definition) is None
-        and re.search(r"(?<!&)right_bytes\[index\]", overlap_definition) is None,
+        and re.search(r"(?<!&)first_object\[index\]", overlap_definition) is None
+        and re.search(r"(?<!&)second_object\[index\]", overlap_definition) is None,
         "result invalidate overlap helper must compare addresses without reads",
+    )
+    shared_non_null = canonical_c_token_text(
+        extract_named_c_function_definition(
+            shared_alias_text,
+            "SafetyValue_NonNullObjectsOverlap",
+        )
+    )
+    require(
+        "return(first_object!=NULL)&&(second_object!=NULL)&&"
+        "SafetyValue_ObjectsOverlap(first_object,first_size,second_object,second_size);"
+        in shared_non_null,
+        "result alias guard must check null pointers before scanning",
     )
     object_set_definition = canonical_c_token_text(
         extract_named_c_function_definition(
-            source_text,
-            "SafetyResultInvalidateCandidate_ObjectSetOverlaps",
+            shared_alias_text,
+            "SafetyValue_ObjectSetOverlaps",
         )
     )
     for fragment in (
         "for(left_index=0U;left_index<object_count;left_index++)",
         "for(right_index=left_index+1U;right_index<object_count;right_index++)",
-        "SafetyResultInvalidateCandidate_ObjectsOverlap("
+        "SafetyValue_NonNullObjectsOverlap("
         "objects[left_index].bytes,objects[left_index].size,"
         "objects[right_index].bytes,objects[right_index].size)",
     ):
@@ -20303,7 +20341,7 @@ typedef enum {
     )
     require(
         apply_objects_definition.count(
-            "constSafetyResultInvalidateCandidateObjectDescriptorobjects["
+            "constSafetyValueObjectDescriptorobjects["
             "SAFETY_RESULT_INVALIDATE_CANDIDATE_OBJECT_COUNT]="
         )
         == 1,
@@ -20336,7 +20374,7 @@ typedef enum {
             for fragment in object_fragments
         )
         and apply_objects_definition.count(
-            "SafetyResultInvalidateCandidate_ObjectSetOverlaps(objects,"
+            "SafetyValue_ObjectSetOverlaps(objects,"
             "SAFETY_RESULT_INVALIDATE_CANDIDATE_OBJECT_COUNT)"
         )
         == 1,
@@ -23480,33 +23518,38 @@ def verify_candidate_only_source_boundary() -> None:
 
     expected_includes = {
         "safety_output_binding_candidate.c": {
-            "safety_output_binding_candidate.h", "safety_position_input_binding_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
+            "safety_output_binding_candidate.h",
+            "safety_position_input_binding_candidate.h",
         },
         "safety_output_binding_candidate.h": {
             "safety_output_targets.h", "safety_position_coordinate_candidate.h",
             "safety_result_snapshot_candidate.h", "safety_session_config_candidate.h",
         },
         "safety_output_config_candidate.c": {
-            "safety_output_config_candidate.h", "Core/sensor_safe_crc32c.h",
+            "../../../Application/Src/app/interface_level/safety_output_config_candidate.c",
         },
         "safety_output_config_candidate.h": {
-            "safety_config_snapshot.h", "safety_relay_output.h", "safety_ao_output.h",
+            "../../../Application/Src/app/interface_level/safety_output_config_candidate.h",
         },
         "safety_config_generation_candidate.c": {
-            "safety_config_generation_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_config_generation_candidate.h",
         },
         "safety_config_generation_candidate.h": set(),
         "safety_motion_input_source_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_motion_input_source_candidate.h",
         },
         "safety_motion_input_source_candidate.h": {
             "safety_input_snapshot_internal.h",
         },
         "safety_position_coordinate_candidate.c": {
-            "safety_position_coordinate_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
             "safety_position_coordinate.h",
+            "safety_position_coordinate_candidate.h",
         },
         "safety_position_coordinate_candidate.h": set(),
         "safety_position_input_binding_candidate.c": {
@@ -23517,12 +23560,14 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_position_coordinate_candidate.h",
         },
         "safety_position_input_source_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_position_input_source_candidate.h",
         },
         "safety_position_input_source_candidate.h": {
             "safety_input_snapshot_internal.h",
         },
         "safety_sensor_input_source_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_sensor_input_source_candidate.h",
         },
         "safety_sensor_input_source_candidate.h": {
@@ -23531,23 +23576,26 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_input_snapshot_internal.h",
         },
         "safety_resolved_timing_envelope_candidate.c": {
-            "safety_resolved_timing_envelope_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_resolved_timing_envelope_candidate.h",
         },
         "safety_resolved_timing_envelope_candidate.h": {
             "safety_resolved_timing_internal.h",
         },
         "safety_resolved_timing_constraints_candidate.c": {
-            "safety_resolved_timing_constraints_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_resolved_timing_constraints_candidate.h",
         },
         "safety_resolved_timing_constraints_candidate.h": {
             "safety_resolved_timing_envelope_candidate.h",
         },
         "safety_session_config_candidate.c": {
-            "safety_session_config_candidate.h",
-            "safety_fixed_frequency_config_internal.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_fixed_frequency_config_internal.h",
+            "safety_session_config_candidate.h",
         },
         "safety_session_config_candidate.h": {
             "safety_config_generation_candidate.h",
@@ -23557,8 +23605,9 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_resolved_timing_constraints_candidate.h",
         },
         "safety_result_gate_candidate.c": {
-            "safety_result_gate_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_result_gate_candidate.h",
         },
         "safety_result_gate_candidate.h": {
             "safety_config_snapshot.h",
@@ -23566,6 +23615,7 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_stable_result_candidate.h",
         },
         "safety_result_invalidate_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_result_invalidate_candidate.h",
         },
         "safety_result_invalidate_candidate.h": {
@@ -23579,8 +23629,9 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_result_content_internal.h",
         },
         "safety_result_publish_candidate.c": {
-            "safety_result_publish_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_result_publish_candidate.h",
         },
         "safety_result_publish_candidate.h": {
             "safety_result_gate_candidate.h",
@@ -23588,8 +23639,9 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_runtime_result_port_candidate.h",
         },
         "safety_result_update_publish_candidate.c": {
-            "safety_result_update_publish_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_result_update_publish_candidate.h",
         },
         "safety_result_update_publish_candidate.h": {
             "safety_result_gate_candidate.h",
@@ -23604,13 +23656,17 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_result_payload_seqlock_candidate.h",
         },
         "safety_resource_ledger_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
+            "Core/sensor_safe_crc32c.h",
             "safety_resource_ledger_candidate.h",
-            "Core/sensor_safe_crc32c.h",
         },
-        "safety_resource_ledger_candidate.h": set(),
+        "safety_resource_ledger_candidate.h": {
+            "../../../Application/Src/app/interface_level/app_interface_resource_ids.h",
+        },
         "safety_preemption_admission_candidate.c": {
-            "safety_preemption_admission_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_preemption_admission_candidate.h",
         },
         "safety_preemption_admission_candidate.h": set(),
         "safety_runtime_fault_handoff_candidate.c": {
@@ -23631,6 +23687,7 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_runtime_fault_handoff_candidate.h",
         },
         "safety_runtime_ingress_candidate.c": {
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_runtime_ingress_candidate.h",
         },
         "safety_runtime_ingress_candidate.h": {
@@ -23639,15 +23696,17 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_stable_result_candidate.h",
         },
         "safety_runtime_owner_candidate.c": {
-            "safety_runtime_owner_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_runtime_owner_candidate.h",
         },
         "safety_runtime_owner_candidate.h": {
             "safety_runtime_internal.h",
         },
         "safety_runtime_projection_candidate.c": {
-            "safety_runtime_projection_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "safety_position_input_binding_candidate.h",
+            "safety_runtime_projection_candidate.h",
         },
         "safety_runtime_projection_candidate.h": {
             "safety_fixed_frequency_input_internal.h",
@@ -23656,8 +23715,9 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_session_config_candidate.h",
         },
         "safety_runtime_result_binding_candidate.c": {
-            "safety_runtime_result_binding_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_runtime_result_binding_candidate.h",
         },
         "safety_runtime_result_binding_candidate.h": {
             "safety_result_content_internal.h",
@@ -23665,16 +23725,18 @@ def verify_candidate_only_source_boundary() -> None:
             "safety_runtime_projection_candidate.h",
         },
         "safety_runtime_result_port_candidate.c": {
-            "safety_runtime_result_port_candidate.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_runtime_result_port_candidate.h",
         },
         "safety_runtime_result_port_candidate.h": {
             "safety_runtime_result_binding_candidate.h",
         },
         "safety_stable_result_candidate.c": {
-            "safety_stable_result_candidate.h",
-            "safety_fixed_frequency_config_internal.h",
+            "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
             "Core/sensor_safe_crc32c.h",
+            "safety_fixed_frequency_config_internal.h",
+            "safety_stable_result_candidate.h",
         },
         "safety_stable_result_candidate.h": {
             "safety_config_snapshot.h",
@@ -23686,8 +23748,8 @@ def verify_candidate_only_source_boundary() -> None:
     expected_system_includes = {
         "safety_output_binding_candidate.c": {"limits.h", "stdbool.h", "stddef.h", "string.h"},
         "safety_output_binding_candidate.h": {"stdint.h"},
-        "safety_output_config_candidate.c": {"limits.h", "stddef.h", "string.h"},
-        "safety_output_config_candidate.h": {"stdbool.h", "stdint.h"},
+        "safety_output_config_candidate.c": set(),
+        "safety_output_config_candidate.h": set(),
         "safety_config_generation_candidate.c": {
             "stddef.h",
             "string.h",
@@ -23976,6 +24038,42 @@ def verify_candidate_only_source_boundary() -> None:
             expected_includes[relative],
             expected_system_includes[relative],
         )
+        if relative in ("safety_output_config_candidate.c", "safety_output_config_candidate.h"):
+            forwarded_path = (
+                CPU2 / "Application/Src/app/interface_level" / relative
+            )
+            require(
+                forwarded_path.resolve(strict=True) == forwarded_path,
+                f"forwarded engineering output file changed identity: {relative}",
+            )
+            forwarded_text = decode_c_source(forwarded_path)
+            require(
+                "//" not in forwarded_text,
+                f"C++-style comment is forbidden in forwarded source: {relative}",
+            )
+            forwarded_code = strip_block_comments(forwarded_text)
+            if relative.endswith(".c"):
+                expected_forwarded_quoted = {
+                    "../../../../Services/Safety/Internal/Config/safety_relay_config_values_internal.h",
+                    "../../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h",
+                    "Core/sensor_safe_crc32c.h",
+                    "safety_output_config_candidate.h",
+                }
+                expected_forwarded_system = {"limits.h", "stddef.h", "string.h"}
+            else:
+                expected_forwarded_quoted = {
+                    "safety_ao_output.h",
+                    "safety_config_snapshot.h",
+                    "safety_relay_output.h",
+                }
+                expected_forwarded_system = {"stdbool.h", "stdint.h"}
+            validate_candidate_include_boundary(
+                forwarded_path.relative_to(CPU2).as_posix(),
+                forwarded_code,
+                expected_forwarded_quoted,
+                expected_forwarded_system,
+            )
+            code += "\n" + forwarded_code
         require(
             re.search(r"\b(float|double)\b", code) is None,
             f"floating-point type leaked into candidate-only source: {relative}",
@@ -24154,8 +24252,6 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeOwnerCandidate_ActionTicketIsValid",
             "SafetyRuntimeOwnerCandidate_ActionTicketMatchesState",
             "SafetyRuntimeOwnerCandidate_AdvanceActionTicketRetryGeneration",
-            "SafetyRuntimeOwnerCandidate_AppendU32Le",
-            "SafetyRuntimeOwnerCandidate_AppendU64Le",
             "SafetyRuntimeOwnerCandidate_Bind",
             "SafetyRuntimeOwnerCandidate_BindResultInputEvidence",
             "SafetyRuntimeOwnerCandidate_BuildActionCompletedEvent",
@@ -24171,8 +24267,6 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeOwnerCandidate_ContextMatchesBinding",
             "SafetyRuntimeOwnerCandidate_Init",
             "SafetyRuntimeOwnerCandidate_InitObjectsOverlap",
-            "SafetyRuntimeOwnerCandidate_NonNullObjectsOverlap",
-            "SafetyRuntimeOwnerCandidate_ObjectsOverlap",
             "SafetyRuntimeOwnerCandidate_ResultEvidenceObjectsOverlap",
             "SafetyRuntimeOwnerCandidate_SealActionTicket",
             "SafetyRuntimeOwnerCandidate_SealBinding",
@@ -24243,6 +24337,7 @@ def verify_candidate_only_source_boundary() -> None:
     validate_runtime_owner_candidate_contract(
         owner_texts["candidate/safety_runtime_owner_candidate.h"],
         owner_texts["candidate/safety_runtime_owner_candidate.c"],
+        decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h"),
     )
 
     result_binding_texts = {
@@ -24263,8 +24358,6 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeOwnerCandidate_ValidatePendingActionTicket",
             "SafetyRuntimeProjectionCandidate_BuildSampleForContext",
             "SafetyRuntimeResultBindingCandidate",
-            "SafetyRuntimeResultBindingCandidate_AppendU32Le",
-            "SafetyRuntimeResultBindingCandidate_AppendU64Le",
             "SafetyRuntimeResultBindingCandidate_AdvanceRetryGeneration",
             "SafetyRuntimeResultBindingCandidate_CalculateCrc",
             "SafetyRuntimeResultBindingCandidate_CopiesAreValid",
@@ -24379,13 +24472,10 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeResultPortCandidateAdvance",
             "SafetyRuntimeResultPortCandidateCanonicalRecord",
             "SafetyRuntimeResultPortCandidateCapability",
-            "SafetyRuntimeResultPortCandidateObjectDescriptor",
             "SafetyRuntimeResultPortCandidatePreparedPublish",
             "SafetyRuntimeResultPortCandidateResult",
             "SafetyRuntimeResultPortCandidate_ActionTicketsEqual",
             "SafetyRuntimeResultPortCandidate_ActionTicketsAreRetrySuccessors",
-            "SafetyRuntimeResultPortCandidate_AppendU32Le",
-            "SafetyRuntimeResultPortCandidate_AppendU64Le",
             "SafetyRuntimeResultPortCandidate_BindingsEqual",
             "SafetyRuntimeResultPortCandidate_BindingsAreRetrySuccessors",
             "SafetyRuntimeResultPortCandidate_CalculateCapabilityTag",
@@ -24406,7 +24496,6 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeResultPortCandidate_MakePublishCompletedEvent",
             "SafetyRuntimeResultPortCandidate_MapOwnerResult",
             "SafetyRuntimeResultPortCandidate_ObjectSetOverlaps",
-            "SafetyRuntimeResultPortCandidate_ObjectsOverlap",
             "SafetyRuntimeResultPortCandidate_PositionValuesEqual",
             "SafetyRuntimeResultPortCandidate_PrepareObjectsOverlap",
             "SafetyRuntimeResultPortCandidate_PreparePublish",
@@ -24487,6 +24576,7 @@ def verify_candidate_only_source_boundary() -> None:
             "candidate/safety_runtime_result_port_candidate.c"
         ],
         owner_texts["candidate/safety_runtime_owner_candidate.c"],
+        decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h"),
     )
     verify_runtime_result_port_static_mutations(
         result_port_texts[
@@ -24497,6 +24587,7 @@ def verify_candidate_only_source_boundary() -> None:
         ],
         owner_texts["candidate/safety_runtime_owner_candidate.h"],
         owner_texts["candidate/safety_runtime_owner_candidate.c"],
+        decode_c_source(CPU2 / "Services/Safety/Internal/Core/safety_value_helpers_internal.h"),
     )
 
     result_publish_texts = {
@@ -24666,7 +24757,10 @@ def verify_candidate_only_source_boundary() -> None:
         ],
     )
     validate_result_update_publish_host_contract(
-        decode_c_source(TESTS / "test_safety_result_update_publish.c")
+        decode_archived_host_contract_source(
+            "LTD_MAIN_CPU2/tests/safety/test_safety_result_update_publish.c",
+            "1db31fe5df22b9d5a9f8d9af4be7d4501ed825632c1140074b4a36ed98d6278d",
+        )
     )
 
     result_invalidate_texts = {
@@ -24788,8 +24882,6 @@ def verify_candidate_only_source_boundary() -> None:
             "SafetyRuntimeIngressCandidate_ExternalObjectsOverlap",
             "SafetyRuntimeIngressCandidate_MapOwnerResult",
             "SafetyRuntimeIngressCandidate_MapProjectionFailure",
-            "SafetyRuntimeIngressCandidate_NonNullObjectsOverlap",
-            "SafetyRuntimeIngressCandidate_ObjectsOverlap",
             "SafetyRuntimeIngressCandidateResult",
             "SafetyRuntimeIngressCandidateSampleAdvance",
             "SafetyRuntimeOwnerCandidateActionTicket",
@@ -25038,7 +25130,10 @@ def verify_candidate_only_source_boundary() -> None:
         ],
     )
     validate_runtime_fault_result_close_host_contract(
-        decode_c_source(TESTS / "test_safety_result_gate.c")
+        decode_archived_host_contract_source(
+            "LTD_MAIN_CPU2/tests/safety/test_safety_result_gate.c",
+            "afb249ac9e2baf20794f42327aa56304545ba2ff4bd56c2a6a19d2bdd3e1e9f8",
+        )
     )
     verify_runtime_fault_result_close_static_mutations(
         fault_result_close_texts[
@@ -25100,10 +25195,33 @@ def verify_candidate_only_source_boundary() -> None:
         == set(CANDIDATE_ONLY_HOST_SYMBOL_OWNERS),
         "runtime fault host-call count manifest is incomplete",
     )
-    validation_c_sources = sorted(
-        source for source in TESTS.rglob("*.c")
+    live_caller_sources = {
+        source.relative_to(TESTS).as_posix(): decode_c_source(source)
+        for source in sorted(TESTS.rglob("*.c"))
         if CANDIDATE_SOURCES not in source.parents
+    }
+    archived_caller_sources = {
+        "test_safety_interface_pipeline.c": decode_archived_host_contract_source(
+            "LTD_MAIN_CPU2/tests/safety/test_safety_interface_pipeline.c",
+            "3fd01cf66974bed5e8e5871a91b515b11c85d8c2ed08b6601cdf0575b2acf8fe",
+        ),
+        "test_safety_result_gate.c": decode_archived_host_contract_source(
+            "LTD_MAIN_CPU2/tests/safety/test_safety_result_gate.c",
+            "afb249ac9e2baf20794f42327aa56304545ba2ff4bd56c2a6a19d2bdd3e1e9f8",
+        ),
+        "test_safety_result_invalidate.c": decode_archived_host_contract_source(
+            "LTD_MAIN_CPU2/tests/safety/test_safety_result_invalidate.c",
+            "4393b258e19aee12b4e207fae0b8cd593470757943f4208341c1ec6836fc56d9",
+        ),
+    }
+    require(
+        set(live_caller_sources).isdisjoint(archived_caller_sources),
+        "a retired candidate-only host caller is present in the live source tree",
     )
+    caller_codes = {
+        relative: lexical_identifier_text(lexical_c_lines(source_text))
+        for relative, source_text in (live_caller_sources | archived_caller_sources).items()
+    }
     for symbol, owner in CANDIDATE_ONLY_HOST_SYMBOL_OWNERS.items():
         require(
             owner in CANDIDATE_ONLY_ARM_DEFINED_SYMBOL_MANIFEST
@@ -25111,19 +25229,10 @@ def verify_candidate_only_source_boundary() -> None:
             "candidate-only host route provider is invalid: "
             f"{symbol} -> {owner}",
         )
-        actual_callers: set[str] = set()
-        for validation_source in validation_c_sources:
-            validation_relative = validation_source.relative_to(
-                TESTS
-            ).as_posix()
-            validation_code = lexical_identifier_text(
-                lexical_c_lines(decode_c_source(validation_source))
-            )
-            if re.search(
-                r"\b" + re.escape(symbol) + r"\b",
-                validation_code,
-            ) is not None:
-                actual_callers.add(validation_relative)
+        actual_callers = {
+            relative for relative, code in caller_codes.items()
+            if re.search(r"\b" + re.escape(symbol) + r"\b", code) is not None
+        }
         require(
             actual_callers == CANDIDATE_ONLY_HOST_SYMBOL_CALLERS[symbol],
             "candidate-only host caller whitelist changed: "
@@ -25135,11 +25244,7 @@ def verify_candidate_only_source_boundary() -> None:
             f"{symbol}",
         )
         for caller in sorted(actual_callers):
-            caller_code = lexical_identifier_text(
-                lexical_c_lines(
-                    decode_c_source(TESTS / caller)
-                )
-            )
+            caller_code = caller_codes[caller]
             identifier_count = len(
                 re.findall(r"\b" + re.escape(symbol) + r"\b", caller_code)
             )
@@ -25156,9 +25261,7 @@ def verify_candidate_only_source_boundary() -> None:
                 f"calls={direct_call_count}",
             )
 
-    interface_pipeline_text = decode_c_source(
-        TESTS / "test_safety_interface_pipeline.c"
-    )
+    interface_pipeline_text = archived_caller_sources["test_safety_interface_pipeline.c"]
     interface_pipeline_identifiers = lexical_identifier_text(
         lexical_c_lines(interface_pipeline_text)
     )
@@ -27761,8 +27864,9 @@ typedef enum {
         )
 
     coordinate_test_relative = "test_safety_position_coordinate.c"
-    coordinate_test_text = decode_c_source(
-        TESTS / coordinate_test_relative
+    coordinate_test_text = decode_archived_host_contract_source(
+        "LTD_MAIN_CPU2/tests/safety/test_safety_position_coordinate.c",
+        "6645b8aeff6e853bdceb5f6369f5c7f47305cec9feab79779783ddc028666c3d",
     )
     require(
         "//" not in coordinate_test_text,
@@ -28065,8 +28169,9 @@ typedef enum {
     binding_source_text = decode_c_source(
         CANDIDATE_SOURCES / "safety_position_input_binding_candidate.c"
     )
-    binding_test_text = decode_c_source(
-        TESTS / "test_safety_position_input_binding.c"
+    binding_test_text = decode_archived_host_contract_source(
+        "LTD_MAIN_CPU2/tests/safety/test_safety_position_input_binding.c",
+        "c2853e95331793d8e3298a7ae7033a6b4e9d44a152d0d6f2e5aade2c6757b0ea",
     )
     require(
         "//" not in binding_test_text,
@@ -28806,7 +28911,102 @@ def collect_matrix_inventory(matrix: dict[str, Any]) -> list[str]:
     return sorted(selected)
 
 
-def verify_product_compile_manifest(selected: list[str]) -> None:
+def select_product_compile_entries(
+    entries: Any, build_root: Path,
+) -> list[dict[str, str]]:
+    """Bind recipes to the two CPU2 CMake targets and return the ordinary target."""
+    require(isinstance(entries, list), "CPU2 compile_commands root must be a list")
+    ordinary_target = "LTD_MAIN_CPU2.elf.dir"
+    engineering_target = "LTD_MAIN_CPU2_INTERFACE_LEVEL_ENGINEERING.elf.dir"
+    cpu2_root = CPU2.resolve(strict=True)
+    engineering_extra = {
+        "tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_sensor_safe_bench.c",
+        "tests/safety/TemporaryDebug/SafetyInterfaceLevel/app_interface_simulation_peer.c",
+    }
+    sources_by_target: dict[str, dict[str, dict[str, str]]] = {
+        ordinary_target: {},
+        engineering_target: {},
+    }
+    role_flags = ("CPU2_INTERFACE_LEVEL_HOST", "CPU2_INTERFACE_LEVEL_ENGINEERING")
+    for entry in entries:
+        require(isinstance(entry, dict), "CPU2 compile command must be an object")
+        file_value = entry.get("file")
+        output_value = entry.get("output")
+        directory_value = entry.get("directory")
+        command = entry.get("command")
+        require(
+            all(isinstance(value, str) and value for value in
+                (file_value, output_value, directory_value, command)),
+            "CPU2 compile command lacks file/output/directory/command",
+        )
+        directory = Path(directory_value).resolve(strict=True)
+        require(directory == build_root, "CPU2 compile recipe directory differs from build root")
+        output = (directory / output_value).resolve(strict=False)
+        require(output.is_relative_to(build_root), "CPU2 compile object escapes build root")
+        parts = output.relative_to(build_root).parts
+        require(
+            len(parts) >= 3 and parts[0] == "CMakeFiles"
+            and parts[1] in sources_by_target and output.suffix in {".o", ".obj"},
+            "CPU2 compile object has an unknown target or suffix",
+        )
+        source = (directory / file_value).resolve(strict=False)
+        require(source.is_relative_to(cpu2_root), "CPU2 compile source escapes the CPU2 tree")
+        relative_source = source.relative_to(cpu2_root).as_posix()
+        require(
+            Path(*parts[2:]).as_posix() == relative_source + output.suffix,
+            "CPU2 compile source does not match target object name",
+        )
+        target = parts[1]
+        require(
+            relative_source not in sources_by_target[target],
+            "CPU2 compile source is repeated within its target",
+        )
+
+        arguments = [argument.strip('"') for argument in shlex.split(command, posix=False)]
+        require(
+            arguments.count("-o") == 1 and arguments.count("-c") == 1
+            and arguments.index("-o") + 1 < len(arguments)
+            and arguments.index("-c") + 1 < len(arguments),
+            "CPU2 compile recipe source or output is ambiguous",
+        )
+        require(
+            (directory / arguments[arguments.index("-o") + 1]).resolve(strict=False) == output
+            and (directory / arguments[arguments.index("-c") + 1]).resolve(strict=False) == source,
+            "CPU2 compile recipe source or output differs from database entry",
+        )
+        require(
+            not any(argument.startswith("@") or ",@" in argument for argument in arguments),
+            "CPU2 compile recipe contains an opaque response file",
+        )
+        seen_role_flags = [
+            argument for argument in arguments
+            if (argument.startswith("-") and any(role in argument for role in role_flags))
+            or argument.split("=", 1)[0] in role_flags
+        ]
+        expected_role = role_flags[int(target == engineering_target)]
+        require(
+            seen_role_flags == [f"-D{expected_role}=1"],
+            "CPU2 compile recipe has an incorrect or overridden target role macro",
+        )
+        sources_by_target[target][relative_source] = entry
+
+    ordinary = sources_by_target[ordinary_target]
+    require(ordinary, "CPU2 product target has no compile commands")
+    require(
+        not engineering_extra.intersection(ordinary),
+        "CPU2 engineering-only source entered the ordinary target",
+    )
+    variant = read_cmake_cache_value_from(build_root / "CMakeCache.txt", "CPU2_BUILD_VARIANT")
+    require(variant in {"debug", "release"}, "CPU2 compile database build variant is invalid")
+    expected_engineering = (set(ordinary) | engineering_extra) if variant == "debug" else set()
+    require(
+        sources_by_target[engineering_target].keys() == expected_engineering,
+        "CPU2 engineering target source inventory differs from the approved build definition",
+    )
+    return list(ordinary.values())
+
+
+def load_product_compile_entries() -> list[dict[str, str]]:
     require(
         PRODUCT_COMPILE_COMMANDS.is_file(),
         "CPU2 compile_commands.json is missing; configure/build the product "
@@ -28816,7 +29016,13 @@ def verify_product_compile_manifest(selected: list[str]) -> None:
         PRODUCT_COMPILE_COMMANDS.read_text(encoding="utf-8-sig", errors="strict"),
         object_pairs_hook=reject_duplicate_json_keys,
     )
-    require(isinstance(entries, list), "CPU2 compile_commands root must be a list")
+    return select_product_compile_entries(
+        entries, PRODUCT_COMPILE_COMMANDS.parent.resolve(strict=True),
+    )
+
+
+def verify_product_compile_manifest(selected: list[str]) -> None:
+    entries = load_product_compile_entries()
     compiled: list[str] = []
     for entry in entries:
         require(isinstance(entry, dict), "CPU2 compile command must be an object")
@@ -29516,6 +29722,80 @@ def collect_usart1_init2_implementation_evidence() -> dict[str, str]:
     }
 
 
+def verify_cpu2_usart1_debug_selector() -> Path:
+    """Bind the two effective RX values to the public serial header and shared selector."""
+    header = ROOT / "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+    comments = r"/\*[\s\S]*?\*/|//[^\r\n]*"
+    serial = re.sub(comments, " ", decode_c_source(SERIAL_COMMAND_HEADER))
+    shared = re.sub(comments, " ", decode_c_source(header))
+    require(
+        re.findall(r'(?m)^\s*#\s*include\s+"([^"\n]+)"', serial).count(
+            "../../Services/cpu2_build_config.h"
+        ) == 1
+        and "CPU2_USART1_COMMAND_RX_ENABLED" not in serial,
+        "CPU2 USART1 RX selector path or competing serial header definition changed",
+    )
+    directives = [line.strip() for line in shared.splitlines() if line.strip()]
+    require(
+        directives[:7] == [
+            "#ifndef CPU2_BUILD_CONFIG_H_",
+            "#define CPU2_BUILD_CONFIG_H_",
+            "#if defined(DEBUG)",
+            "#define CPU2_USART1_COMMAND_RX_ENABLED 1U",
+            "#else",
+            "#define CPU2_USART1_COMMAND_RX_ENABLED 0U",
+            "#endif",
+        ]
+        and shared.count("CPU2_USART1_COMMAND_RX_ENABLED") == 2,
+        "CPU2 USART1 shared selector must enable Debug and disable Release",
+    )
+    return header
+
+
+def cpu2_usart1_selector_bundle_sha256() -> str:
+    selector = verify_cpu2_usart1_debug_selector()
+    component_digests = [hashlib.sha256(path.read_bytes()).hexdigest()
+                         for path in (SERIAL_COMMAND_HEADER, selector)]
+    return hashlib.sha256(":".join(component_digests).encode("ascii")).hexdigest()
+
+
+def verify_cmake_usart1_debug_route(code: str) -> None:
+    """Check the declared variant selector independently of the optimization axis."""
+    active = re.sub(r"(?m)^[ \t]*#[^\r\n]*", "", code)
+    selector = "$<$<STREQUAL:${CPU2_BUILD_VARIANT_LOWER},debug>:DEBUG>"
+    block = re.findall(
+        r"(?m)^target_compile_definitions\(\$\{TARGET\} PRIVATE\s*\n(.*?)^\)",
+        active,
+        re.DOTALL,
+    )
+    require(
+        len(block) == 1 and block[0].split().count(selector) == 1
+        and active.count(selector) == 1
+        and not any(word in block[0] for word in ("CMAKE_BUILD_TYPE", "$<CONFIG:"))
+        and "CPU2_USART1_COMMAND_RX_ENABLED" not in active
+        and not re.search(r"(?<!\S)(?:-D|-U)DEBUG\b", active),
+        "CPU2 CMake must select USART1 RX by build variant without competing overrides",
+    )
+
+
+def cubeide_usart1_rx_from_compiler(configuration: Any, configuration_name: str) -> int:
+    c_compilers = [
+        tool for tool in configuration.findall(".//tool")
+        if (tool.get("superClass") or "").endswith(".tool.c.compiler")
+    ]
+    require(len(c_compilers) == 1, "CPU2 CubeIDE configuration must have one managed C compiler")
+    options = c_compilers[0].findall("./option[@valueType='definedSymbols']")
+    require(len(options) == 1, "CPU2 CubeIDE C compiler definitions are missing or ambiguous")
+    definitions = [item.get("value", "") for item in options[0].findall("listOptionValue")]
+    debug = [definition for definition in definitions if definition.split("=", 1)[0] == "DEBUG"]
+    require(
+        (configuration_name == "Debug" and debug == ["DEBUG"])
+        or (configuration_name == "Release" and debug == []),
+        "CPU2 CubeIDE managed C DEBUG definition differs from its configuration",
+    )
+    return int(bool(debug))
+
+
 def collect_cmake_identity_inventory(
     historical_source_count: int,
     current_source_count: int,
@@ -29539,22 +29819,7 @@ def collect_cmake_identity_inventory(
         flags=re.DOTALL,
     )
     require(variant_block is not None, "CPU2 CMake variant branch changed")
-    require(
-        re.search(
-            r"set\(CPU2_COMMAND_RX_ENABLED\s+1\)",
-            variant_block.group("debug"),
-        )
-        is not None,
-        "CPU2 CMake debug variant no longer resolves USART1 RX to 1",
-    )
-    require(
-        re.search(
-            r"set\(CPU2_COMMAND_RX_ENABLED\s+0\)",
-            variant_block.group("release"),
-        )
-        is not None,
-        "CPU2 CMake release variant no longer resolves USART1 RX to 0",
-    )
+    verify_cmake_usart1_debug_route(code)
     require(
         "CMAKE_BUILD_TYPE" not in variant_block.group(0)
         and "$<CONFIG:" not in variant_block.group(0),
@@ -29568,15 +29833,6 @@ def collect_cmake_identity_inventory(
         )
         is not None,
         "CPU2 CMake variant values changed",
-    )
-    require(
-        re.search(
-            r"CPU2_USART1_COMMAND_RX_ENABLED="
-            r"\$\{CPU2_COMMAND_RX_ENABLED\}",
-            code,
-        )
-        is not None,
-        "CPU2 CMake USART1 RX compile definition changed",
     )
     require(
         "$<$<CONFIG:Debug>:-Og -g3>" in code
@@ -29675,7 +29931,9 @@ def collect_cmake_identity_inventory(
         PRODUCT_CMAKE_DEFINITION,
         PRODUCT_CMAKE_BUILD_SCRIPT,
     )
-    fingerprint = configuration_text_bundle_sha256(definition_paths)
+    cmake_digest = configuration_text_bundle_sha256(definition_paths)
+    route_digest = cpu2_usart1_selector_bundle_sha256()
+    fingerprint = hashlib.sha256(f"{cmake_digest}:{route_digest}".encode("ascii")).hexdigest()
     common: dict[str, Any] = {
         "buildSystem": "CMake-Ninja",
         "buildConfigurationId": "N/A",
@@ -29684,12 +29942,14 @@ def collect_cmake_identity_inventory(
         "definitionFingerprintScope": (
             "sha256(compact_sorted_key_json(sorted[{path,utf8TextLf}]));"
             "inputs=.github/workflows/build_cpu2.yml,LTD_MAIN_CPU2/"
-            "CMakeLists.txt,tools/build_cpu2.sh;not_recipe_hash"
+            "CMakeLists.txt,tools/build_cpu2.sh;plus=serial_command.h,cpu2_build_config.h_raw_sha256_bundle;not_recipe_hash"
         ),
         "definitionEvidencePaths": [
             ".github/workflows/build_cpu2.yml",
             "LTD_MAIN_CPU2/CMakeLists.txt",
             "tools/build_cpu2.sh",
+            "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+            "LTD_MAIN_CPU2/Services/cpu2_build_config.h",
         ],
         "historicalEvidencePaths": [
             "outputs/sensor-safety-a0-20260930/inventory/"
@@ -29752,8 +30012,7 @@ def collect_cubeide_identity_inventory(
     except ET.ParseError as error:
         raise AssertionError(f"CPU2 .cproject XML is invalid: {error}") from error
 
-    default_rx = cubeide_header_default_usart1_rx()
-    require(default_rx == 1, "CPU2 CubeIDE USART1 RX default changed")
+    route_digest = cpu2_usart1_selector_bundle_sha256()
     records: list[dict[str, Any]] = []
     for configuration in cproject_root.findall(".//cconfiguration"):
         configuration_id = configuration.get("id")
@@ -29851,6 +30110,7 @@ def collect_cubeide_identity_inventory(
             "CPU2 CubeIDE configuration unexpectedly defines USART1 RX: "
             f"{configuration_id}",
         )
+        resolved_rx = cubeide_usart1_rx_from_compiler(configuration, configuration_name)
         evidence_log = configuration_name.lower()
         records.append(
             {
@@ -29861,24 +30121,25 @@ def collect_cubeide_identity_inventory(
                 "buildConfigurationId": configuration_id,
                 "cpu2BuildVariant": "N/A",
                 "cmakeBuildType": "N/A",
-                "macroDefinition": "undefined_uses_header_default",
-                "resolvedCpu2Usart1CommandRxEnabled": default_rx,
-                "init2Branch": "RX_DMA_ENABLED",
+                "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+                "resolvedCpu2Usart1CommandRxEnabled": resolved_rx,
+                "init2Branch": ("RX_DMA_ENABLED" if resolved_rx else "IDLE_DMA_NVIC_DISABLED"),
                 "buildOutputPath": build_output_path,
                 "managedBuildProperties": managed_build_properties,
                 "managedArtifactName": managed_artifact_name,
                 "managedBuildArtefactType": managed_artifact_type,
                 "managedArtifactExtension": managed_artifact_extension,
                 "definitionFingerprintSha256": hashlib.sha256(
-                    fragment
+                    fragment + b"\n" + route_digest.encode("ascii")
                 ).hexdigest(),
                 "definitionFingerprintScope": (
-                    "sha256(ET.tostring(cconfiguration,encoding=utf-8));"
+                    "sha256(ET.tostring(cconfiguration,encoding=utf-8)+LF+header_bundle_sha256_ascii);"
                     "not_recipe_hash"
                 ),
                 "definitionEvidencePaths": [
                     "LTD_MAIN_CPU2/.cproject",
                     "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+                    "LTD_MAIN_CPU2/Services/cpu2_build_config.h",
                 ],
                 "historicalEvidencePaths": [
                     "outputs/sensor-safety-a0-20260930/inventory/"
@@ -30157,9 +30418,10 @@ def validate_build_identity_inventory_shape(
             record.get("cpu2BuildVariant") == "N/A"
             and record.get("cmakeBuildType") == "N/A"
             and record.get("macroDefinition")
-            == "undefined_uses_header_default"
-            and record.get("resolvedCpu2Usart1CommandRxEnabled") == 1
-            and record.get("init2Branch") == "RX_DMA_ENABLED"
+            == "debug_defined_in_managed_c_compiler_selects_shared_header"
+            and record.get("resolvedCpu2Usart1CommandRxEnabled") == int(record.get("buildConfiguration") == "Debug")
+            and record.get("init2Branch")
+            == ("RX_DMA_ENABLED" if record.get("buildConfiguration") == "Debug" else "IDLE_DMA_NVIC_DISABLED")
             and isinstance(record.get("managedBuildProperties"), str)
             and (
                 "org.eclipse.cdt.build.core.buildType="
@@ -33549,8 +33811,13 @@ def build_ordinary_command_lifecycle_static_inventory() -> dict[str, Any]:
         for write_id, path, function, right_hand_side, classification
         in ORDINARY_MEASUREMENT_DEVICE_STATUS_WRITE_SPECS
     ]
+    for lock in command_argument_capture_callee_token_locks:
+        prior = ORDINARY_CAPTURE_PREDECESSOR_TOKEN_SHA256.get(lock["function"])
+        if prior is not None:
+            lock["compatiblePriorTokenSha256"] = prior
+    parent_address_escapes.extend(dict(row) for row in ORDINARY_OIL_SNAPSHOT_READS)
     return {
-        "schemaVersion": 5,
+        "schemaVersion": 6,
         "recordType": "CPU2_ORDINARY_COMMAND_LIFECYCLE_STATIC_INVENTORY",
         "status": "static_inventory_gate_neutral",
         "basis": {
@@ -33569,8 +33836,10 @@ def build_ordinary_command_lifecycle_static_inventory() -> dict[str, Any]:
             "semanticPointerAliasProofClaimed": 0,
             "memberDerivedContainerOfAliasProofClaimed": 0,
             "parentAddressEscapePolicy": (
-                "raw_C_exact_allowlist_new_root_or_device_status_escape_"
-                "fails_closed"
+                "exact_local_callee_or_full_read_only_byte_loop_binding"
+            ),
+            "openRiskObservations": (
+                "historical_baseline_descriptions_retained_require_target_revalidation_before_any_closure"
             ),
             "controlledMarkerPrefilterPolicy": (
                 "public_and_private_capture_names_device_parameter_and_"
@@ -33585,8 +33854,7 @@ def build_ordinary_command_lifecycle_static_inventory() -> dict[str, Any]:
                 "first_members_share_the_measurement_parent_address"
             ),
             "readOnlyParentCalleePolicy": (
-                "exact_canonical_token_hash_for_entry_and_transitive_local_"
-                "read_only_chain"
+                "exact_canonical_token_hash_after_reviewed_AO_cast_normalization"
             ),
             "writableParentCalleePolicy": (
                 "member_multiset_no_parameter_forwarding_and_exact_"
@@ -33687,7 +33955,7 @@ def build_ordinary_command_lifecycle_static_inventory() -> dict[str, Any]:
                 "inactive_by_current_command_mismatch_retained_for_recovery"
             ),
             "fc10CandidateParse": (
-                "live_parse_before_final_validation_not_an_acceptance_point"
+                "request_decoded_to_local_candidate_AO_relay_and_simulation_checks_precede_RAM_commit"
             ),
             "ordinaryExecutionOwner": "App_ExecuteMeasureCommand",
         },
@@ -34137,15 +34405,30 @@ def validate_read_only_device_parameter_parent_callee_chain(
     """Lock the complete local token chain reached by the read-only escape."""
 
     path = "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c"
+    # Recognize only the complete set of reviewed explicit conversions.
+    casts = {
+        "ao_load_default_config": (
+            ("config->work_mode=(uint32_t)AO_WORK_MODE_DISABLED;", "config->work_mode=AO_WORK_MODE_DISABLED;"),
+            ("config->current_mode=(uint32_t)AO_CURRENT_MODE_NE;", "config->current_mode=AO_CURRENT_MODE_NE;"),
+            ("config->output_source=(uint32_t)AO_PROCESS_SOURCE_TANK_LEVEL;", "config->output_source=AO_PROCESS_SOURCE_TANK_LEVEL;"),
+            ("config->fault_mode=(uint32_t)AO_FAULT_ACTION_OUTPUT_CURRENT;", "config->fault_mode=AO_FAULT_ACTION_OUTPUT_CURRENT;"),
+        ),
+        "ao_source_range_max_01mm": (
+            ("source==(uint32_t)AO_PROCESS_SOURCE_WATER_LEVEL", "source==AO_PROCESS_SOURCE_WATER_LEVEL"),
+        ),
+    }
     for function, expected_sha256, _role in (
         ORDINARY_READ_ONLY_DEVICE_PARAMETER_CALLEE_SPECS
     ):
         definition = ordinary_structural_identifier_text(
             extract_named_c_function_definition(source_texts[path], function)
         )
-        actual_sha256 = hashlib.sha256(
-            canonical_c_token_text(definition).encode("utf-8")
-        ).hexdigest()
+        canonical = canonical_c_token_text(definition)
+        current_casts = casts.get(function, ())
+        if current_casts and all(canonical.count(new) == 1 for new, _old in current_casts):
+            for new, old in current_casts:
+                canonical = canonical.replace(new, old, 1)
+        actual_sha256 = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         require(
             actual_sha256 == expected_sha256,
             "ordinary read-only parent callee token contract changed: "
@@ -34186,6 +34469,244 @@ def validate_ordinary_command_argument_capture_callee_chain(
         )
 
 
+ORDINARY_FC10_PARAMETER_TRANSACTION_ORDER = (
+    'if (DeviceParams_IsHostParameterAccessBlocked())',
+    'previous_params = g_deviceParams;',
+    'candidate_params = previous_params;',
+    'apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, &candidate_params);',
+    'if (prepare_ao_params_for_write(&previous_params, &candidate_params, startAddr, regCount) != 0)',
+    '!RelayAlarmConfig_WriteCandidateIsValid(&candidate_params, startAddr, regCount)',
+    'candidate_params.ao_output.work_mode == (uint32_t)AO_WORK_MODE_DISABLED',
+    'if (!DeviceParams_IsMutationActive(param_write_lease))',
+    'g_deviceParams = candidate_params;',
+    'if (apply_result != (uint32_t)NO_ERROR) { g_deviceParams = previous_params;',
+    'if (candidate_rejection != 0U)',
+    'return Response10FinishParameterWrite(param_write_lease, sendframe, 3);',
+    'DeviceParams_CaptureWriteSnapshot(&previous_params);',
+    'DeviceCommandArguments_RecordWrite(startAddr, regCount);',
+    'if (LtdModbus_RangeContains(startAddr, regCount, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE))',
+    'DeviceCommandArguments_CapturePending(g_deviceParams.command);',
+    'AoOutput_SetSimulationEnabled(candidate_simulation_enabled);',
+    'WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);',
+    'if (persist_write != 0)',
+    'need_save = 1;',
+    'if (need_save != 0)',
+    'const uint32_t save_request_result = DeviceParams_RequestSaveInMutation(param_write_lease);',
+    'if (save_request_result != (uint32_t)NO_ERROR)',
+    'return Response10FinishParameterWrite(param_write_lease, sendframe, length);',
+)
+
+
+def validate_ordinary_oil_snapshot_reads(source_texts: dict[str, str]) -> None:
+    """Check both local snapshot roles after the global address inventory passes."""
+
+    for row in ORDINARY_OIL_SNAPSHOT_READS:
+        path = row["path"]
+        function = row["enclosingFunction"]
+        definition = extract_named_c_function_definition(source_texts[path], function)
+        actual = hashlib.sha256(canonical_c_token_text(definition).encode("utf-8")).hexdigest()
+        require(actual == row["canonicalFunctionTokenSha256"],
+                "oil refresh approved parent snapshot role changed: " + function)
+        caller = row["reachableFrom"]
+        calls = extract_identifier_parenthesized_lists(
+            extract_named_c_function_definition(source_texts[path], caller), function)
+        require_exact_c_list(calls, ("",), "oil refresh approved snapshot call count changed")
+
+    path = ORDINARY_OIL_SNAPSHOT_READS[0]["path"]
+    require_ordered_ordinary_fragments(source_texts, path, "OilLevelReferenceRefresh_EnterFollow", (
+        "s_config.command = g_deviceParams.command;",
+        "(!RefreshConfigMatches())",
+        "RefreshCaptureConfig();",
+        "(void)OilLevelRefresh_InitSchedule(&s_schedule,",
+    ))
+
+
+def validate_ordinary_fc10_transaction(source_texts: dict[str, str]) -> None:
+    """Keep validation, commit, rollback, capture and change publication ordered."""
+
+    path = "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c"
+    function = "Response10Process"
+    require_ordered_ordinary_fragments(source_texts, path, function, ORDINARY_FC10_PARAMETER_TRANSACTION_ORDER)
+    definition = canonical_c_token_text(extract_named_c_function_definition(source_texts[path], function))
+    operations = ("g_deviceParams=candidate_params;", "g_deviceParams=previous_params;",
+                  "DeviceCommandArguments_CapturePending(", "DeviceCommandArguments_RecordWrite(")
+    require(all(definition.count(operation) == 1 for operation in operations),
+            "FC10 one commit, rollback, write record and capture")
+
+    # Require the guarded transitions as blocks, including the order and scope
+    # of the release path. Independent fragment matches alone allow the same
+    # statements to be moved outside their controlling conditions.
+    commit_entry = canonical_c_token_text(
+        "if (candidate_rejection == 0U) {"
+        "    if (!DeviceParams_IsMutationActive(param_write_lease)) {"
+        "        candidate_rejection = (uint8_t)slavedevicebusy;"
+        "    } else {"
+        "        g_deviceParams = candidate_params;"
+    )
+    capture_block = canonical_c_token_text(
+        "if (LtdModbus_RangeContains(startAddr, regCount, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE)) {"
+        "    DeviceCommandArguments_CapturePending(g_deviceParams.command);"
+        "}"
+    )
+    require(definition.count(commit_entry) == 1, "FC10 RAM commit must be inside the accepted candidate and live lease block")
+    require(definition.count(capture_block) == 1, "FC10 command capture must be inside the command-register range block")
+
+    decoder_path = "LTD_MAIN_CPU2/Services/Modbus/dataanalysis_modbus.c"
+    decoder = "ReadDeviceParamsFromHoldingRegisters"
+    require_ordered_ordinary_fragments(source_texts, decoder_path, decoder, (
+        "if ((HoldingRegisterArray == NULL) || (candidate == NULL))",
+        "candidate->command = ReadModbusCommandValue(read_u32_from_regs(regs, (uint16_t)HOLDREGISTER_DEVICEPARAM_COMMAND));",
+    ))
+    decoder_body = canonical_c_token_text(extract_named_c_function_definition(source_texts[decoder_path], decoder))
+    require("g_deviceParams.command=" not in decoder_body,
+            "FC10 holding-register decoder writes only the candidate command")
+
+
+def validate_ordinary_current_dispatch_edges(source_texts: dict[str, str]) -> None:
+    serial = "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c"
+    require_ordered_ordinary_fragments(source_texts, serial, "SerialCommand_Process", (
+        "SerialCommand_DispatchParsed(command, activity, SerialCommandParser_Parse(command));",
+    ))
+    require_ordered_ordinary_fragments(source_texts, serial, "SerialCommand_DispatchParsed", (
+        "SafetyOutputAccess_CheckOrdinaryActivity(activity)",
+        "SafetyOutputAccess_CheckOrdinaryAdmission()",
+        "if (!admitted)",
+        "case SERIAL_COMMAND_KIND_FORMAL:",
+        "formal_command = SerialCommand_MapFormalCommand(parsed.formal_command);",
+        "if (formal_command == CMD_UNKNOWN)",
+        "if (!DeviceCommand_Queue(formal_command))",
+        "case SERIAL_COMMAND_KIND_STOP:",
+        "if (!DeviceCommand_Queue(CMD_CANCEL_MEASUREMENT))",
+    ))
+    recovery = "LTD_MAIN_CPU2/Application/Src/diagnostics/fault_recovery.c"
+    require_ordered_ordinary_fragments(source_texts, recovery, "FaultRecovery_CancelSilent", (
+        "FaultRecovery_CancelInternal(NULL, 0U);",
+    ))
+    require_ordered_ordinary_fragments(
+        source_texts, "LTD_MAIN_CPU2/Application/Src/measurement/density/measure_density_si.c",
+        "SiProfile_HandleCancelSilent", ("SiProfile_HandleCancelInternal(0U);",),
+    )
+    for path, function, guard in (
+        ("LTD_MAIN_CPU2/Application/Src/app/app_main.c", "App_ExecuteMeasureCommand", 'if (App_CanStartOrdinaryWork(activity)) {\n        if (command_processed != 0U) {\n            FaultRecovery_UpdateAfterCommand(command);'),
+        (recovery, "FaultRecovery_CommitRetryDispatchLocked", 'if (((((\n            ((\n                (__get_PRIMASK() == 0U)) ? 1 : ((((\n                ((\n                    (s_fault_recovery.active == 0U)) ? 1 : ((\n                    (s_fault_recovery.awaiting_retry_result != 0U)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : ((((\n            ((((\n                (((s_fault_recovery.command != command)) ? 1 : (((new_command_ready != 0U)) ? 1 : 0))) != 0)) ? 1 : ((((\n                ((\n                    (g_deviceParams.command != CMD_NONE)) ? 1 : ((\n                    (FaultManager_GetLatchedAsyncError() != (uint32_t)NO_ERROR)) ? 1 : 0))) != 0)) ? 1 : 0))) != 0)) ? 1 : 0)))'),
+    ):
+        definition = extract_named_c_function_definition(source_texts[path], function)
+        require(canonical_c_token_text(guard) in canonical_c_token_text(definition),
+                "ordinary lifecycle ordered fragment changed: guard: " + function)
+
+    validate_ordinary_private_handover(source_texts)
+
+
+def validate_ordinary_private_handover(source_texts: dict[str, str]) -> None:
+    path = "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c"
+    function = "DeviceCommand_DiscardPendingForSafetyHandoverLocked"
+    source = source_texts[path]
+    position = source.index(function + "(void)")
+    directive = r"(?m)^\s*#\s*(if|elif|else|endif)\b([^\r\n]*)"
+    before = list(re.finditer(directive, source[:position]))
+    after = re.search(directive, source[position:])
+    expected = (
+        "((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || "
+        "(defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))"
+    )
+    require(before and before[-1].groups() == ("if", " " + expected)
+            and after is not None and after[1] == "endif", "private capture engineering condition")
+    body = extract_named_c_function_definition(source, function)
+    shape = function + """(void) {
+        if (__get_PRIMASK() == 0U || __get_IPSR() != 0U ||
+            SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_CLOSED) { return false; }
+        g_deviceParams.command = CMD_NONE;
+        DeviceCommandArguments_CapturePendingLocked(CMD_NONE);
+        return true;
+    }"""
+    require(canonical_c_token_text(body).endswith(canonical_c_token_text(shape)),
+            "private capture handover guard or order")
+
+
+def ordinary_activity_block_body(text: str, anchor: str) -> str:
+    opening = canonical_c_token_text(anchor)
+    start = text.find(opening)
+    require(start >= 0 and opening.endswith("{"), "ordinary activity block missing: " + anchor)
+    depth = 1
+    first = start + len(opening)
+    for index in range(first, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[first:index]
+    raise AssertionError("ordinary activity block is not balanced: " + anchor)
+
+
+def validate_ordinary_activity_cycle(source_texts: dict[str, str], app: str) -> None:
+    acquire = "activity = App_BeginOrdinaryActivity();"
+    finish = "App_FinishOrdinaryCycle(activity);"
+    guard = "ordinary_work_active = App_CanStartOrdinaryWork(activity);"
+    deferred = "if (App_CanStartOrdinaryWork(activity)) { process_device_params_deferred_tasks(); }"
+    stages = (
+        "(void)PowerMonitor_ProcessDeferred();",
+        "SerialCommand_ProcessDeferredReports();",
+        "(void)MotorCtrl_PollRuntimePosition();",
+        "(void)Weight_CheckCommunicationTimeout();",
+        "HostCommu_ProcessDeferredLogs();",
+        "AoOutput_ProcessDeferredDiagnostics();",
+    )
+    token = canonical_c_token_text
+    body = token(extract_named_c_function_definition(source_texts[app], "App_MainLoop"))
+    require(body.count("App_BeginOrdinaryActivity()") == 1, "ordinary activity single acquire")
+    require(
+        body.count(token(finish)) == 3 and body.count("App_FinishOrdinaryCycle(") == 3
+        and "App_EndOrdinaryActivity(" not in body,
+        "ordinary activity three wrapper calls",
+    )
+    prefix = (
+        acquire,
+        "App_ProcessInterfaceRuntimeIdle(activity);",
+        "if (activity.result != SAFETY_OUTPUT_ACCESS_GRANTED)",
+        "SerialCommand_ProcessReady(activity);",
+        "HAL_Delay(50);",
+        "return;",
+        "bool " + guard,
+    )
+    require_ordered_ordinary_fragments(source_texts, app, "App_MainLoop", prefix)
+    acquired = body.split(token(acquire), 1)[1]
+    require("#" not in acquired and "goto" not in acquired, "ordinary activity unconditional source exits")
+    require(acquired.count("return;") == 3 and acquired.count("return") == 3,
+            "ordinary activity registered returns")
+    denied = ordinary_activity_block_body(acquired, "if (activity.result != SAFETY_OUTPUT_ACCESS_GRANTED) {")
+    require(denied.endswith(token("HAL_Delay(50); return;")) and token(finish) not in denied,
+            "ordinary activity denied path returns without a ticket")
+    work = "ordinary_work_active"
+    blocks = "".join(token(f"if ({work}) {{ {stage} {guard} }}") for stage in stages)
+    require(
+        acquired.split(token(prefix[-1]), 1)[1].startswith(blocks)
+        and all(acquired.count(token(stage)) == 1 for stage in stages),
+        "ordinary activity background work conditional and rechecked",
+    )
+    recovery = f"{guard} if ({work}) {{ FaultRecoveryResult recovery = FaultRecovery_Poll();"
+    require(acquired.count(token(recovery)) == 1 and acquired.count("FaultRecovery_Poll(") == 1,
+            "ordinary activity recovery guard")
+    require(ordinary_activity_block_body(acquired, "if (recovery.handled != 0U) {").endswith(
+        token(deferred + finish + "return;")), "ordinary activity recovery exit")
+    require(ordinary_activity_block_body(acquired, "if (App_HandleIdleGlobalError() != 0U) {") ==
+            token(deferred + finish + "return;"), "ordinary activity idle exit")
+    require(acquired.endswith(token(f"if ({work}) {{ {deferred} }} {finish} }}")),
+            "ordinary activity normal exit")
+    expected_finish = (
+        "App_FinishOrdinaryCycle(SafetyOutputActivityLease activity) {\n"
+        "    App_EndOrdinaryActivity(activity);\n"
+        "#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || "
+        "    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))\n"
+        "    if (App_IsInterfaceLevelActive() != 0U) { return; }\n"
+        "#endif\n"
+        "    HAL_Delay(50);\n"
+        "}"
+    )
+    require(token(extract_named_c_function_definition(source_texts[app], "App_FinishOrdinaryCycle")) ==
+            token(expected_finish), "ordinary activity helper release before engineering skip or 50 ms delay")
+
+
 def validate_ordinary_parent_address_escape_contract(
     source_texts: dict[str, str],
     actual_counts: Counter[tuple[str, str]],
@@ -34204,6 +34725,7 @@ def validate_ordinary_parent_address_escape_contract(
             _access_policy,
         ) in ORDINARY_DEVICE_PARAMETER_PARENT_ADDRESS_ESCAPE_SPECS
     )
+    expected_counts.update((row["path"], "g_deviceParams") for row in ORDINARY_OIL_SNAPSHOT_READS)
     require(
         actual_counts == expected_counts,
         "ordinary controlled parent address escape inventory changed: "
@@ -34244,6 +34766,8 @@ def validate_ordinary_parent_address_escape_contract(
             f"{path}:{function}:{callee}:{expected_argument}",
         )
 
+    validate_ordinary_oil_snapshot_reads(source_texts)
+
     validate_mutable_device_parameter_parent_callee(
         source_texts,
         "apply_firmware_version_runtime",
@@ -34264,6 +34788,8 @@ def validate_ordinary_parent_address_escape_contract(
                 "water_level_hysteresis_time_s": 1,
                 "liquidLevelReferenceRefreshEnable": 1,
                 "liquidLevelReferenceRefreshIntervalMin": 1,
+                "cableCoordinateOffset01mm": 1,
+                "oilLevelCorrection01mm": 1,
             }
         ),
     )
@@ -34397,39 +34923,19 @@ def validate_ordinary_activity_source_contract(source_texts: dict[str, str]) -> 
     app = "LTD_MAIN_CPU2/Application/Src/app/app_main.c"
     serial = "LTD_MAIN_CPU2/Application/Src/commands/serial_command.c"
     parameter = "LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c"
-    main = canonical_c_token_text(extract_named_c_function_definition(source_texts[app], "App_MainLoop"))
-    require(main.count("App_BeginOrdinaryActivity()") == 1,
-            "ordinary activity must be acquired once before loop work")
-    require(main.count("App_EndOrdinaryActivity(activity);") == 3,
-            "ordinary activity must be returned at all three registered exits")
-    require_ordered_ordinary_fragments(source_texts, app, "App_MainLoop", (
-        "activity = App_BeginOrdinaryActivity();",
-        "if (activity.result != SAFETY_OUTPUT_ACCESS_GRANTED)",
-        "SerialCommand_ProcessReady(activity);", "HAL_Delay(50);", "return;",
-        "PowerMonitor_ProcessDeferred()",
-        "ordinary_activity_done: App_EndOrdinaryActivity(activity); HAL_Delay(50);",
-    ))
-    for call in ("(void)PowerMonitor_ProcessDeferred();", "SerialCommand_ProcessDeferredReports();",
-                 "(void)MotorCtrl_PollRuntimePosition();", "(void)Weight_CheckCommunicationTimeout();",
-                 "HostCommu_ProcessDeferredLogs();", "AoOutput_ProcessDeferredDiagnostics();"):
-        require_ordered_ordinary_fragments(source_texts, app, "App_MainLoop", (
-            "if (!App_CanStartOrdinaryWork(activity)) { goto ordinary_activity_done; }" + call,
-        ))
-    require_ordered_ordinary_fragments(source_texts, app, "App_MainLoop", (
-        "if (!App_CanStartOrdinaryWork(activity)) { goto ordinary_activity_done; }"
-        "FaultRecoveryResult recovery = FaultRecovery_Poll();",
-    ))
+    validate_ordinary_activity_cycle(source_texts, app)
+
     require_ordered_ordinary_fragments(source_texts, app, "App_CanStartOrdinaryWork", (
         "__disable_irq();", "SafetyOutputAccess_CheckOrdinaryActivity(activity)",
         "SafetyOutputAccess_CheckOrdinaryAdmission()", "__set_PRIMASK(primask);", "return admitted;",
     ))
-    require_ordered_ordinary_fragments(source_texts, serial, "SerialCommand_Process", (
+    require_ordered_ordinary_fragments(source_texts, serial, "SerialCommand_DispatchParsed", (
         "parsed.kind == SERIAL_COMMAND_KIND_TEST", "parsed.kind == SERIAL_COMMAND_KIND_POWER_TEST",
         "__disable_irq();", "SafetyOutputAccess_CheckOrdinaryActivity(activity)",
         "SafetyOutputAccess_CheckOrdinaryAdmission()", "__set_PRIMASK(primask);", "if (!admitted)",
     ))
     require_ordered_ordinary_fragments(source_texts, parameter, "HasEffectiveCommandSwitchRequest", (
-        "__disable_irq();", "if (SafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED)",
+        "__disable_irq();", 'if (\n#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))\nApp_IsInterfaceLevelActive() != 0U ||\n#endif\nSafetyOutputAccess_CheckOrdinaryAdmission() != SAFETY_OUTPUT_ACCESS_GRANTED)',
         "switch_requested = true;", "else if (pending_command != CMD_NONE)", "__set_PRIMASK(primask);",
     ))
     require_ordered_ordinary_fragments(source_texts, parameter, "DeviceParams_BeginHostMutation", (
@@ -34620,9 +35126,7 @@ def validate_ordinary_command_lifecycle_source_contract(
             )
     require(
         private_call_counts
-        == Counter(
-            {"LTD_MAIN_CPU2/Services/ParamStorage/system_parameter.c": 3}
-        ),
+        == Counter(path for _, path, _, _, _ in ORDINARY_PRIVATE_CAPTURE_CALLSITE_SPECS),
         "DeviceCommandArguments_CapturePendingLocked direct-call inventory "
         f"changed: {dict(private_call_counts)}",
     )
@@ -35022,29 +35526,6 @@ def validate_ordinary_command_lifecycle_source_contract(
             ),
         ),
         (
-            "LTD_MAIN_CPU2/Services/Modbus/hostcommu_modbus.c",
-            "Response10Process",
-            (
-                "if (DeviceParams_IsHostParameterAccessBlocked())",
-                "uint32_t apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, param_write_lease);",
-                "candidate_params = g_deviceParams;",
-                "g_deviceParams = candidate_params;",
-                "DeviceCommandArguments_RecordWrite(startAddr, regCount);",
-                (
-                    "if (LtdModbus_RangeContains(startAddr, regCount, "
-                    "HOLDREGISTER_DEVICEPARAM_COMMAND, REG_STRIDE))"
-                ),
-                "DeviceCommandArguments_CapturePending(g_deviceParams.command);",
-                "AoOutput_SetSimulationEnabled(candidate_simulation_enabled);",
-                "WriteDeviceParamsToHoldingRegisters(HoldingRegisterArray);",
-                "if (persist_write != 0)",
-                "need_save = 1;",
-                "if (need_save != 0)",
-                "if (DeviceParams_RequestSaveInMutation(param_write_lease) != NO_ERROR)",
-                "return Response10FinishParameterWrite(param_write_lease, sendframe, length);",
-            ),
-        ),
-        (
             "LTD_MAIN_CPU2/Services/Modbus/hostcommu.c",
             "HostCommuProcess",
             (
@@ -35052,7 +35533,7 @@ def validate_ordinary_command_lifecycle_source_contract(
                     "HCOM_SendCount = Response10Process(rcvbuff, "
                     "HCOM_SendBuff);"
                 ),
-                "crc = CRC16_Calculate(HCOM_SendBuff, HCOM_SendCount);",
+                "crc = CRC16_Calculate(HCOM_SendBuff, (uint32_t)HCOM_SendCount);",
                 "RS485_SET_SEND_MODE();",
                 "HAL_UART_Transmit_DMA(&huart5,",
             ),
@@ -35067,7 +35548,7 @@ def validate_ordinary_command_lifecycle_source_contract(
                 "s_fault_recovery.command != command",
                 "new_command_ready != 0U",
                 "g_deviceParams.command != CMD_NONE",
-                "FaultManager_GetLatchedAsyncError() != NO_ERROR",
+                "FaultManager_GetLatchedAsyncError() != (uint32_t)NO_ERROR",
                 "g_measurement.device_status.current_command = CMD_NONE;",
                 "return false;",
                 "g_measurement.device_status.current_command = command;",
@@ -35080,7 +35561,7 @@ def validate_ordinary_command_lifecycle_source_contract(
             "LTD_MAIN_CPU2/Application/Src/app/app_main.c",
             "App_ExecuteMeasureCommand",
             (
-                "ProcessMeasureCmd(command);",
+                "ProcessMeasureCmd(command, &command_processed);",
                 "FaultRecovery_UpdateAfterCommand(command);",
                 "g_measurement.device_status.current_command = CMD_NONE;",
                 "process_device_params_deferred_tasks();",
@@ -35093,8 +35574,8 @@ def validate_ordinary_command_lifecycle_source_contract(
             ),
             "CMD_CancelMeasurement",
             (
-                "FaultRecovery_Cancel(",
-                "SiProfile_HandleCancel();",
+                "FaultRecovery_CancelSilent();",
+                "SiProfile_HandleCancelSilent();",
                 "g_measurement.device_status.current_command = CMD_NONE;",
                 "stop_ret = MotorCtrl_SlowStop();",
                 "g_measurement.device_status.device_state = STATE_STANDBY;",
@@ -35119,6 +35600,7 @@ def validate_ordinary_command_lifecycle_source_contract(
             ),
         ),
     )
+    validate_ordinary_fc10_transaction(source_texts)
     for path, function, fragments in contracts:
         require_ordered_ordinary_fragments(
             source_texts,
@@ -35155,6 +35637,7 @@ def validate_ordinary_command_lifecycle_source_contract(
 
     validate_ordinary_mailbox_admission_contract(source_texts)
     validate_ordinary_activity_source_contract(source_texts)
+    validate_ordinary_current_dispatch_edges(source_texts)
 
 
 def replace_ordinary_mutation_anchor(
@@ -35173,6 +35656,24 @@ def replace_ordinary_mutation_anchor(
     mutated = dict(source_texts)
     mutated[path] = source_texts[path].replace(old, new, 1)
     return mutated
+
+
+def replace_ordinary_named_mutation_anchor(
+    source_texts: dict[str, str], path: str, function: str, old: str, new: str,
+) -> dict[str, str]:
+    """Require one raw statement in exactly one named source definition."""
+
+    source = source_texts[path]
+    signature = r"(?m)^[A-Za-z_][^;{}\n]*\b" + re.escape(function) + r"\([^;{}]*\)\s*\{"
+    entries = list(re.finditer(signature, source))
+    require(len(entries) == 1, f"ordinary mutation function anchor changed: {path}:{function}")
+    entry = entries[0]
+    close = re.search(r"(?m)^}", source[entry.end():])
+    require(close is not None, f"ordinary mutation function end is absent: {path}:{function}")
+    end = entry.end() + close.end()
+    definition = source[entry.start():end]
+    require(definition.count(old) == 1, f"ordinary mutation anchor changed: {path}:{function}:{old}")
+    return {**source_texts, path: source[:entry.start()] + definition.replace(old, new, 1) + source[end:]}
 
 
 def verify_ordinary_command_lifecycle_source_mutations(
@@ -35281,22 +35782,14 @@ def verify_ordinary_command_lifecycle_source_mutations(
             ),
         )
     )
-    mutations.append(
-        (
-            "fc10_prevalidation_capture_must_fail",
-            replace_ordinary_mutation_anchor(
-                source_texts,
-                host_path,
-                "uint32_t apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, param_write_lease);",
-                (
-                    "uint32_t apply_result = ReadDeviceParamsFromHoldingRegisters("
-                    "HoldingRegisterArray, param_write_lease);\n"
-                    "    DeviceCommandArguments_CapturePending("
-                    "g_deviceParams.command);"
-                ),
-            ),
-        )
-    )
+    mutations.append((
+        'fc10_prevalidation_capture_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, host_path, 'Response10Process',
+            'apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, &candidate_params);',
+            'apply_result = ReadDeviceParamsFromHoldingRegisters(HoldingRegisterArray, &candidate_params);\n            DeviceCommandArguments_CapturePending(g_deviceParams.command);',
+        ),
+    ))
     mutations.append(
         (
             "take_pending_activation_order_changed_must_fail",
@@ -35335,21 +35828,14 @@ def verify_ordinary_command_lifecycle_source_mutations(
             ),
         )
     )
-    mutations.append(
-        (
-            "recovery_async_recheck_removed_must_fail",
-            replace_ordinary_mutation_anchor(
-                source_texts,
-                recovery_path,
-                (
-                    "        (g_deviceParams.command != CMD_NONE) ||\n"
-                    "        (FaultManager_GetLatchedAsyncError() != "
-                    "NO_ERROR)) {"
-                ),
-                "        (g_deviceParams.command != CMD_NONE)) {",
-            ),
-        )
-    )
+    mutations.append((
+        'recovery_async_recheck_removed_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, recovery_path, 'FaultRecovery_CommitRetryDispatchLocked',
+            '(FaultManager_GetLatchedAsyncError() != (uint32_t)NO_ERROR)',
+            '(0U != 0U)',
+        ),
+    ))
     cleanup_mutation = replace_ordinary_mutation_anchor(
         source_texts,
         app_path,
@@ -35387,38 +35873,22 @@ def verify_ordinary_command_lifecycle_source_mutations(
             ),
         )
     )
-    mutations.append(
-        (
-            "si_conflict_gate_removed_must_fail",
-            replace_ordinary_mutation_anchor(
-                source_texts,
-                si_path,
-                (
-                    "if ((new_command_ready != 0U) ||\n"
-                    "        ((g_deviceParams.command != CMD_NONE) &&\n"
-                    "         (g_deviceParams.command != CMD_FIND_OIL))) {"
-                ),
-                "if (new_command_ready == 0U) {",
-            ),
-        )
-    )
-    mutations.append(
-        (
-            "duplicate_snapshot_invalidation_removed_must_fail",
-            replace_ordinary_mutation_anchor(
-                source_texts,
-                param_path,
-                (
-                    "if ((g_pending_command_arguments.valid != 0U) &&\n"
-                    "                (g_pending_command_arguments.command == "
-                    "pending_command)) {\n"
-                    "                g_pending_command_arguments.valid = 0U;\n"
-                    "            }"
-                ),
-                "(void)pending_command;",
-            ),
-        )
-    )
+    mutations.append((
+        'si_conflict_gate_removed_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, si_path, 'CMD_SiProfile',
+            '(g_deviceParams.command != CMD_FIND_OIL)',
+            '(0U != 0U)',
+        ),
+    ))
+    mutations.append((
+        'duplicate_snapshot_invalidation_removed_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, param_path, 'HasEffectiveCommandSwitchRequest',
+            'g_pending_command_arguments.valid = 0U;',
+            '(void)pending_command;',
+        ),
+    ))
     mutation = dict(source_texts)
     mutation[ao_path] += (
         "\nvoid OrdinaryLifecycleExtraCurrentWriteMutation(void)\n"
@@ -35822,16 +36292,14 @@ def verify_ordinary_command_lifecycle_source_mutations(
     mutations.append(
         ("public_capture_interrupt_boundary_removed_must_fail", mutation)
     )
-    mutation = dict(source_texts)
-    mutation[param_path] = replace_function_fragment_once(
-        source_texts[param_path],
-        "DeviceCommandArguments_ReadGlobal",
-        "return g_deviceParams.calibrateOilLevel;",
-        "return g_deviceParams.calibrateWaterLevel;",
-    )
-    mutations.append(
-        ("capture_read_global_mapping_changed_must_fail", mutation)
-    )
+    mutations.append((
+        'capture_read_global_mapping_changed_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, param_path, 'DeviceCommandArguments_ReadGlobal',
+            'qac_switch_result = g_deviceParams.calibrateOilLevel;',
+            'qac_switch_result = g_deviceParams.calibrateWaterLevel;',
+        ),
+    ))
     mutation = replace_ordinary_mutation_anchor(
         source_texts,
         param_path,
@@ -36246,23 +36714,14 @@ def verify_ordinary_command_lifecycle_source_mutations(
             ),
         )
     )
-    mutations.append(
-        (
-            "parent_memcpy_direction_reversed_must_fail",
-            replace_ordinary_mutation_anchor(
-                source_texts,
-                oil_refresh_path,
-                (
-                    "memcpy(&s_config, (const void *)&g_deviceParams, "
-                    "sizeof(s_config));"
-                ),
-                (
-                    "memcpy((void *)&g_deviceParams, &s_config, "
-                    "sizeof(s_config));"
-                ),
-            ),
-        )
-    )
+    mutations.append((
+        'parent_memcpy_direction_reversed_must_fail',
+        replace_ordinary_named_mutation_anchor(
+            source_texts, oil_refresh_path, 'RefreshCaptureConfig',
+            'saved[config_byte_offset] = current[config_byte_offset];',
+            '((volatile uint8_t *)&g_deviceParams)[config_byte_offset] = saved[config_byte_offset];',
+        ),
+    ))
     mutations.append(
         (
             "approved_parent_escape_removed_must_fail",
@@ -36544,7 +37003,7 @@ def verify_ordinary_command_lifecycle_source_mutations(
             "ordinary mutable parent callee token contract changed"
         ),
         "parent_memcpy_direction_reversed_must_fail": (
-            "ordinary controlled parent memory destination is forbidden"
+            "ordinary controlled parent address escape inventory changed"
         ),
         "approved_parent_escape_removed_must_fail": (
             "ordinary controlled parent address escape inventory changed"
@@ -36652,7 +37111,7 @@ def validate_ordinary_command_lifecycle_matrix_contract(
         and declaration["inventoryCanonicalSha256"]
         == inventory_canonical_sha256
         and is_lower_sha256(declaration["inventoryCanonicalSha256"])
-        and declaration["schemaVersion"] == 5
+        and declaration["schemaVersion"] == 6
         and declaration["sourceCount"] == 12
         and declaration["riskEvidenceSourceCount"] == 7
         and declaration["routeCount"] == 16
@@ -36663,10 +37122,10 @@ def validate_ordinary_command_lifecycle_matrix_contract(
             declaration["scannedProductFileManifestSha256"]
         )
         and declaration["queueProducerCallsiteCount"] == 7
-        and declaration["privateCaptureHelperCallsiteCount"] == 3
+        and declaration["privateCaptureHelperCallsiteCount"] == 4
         and declaration["directCommandMemberWriteCount"] == 9
         and declaration["directCurrentCommandWriteCount"] == 12
-        and declaration["wholeDeviceParameterWriteCount"] == 9
+        and declaration["wholeDeviceParameterWriteCount"] == 7
         and declaration["wholeMeasurementResultWriteCount"] == 1
         and declaration["wholeMeasurementDeviceStatusWriteCount"] == 0
         and declaration["deviceParameterParentAddressEscapeCount"] == 5
@@ -36757,18 +37216,30 @@ def verify_ordinary_command_lifecycle_static_inventory(
             f"ordinary command lifecycle inventory mutation was accepted: {label}"
         )
 
+    summary = inventory["summary"]
+    counters = (
+        ('product C/H scanned', 'scannedProductFileCount'),
+        ('owner sources', 'sourceCount'),
+        ('routes', 'routeCount'),
+        ('queue callsites', 'queueProducerCallsiteCount'),
+        ('private capture callsites', 'privateCaptureHelperCallsiteCount'),
+        ('direct pending-command writes', 'directCommandMemberWriteCount'),
+        ('direct active-command writes', 'directCurrentCommandWriteCount'),
+        ('bulk parameter writes', 'wholeDeviceParameterWriteCount'),
+        ('measurement parent writes', 'wholeMeasurementResultWriteCount'),
+        ('device-status parent writes', 'wholeMeasurementDeviceStatusWriteCount'),
+        ('approved parameter parent escapes', 'deviceParameterParentAddressEscapeCount'),
+        ('read-only parent callee token locks', 'readOnlyDeviceParameterCalleeTokenLockCount'),
+        ('writable parent callee token locks', 'writableDeviceParameterCalleeTokenLockCount'),
+        ('command-argument capture callee token locks', 'commandArgumentCaptureCalleeTokenLockCount'),
+        ('controlled parent memory destinations', 'controlledParentMemoryDestinationCount'),
+        ('negative mutations', 'negativeMutationCount'),
+    )
+    rendered = ", ".join(f"{label}={summary[key]}" for label, key in counters)
     print(
         "safety-interface ordinary command lifecycle static inventory passed: "
-        "product C/H scanned=332, owner sources=12, routes=16, queue "
-        "callsites=7, private capture callsites=3, direct pending-command "
-        "writes=9, direct active-command writes=12, bulk parameter writes=9, "
-        "measurement parent writes=1, device-status parent writes=0, "
-        "approved parameter parent escapes=5, "
-        "read-only parent callee token locks=3, writable parent callee token "
-        "locks=2, command-argument capture callee token locks=5, controlled "
-        "parent memory destinations=0, negative mutations=88; FC10 "
-        "pre-validation runtime side-effect risk, ordinary golden trace and "
-        "target evidence remain open, A0 remains blocked"
+        f"{rendered}; FC10 side-effect evidence, ordinary golden trace and target evidence remain open, "
+        "A0 remains blocked"
     )
 
 
@@ -37026,9 +37497,56 @@ def validate_current_repository_snapshot_records(
     return snapshot_by_path
 
 
+def load_a0_async_classification_capture() -> dict[str, Any]:
+    """Bind the open classification review to one exact CMake capture."""
+
+    path = A0_ASYNC_CLASSIFICATION_CAPTURE
+    require(path.is_file(), "async classification capture is missing")
+    require(path.resolve(strict=True) == path, "async classification capture path is redirected")
+    report, payload = read_strict_a0_capture_json(path, "async classification capture")
+    digest = hashlib.sha256(payload).hexdigest()
+    require(digest == A0_ASYNC_CLASSIFICATION_CAPTURE_SHA256,
+            "async classification capture bytes changed")
+    load_a0_cmake_capture_module().validate_capture_report(report)
+
+    receipt = report["build_identity_receipt"]
+    require(
+        receipt["build_configuration"] == A0_ASYNC_CLASSIFICATION_CONFIGURATION
+        and receipt["build_configuration_id"] == "N/A"
+        and receipt["build_system"] == "CMake-Ninja",
+        "async classification capture configuration changed",
+    )
+    repository = {
+        row["path"].removeprefix("$REPO/"): row["sha256"]
+        for row in report["source_manifest"]
+    }
+    compiled = {row["source_path"] for row in report["compiled_object_manifest"]}
+    require(
+        report["target_translation_unit_count"] == len(compiled) == len(report["compiled_object_manifest"]) == 169
+        and len(repository) == len(report["source_manifest"]) == 352
+        and compiled.issubset(repository),
+        "async classification capture source or build-input closure changed",
+    )
+    return {
+        "capture": {
+            "build_configuration": receipt["build_configuration"],
+            "build_configuration_id": receipt["build_configuration_id"],
+            "build_identity_receipt_hash": receipt["build_identity_receipt_hash"],
+            "build_system": receipt["build_system"],
+            "canonical_build_recipe_hash": receipt["canonical_build_recipe_hash"],
+            "capture_report_file_sha256": digest,
+            "capture_report_hash": report["capture_report_hash"],
+            "source_hash": receipt["source_hash"],
+        },
+        "compiled": {name: repository[name] for name in compiled},
+        "repository": repository,
+    }
+
+
 def validate_a0_async_inventory_observation(
     observation: Any,
     observation_bytes: bytes,
+    capture_binding: dict[str, Any],
 ) -> None:
     """Validate the refreshed observation without granting it authority."""
 
@@ -37086,8 +37604,8 @@ def validate_a0_async_inventory_observation(
         observation["schema_version"] == 3
         and observation["mode"] == "host_only_current_tree_observation"
         and observation["status"] == "observed_unapproved_gate_neutral"
-        and observation["compiled_source_count"] == 146
-        and observation["repository_build_input_count"] == 288
+        and observation["compiled_source_count"] == len(capture_binding["compiled"])
+        and observation["repository_build_input_count"] == len(capture_binding["repository"])
         and observation["vector_slot_count"] == 107,
         "async inventory observation identity or fixed counts changed",
     )
@@ -37118,7 +37636,7 @@ def validate_a0_async_inventory_observation(
             "capture_report_hash",
             "source_hash",
         }
-        and capture["build_configuration"] == "Debug/debug"
+        and capture["build_configuration"] == A0_ASYNC_CLASSIFICATION_CONFIGURATION
         and capture["build_configuration_id"] == "N/A"
         and capture["build_system"] == "CMake-Ninja"
         and all(
@@ -37133,6 +37651,8 @@ def validate_a0_async_inventory_observation(
         ),
         "async inventory observation capture binding changed",
     )
+    require(capture == capture_binding["capture"],
+            "async inventory observation differs from the exact capture")
     validator_binding = observation["capture_validator_binding"]
     require(
         type(validator_binding) is dict
@@ -37146,7 +37666,10 @@ def validate_a0_async_inventory_observation(
             and set(record) == {"path", "sha256", "size_bytes"},
             f"async inventory {field} binding fields changed",
         )
-        path = ROOT / Path(*PurePosixPath(record["path"]).parts)
+        path = (A0_EVIDENCE_RECEIPT_CONTRACT if field == "receipt_contract"
+                else A0_CMAKE_BUILD_IDENTITY_CAPTURE)
+        require(record["path"] == path.relative_to(ROOT).as_posix(),
+                f"async inventory {field} path differs from the selected tool")
         payload = path.read_bytes()
         require(
             record["sha256"] == hashlib.sha256(payload).hexdigest()
@@ -37171,13 +37694,18 @@ def validate_a0_async_inventory_observation(
 
     compiled_snapshots = validate_current_repository_snapshot_records(
         observation["observed_compiled_source_snapshots"],
-        146,
+        len(capture_binding["compiled"]),
         "async compiled source snapshots",
     )
-    validate_current_repository_snapshot_records(
+    repository_snapshots = validate_current_repository_snapshot_records(
         observation["observed_repository_build_inputs"],
-        288,
+        len(capture_binding["repository"]),
         "async repository build-input snapshots",
+    )
+    require(
+        {name: record["sha256"] for name, record in compiled_snapshots.items()} == capture_binding["compiled"]
+        and {name: record["sha256"] for name, record in repository_snapshots.items()} == capture_binding["repository"],
+        "async inventory observation differs from the exact capture closure",
     )
     projection = observation["candidate_relation_source_projection"]
     require(
@@ -37368,10 +37896,7 @@ def build_a0_async_unresolved_classification_table(
         "recordType": "CPU2_ASYNC_DOMAIN_UNRESOLVED_CLASSIFICATION_TABLE",
         "status": "classified_open_gate_neutral",
         "sourceObservation": {
-            "path": (
-                "outputs/safety-comment-compliance-20261011/"
-                "async_inventory_observation-v3.json"
-            ),
+            "path": A0_ASYNC_INVENTORY_OBSERVATION.relative_to(ROOT).as_posix(),
             "rawFileSha256": observation_file_sha256,
             "reportHash": observation["report_hash"],
             "captureReportHash": observation["capture_binding"][
@@ -37483,10 +38008,7 @@ def validate_a0_async_unresolved_matrix_contract(
         }
         and declaration["status"] == "classified_open_gate_neutral"
         and declaration["observationPath"]
-        == (
-            "outputs/safety-comment-compliance-20261011/"
-            "async_inventory_observation-v3.json"
-        )
+        == A0_ASYNC_INVENTORY_OBSERVATION.relative_to(ROOT).as_posix()
         and declaration["observationRawFileSha256"]
         == observation_file_sha256
         and declaration["observationReportHash"] == observation_report_hash
@@ -37551,7 +38073,8 @@ def verify_a0_async_unresolved_classification_review(
         "refreshed async inventory observation",
     )
     observation_file_sha256 = hashlib.sha256(observation_bytes).hexdigest()
-    validate_a0_async_inventory_observation(observation, observation_bytes)
+    capture_binding = load_a0_async_classification_capture()
+    validate_a0_async_inventory_observation(observation, observation_bytes, capture_binding)
 
     require(
         A0_ASYNC_UNRESOLVED_CLASSIFICATION_TABLE.is_file(),
@@ -37610,6 +38133,7 @@ def verify_a0_async_unresolved_classification_review(
             validate_a0_async_inventory_observation(
                 mutation,
                 canonical_gate_neutral_json_bytes(mutation),
+                capture_binding,
             )
         except AssertionError:
             continue
@@ -37713,7 +38237,8 @@ def verify_a0_async_unresolved_classification_review(
 
     print(
         "safety-interface async unresolved classification review passed: "
-        "compiled sources=146, candidate relation sources=18, unresolved=12, "
+        f"compiled sources={observation['compiled_source_count']}, "
+        "candidate relation sources=18, unresolved=12, "
         "policy decisions=11, per-identity binary provenance routes=1, "
         "locally closed=0, negative mutations=20; authority inventories stay "
         "empty and A0 remains blocked"
@@ -40736,6 +41261,13 @@ def validate_recorded_observed_cubeide_identity(
         record,
         "CubeIDE observation",
     )
+    current_capture = binding == CURRENT_WORKTREE_BINDING_VERIFIED
+    expected_units = 169 if current_capture else A0_CUBEIDE_CAPTURE_TRANSLATION_UNIT_COUNT
+    expected_sources = 395 if current_capture else A0_CUBEIDE_CAPTURE_SOURCE_MANIFEST_ENTRY_COUNT
+    expected_generated = 46 if current_capture else A0_CUBEIDE_CAPTURE_GENERATED_FILE_ENTRY_COUNT
+    expected_evidence_root = (
+        A0_CUBEIDE_CURRENT_EVIDENCE_ROOT if current_capture else A0_CUBEIDE_HISTORICAL_EVIDENCE_ROOT
+    )
     expected_status = (
         A0_CUBEIDE_CURRENT_RECORD_STATUS
         if binding == CURRENT_WORKTREE_BINDING_VERIFIED
@@ -40809,18 +41341,19 @@ def validate_recorded_observed_cubeide_identity(
     require(
         type(production_source_count) is int
         and production_source_count > 0
+        and (not current_capture or production_source_count == expected_units)
         and record["targetTranslationUnitCount"]
-        == A0_CUBEIDE_CAPTURE_TRANSLATION_UNIT_COUNT
+        == expected_units
         and record["sourceManifestEntryCount"]
-        == A0_CUBEIDE_CAPTURE_SOURCE_MANIFEST_ENTRY_COUNT
+        == expected_sources
         and record["generatedFileEntryCount"]
-        == A0_CUBEIDE_CAPTURE_GENERATED_FILE_ENTRY_COUNT
+        == expected_generated
         and record["objectEntryCount"]
-        == A0_CUBEIDE_CAPTURE_TRANSLATION_UNIT_COUNT
+        == expected_units
         and record["compiledObjectManifestEntryCount"]
-        == A0_CUBEIDE_CAPTURE_TRANSLATION_UNIT_COUNT
+        == expected_units
         and record["linkMapProjectObjectEntryCount"]
-        == A0_CUBEIDE_CAPTURE_TRANSLATION_UNIT_COUNT
+        == expected_units
         and record["linkMapNonProjectLoadEntryCount"]
         == A0_CUBEIDE_CAPTURE_NON_PROJECT_LOAD_COUNT
         and record["linkMapProjectObjectClosure"]
@@ -40846,9 +41379,17 @@ def validate_recorded_observed_cubeide_identity(
         ).hexdigest(),
         "CubeIDE observation receipt self-hash differs",
     )
-    expected_defines = [
-        {"name": "CPU2_USART1_COMMAND_RX_ENABLED", "value": "1"},
-    ]
+    rx_enabled = not current_capture or configuration_name == "Debug"
+    expected_branch = "RX_DMA_ENABLED" if rx_enabled else "IDLE_DMA_NVIC_DISABLED"
+    expected_defines = []
+    if current_capture:
+        rx_fact = configuration.get("resolvedCpu2Usart1CommandRxEnabled")
+        require(type(rx_fact) is int and rx_fact == int(rx_enabled)
+                and configuration.get("macroDefinition") == "debug_defined_in_managed_c_compiler_selects_shared_header"
+                and configuration.get("init2Branch") == expected_branch,
+                "CubeIDE current RX facts differ from the managed configuration")
+        expected_defines.append({"name": "CPU2_INTERFACE_LEVEL_HOST", "value": "1"})
+    expected_defines.append({"name": "CPU2_USART1_COMMAND_RX_ENABLED", "value": "1" if rx_enabled else "0"})
     if configuration_name == "Debug":
         expected_defines.append({"name": "DEBUG", "value": ""})
     expected_defines.extend(
@@ -40864,7 +41405,7 @@ def validate_recorded_observed_cubeide_identity(
         and receipt["cpu2_build_variant"] == "N/A"
         and receipt["cmake_build_type"] == "N/A"
         and receipt["resolved_defines"] == expected_defines
-        and receipt["init2_branch"] == "RX_DMA_ENABLED",
+        and receipt["init2_branch"] == expected_branch,
         "CubeIDE observation receipt axes or defines changed",
     )
     require(
@@ -40905,7 +41446,7 @@ def validate_recorded_observed_cubeide_identity(
     slug = f"{configuration_name.lower()}-{configuration_id.rsplit('.', 1)[-1]}"
     require(
         record["evidenceDirectory"]
-        == f"{A0_CUBEIDE_CURRENT_EVIDENCE_ROOT}/{slug}"
+        == f"{expected_evidence_root}/{slug}"
         and record["evidenceRetention"] == "local_outputs_not_git_tracked"
         and record["observationSourceState"] == expected_source_state
         and record["repeatedCaptureByteIdentical"] is True
@@ -40915,6 +41456,9 @@ def validate_recorded_observed_cubeide_identity(
     )
 
     evidence_directory = ROOT / record["evidenceDirectory"]
+    if validate_local_evidence and current_capture:
+        require(evidence_directory.is_dir() and evidence_directory.resolve(strict=True) == evidence_directory,
+                "current CubeIDE observation evidence is missing or redirected")
     if validate_local_evidence and evidence_directory.is_dir():
         capture_module = load_a0_cubeide_capture_module()
         capture_reports = []
@@ -40933,6 +41477,9 @@ def validate_recorded_observed_cubeide_identity(
                 report_path.is_file() and receipt_path.is_file(),
                 "local CubeIDE evidence lacks repeated capture files",
             )
+            if current_capture:
+                require(report_path.resolve(strict=True) == report_path and receipt_path.resolve(strict=True) == receipt_path,
+                        "current CubeIDE observation capture file is redirected")
             report_bytes = report_path.read_bytes()
             receipt_bytes = receipt_path.read_bytes()
             report = json.loads(
@@ -42579,31 +43126,21 @@ def verify_scope_matrix() -> dict[str, Any]:
         for path in CANDIDATE_SOURCES.rglob("*")
         if path.is_file() and path.suffix.lower() in {".c", ".h"}
     )
-    require(
-        harness_contract.get("currentHostProgramCount") == len(HOST_TESTS),
-        "scope matrix host program count differs from checker manifest",
+    retired_program_counts = (
+        "currentHostProgramCount",
+        "currentGeneratedParamStorageSliceProgramCount",
+        "currentPlatformHostProgramCount",
+        "currentHostExecutableCount",
     )
+    for field in retired_program_counts:
+        require(
+            type(harness_contract.get(field)) is int and harness_contract[field] == 0,
+            f"scope matrix does not match the migrated VectorCAST input count: {field}",
+        )
     require(
-        len(HOST_TESTS) == 37,
-        "checker host program inventory changed from 37",
-    )
-    require(
-        harness_contract.get("currentGeneratedParamStorageSliceProgramCount")
-        == GENERATED_PARAM_STORAGE_SLICE_PROGRAM_COUNT,
-        "scope matrix generated ParamStorage slice program count differs "
-        "from checker manifest",
-    )
-    require(harness_contract.get("currentPlatformHostProgramCount") == PLATFORM_HOST_PROGRAM_COUNT == 1,
-            "scope matrix platform host program count differs from the explicit harness set")
-    require(
-        harness_contract.get("currentHostExecutableCount")
-        == (len(HOST_TESTS) + GENERATED_PARAM_STORAGE_SLICE_PROGRAM_COUNT + PLATFORM_HOST_PROGRAM_COUNT),
-        "scope matrix total host executable count differs from checker "
-        "manifest",
-    )
-    require(
-        len(HOST_TESTS) + GENERATED_PARAM_STORAGE_SLICE_PROGRAM_COUNT + PLATFORM_HOST_PROGRAM_COUNT == 39,
-        "checker total host executable inventory changed from 39",
+        (len(HOST_TESTS), GENERATED_PARAM_STORAGE_SLICE_PROGRAM_COUNT, PLATFORM_HOST_PROGRAM_COUNT)
+        == (37, 1, 1),
+        "historical host program inventory changed from the original 39 contracts",
     )
     require(
         harness_contract.get(
@@ -48722,11 +49259,7 @@ def verify_product_elf_candidate_symbol_absence(
 
 
 def product_compile_object_sources() -> dict[Path, str]:
-    entries = json.loads(
-        PRODUCT_COMPILE_COMMANDS.read_text(encoding="utf-8-sig", errors="strict"),
-        object_pairs_hook=reject_duplicate_json_keys,
-    )
-    require(isinstance(entries, list), "CPU2 compile_commands root must be a list")
+    entries = load_product_compile_entries()
     object_sources: dict[Path, str] = {}
     for entry in entries:
         require(isinstance(entry, dict), "CPU2 compile command must be an object")
@@ -53202,7 +53735,7 @@ def verify_fram_platform_host_freshness() -> None:
 
 def compile_platform_arm_source(compiler: str, source: Path, output: Path) -> None:
     """Use the actual target recipe for the S1 platform header/CMSIS boundary."""
-    entries = json.loads(PRODUCT_COMPILE_COMMANDS.read_text(encoding="utf-8"))
+    entries = load_product_compile_entries()
     selected = [x for x in entries if Path(x["file"]).resolve(strict=True) == source.resolve(strict=True)]
     require(len(selected) == 1, "FRAM platform compile recipe is missing or ambiguous")
     entry = selected[0]
@@ -53367,12 +53900,26 @@ def strip_block_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
 
 
-def decode_c_source(path: Path) -> str:
-    data = path.read_bytes()
+def decode_c_source_bytes(data: bytes) -> str:
     try:
         return data.decode("utf-8", errors="strict")
     except UnicodeDecodeError:
         return data.decode("cp936", errors="strict")
+
+
+def decode_c_source(path: Path) -> str:
+    return decode_c_source_bytes(path.read_bytes())
+
+
+def decode_archived_host_contract_source(member: str, expected_sha256: str) -> str:
+    archive = ROOT / "VectorCAST/reports/legacy-cpu2-unit-sources-20261105.zip"
+    with ZipFile(archive) as retired_sources:
+        data = retired_sources.read(member)
+    require(
+        hashlib.sha256(data).hexdigest() == expected_sha256,
+        f"Retired host-contract source changed: {member}",
+    )
+    return decode_c_source_bytes(data)
 
 
 def splice_c_logical_lines(text: str) -> tuple[str, tuple[int, ...]]:
@@ -59550,8 +60097,8 @@ def validate_output_source_session_contract(
 
 def verify_output_source_session_contract() -> None:
     paths = (
-        CANDIDATE_SOURCES / "safety_output_config_candidate.c",
-        CANDIDATE_SOURCES / "safety_output_config_candidate.h",
+        CPU2 / "Application/Src/app/interface_level/safety_output_config_candidate.c",
+        CPU2 / "Application/Src/app/interface_level/safety_output_config_candidate.h",
         CANDIDATE_SOURCES / "safety_session_config_candidate.c",
         CANDIDATE_SOURCES / "safety_session_config_candidate.h",
         CANDIDATE_SOURCES / "safety_output_binding_candidate.c",

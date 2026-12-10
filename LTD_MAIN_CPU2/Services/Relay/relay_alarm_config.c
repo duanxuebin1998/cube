@@ -1,6 +1,6 @@
 #include "relay_alarm_config.h"
 #include "stateformodbus.h"
-#include "../Safety/Internal/safety_relay_config_values.h"
+#include "../Safety/Internal/Config/safety_relay_config_values_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -134,70 +134,48 @@ static bool RelayAlarmConfig_ThresholdValueIsValid(
     return true;
 }
 
-/**
- * @brief 只校验 HH、H、L、LL 四级阈值的相对顺序。
- *
- * @details 调用场景：完整配置启用校验和旧 FRAM 顺序冲突识别。
- * @note 关键约束：允许相邻阈值相等；顺序冲突时迁移流程保留原值并禁用通道。
- *
- * @param config 只读单路继电器报警配置；包含工作模式、数字源、触点与报警模式、无效值策略、报警源、四级阈值、滞回、阻尼和清除锁存命令。
- * @return true 表示四级阈值满足 HH≥H≥L≥LL；false 表示配置指针为空，或任一相邻等级次序颠倒。
- */
-static bool RelayAlarmConfig_ThresholdOrderIsValid(
-    const RelayAlarmConfig *config)
+/* 普通配置按四级校验，安全输出按报警组合选择本路实际使用的定值。 */
+static uint32_t RelayAlarmConfig_ThresholdMask(const RelayAlarmConfig *config)
 {
-    float_t hh;
-    float_t h;
-    float_t l;
-    float_t ll;
-
-    if (config == NULL) {
-        return false;
+    if (config->operating_mode == RELAY_ALARM_OPERATING_OUTPUT_SIL) {
+        return SafetyRelayConfigValues_SelectionMask(config->digital_source);
     }
-    hh = RelayAlarmConfig_RawToFloat(config->HH_alarm_value);
-    h = RelayAlarmConfig_RawToFloat(config->H_alarm_value);
-    l = RelayAlarmConfig_RawToFloat(config->L_alarm_value);
-    ll = RelayAlarmConfig_RawToFloat(config->LL_alarm_value);
-    return (hh >= h) && (h >= l) && (l >= ll);
+    if ((config->operating_mode == RELAY_ALARM_OPERATING_DISABLED) &&
+        (config->alarm_source == RELAY_ALARM_SOURCE_SAFE_INTERFACE)) {
+        /* 禁用后保留安全通道的定值草稿，再次启用时按新组合检查。 */
+        return 0U;
+    }
+    return SafetyRelayConfigValues_SelectionMask(RELAY_ALARM_DIGITAL_ANY);
 }
 
-/**
- * @brief 校验 HH、H、L、LL 四级阈值的有限性、顺序和物理范围。
- *
- * @details 调用场景：启用通道的完整配置校验。
- * @note 关键约束：禁用通道逐项写入不调用本函数，启用前必须满足 HH >= H >= L >= LL。
- *
- * @param params 完整设备参数只读快照；包含版本、结构长度、测量与协议配置、AO、继电器以及 CRC 等持久字段，函数不会修改该快照。
- * @param config 只读单路继电器报警配置；包含工作模式、数字源、触点与报警模式、无效值策略、报警源、四级阈值、滞回、阻尼和清除锁存命令。
- * @return true 表示上述校验全部通过；false 表示至少一项校验未通过。
- */
-static bool RelayAlarmConfig_ThresholdsAreValid(
-    const DeviceParameters *params,
-    const RelayAlarmConfig *config)
+static bool RelayAlarmConfig_ThresholdOrderIsValid(const uint32_t raw[4], uint32_t mask)
 {
-    bool valid;
+    float_t previous = INFINITY;
+    for (uint32_t level = 0U; level < 4U; ++level) {
+        if ((mask & (1UL << level)) != 0U) {
+            const float_t value = RelayAlarmConfig_RawToFloat(raw[level]);
+            if (!(value <= previous)) {
+                return false;
+            }
+            previous = value;
+        }
+    }
+    return true;
+}
 
-    if ((params == NULL) || (config == NULL)) {
-        return false;
+static bool RelayAlarmConfig_ThresholdsAreValid(
+    const DeviceParameters *params, const RelayAlarmConfig *config)
+{
+    const uint32_t mask = RelayAlarmConfig_ThresholdMask(config);
+    const uint32_t raw[] = {config->HH_alarm_value, config->H_alarm_value,
+                            config->L_alarm_value, config->LL_alarm_value};
+    for (uint32_t level = 0U; level < 4U; ++level) {
+        if (((mask & (1UL << level)) != 0U) &&
+            !RelayAlarmConfig_ThresholdValueIsValid(params, config, raw[level])) {
+            return false;
+        }
     }
-    valid = RelayAlarmConfig_ThresholdValueIsValid(
-        params, config, config->HH_alarm_value);
-    if (valid) {
-        valid = RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->H_alarm_value);
-    }
-    if (valid) {
-        valid = RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->L_alarm_value);
-    }
-    if (valid) {
-        valid = RelayAlarmConfig_ThresholdValueIsValid(
-            params, config, config->LL_alarm_value);
-    }
-    if (valid) {
-        valid = RelayAlarmConfig_ThresholdOrderIsValid(config);
-    }
-    return valid;
+    return RelayAlarmConfig_ThresholdOrderIsValid(raw, mask);
 }
 
 /**
@@ -495,8 +473,9 @@ bool RelayAlarmConfig_WriteCandidateIsValid(const DeviceParameters *params,
 static bool RelayAlarmConfig_SafetyValuesAreValid(
     const DeviceParameters *params, const RelayAlarmConfig *config)
 {
-    SafetyRelayOutputConfig limits = {0};
-    int32_t hysteresis = 0;
+    SafetyRelayOutputConfig limits = {.digital_source = config->digital_source};
+    const uint32_t raw[] = {config->HH_alarm_value, config->H_alarm_value,
+                            config->L_alarm_value, config->LL_alarm_value};
     uint32_t maximum;
 
     if ((config->alarm_source != RELAY_ALARM_SOURCE_SAFE_INTERFACE) ||
@@ -505,22 +484,14 @@ static bool RelayAlarmConfig_SafetyValuesAreValid(
         (config->error_value != RELAY_ALARM_ERROR_ALL_ALARMS) ||
         (config->damping_factor != 0U) ||
         (config->clear_alarm != RELAY_ALARM_CLEAR_NO) ||
-        (SafetyRelayConfigValues_SelectionMask(config->digital_source) == 0U) ||
         (params->tankHeight <= SAFETY_CONFIG_POSITION_TOP_GUARD_01MM)) {
         return false;
     }
     maximum = params->tankHeight - SAFETY_CONFIG_POSITION_TOP_GUARD_01MM;
     if ((maximum > (uint32_t)INT32_MAX) || (params->blindZone >= maximum) ||
-        !SafetyRelayConfigValues_ToTenths(config->HH_alarm_value, &limits.hh_threshold_01mm) ||
-        !SafetyRelayConfigValues_ToTenths(config->H_alarm_value, &limits.h_threshold_01mm) ||
-        !SafetyRelayConfigValues_ToTenths(config->L_alarm_value, &limits.l_threshold_01mm) ||
-        !SafetyRelayConfigValues_ToTenths(config->LL_alarm_value, &limits.ll_threshold_01mm) ||
-        !SafetyRelayConfigValues_ToTenths(config->alarm_hysteresis, &hysteresis) ||
-        (hysteresis < 0)) {
+        (SafetyRelayConfigValues_Convert(raw, config->alarm_hysteresis, &limits) != SAFETY_RELAY_VALUE_OK)) {
         return false;
     }
-    limits.digital_source = config->digital_source;
-    limits.hysteresis_01mm = (uint32_t)hysteresis;
     return SafetyRelayConfigValues_Unreachable(&limits, params->blindZone, maximum) == 0U;
 }
 
@@ -622,32 +593,22 @@ uint32_t RelayAlarmConfig_Normalize(DeviceParameters *params,
             invalid = true;
         }
 
-        if (!RelayAlarmConfig_ThresholdValueIsValid(
-                params, config, config->HH_alarm_value)) {
-            config->HH_alarm_value = zero_float_raw;
-            changed = true;
-            invalid = true;
+        const uint32_t mask = RelayAlarmConfig_ThresholdMask(config);
+        uint32_t thresholds[] = {config->HH_alarm_value, config->H_alarm_value,
+                                 config->L_alarm_value, config->LL_alarm_value};
+        for (uint32_t level = 0U; level < 4U; ++level) {
+            if (((mask & (1UL << level)) != 0U) &&
+                !RelayAlarmConfig_ThresholdValueIsValid(params, config, thresholds[level])) {
+                thresholds[level] = zero_float_raw;
+                changed = true;
+                invalid = true;
+            }
         }
-        if (!RelayAlarmConfig_ThresholdValueIsValid(
-                params, config, config->H_alarm_value)) {
-            config->H_alarm_value = zero_float_raw;
-            changed = true;
-            invalid = true;
-        }
-        if (!RelayAlarmConfig_ThresholdValueIsValid(
-                params, config, config->L_alarm_value)) {
-            config->L_alarm_value = zero_float_raw;
-            changed = true;
-            invalid = true;
-        }
-        if (!RelayAlarmConfig_ThresholdValueIsValid(
-                params, config, config->LL_alarm_value)) {
-            config->LL_alarm_value = zero_float_raw;
-            changed = true;
-            invalid = true;
-        }
-        if (!RelayAlarmConfig_ThresholdOrderIsValid(config)) {
-            /* 无法可靠判断哪一级阈值错误，保留四个值并禁用通道等待人工确认。 */
+        config->HH_alarm_value = thresholds[0];
+        config->H_alarm_value = thresholds[1];
+        config->L_alarm_value = thresholds[2];
+        config->LL_alarm_value = thresholds[3];
+        if (!RelayAlarmConfig_ThresholdOrderIsValid(thresholds, mask)) {
             invalid = true;
         }
         if (!RelayAlarmConfig_HysteresisIsValid(params, config)) {

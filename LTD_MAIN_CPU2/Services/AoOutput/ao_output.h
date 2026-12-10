@@ -222,7 +222,7 @@ void AoOutput_SuspendTimerRefresh(void);
 void AoOutput_ResumeTimerRefresh(void);
 
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 普通AO真实继承原1秒保护调度；关门期间只准备RAM，最终共同栅栏内仅发布预检owner状态。 */
 typedef struct {
     const void *safety_owner;

@@ -71,7 +71,7 @@ static uint32_t SafetyFram_RangeAllowed(uint32_t owner, uint32_t address, uint32
     case (uint32_t)SAFETY_FRAM_OWNER_SENSOR_IDENTITY:
         qac_switch_result = ((SafetyFram_Within(address, length, 0x1100U, 0x40U) != 0U) || (SafetyFram_Within(address, length, 0x1140U, 0x40U) != 0U)) ? 1U : 0U;
         break;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
     /* 台架迁移只读备份旧审计双槽；此owner不能申请写票。 */
     case SAFETY_FRAM_OWNER_ENGINEERING_LEGACY_READ:
         qac_switch_result = SafetyFram_Within(address, length, 0x1100U, 0x200U);
@@ -164,7 +164,7 @@ static SafetyFramTransaction SafetyFram_BeginImpl(SafetyFramOwner owner, uint32_
         SafetyFram_LockFault(); transaction.status = SAFETY_FRAM_STATE_ERROR;
     } else if ((SafetyFram_RangeAllowed((uint32_t)owner, address, length) == 0U) ||
                ((mode != SAFETY_FRAM_READ) && (mode != SAFETY_FRAM_WRITE))
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
                || ((owner == SAFETY_FRAM_OWNER_ENGINEERING_LEGACY_READ) && (mode != SAFETY_FRAM_READ))
 #endif
                ) {
@@ -312,7 +312,7 @@ SafetyFramStatus SafetyFram_CloseOrdinaryWrites(void)
     return result;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 与普通/最终SAVE事务及BSP电源禁止分离；门owner持这些凭据，调用者串行提交双门。 */
 static const void *s_engineering_fram_gate_owner;
 static uint64_t s_engineering_fram_gate_next = UINT64_C(1);

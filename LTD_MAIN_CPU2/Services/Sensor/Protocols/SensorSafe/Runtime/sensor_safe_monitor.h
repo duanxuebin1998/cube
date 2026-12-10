@@ -34,9 +34,10 @@ SensorSafeResult SensorSafeMonitor_Arm(
     uint32_t safety_param_crc32,
     uint64_t start_response_complete_ms);
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
-/* 仅电脑模拟或独立Debug候选入口可调用，原生产入口的拒绝条件保持不变。 */
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+/* 仅显式候选入口可调用，原生产入口的拒绝条件保持不变。 */
 SensorSafeResult SensorSafeMonitor_ArmCandidate(
     SensorSafeMonitorContext *context,
     uint8_t source_address,

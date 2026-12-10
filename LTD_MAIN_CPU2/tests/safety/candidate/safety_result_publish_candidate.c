@@ -4,7 +4,7 @@
  * 权限边界：CRC32C 和值级重验不替代正式 authority、原子发布或平台并发证明。
  */
 #include "safety_result_publish_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

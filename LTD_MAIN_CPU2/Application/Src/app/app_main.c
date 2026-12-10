@@ -18,7 +18,8 @@
 #include "error_log.h"
 #include "usart.h"
 #include "stm32f4xx_it.h"
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 #include "app_interface_engineering.h"
 #include "app_interface_platform.h"
 #include "app_interface_board_coordinator.h"
@@ -43,6 +44,9 @@
 #include "serial_command.h"
 #include "../../Services/Relay/relay_output.h"
 #include "Safety/Public/safety_runtime.h"
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+#include "Safety/Internal/Port/safety_output_access_internal.h"
+#endif
 #include "Protocols/SensorSafe/Profiles/sensor_safe_profile.h"
 #include "Protocols/SensorSafe/Profiles/sensor_safe_profile_dm4.h"
 #include "conditional_logic.h"
@@ -78,11 +82,19 @@ static AppInterfaceDm4Simulator s_interface_dm4_simulator;
 /* 完整模拟对端与原应用服务共用控制/运行验收，不能作为板端UART或实物资格。 */
 static AppInterfaceSimulationPeer s_interface_simulated_sensor;
 static uint8_t s_interface_simulated_sensor_bound;
+#endif
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 static uint8_t s_interface_handover_start_pending;
 /* 多个取消请求合并为当前活动的一次意图，不签发新运行身份。 */
 static volatile uint8_t s_interface_cancel_pending;
 /* 只保存本应用实际登记的原普通活动，供串行交接借读；不签发或转成安全运行资格。 */
 static SafetyOutputActivityLease s_interface_ordinary_activity;
+#endif
+
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+/* 普通任务只能在核实上次持久交接已关闭后启动；上电期间保持关闭。 */
+static uint8_t s_interface_boot_blocked = 1U;
 #endif
 
 /* 只记录本启动期已尝试错误停机，绝不是停止成功或恢复资格。 */
@@ -174,7 +186,8 @@ static SafetyOutputActivityLease App_BeginOrdinaryActivity(void)
 
     __disable_irq();
     activity = SafetyOutputAccess_TryBeginOrdinaryActivity();
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if (activity.result == SAFETY_OUTPUT_ACCESS_GRANTED) { s_interface_ordinary_activity = activity; }
 #endif
     if (((
@@ -187,7 +200,8 @@ static SafetyOutputActivityLease App_BeginOrdinaryActivity(void)
     return activity;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 /*
  * 函数用途：借读应用当前实际持有的普通活动，不申请或归还资源。
  * 调用场景：线程受理安全交接前采集旧普通运行快照。
@@ -214,7 +228,8 @@ static bool App_CanStartOrdinaryWork(SafetyOutputActivityLease activity)
     bool admitted;
 
     __disable_irq();
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 交接受理或不确定故障收容后，只允许旧活动返回，不能因账本仍开放而开始普通恢复/保存。 */
     admitted = ((((
         ((
@@ -276,6 +291,18 @@ uint8_t App_CaptureInterfaceMonotonicClock(void *context, uint64_t *out_now_ms)
     return App_CaptureInterfaceTime(context, out_now_ms);
 }
 
+uint8_t App_CaptureUart6MonotonicClock(SensorSafeUart6ClockContext *context, uint64_t *out_now_ms)
+{
+    (void)context;
+    return App_CaptureInterfaceMonotonicClock(NULL, out_now_ms);
+}
+
+static uint8_t App_CaptureSensorClientClock(SensorSafeClientClockContext *context, uint64_t *out_now_ms)
+{
+    (void)context;
+    return App_CaptureInterfaceMonotonicClock(NULL, out_now_ms);
+}
+
 /* 主循环扩展原单调时间，错误不补造安全时刻。 */
 static uint8_t App_UpdateInterfaceTime(void)
 {
@@ -316,7 +343,8 @@ static SensorSafeResult App_ConfigureInterfaceSensorContract(
         (endpoint_count > SENSOR_SAFE_ENDPOINT_COUNT)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if (candidate != NULL) {
         if (endpoint_count != 1U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
         s_interface_sensor_init_attempted = 1U;
@@ -331,7 +359,7 @@ static SensorSafeResult App_ConfigureInterfaceSensorContract(
     }
     if (result == SENSOR_SAFE_OK) {
         /* SSC1 校验完成须使用主控真实时钟。 */
-        s_interface_sensor.client.read_clock = App_CaptureInterfaceMonotonicClock;
+        s_interface_sensor.client.read_clock = App_CaptureSensorClientClock;
     }
     return result;
 }
@@ -345,7 +373,8 @@ SensorSafeResult App_ConfigureInterfaceSensor(
 }
 
 /* 真实 UART6 绑定缺少交接权威或时序预算时不配置，更不启动硬件。 */
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 /* 只绑定应用实际已配置服务及统一时钟，不能借配置操作取得硬件权限。 */
 /* 恢复动作只能释放自己的真实接收端口，不能据此宣布普通模式已恢复。 */
 SensorSafeResult App_ReleaseInterfaceUart6ForRestore(
@@ -385,6 +414,9 @@ AppInterfaceEngineeringPortResult App_PrepareInterfaceSensorPort(
         App_CaptureInterfaceMonotonicClock, NULL, contract);
 }
 
+#endif
+
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 /* 完整模拟收发只绑定原服务的通用回调；真实START准入和资源owner不改、不另建服务。 */
 SensorSafeResult App_ConfigureInterfaceSimulatedSensor(
     const AppInterfaceSimulationPeerConfig *config, const SensorSafeDm4Payload *sample)
@@ -456,7 +488,7 @@ void App_StopInterfaceDm4Simulator(void)
 
 /* 绑定原UART6时间/发送回调，仍由原资格和串口owner核权。 */
 static SensorSafeResult App_ConfigureInterfaceUart6Contract(
-    SensorSafeUart6AuthorityFn authority, void *authority_context,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context,
     uint32_t tx_budget_ms,
     const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count,
     const SensorSafeProfileContract *candidate)
@@ -479,7 +511,7 @@ static SensorSafeResult App_ConfigureInterfaceUart6Contract(
         return SENSOR_SAFE_STATE_ERROR;
     }
 #endif
-    result = SensorSafeUart6_Prepare(&App_CaptureInterfaceMonotonicClock, NULL,
+    result = SensorSafeUart6_Prepare(&App_CaptureUart6MonotonicClock, NULL,
                                     authority, authority_context, tx_budget_ms);
     if (result == SENSOR_SAFE_OK) {
         result = SensorSafeUart6_GetOps(&ops);
@@ -495,17 +527,18 @@ static SensorSafeResult App_ConfigureInterfaceUart6Contract(
 
 /* 原UART绑定入口保持生产服务选择，不从Debug默认配置自动放宽。 */
 SensorSafeResult App_ConfigureInterfaceUart6(
-    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context, uint32_t tx_budget_ms,
     const SensorSafeEndpointConfig *endpoint_configs, size_t endpoint_count)
 {
     return App_ConfigureInterfaceUart6Contract(authority, authority_context, tx_budget_ms,
         endpoint_configs, endpoint_count, NULL);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 /* 显式候选只替换服务合同，复用原UART、时钟和一次性配置流程。 */
 SensorSafeResult App_ConfigureInterfaceCandidateUart6(
-    SensorSafeUart6AuthorityFn authority, void *authority_context, uint32_t tx_budget_ms,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context, uint32_t tx_budget_ms,
     const SensorSafeEndpointConfig *endpoint, const SensorSafeProfileContract *candidate)
 {
     if (candidate == NULL || candidate->production_admitted != 0U) { return SENSOR_SAFE_INVALID_ARGUMENT; }
@@ -571,7 +604,8 @@ static SensorSafeResult App_HandleInterfaceSensorFrame(
     result = SensorSafeService_HandleRuntimeReport(
         &s_interface_sensor, frame, frame_len, rx_sof_time_ms,
         rx_complete_time_ms, s_interface_runtime_now_ms);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 取消立即关闭业务读取/结果；协议监控仍验收STOP前的在途帧，不能因主动撤armed造协议故障。 */
     /* 诊断监控仅供恢复私有流程；真实故障仍失效，两个例外均不授App_ReadInterfaceSensor或业务发布。 */
     if ((AppInterfaceEngineering_ShouldInvalidateSamples() != 0U) &&
@@ -626,7 +660,8 @@ SensorSafeResult App_ReadInterfaceSensor(
         (s_interface_sensor.initialized == 0U)) {
         return SENSOR_SAFE_STATE_ERROR;
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if ((AppInterfaceEngineering_IsActive() != 0U) &&
         (AppInterfaceEngineering_CanConsumeSamples() == 0U)) {
         return SENSOR_SAFE_SNAPSHOT_INVALID;
@@ -642,7 +677,8 @@ static void App_ProcessInterfaceSensor(void)
     SensorSafeUart6Event event = {0};
     SensorSafeResult result = SENSOR_SAFE_OK;
     uint8_t source_present = 0U;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     uint8_t monitor_deadline_observed = 0U;
 #endif
 
@@ -702,7 +738,8 @@ static void App_ProcessInterfaceSensor(void)
         }
     }
     if (result == SENSOR_SAFE_OK) {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
         const SensorSafeMonitorContext *monitor = &s_interface_sensor.monitor;
         /* Tick失效监控前捕获实际截止来源；帧、控制窗口或时钟故障不能继承该来源。 */
         monitor_deadline_observed = (uint8_t)(
@@ -717,7 +754,8 @@ static void App_ProcessInterfaceSensor(void)
         (void)SensorSafeService_Tick(&s_interface_sensor, s_interface_runtime_now_ms);
 #endif
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if ((result != SENSOR_SAFE_OK) && (AppInterfaceEngineering_IsActive() != 0U)) {
         uint16_t checked_diag = 0U;
         if ((result == SENSOR_SAFE_BAD_DIAGNOSTIC) && (source_present != 0U) &&
@@ -741,7 +779,53 @@ static void App_ProcessInterfaceSensor(void)
  * 调用场景：串口分发器在线程态收到精确命令 17 后调用。
  * 关键约束：普通固件保留原生产检查，独立Debug读取显式配置；普通活动票不授予安全调度资格，不伪造 START 成功。
  */
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+/* 普通主程序先检查本地输出和普通命令，再读取真实探头。交接前会再次核对同一配置。 */
+static AppInterfaceStartResult App_HostInterfaceAdmission(void)
+{
+#if !defined(DEBUG)
+    /* 本阶段产品尚未获得真实输出和端点的生产准入。 */
+    return APP_INTERFACE_START_NOT_ADMITTED;
+#else
+    const Cpu2BoardRevision board = Cpu2Board_GetRevision();
+    if (s_interface_boot_blocked != 0U ||
+        (board != CPU2_BOARD_LEGACY && board != CPU2_BOARD_RELAY_EXPANSION)) {
+        return APP_INTERFACE_START_NOT_ADMITTED;
+    }
+    if (g_measurement.device_status.current_command != CMD_NONE ||
+        g_deviceParams.command != CMD_NONE || App_IsInterfaceLevelActive() != 0U) {
+        return APP_INTERFACE_START_BUSY;
+    }
+    if (DeviceParams_IsHostParameterAccessBlocked() || FaultManager_GetLatchedAsyncError() != NO_ERROR ||
+        g_measurement.device_status.error_code != NO_ERROR ||
+        g_deviceParams.sensorType != DM4_SENSOR || SensorService_IsDetectionValid() != 1U ||
+        SensorService_GetDm4ProtocolMode() != SENSOR_DM4_PROTOCOL_V4) {
+        return APP_INTERFACE_START_NOT_READY;
+    }
+    if (g_deviceParams.ao_output.work_mode != AO_WORK_MODE_DISABLED) {
+        return APP_INTERFACE_START_NOT_ADMITTED;
+    }
+    for (size_t channel = 0U; channel < RELAY_ALARM_CHANNEL_COUNT; ++channel) {
+        if (g_deviceParams.relayAlarm[channel].operating_mode != RELAY_ALARM_OPERATING_DISABLED) {
+            return APP_INTERFACE_START_NOT_ADMITTED;
+        }
+    }
+    /* 确认普通输出所有者已经应用关闭配置，旧的实发目标不能跟到本次活动。 */
+    AoOutputRuntime ao = {0};
+    RelayOutputPresentation relay = {0};
+    AoOutput_GetRuntimeSnapshot(&ao);
+    RelayOutput_ReadPresentation(&relay);
+    if (ao.apply_state != AO_APPLY_DISABLED || relay.available != 1U || relay.enabled_mask != 0U ||
+        relay.command_known_mask != UINT8_C(0x0F) || relay.command_mask != 0U || relay.invalid_mask != 0U) {
+        return APP_INTERFACE_START_NOT_READY;
+    }
+    return APP_INTERFACE_START_ACCEPTED;
+#endif
+}
+#endif
+
 /* 只读线程所有的运行/装配状态和已安装Profile配置；短临界区可用，不调用provider，不表示接受或运行资格。 */
 uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
 {
@@ -752,6 +836,11 @@ uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
     const SensorSafeProfileContract *contract = NULL;
     if (reason == NULL) { return 1U; }
     *reason = APP_INTERFACE_START_NOT_READY;
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    *reason = App_HostInterfaceAdmission();
+    if (*reason != APP_INTERFACE_START_ACCEPTED) { return 1U; }
+    *reason = APP_INTERFACE_START_NOT_READY;
+#endif
     if (s_interface_runtime_initialized == 0U) { return 1U; }
     if (s_interface_runtime.state != SAFETY_RUNTIME_STATE_IDLE || s_interface_cancel_pending != 0U) {
         *reason = APP_INTERFACE_START_BUSY; return 1U;
@@ -775,7 +864,8 @@ uint8_t App_ReadInterfaceStartBlocker(AppInterfaceStartResult *reason)
 
 AppInterfaceStartResult App_RequestInterfaceLevelStart(void)
 {
-#if !defined(CPU2_INTERFACE_LEVEL_ENGINEERING) || (CPU2_INTERFACE_LEVEL_ENGINEERING != 1)
+#if (!defined(CPU2_INTERFACE_LEVEL_HOST) || CPU2_INTERFACE_LEVEL_HOST != 1) && \
+    (!defined(CPU2_INTERFACE_LEVEL_ENGINEERING) || CPU2_INTERFACE_LEVEL_ENGINEERING != 1)
     const SensorSafeProfileKey profile_key = {
         SENSOR_SAFE_DM4_SENSOR_TYPE,
         SENSOR_SAFE_DM4_PROFILE_ID,
@@ -790,9 +880,21 @@ AppInterfaceStartResult App_RequestInterfaceLevelStart(void)
         (s_interface_runtime_initialized == 0U)) {
         return APP_INTERFACE_START_NOT_READY;
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 拒绝预判与正式入口共用同一权威；预判无拒绝仍须完成下方真实交接。 */
     AppInterfaceStartResult blocker;
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    blocker = App_HostInterfaceAdmission();
+    if (blocker != APP_INTERFACE_START_ACCEPTED) { return blocker; }
+    if (AppInterfaceBinding_GetStage() != APP_INTERFACE_BINDING_READY) {
+        if (SensorUart6Owner_Get() != SENSOR_UART6_OWNER_NONE ||
+            MULTIPARAM_V4_GetCommunicationMode() != MULTIPARAM_V4_COMMUNICATION_INTERACTIVE ||
+            AppInterfaceBoardCoordinator_Bootstrap() != APP_INTERFACE_OWNER_OK) {
+            return APP_INTERFACE_START_NOT_READY;
+        }
+    }
+#endif
     if (App_ReadInterfaceStartBlocker(&blocker) == 1U) { return blocker; }
     if (AppInterfaceBoardCoordinator_CheckMeasurementParameters() != APP_INTERFACE_OWNER_OK) {
         return APP_INTERFACE_START_NOT_READY;
@@ -840,7 +942,8 @@ AppInterfaceStartResult App_RequestInterfaceLevelStart(void)
 /* 仅查询应用安全占用，不把该值当成端口写权限。 */
 uint8_t App_IsInterfaceLevelActive(void)
 {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     return (uint8_t)((s_interface_handover_start_pending != 0U) ||
         (AppInterfaceBoardCoordinator_IsActive() != 0U) ||
         (AppInterfaceEngineering_IsActive() != 0U));
@@ -852,7 +955,8 @@ uint8_t App_IsInterfaceLevelActive(void)
 /* 应用线程先交唯一恢复owner处理取消，避免重复排运行核事件。 */
 uint8_t App_RequestInterfaceLevelCancel(void)
 {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if ((__get_IPSR() == 0U) && (__get_PRIMASK() == 0U) &&
         (__get_BASEPRI() == 0U) && (__get_FAULTMASK() == 0U)) {
         /* 由实际恢复owner决定取消意图、有界回退或取消下一新交接；接受后不能再向普通运行核重复排CANCEL。 */
@@ -870,7 +974,8 @@ uint8_t App_RequestInterfaceLevelCancel(void)
     return 0U;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 /* PendSV只登记当前安全活动的取消请求；不访问参数镜像、外设或日志。 */
 uint8_t App_QueueInterfaceLevelCancel(void)
 {
@@ -937,7 +1042,8 @@ static void App_EndOrdinaryActivity(SafetyOutputActivityLease activity)
 
     __disable_irq();
     result = SafetyOutputAccess_EndOrdinaryActivity(activity);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 只有应用自己的同一票真实归还成功才撤销借读记录；失败保留，不伪装排空。 */
     if (result == SAFETY_OUTPUT_ACCESS_RELEASED &&
         s_interface_ordinary_activity.ticket == activity.ticket &&
@@ -954,7 +1060,8 @@ static void App_EndOrdinaryActivity(SafetyOutputActivityLease activity)
     if (result != SAFETY_OUTPUT_ACCESS_RELEASED) {
         App_AttemptOrdinaryActivityFaultStop();
     }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 旧代码已返回后立即消费原协调器的单次停止请求，不等下一普通节拍；原失败原因和债务保留。 */
     AppInterfaceBoardCoordinator_ServiceFaultStop();
 #endif
@@ -969,7 +1076,8 @@ static void App_EndOrdinaryActivity(SafetyOutputActivityLease activity)
 static void App_FinishOrdinaryCycle(SafetyOutputActivityLease activity)
 {
     App_EndOrdinaryActivity(activity);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     if (App_IsInterfaceLevelActive() != 0U) { return; }
 #endif
     HAL_Delay(50);
@@ -1104,7 +1212,8 @@ void App_Init(void) {
         s_interface_clock_started = 1U;
     }
     (void)Encoder_BindSampleClock(&App_CaptureInterfaceMonotonicClock, NULL);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     (void)AppInterfaceEngineering_Init(&s_interface_runtime, App_CaptureInterfaceMonotonicClock, NULL);
 #endif
 	(void)printf("LTD重启！\n");
@@ -1153,6 +1262,20 @@ void App_Init(void) {
     }
 	/* 这 1 秒延时保留给外设稳定，但必须放在编码器启动之后，让编码器先采集首帧。 */
 	HAL_Delay(1000);
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    /* 只读上次安全活动的双槽记录，确认后才开放普通主机、输出和电机。 */
+    if (AppInterfaceBoardCoordinator_CheckOrdinaryBoot() != APP_INTERFACE_OWNER_OK) {
+        const uint32_t primask = __get_PRIMASK();
+        __disable_irq();
+        (void)SafetyOutputAccess_CloseActivity();
+        (void)SafetyOutputAccess_CloseOrdinary();
+        __set_PRIMASK(primask);
+        FaultManager_LatchAsyncError(FAULT_ASYNC_SOURCE_STARTUP, SYSTEM_CALL_CONDITION_ERROR);
+        (void)printf("安全测量上电记录未确认关闭，已禁止普通动作\r\n");
+        return;
+    }
+    s_interface_boot_blocked = 0U;
+#endif
 	HartInit();
 	(void)weight_init();
 	(void)HostCommuInit(); /* 初始化Modbus通信 */
@@ -1259,12 +1382,22 @@ void App_MainLoop(void) {
     CommandType pending_command = CMD_NONE;
     SafetyOutputActivityLease activity;
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    if (s_interface_boot_blocked != 0U) {
+        SerialCommand_ServiceInterfaceBootLock();
+        HAL_Delay(10U);
+        return;
+    }
+#endif
+
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 已收到的STOP先登记原取消意图，帧处理和下一动作不能先发布新结果或START。 */
     (void)App_TryProcessInterfaceStop();
 #endif
     App_ProcessInterfaceSensor();
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
     /* 帧/Tick先改变实际协议义务；该观察只更新唯一协调器当前账本。 */
     (void)AppInterfaceBinding_ObserveSensorResources();
     /* 恢复重开可能在原RequestStart中Tick并提交首次动作，必须独占本轮，不能先Step旧核再重开。 */

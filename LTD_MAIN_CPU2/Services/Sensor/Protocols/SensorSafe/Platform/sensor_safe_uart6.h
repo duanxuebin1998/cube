@@ -13,7 +13,17 @@
 extern "C" {
 #endif
 
-typedef uint8_t (*SensorSafeUart6ClockFn)(void *context, uint64_t *now_ms);
+/* Context anchors are private to the corresponding clock and authority owners. */
+typedef struct {
+    uint8_t reserved;
+} SensorSafeUart6ClockContext;
+
+typedef struct {
+    uint8_t reserved;
+} SensorSafeUart6AuthorityContext;
+
+typedef uint8_t (*SensorSafeUart6ClockFn)(
+    SensorSafeUart6ClockContext *context, uint64_t *now_ms);
 
 /*
  * 资格提供者必须来自实际交接/资源权威，不能由调用方布尔值代替。
@@ -21,7 +31,8 @@ typedef uint8_t (*SensorSafeUart6ClockFn)(void *context, uint64_t *now_ms);
  * 回调须可在 ISR 使用，只核验 RAM，不做 CRC、HAL、阻塞或资格签发。
  */
 typedef SensorSafeResult (*SensorSafeUart6AuthorityFn)(
-    void *context, uint32_t expected_generation, uint32_t *actual_generation);
+    SensorSafeUart6AuthorityContext *context,
+    uint32_t expected_generation, uint32_t *actual_generation);
 
 typedef enum {
     SENSOR_SAFE_UART6_EVENT_NONE = 0,
@@ -43,8 +54,8 @@ typedef struct {
 
 /* 一次性绑定同一 ISR-safe 时钟、真实资格提供者和有限 TX 预算，不访问硬件。 */
 SensorSafeResult SensorSafeUart6_Prepare(
-    SensorSafeUart6ClockFn read_clock, void *clock_context,
-    SensorSafeUart6AuthorityFn authority, void *authority_context,
+    SensorSafeUart6ClockFn read_clock, SensorSafeUart6ClockContext *clock_context,
+    SensorSafeUart6AuthorityFn authority, SensorSafeUart6AuthorityContext *authority_context,
     uint32_t tx_budget_ms);
 
 /* 返回现有 transport 回调表；不接管 UART6，不启动 RX/TX。 */
@@ -66,7 +77,8 @@ SensorSafeResult SensorSafeUart6_DeactivateForService(
 /* 只报告已接管义务；故障时仍为活动，不授予访问或交接权限。 */
 uint8_t SensorSafeUart6_IsActive(void);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 仅在真实交接owner且接收停用时清旧标志并确认帧间空闲；不清活动会话故障。 */
 SensorSafeResult SensorSafeUart6_PrepareHandover(
     uint32_t idle_guard_ms, uint32_t budget_ms, uint64_t *now_ms, bool (*cancelled)(void));
@@ -75,13 +87,15 @@ SensorSafeResult SensorSafeUart6_PrepareHandover(
 SensorSafeResult SensorSafeUart6_CheckControlIdle(
     uint64_t last_frame_complete_ms, uint64_t now_ms);
 
+#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
 /* 显式台架通信接管，复用原所有权和收尾；不改变生产入口或授予测量资格。 */
 SensorSafeResult SensorSafeUart6_ActivateCandidate(const SensorSafeProfileKey *profile_key);
+#endif
 
-/* 由已装入的独立 Debug 候选契约确定组帧时限。 */
+/* 由已装入的测量候选契约确定组帧时限。 */
 SensorSafeResult SensorSafeUart6_ActivateCandidateContract(const SensorSafeProfileContract *contract);
 
-/* 仅Debug当前事实观察，不是释放回执，也不授取得/发送/恢复或清债权。 */
+/* 读取当前资源状态，不是释放回执，也不授取得/发送/恢复或清债权。 */
 typedef struct {
     uint32_t generation;
     uint32_t uart_owner;

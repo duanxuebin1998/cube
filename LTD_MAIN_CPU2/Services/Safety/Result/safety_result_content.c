@@ -4,7 +4,7 @@
  * 权限边界：本模块不建立 stable/valid/valid-until，不读写运行核、seqlock 或 result gate。
  */
 #include "../Internal/Result/safety_result_content_internal.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 
 #include "../../Sensor/Protocols/SensorSafe/Core/sensor_safe_crc32c.h"
 

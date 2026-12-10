@@ -231,7 +231,7 @@ SafetyRuntimeResult SafetyRuntime_TickObserved(
     SafetyRuntimeAction *action,
     SafetyRuntimeTickObservation *out_observation);
 
-#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+#if (((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))) || \
     (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1))
 /*
  * 函数用途：在可信端口证明当前START/MOVE尚未尝试提交时，消费一次取消并撤销该待决动作。

@@ -4,7 +4,7 @@
  * 权限边界：fake receipt 仅支持候选验证，不是会话、质量、读取或产品准入 authority。
  */
 #include "safety_sensor_input_source_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include <stdbool.h>
 #include <stddef.h>

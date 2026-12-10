@@ -178,6 +178,33 @@ SensorSafeResult SensorSafeProfileDm4_BuildV632Contract(
     return SENSOR_SAFE_BAD_PROFILE;
 }
 
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+/* 普通 Debug 的只测量联调只接受内置 V6.32 液位契约。配置摘要覆盖全部时限；
+ * 其余运行门限及准入字段逐项核对，Release 直接拒绝候选通信。 */
+SensorSafeResult SensorSafeProfileDm4_CheckMeasurementContract(const SensorSafeProfileContract *contract)
+{
+#if defined(DEBUG)
+    SensorSafeProfileContract expected;
+    SensorSafeResult result = SensorSafeProfile_ValidateContract(contract, 0U);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    result = SensorSafeProfileDm4_BuildV632Contract(SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER, &expected);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    if ((contract->wire_format_version != expected.wire_format_version) ||
+        (contract->key.safety_function_id != expected.key.safety_function_id) ||
+        (contract->profile_config_crc32 != expected.profile_config_crc32) ||
+        (contract->max_sample_counter_delta != expected.max_sample_counter_delta) ||
+        (contract->whole_frame_reject_diag_mask != expected.whole_frame_reject_diag_mask) ||
+        (contract->safety_param_manifest_version != expected.safety_param_manifest_version) ||
+        (contract->admission_evidence != expected.admission_evidence) ||
+        (contract->production_admitted != 0U)) { return SENSOR_SAFE_BAD_PROFILE_CONFIG; }
+    return SENSOR_SAFE_OK;
+#else
+    (void)contract;
+    return SENSOR_SAFE_PROFILE_NOT_ADMITTED;
+#endif
+}
+#endif
+
 /*
  * 函数用途：编码 DM4 固定 44 字节 Profile 负载。
  * 调用场景：传感器端从同一采样快照生成候选运行快报时。

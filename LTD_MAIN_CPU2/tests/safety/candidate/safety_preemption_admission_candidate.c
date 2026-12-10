@@ -4,7 +4,7 @@
  * 权限边界：全部回执均为 host-only 值模型，不是产品 authority、permit 或物理证据。
  */
 #include "safety_preemption_admission_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

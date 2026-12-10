@@ -4,7 +4,7 @@
  * 权限边界：本模块不访问外设、全局资源、正式 authority、receipt 或产品入口。
  */
 #include "safety_resource_ledger_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 

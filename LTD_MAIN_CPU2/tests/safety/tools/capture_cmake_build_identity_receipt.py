@@ -639,6 +639,67 @@ def _uniform_defines(objects: Sequence[Mapping[str, str]]) -> list[dict[str, str
     return sorted(copy.deepcopy(baseline), key=lambda item: item["name"])
 
 
+def _resolve_current_rx_define(
+    defines: list[dict[str, str]],
+    variant: str,
+    usart_source: Path,
+    build_config_header: Path,
+    objects: Sequence[Mapping[str, str]],
+    deps: Mapping[str, Sequence[str]],
+    build: Path,
+    compiler: Path,
+) -> list[dict[str, str]]:
+    rx_name = "CPU2_USART1_COMMAND_RX_ENABLED"
+    values = {item["name"]: item["value"] for item in defines}
+    if not build_config_header.exists():
+        return defines
+    _require(rx_name not in values, "header-based RX configuration has an explicit command-line override")
+
+    expected = "1" if variant == "debug" else "0"
+    _require(
+        values.get("DEBUG") == "1" if variant == "debug" else "DEBUG" not in values,
+        "header-based RX configuration disagrees with the build variant's DEBUG define",
+    )
+    source_path = usart_source.resolve(strict=True)
+    header_path = build_config_header.resolve(strict=True)
+    usart_entries = [
+        entry for entry in objects if _entry_path(str(entry["file"]), build) == source_path
+    ]
+    _require(len(usart_entries) == 1, "RX source is not a unique target compile command")
+    entry = usart_entries[0]
+    object_name = str(entry["output"]).replace("\\", "/")
+    _require(
+        header_path in _trace_dependency_headers(deps[object_name], build, source_path),
+        "RX configuration header is absent from the validated USART1 dependency closure",
+    )
+    trace, source, cwd = _preprocessor_trace_argv(entry, build, compiler)
+    output_index = trace.index("-o")
+    _require(
+        trace[output_index + 2:] == [*DIRECT_INCLUDE_TRACE_OPTIONS, str(source)],
+        "RX preprocessor argument shape changed",
+    )
+    try:
+        completed = subprocess.run(
+            [*trace[:output_index], "-E", "-dM", str(source)],
+            cwd=cwd,
+            env=_preprocessor_trace_environment(),
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CaptureError("RX macro preprocessing failed to execute") from exc
+    _require(
+        completed.returncode == 0 and completed.stderr == b"",
+        "RX macro preprocessing reported an error or warning",
+    )
+    observed = re.findall(rb"(?m)^#define CPU2_USART1_COMMAND_RX_ENABLED[ \t]+([^\r\n]+)\r?$", completed.stdout)
+    _require(observed == [f"{expected}U".encode("ascii")], "resolved header RX define differs from build variant")
+    return sorted([*defines, {"name": rx_name, "value": expected}], key=lambda item: item["name"])
+
+
 def _resolve_init2_branch(
     defines: Sequence[Mapping[str, str]], variant: str, usart_source: Path
 ) -> str:
@@ -2355,12 +2416,18 @@ def capture(repo_root: Path, build_dir: Path, output_dir: Path) -> tuple[dict[st
         normalizer,
         compiler,
     )
-    resolved_defines = _uniform_defines(objects)
-    init2_branch = _resolve_init2_branch(
-        resolved_defines,
+    usart_source = repo / "LTD_MAIN_CPU2" / "Core" / "Src" / "usart.c"
+    resolved_defines = _resolve_current_rx_define(
+        _uniform_defines(objects),
         variant,
-        repo / "LTD_MAIN_CPU2" / "Core" / "Src" / "usart.c",
+        usart_source,
+        repo / "LTD_MAIN_CPU2" / "Services" / "cpu2_build_config.h",
+        objects,
+        deps,
+        build,
+        compiler,
     )
+    init2_branch = _resolve_init2_branch(resolved_defines, variant, usart_source)
     rsp_name, rsp_content = _extract_response_file_content(link["command"], expanded_link["command"])
     build_variables = _parse_target_build_variables(build / "build.ninja")
     _require(rsp_name.replace("\\", "/") == build_variables["RSP_FILE"].replace("\\", "/"), "response-file path differs from build.ninja")

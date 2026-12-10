@@ -4,7 +4,7 @@
  * 权限边界：本模块不推进算法、不签发 receipt 或 permit，也不打开结果门禁。
  */
 #include "safety_stable_result_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "safety_fixed_frequency_config_internal.h"
 #include "Core/sensor_safe_crc32c.h"

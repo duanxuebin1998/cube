@@ -78,6 +78,11 @@ const SensorSafeProfileContract *SensorSafeProfileDm4_GetContracts(size_t *entry
 SensorSafeResult SensorSafeProfileDm4_BuildV632Contract(
     uint8_t function_id, SensorSafeProfileContract *out_contract);
 
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+/* 限定普通 Debug 测量联调使用的 V6.32 传感器契约。 */
+SensorSafeResult SensorSafeProfileDm4_CheckMeasurementContract(const SensorSafeProfileContract *contract);
+#endif
+
 /* 按选定线格式解释报文中的原始 R02，保留输入字节和诊断。 */
 SensorSafeResult SensorSafeProfileDm4_CheckStatusForFormat(
     const SensorSafeDm4Payload *payload, uint8_t function_id, uint8_t wire_format_version);

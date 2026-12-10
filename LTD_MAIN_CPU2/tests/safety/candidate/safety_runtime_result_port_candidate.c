@@ -4,7 +4,7 @@
  * 权限边界：CRC32C 只检测随机损坏；本单线程模型不证明密码学来源或产品原子性。
  */
 #include "safety_runtime_result_port_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 
@@ -101,6 +101,27 @@ _Static_assert(offsetof(SafetyRuntimeResultPortCandidatePreparedPublish,
                         capability) == 56UL,
                "runtime result port prepared capability offset changed");
 
+/* 命中重叠后仍扫描其余对象对，保留结果端口的完整预检。 */
+static bool SafetyRuntimeResultPortCandidate_ObjectSetOverlaps(
+    const SafetyValueObjectDescriptor *objects, size_t object_count)
+{
+    size_t left_index;
+    size_t right_index;
+    bool overlaps = false;
+
+    for (left_index = 0U; left_index < object_count; left_index++) {
+        for (right_index = left_index + 1U; right_index < object_count;
+             right_index++) {
+            if (SafetyValue_NonNullObjectsOverlap(
+                    objects[left_index].bytes, objects[left_index].size,
+                    objects[right_index].bytes, objects[right_index].size)) {
+                overlaps = true;
+            }
+        }
+    }
+    return overlaps;
+}
+
 /* 在首次内容或私有槽访问前检查 Issue 的五个对象和十个无序对。 */
 static bool SafetyRuntimeResultPortCandidate_IssueObjectsOverlap(
     const SafetyRuntimeOwnerCandidateState *current_owner,
@@ -121,7 +142,7 @@ static bool SafetyRuntimeResultPortCandidate_IssueObjectsOverlap(
             {(const unsigned char *)out_capability,
              sizeof(*out_capability)}};
 
-    return SafetyValue_ObjectSetOverlaps(
+    return SafetyRuntimeResultPortCandidate_ObjectSetOverlaps(
         objects,
         SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_ISSUE_OBJECT_COUNT);
 }
@@ -151,7 +172,7 @@ static bool SafetyRuntimeResultPortCandidate_PrepareObjectsOverlap(
             {(const unsigned char *)out_prepared_publish,
              sizeof(*out_prepared_publish)}};
 
-    return SafetyValue_ObjectSetOverlaps(
+    return SafetyRuntimeResultPortCandidate_ObjectSetOverlaps(
         objects,
         SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_PREPARE_OBJECT_COUNT);
 }
@@ -184,7 +205,7 @@ static bool SafetyRuntimeResultPortCandidate_CommitObjectsOverlap(
             {(const unsigned char *)out_advance,
              sizeof(*out_advance)}};
 
-    return SafetyValue_ObjectSetOverlaps(
+    return SafetyRuntimeResultPortCandidate_ObjectSetOverlaps(
         objects,
         SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_COMMIT_OBJECT_COUNT);
 }
@@ -215,7 +236,7 @@ static bool SafetyRuntimeResultPortCandidate_ConsumeObjectsOverlap(
             {(const unsigned char *)out_advance,
              sizeof(*out_advance)}};
 
-    return SafetyValue_ObjectSetOverlaps(
+    return SafetyRuntimeResultPortCandidate_ObjectSetOverlaps(
         objects,
         SAFETY_RUNTIME_RESULT_PORT_CANDIDATE_CONSUME_OBJECT_COUNT);
 }

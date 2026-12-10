@@ -3,6 +3,7 @@
  * 复用边界：协议、运行核、坐标和电机均使用原实现；ILFLOW不执行AO/DO，不创建正式恢复记录。
  */
 #include "app_sensor_safe_bench.h"
+#include "app_interface_dm4_pair.h"
 #include "app_sensor_safe_hello_probe.h"
 
 #include "app_interface_board_coordinator.h"
@@ -40,6 +41,7 @@ uint8_t AppSensorSafeBench_OutputsSuspended(void)
 }
 
 static struct {
+    SensorSafeUart6AuthorityContext uart_authority_context;
     SensorSafeServiceContext service;
     SensorSafeIdentityContext identity;
     SafetyOutputActivityLease activity;
@@ -51,9 +53,9 @@ static struct {
 } s_bench;
 
 /* 只核原维护活动和真实串口预留；不是安全测量票，也不允许访问运动或输出。 */
-static SensorSafeResult Bench_Authority(void *context, uint32_t expected, uint32_t *actual)
+static SensorSafeResult Bench_Authority(SensorSafeUart6AuthorityContext *context, uint32_t expected, uint32_t *actual)
 {
-    if (context != &s_bench || actual == NULL || s_bench.uart_reserved != 1U ||
+    if (context != &s_bench.uart_authority_context || actual == NULL || s_bench.uart_reserved != 1U ||
         s_bench.generation == 0U || (expected != 0U && expected != s_bench.generation) ||
         SafetyOutputAccess_CheckOrdinaryActivity(s_bench.activity) != SAFETY_OUTPUT_ACCESS_GRANTED ||
         (SensorUart6Owner_Is(SENSOR_UART6_OWNER_ENGINEERING_HANDOVER) == 0U &&
@@ -873,108 +875,29 @@ typedef enum {
     BENCH_V632_MOTION_FLOW
 } BenchMode;
 
-/* 小端写入SSP1参数位型与设备身份；目标宽度由对应固定字段给出。 */
-static void Bench_ProbeWriteLe(uint8_t *bytes, size_t length, uint64_t value)
-{
-    size_t index;
-    for (index = 0U; index < length; ++index) { bytes[index] = (uint8_t)(value >> (8U * index)); }
-}
-
-/* 借现有普通V4读回，不写参数；DM4稍后用自己的已提交快照独立比较。 */
+/* 将共用实板配对结果交给独立诊断命令的 START 编码器。 */
 static SensorSafeResult Bench_ReadV632Binding(BenchV632Binding *binding)
 {
-    static const uint8_t parameters[] = {68U, 71U, 124U, 125U, 130U, 153U, 154U,
-        155U, 156U, 157U, 158U, 159U, 160U};
-    static const uint8_t parameter_types[] = {5U, 6U, 6U, 6U, 6U, 5U, 5U,
-        6U, 6U, 6U, 6U, 6U, 6U};
-    uint8_t ssp1[28U + 12U * sizeof(parameters)] = {
-        'S', 'S', 'P', '1', 1U, SENSOR_SAFE_DM4_SENSOR_TYPE, SENSOR_SAFE_DM4_PROFILE_ID,
-        SENSOR_SAFE_DM4_PROFILE_VERSION, SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER, 0U, 1U, 0U,
-        sizeof(parameters)
-    };
+    SensorSafeEndpointConfig endpoint;
     SensorSafeProfileContract profile;
-    uint32_t version = 0U, address = 0U, sensor_number = 0U, status = 0U, raw = 0U;
-    uint32_t result;
-    size_t i;
-    if (MULTIPARAM_V4_ReadParamRaw(0U, &version) != NO_ERROR ||
-        MULTIPARAM_V4_ReadParamRaw(66U, &address) != NO_ERROR ||
-        MULTIPARAM_V4_ReadParamRaw(67U, &sensor_number) != NO_ERROR ||
-        MULTIPARAM_V4_ReadParamRaw(2U, &status) != NO_ERROR) {
-        printf("SSB632 V4 版本/地址/编号/状态读取失败\r\n");
-        return SENSOR_SAFE_STATE_ERROR;
-    }
-    if (version != UINT32_C(0x40CA3D71) || address <= SENSOR_SAFE_CPU2_ADDRESS ||
-        address >= 0xFFU || sensor_number == 0U || sensor_number == UINT32_MAX) {
-        printf("SSB632 V4版本=%08lX 地址=%lu 编号=%lu，绑定不匹配\r\n",
-            (unsigned long)version, (unsigned long)address, (unsigned long)sensor_number);
-        return SENSOR_SAFE_IDENTITY_CONFLICT;
-    }
-    binding->address = (uint8_t)address;
-    binding->device_id = UINT64_C(0x444D340100000000) | sensor_number;
-    /* V6.32原SSC1规则集2契约，配置CRC为功能2的28字节输入实算值。 */
+    SensorSafeResult result = AppInterfaceDm4Pair_ReadV632Endpoint(&endpoint, &profile);
+    if (result != SENSOR_SAFE_OK) { return result; }
+    binding->address = endpoint.address;
+    binding->device_id = endpoint.device_id;
     binding->start.payload_version = SENSOR_SAFE_PAYLOAD_VERSION;
-    binding->start.profile_id = SENSOR_SAFE_DM4_PROFILE_ID;
-    binding->start.profile_version = SENSOR_SAFE_DM4_PROFILE_VERSION;
-    binding->start.safety_function_id = SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER;
-    if (SensorSafeProfileDm4_BuildV632Contract(SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER, &profile) != SENSOR_SAFE_OK) {
-        return SENSOR_SAFE_BAD_PROFILE_CONFIG;
-    }
-    binding->start.profile_config_crc32 = profile.profile_config_crc32;
-    Bench_ProbeWriteLe(&ssp1[16], 4U, profile.profile_contract_crc32);
-    Bench_ProbeWriteLe(&ssp1[20], 8U, binding->device_id);
-    for (i = 0U; i < sizeof(parameters); ++i) {
-        uint8_t *record = &ssp1[28U + 12U * i];
-        if (HasEffectiveCommandSwitchRequest()) { return SENSOR_SAFE_BUSY; }
-        result = MULTIPARAM_V4_ReadParamRaw(parameters[i], &raw);
-        if (result != NO_ERROR) {
-            printf("SSB632 R%u 读取失败=0x%08lX\r\n", (unsigned int)parameters[i], (unsigned long)result);
-            return SENSOR_SAFE_BAD_SAFETY_PARAM;
-        }
-        if (parameter_types[i] == 6U) {
-            if ((raw & UINT32_C(0x7F800000)) == UINT32_C(0x7F800000)) { return SENSOR_SAFE_BAD_SAFETY_PARAM; }
-            if (raw == UINT32_C(0x80000000)) { raw = 0U; }
-        } else if ((parameters[i] == 68U && (raw == 0U || raw > 60U)) ||
-                   (parameters[i] == 153U && raw > 1U) || (parameters[i] == 154U && raw > 4095U)) {
-            return SENSOR_SAFE_BAD_SAFETY_PARAM;
-        }
-        record[0] = parameters[i];
-        record[4] = parameter_types[i];
-        record[5] = 1U;
-        Bench_ProbeWriteLe(&record[8], 4U, raw);
-    }
-    binding->start.safety_param_crc32 = SensorSafeCrc32c_Calculate(ssp1, sizeof(ssp1));
-    printf("SSB632 绑定 地址=%u R02=0x%08lX 功能=2 参数=13 配置CRC=0x%08lX 参数CRC=0x%08lX\r\n",
-        (unsigned int)binding->address, (unsigned long)status,
-        (unsigned long)binding->start.profile_config_crc32, (unsigned long)binding->start.safety_param_crc32);
+    binding->start.profile_id = profile.key.profile_id;
+    binding->start.profile_version = profile.key.profile_version;
+    binding->start.safety_function_id = profile.key.safety_function_id;
+    binding->start.profile_config_crc32 = endpoint.profile_config_crc32;
+    binding->start.safety_param_crc32 = endpoint.safety_param_crc32;
     return SENSOR_SAFE_OK;
 }
 
-/*
- * 函数用途：复用台架已有的 V6.32 只读配对准备。
- * 调用场景：独立 Debug 板级装配尚未接管 UART6 时。
- * 关键约束：普通读回只生成候选配置，安全应答和真实活动票仍由原协调流程核验。
- */
+/* 保留现有工程版端点查询接口。 */
 SensorSafeResult AppSensorSafeBench_ReadV632Endpoint(
     SensorSafeEndpointConfig *endpoint, SensorSafeProfileContract *profile)
 {
-    BenchV632Binding binding = {0};
-    SensorSafeResult result;
-
-    if ((endpoint == NULL) || (profile == NULL)) { return SENSOR_SAFE_INVALID_ARGUMENT; }
-    result = Bench_ReadV632Binding(&binding);
-    if (result != SENSOR_SAFE_OK) { return result; }
-    result = SensorSafeProfileDm4_BuildV632Contract(SENSOR_SAFE_DM4_FUNCTION_LEVEL_WATER, profile);
-    if (result != SENSOR_SAFE_OK) { return result; }
-    *endpoint = (SensorSafeEndpointConfig){
-        .address = binding.address,
-        .sensor_type = profile->key.sensor_type,
-        .device_id = binding.device_id,
-        .profile_key = profile->key,
-        .profile_config_crc32 = binding.start.profile_config_crc32,
-        .safety_param_crc32 = binding.start.safety_param_crc32,
-        .wire_format_version = SENSOR_SAFE_SSC1_WIRE_VERSION
-    };
-    return SENSOR_SAFE_OK;
+    return AppInterfaceDm4Pair_ReadV632Endpoint(endpoint, profile);
 }
 
 /* 独立Debug的0x03控制诊断沿用原请求编码、CRC与真实UART。 */
@@ -1528,8 +1451,8 @@ static void Bench_Run(BenchMode flow_only)
         return;
     }
     if (s_bench.uart_prepared == 0U) {
-        result = SensorSafeUart6_Prepare(App_CaptureInterfaceMonotonicClock, NULL,
-            Bench_Authority, &s_bench, config->binding.uart_tx_budget_ms);
+        result = SensorSafeUart6_Prepare(App_CaptureUart6MonotonicClock, NULL,
+            Bench_Authority, &s_bench.uart_authority_context, config->binding.uart_tx_budget_ms);
         if (result != SENSOR_SAFE_OK) { printf("SSB UART准备=%u\r\n", (unsigned int)result); return; }
         s_bench.uart_prepared = 1U;
     }

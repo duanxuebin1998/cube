@@ -5,7 +5,7 @@
  */
 #include <stdint.h>
 #include "../Public/safety_ao_output.h"
-#include "../Internal/safety_value_helpers.h"
+#include "../Internal/Core/safety_value_helpers_internal.h"
 #include "../Public/safety_dac_conversion.h"
 
 #include <limits.h>

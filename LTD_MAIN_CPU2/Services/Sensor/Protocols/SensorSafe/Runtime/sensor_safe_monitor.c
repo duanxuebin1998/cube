@@ -211,7 +211,7 @@ static SensorSafeResult SensorSafeMonitor_ArmMode(
     return SENSOR_SAFE_OK;
 }
 
-/* 原生产入口始终要求生产准入；候选入口仅编入电脑模拟和独立Debug目标。 */
+/* 原生产入口始终要求生产准入；候选入口仅供显式联调调用。 */
 SensorSafeResult SensorSafeMonitor_Arm(
     SensorSafeMonitorContext *context,
     uint8_t source_address,
@@ -224,8 +224,9 @@ SensorSafeResult SensorSafeMonitor_Arm(
         start_response_complete_ms, 1U);
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 非生产候选复用同一身份、时序和状态处理，不授运动或输出资格。 */
 SensorSafeResult SensorSafeMonitor_ArmCandidate(
     SensorSafeMonitorContext *context,

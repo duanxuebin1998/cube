@@ -4813,6 +4813,7 @@ static RelaySetupProblem RelaySetup_CheckDraft(const uint32_t *draft, uint32_t t
     const bool safety = draft[RELAY_FIELD_MODE] == RELAY_ALARM_OPERATING_OUTPUT_SIL;
     const uint32_t combination = draft[RELAY_FIELD_COMBINATION];
     const uint8_t selected = RelaySetup_AlarmMask(combination);
+    const uint8_t checked_levels = safety ? selected : 0x0FU;
     float values[RELAY_FIELD_HYSTERESIS - RELAY_FIELD_HH + 1];
     int32_t tenths[RELAY_FIELD_HYSTERESIS - RELAY_FIELD_HH + 1] = {0};
     uint32_t maximum = 0U;
@@ -4841,6 +4842,9 @@ static RelaySetupProblem RelaySetup_CheckDraft(const uint32_t *draft, uint32_t t
 
     for (uint8_t offset = 0U; offset < sizeof(values) / sizeof(values[0]); ++offset) {
         *field = RELAY_FIELD_HH + offset;
+        if ((*field != RELAY_FIELD_HYSTERESIS) && ((checked_levels & (1U << offset)) == 0U)) {
+            continue;
+        }
         values[offset] = RelaySetup_RawNumber(draft[*field]);
         if (!isfinite(values[offset]) || (safety && !RelaySetup_ToTenths(values[offset], &tenths[offset]))) {
             return RELAY_SETUP_NUMBER;
@@ -4871,13 +4875,16 @@ static RelaySetupProblem RelaySetup_CheckDraft(const uint32_t *draft, uint32_t t
             }
         }
     }
-    for (uint8_t level = 0U; level < RELAY_FIELD_LL - RELAY_FIELD_HH; ++level) {
-        if (values[level] < values[level + 1U]) {
-            /* 只有前一级参与报警时，优先定位到不参与报警的下一等级。 */
-            const bool focus_next = safety && ((selected & (3U << level)) == (1U << level));
-            *field = RELAY_FIELD_HH + level + (focus_next ? 1U : 0U);
+    int previous = -1;
+    for (uint8_t level = 0U; level <= RELAY_FIELD_LL - RELAY_FIELD_HH; ++level) {
+        if ((checked_levels & (1U << level)) == 0U) {
+            continue;
+        }
+        if ((previous >= 0) && (values[previous] < values[level])) {
+            *field = RELAY_FIELD_HH + previous;
             return RELAY_SETUP_ORDER;
         }
+        previous = level;
     }
     return RELAY_SETUP_OK;
 }
@@ -5270,6 +5277,12 @@ static void RelaySetup_HandleEdit(int channel, int field, int index)
     NowKeyPress = 0;
 
     if (relay_setup.active) {
+        if ((field == RELAY_FIELD_COMBINATION) &&
+            (relay_setup.draft[RELAY_FIELD_MODE] == RELAY_ALARM_OPERATING_OUTPUT_SIL)) {
+            /* 新启用的级别可能保留旧定值，沿用已有的现场数值确认。 */
+            const uint32_t added = RelaySetup_AlarmMask(raw) & ~RelaySetup_AlarmMask(relay_setup.draft[field]);
+            relay_setup.pending_safety_values |= added << RELAY_FIELD_HH;
+        }
         relay_setup.draft[field] = raw;
         relay_setup.pending_safety_values &= ~(UINT32_C(1) << field);
         RelaySetup_CheckReview();

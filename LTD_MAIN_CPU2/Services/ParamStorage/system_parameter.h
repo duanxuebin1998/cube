@@ -32,7 +32,7 @@
 #define UNVALID_GSW 0                      /* 质量无效值 */
 
 #define MAX_MEASUREMENT_POINTS 200 /* 密度分布测量最大点数。 */
-#define DEVICE_PROTOCOL_VERSION 47u /* 罐底坐标与液位修正分别标定。 */
+#define DEVICE_PROTOCOL_VERSION 48u /* 安全继电器按报警组合校验定值。 */
 #define FAULT_AUTO_RECOVERY_RETRY_DEFAULT 3u /* 故障自动恢复默认重试次数。 */
 #define FAULT_AUTO_RECOVERY_RETRY_MAX 10u /* 故障自动恢复最大重试次数。 */
 
@@ -1148,7 +1148,7 @@ void DeviceCommandArguments_CapturePending(CommandType command);
  * @param command 准备写入内部待执行槽的正式 CommandType 命令。
  */
 bool DeviceCommand_Queue(CommandType command);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 已真实关闭准入的线程短临界区内作废旧pending；不清在途active参数、不改持久参数。 */
 bool DeviceCommand_DiscardPendingForSafetyHandoverLocked(void);
 #endif

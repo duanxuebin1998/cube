@@ -23,7 +23,7 @@ REGISTER_TEST = r'''
 #include "system_parameter.h"
 #include "stateformodbus.h"
 
-_Static_assert(DEVICE_PROTOCOL_VERSION == 47U, "cable and oil calibration contract version");
+_Static_assert(DEVICE_PROTOCOL_VERSION == 48U, "selected safety relay levels contract version");
 _Static_assert(REG_AO_OUTPUT_RUNTIME_APPLY_STATE == 0x141EU, "AO apply state");
 _Static_assert(REG_AO_OUTPUT_RUNTIME_REQUESTED_GENERATION == 0x1420U, "AO request generation");
 _Static_assert(REG_AO_OUTPUT_RUNTIME_APPLIED_GENERATION == 0x1422U, "AO confirmation generation");
@@ -220,10 +220,14 @@ static void check_setup_draft(void)
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_LIMIT);
     assert(field == RELAY_FIELD_H);
     draft[RELAY_FIELD_H] = raw_number(800.0f);
+    assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_OK);
+    draft[RELAY_FIELD_COMBINATION] = RELAY_ALARM_DIGITAL_H_OR_HH;
+    draft[RELAY_FIELD_HH] = raw_number(799.99f);
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_ORDER);
     assert(field == RELAY_FIELD_HH);
     draft[RELAY_FIELD_HH] = raw_number(900.0f);
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_OK);
+    draft[RELAY_FIELD_COMBINATION] = RELAY_ALARM_DIGITAL_H;
 
     draft[RELAY_FIELD_HYSTERESIS] = raw_number(700.0f);
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_RELEASE);
@@ -241,7 +245,10 @@ static void check_setup_draft(void)
     assert(field == RELAY_FIELD_HYSTERESIS);
     draft[RELAY_FIELD_HYSTERESIS] = raw_number(-0.01f);
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_HYSTERESIS);
+    draft[RELAY_FIELD_HYSTERESIS] = raw_number(1.0f);
     draft[RELAY_FIELD_LL] = raw_number(NAN);
+    assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_OK);
+    draft[RELAY_FIELD_COMBINATION] = RELAY_ALARM_DIGITAL_L_OR_LL;
     assert(RelaySetup_CheckDraft(draft, tank, blind, &field) == RELAY_SETUP_NUMBER);
     assert(field == RELAY_FIELD_LL);
 
@@ -263,6 +270,8 @@ static void check_ao_apply_readback(void)
     s_cpu2_protocol_version = 46U;
     assert(!CPU2_CommIsProtocolCompatible());
     s_cpu2_protocol_version = 47U;
+    assert(!CPU2_CommIsProtocolCompatible());
+    s_cpu2_protocol_version = 48U;
     assert(CPU2_CommIsProtocolCompatible());
     s_cpu2_has_protocol_snapshot = false;
     assert(!CPU2_CommIsProtocolCompatible());
@@ -502,7 +511,7 @@ PORTS = r'''
 #include "relay_output.h"
 #include "cpu2_board.h"
 #define CPU2_INTERFACE_LEVEL_ENGINEERING 1
-#include "safety_board_output_io.h"
+#include "safety_board_output_io_internal.h"
 #include "safety_config_source_integrity.h"
 #include "safety_output_config_candidate.h"
 #include "safety_output_targets.h"
@@ -924,6 +933,7 @@ static void check_config_writes(void)
             CHECK(invalid == 0U && cfg->operating_mode == mode);
         }
         cfg->HH_alarm_value = 0x7FC00000U;
+        cfg->digital_source = RELAY_ALARM_DIGITAL_HH;
         CHECK(!RelayAlarmConfig_WriteCandidateIsValid(&params, start, REG_STRIDE));
         CHECK(RelayAlarmConfig_Normalize(&params, &invalid) == (1U << ch));
         CHECK(invalid == (1U << ch) && cfg->operating_mode == RELAY_ALARM_OPERATING_INVALID);
@@ -1098,6 +1108,112 @@ static void check_start_range(void)
     CHECK(build_output_config(&source, &outputs).field == SAFETY_OUTPUT_CONFIG_CANDIDATE_FIELD_L);
     relay->operating_mode = RELAY_ALARM_OPERATING_DISABLED;
     CHECK(build_output_config(&source, &outputs).code == SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK);
+}
+
+/* 只写工作模式停用，重载后 FC03 寄存器镜像仍保留原始草稿。 */
+static void check_disabled_safety_draft(const DeviceParameters *enabled)
+{
+    DeviceParameters disabled = *enabled;
+    const uint16_t base = HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(0U);
+    const uint16_t count = HOLDREGISTER_RELAY_ALARM_CHANNEL_REG_COUNT;
+    uint16_t before[HOLDREGISTER_AMOUNT] = {0}, after[HOLDREGISTER_AMOUNT] = {0};
+    uint32_t invalid;
+    write_relay_alarm_config_to_regs(before, 0U, &enabled->relayAlarm[0]);
+    disabled.relayAlarm[0].operating_mode = RELAY_ALARM_OPERATING_DISABLED;
+    CHECK(RelayAlarmConfig_WriteCandidateIsValid(&disabled, base, REG_STRIDE));
+    CHECK(RelayAlarmConfig_WriteTransitionIsValid(enabled, &disabled, base, REG_STRIDE, true));
+    CHECK(RelayAlarmConfig_Normalize(&disabled, &invalid) == 0U && invalid == 0U);
+    write_relay_alarm_config_to_regs(after, 0U, &disabled.relayAlarm[0]);
+    CHECK(after[base] == 0U && after[base + 1U] == RELAY_ALARM_OPERATING_DISABLED);
+    CHECK(memcmp(before + base + REG_STRIDE, after + base + REG_STRIDE,
+                 (count - REG_STRIDE) * sizeof(*after)) == 0);
+    DeviceParameters resume = disabled;
+    resume.relayAlarm[0].operating_mode = RELAY_ALARM_OPERATING_OUTPUT_SIL;
+    CHECK(RelayAlarmConfig_WriteCandidateIsValid(&resume, base, count));
+    CHECK(RelayAlarmConfig_WriteTransitionIsValid(&disabled, &resume, base, count, true));
+    CHECK(memcmp(&resume.relayAlarm[0], &enabled->relayAlarm[0], sizeof(RelayAlarmConfig)) == 0);
+}
+
+/* 从整组写入、参数加载、快照冻结到实际报警计算，核对七种组合。 */
+static void check_selected_relay_levels(void)
+{
+    const uint16_t base = HOLDREGISTER_DEVICEPARAM_RELAY_OPERATING_MODE(0U);
+    const uint16_t count = HOLDREGISTER_RELAY_ALARM_CHANNEL_REG_COUNT;
+    const DeviceParameters current = {.tankHeight = 80000U, .blindZone = 3000U};
+    DeviceParameters params = current;
+    RelayAlarmConfig *cfg = &params.relayAlarm[0];
+    SafetyConfigSourceSnapshot source = {
+        .tank_height_01mm = current.tankHeight, .blind_zone_01mm = current.blindZone,
+        .oil_level_frequency_hz = 500U, .oil_level_hysteresis_threshold_hz_x10 = 10U,
+        .max_motor_speed_m_min_x100 = 100U,
+        .commit = {.requested_generation = 1U, .completed_generation = 1U,
+                   .persisted_crc = 123U, .last_save_ok = 1U, .redundancy_ok = 1U},
+    };
+    const uint32_t selected[] = {0U, 2U, 1U, 3U, 4U, 8U, 12U, 15U};
+    SafetyOutputConfigCandidate outputs;
+    uint32_t invalid;
+    *cfg = (RelayAlarmConfig){
+        .operating_mode = RELAY_ALARM_OPERATING_OUTPUT_SIL,
+        .alarm_source = RELAY_ALARM_SOURCE_SAFE_INTERFACE,
+        .contact_type = RELAY_ALARM_CONTACT_NORMALLY_CLOSED,
+        .alarm_mode = RELAY_ALARM_MODE_ON, .error_value = RELAY_ALARM_ERROR_ALL_ALARMS,
+        .alarm_hysteresis = raw_float(50.0f),
+    };
+    for (unsigned combination = 1U; combination <= RELAY_ALARM_DIGITAL_ANY; ++combination) {
+        const uint32_t mask = selected[combination];
+        cfg->digital_source = combination;
+        cfg->HH_alarm_value = (mask & 1U) ? raw_float(7000.0f) : 0U;
+        cfg->H_alarm_value = (mask & 2U) ? raw_float(6500.0f) : raw_float(NAN);
+        cfg->L_alarm_value = (mask & 4U) ? raw_float(2000.0f) : raw_float(INFINITY);
+        cfg->LL_alarm_value = (mask & 8U) ? raw_float(1000.0f) : raw_float(1e30f);
+        const RelayAlarmConfig original = *cfg;
+        CHECK(RelayAlarmConfig_WriteCandidateIsValid(&params, base, count));
+        CHECK(RelayAlarmConfig_WriteTransitionIsValid(&current, &params, base, count, true));
+        CHECK(RelayAlarmConfig_Normalize(&params, &invalid) == 0U && invalid == 0U);
+        CHECK(memcmp(cfg, &original, sizeof(original)) == 0);
+        device_params_capture_output_source_values(&params, &source.output);
+        CHECK(build_output_config(&source, &outputs).code == SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_OK);
+        CHECK(outputs.relay[0].hh_threshold_01mm == ((mask & 1U) ? 70000 : 0));
+        CHECK(outputs.relay[0].h_threshold_01mm  == ((mask & 2U) ? 65000 : 0));
+        CHECK(outputs.relay[0].l_threshold_01mm  == ((mask & 4U) ? 20000 : 0));
+        CHECK(outputs.relay[0].ll_threshold_01mm == ((mask & 8U) ? 10000 : 0));
+
+        /* 7000 mm 触发两种高报，1000 mm 触发两种低报，4000 mm 解除全部。 */
+        const int32_t positions[] = {70000, 10000, 40000};
+        const uint32_t active[] = {mask & 3U, mask & 12U, 0U};
+        SafetyRelayOutputValue value = {0};
+        for (size_t step = 0U; step < 3U; ++step) {
+            CHECK(SafetyRelayOutput_Evaluate(&outputs.relay[0], positions[step], value.active_mask, &value)
+                  == SAFETY_RELAY_OUTPUT_RESULT_OK);
+            CHECK(value.active_mask == active[step]);
+            CHECK(value.target == (active[step] ? SAFETY_RELAY_OUTPUT_TARGET_OPEN_ALARM :
+                                                   SAFETY_RELAY_OUTPUT_TARGET_CLOSED_NO_ALARM));
+        }
+        if (combination == RELAY_ALARM_DIGITAL_H) {
+            check_disabled_safety_draft(&params);
+            CHECK(SafetyRelayOutput_Evaluate(&outputs.relay[0], 65000, 0U, &value) == SAFETY_RELAY_OUTPUT_RESULT_OK);
+            CHECK(value.active_mask == SAFETY_RELAY_OUTPUT_H_MASK);
+            CHECK(SafetyRelayOutput_Evaluate(&outputs.relay[0], 64500, value.active_mask, &value) == SAFETY_RELAY_OUTPUT_RESULT_OK);
+            CHECK(value.active_mask == SAFETY_RELAY_OUTPUT_H_MASK);
+            CHECK(SafetyRelayOutput_Evaluate(&outputs.relay[0], 64499, value.active_mask, &value) == SAFETY_RELAY_OUTPUT_RESULT_OK);
+            CHECK(value.active_mask == 0U);
+        }
+    }
+    cfg->digital_source = RELAY_ALARM_DIGITAL_H_OR_HH;
+    const uint32_t invalid_hh[] = {raw_float(NAN), raw_float(INFINITY), raw_float(1e30f),
+        raw_float(6499.99f), raw_float(7900.1f)};
+    for (size_t i = 0U; i < sizeof(invalid_hh) / sizeof(invalid_hh[0]); ++i) {
+        cfg->HH_alarm_value = invalid_hh[i];
+        CHECK(!RelayAlarmConfig_WriteTransitionIsValid(&current, &params, base, count, true));
+        device_params_capture_output_source_values(&params, &source.output);
+        CHECK(build_output_config(&source, &outputs).code == SAFETY_OUTPUT_CONFIG_CANDIDATE_RESULT_VALUE_INVALID);
+    }
+    cfg->operating_mode = RELAY_ALARM_OPERATING_OUTPUT_PASSIVE;
+    cfg->alarm_source = RELAY_ALARM_SOURCE_TANK_LEVEL;
+    cfg->digital_source = RELAY_ALARM_DIGITAL_H;
+    cfg->HH_alarm_value = 0U;
+    CHECK(!RelayAlarmConfig_WriteCandidateIsValid(&params, base, count));
+    puts("RELAY_SELECTED_LEVELS=PASS (7 combinations, grouped writes, reload, freeze, trip/release, active masks)");
 }
 
 static void check_participation(void)
@@ -1869,6 +1985,14 @@ static void check_calibration_storage_migration(void)
           saved.cableCoordinateOffset01mm == 0 && saved.oilLevelCorrection01mm == 0);
     CHECK(saved.tankHeight == 80000U && saved.initialTankHeight == 79000U &&
           saved.currentTankHeight == 80000U && saved.bottom_encoder_correction_tank_height == 80000U);
+    saved.protocolVersion = 47U;
+    saved.cableCoordinateOffset01mm = -1200;
+    saved.oilLevelCorrection01mm = 750;
+    CHECK(apply_protocol_version_runtime(&saved) != 0 && saved.protocolVersion == DEVICE_PROTOCOL_VERSION);
+    CHECK(saved.cableCoordinateOffset01mm == -1200 && saved.oilLevelCorrection01mm == 750);
+    saved.protocolVersion = DEVICE_PROTOCOL_VERSION + 1U;
+    CHECK(apply_protocol_version_runtime(&saved) != 0 && saved.protocolVersion == DEVICE_PROTOCOL_VERSION);
+    CHECK(saved.cableCoordinateOffset01mm == 0 && saved.oilLevelCorrection01mm == 0);
     puts("CALIBRATION_STORAGE=PASS (old parameter geometry and FRAM slot layout)");
 }
 
@@ -1878,6 +2002,7 @@ int main(void)
     check_config_writes();
     check_grouped_writes();
     check_start_range();
+    check_selected_relay_levels();
     check_ordinary_output();
     check_participation();
     check_ao_writes();
@@ -1971,10 +2096,14 @@ def main() -> int:
         (CPU2 / "Services/ParamStorage/system_parameter.c", "DeviceParams_GetSaveSnapshot"),
     )]
     storage = read_source(CPU2 / "Services/ParamStorage/system_parameter.c")
+    data_map = read_source(CPU2 / "Services/Modbus/dataanalysis_modbus.c")
+    functions += [definition(reader, data_map, name) for name in (
+        "write_u32_to_regs", "write_relay_alarm_config_to_regs",
+    )]
     functions += [definition(reader, storage, name) for name in (
         "ao_source_range_max_01mm", "ao_load_default_range", "ao_load_default_config",
         "ao_range_is_valid", "ao_config_is_valid", "normalize_ao_params_runtime",
-        "ao_write_range_touches_config", "prepare_ao_params_for_write",
+        "ao_write_range_touches_config", "prepare_ao_params_for_write", "device_params_capture_output_source_values",
     )]
     ao = read_source(CPU2 / "Services/AoOutput/ao_output.c")
     functions += re.findall(r"^#define AO_OUTPUT_HARDWARE_(?:MIN|MAX)_MA_X1000 .*?$", ao, re.M)
@@ -2007,7 +2136,7 @@ def main() -> int:
         ("measure_level_commands.c", "CMD_CalibrateTankHeight"),
         ("measure_level_commands.c", "CMD_CalibrateOilLevel"),
     )]
-    interface_level = CPU2 / "tests/safety/TemporaryDebug/SafetyInterfaceLevel"
+    interface_level = CPU2 / "Application/Src/app/interface_level"
     persistence = (interface_level / "app_interface_board_persistence.c").read_text(encoding="utf-8")
     functions += [definition(reader, persistence, name) for name in (
         "AppInterfaceBoardPersistence_StartBoot", "AppInterfaceBoardPersistence_OpenBootMarker",
@@ -2017,7 +2146,7 @@ def main() -> int:
     functions += [definition(reader, coordinator, name) for name in (
         "Coordinator_AoStandbyGeneration", "AppInterfaceBoardCoordinator_ReadAoApplyState",
         "Coordinator_CheckDisabledAo", "Coordinator_BootFence", "Coordinator_BootOutputsReady",
-        "Coordinator_OpenBoot", "Coordinator_Boot",
+        "Coordinator_HasPreviousDebt", "Coordinator_OpenBoot", "Coordinator_Boot",
     )]
     probe = output / "relay_sil_host.c"
     probe.write_text("\n".join([

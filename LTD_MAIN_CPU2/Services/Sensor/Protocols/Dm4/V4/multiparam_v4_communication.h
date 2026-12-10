@@ -441,7 +441,8 @@ uint32_t MULTIPARAM_V4_EnterActive(void);
  */
 multiparam_v4_communication_mode_t MULTIPARAM_V4_GetCommunicationMode(void);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 既有有界UART等待间仅线程内维护；回调不授UART/活动/运动/输出权，不改响应规则。 */
 typedef uint32_t (*multiparam_v4_engineering_wait_service_t)(void *);
 uint8_t MULTIPARAM_V4_SetEngineeringWaitService(

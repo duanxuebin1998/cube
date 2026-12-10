@@ -142,9 +142,10 @@ SensorSafeResult SensorSafeService_Init(
     return SENSOR_SAFE_OK;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
-/* 电脑模拟或独立Debug持有候选副本；生产服务初始化不设置该指针。 */
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+/* 显式测量联调持有候选副本；生产服务初始化不设置该指针。 */
 SensorSafeResult SensorSafeService_InitCandidate(
     SensorSafeServiceContext *context,
     const SensorSafeTransportOps *transport_ops,
@@ -155,7 +156,11 @@ SensorSafeResult SensorSafeService_InitCandidate(
     if ((candidate_contract == NULL) || (candidate_contract->production_admitted != 0U)) {
         return SENSOR_SAFE_INVALID_ARGUMENT;
     }
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+    result = SensorSafeProfileDm4_CheckMeasurementContract(candidate_contract);
+#else
     result = SensorSafeProfile_ValidateContract(candidate_contract, 0U);
+#endif
     if (result != SENSOR_SAFE_OK) { return result; }
     result = SensorSafeService_Init(context, transport_ops, endpoint_config, 1U);
     if (result != SENSOR_SAFE_OK) { return result; }
@@ -358,8 +363,9 @@ SensorSafeResult SensorSafeService_HandleRuntimeReport(
         context->last_result = result;
         return result;
     }
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if ((context->client.candidate_contract == &context->candidate_contract) &&
         (context->monitor.contract == &context->candidate_contract)) {
         require_production_admission = 0U;
@@ -577,8 +583,9 @@ SensorSafeResult SensorSafeService_ReadDm4Snapshot(
     if (snapshot.profile_key.sensor_type != SENSOR_SAFE_DM4_SENSOR_TYPE) {
         return SENSOR_SAFE_BAD_PROFILE;
     }
-#if defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1) || \
-    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
+#if (defined(CPU2_INTERFACE_LEVEL_SIMULATION) && (CPU2_INTERFACE_LEVEL_SIMULATION == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if ((context->client.candidate_contract == &context->candidate_contract) &&
         (context->monitor.contract == &context->candidate_contract)) {
         require_production_admission = 0U;

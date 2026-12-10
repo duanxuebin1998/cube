@@ -23,28 +23,28 @@
       "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
       "cpu2_build_variant": "N/A",
       "cmake_build_type": "N/A",
-      "build_identity_receipt_hash": "8bd790708ada223b5dae4109c7a382e64e07513e2464e52d83040724d3fe861f"
+      "build_identity_receipt_hash": "9fc182bf0028a8229328d871b71b71a1964009eef6a90adc495b9946c000d120"
     },
     {
       "build_system": "STM32CubeIDE",
       "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
       "cpu2_build_variant": "N/A",
       "cmake_build_type": "N/A",
-      "build_identity_receipt_hash": "7c4a5c9fc222464727ebd3c91e85a783efc90e3f1dfdc48f76e9e7f8b125e33a"
+      "build_identity_receipt_hash": "27058bea1397e721877986e999f06b360b9b347c414327fb665d27b98a6b5e0d"
     },
     {
       "build_system": "STM32CubeIDE",
       "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
       "cpu2_build_variant": "N/A",
       "cmake_build_type": "N/A",
-      "build_identity_receipt_hash": "d9a8c50fd73b7e9fa99516ccadf9c6de9d406602634c50ed10f0946949f1a1e0"
+      "build_identity_receipt_hash": "659e6d23f518ec66381ca7ca4d0b4faf507f888938adf992c4d40baf32078f85"
     },
     {
       "build_system": "STM32CubeIDE",
       "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
       "cpu2_build_variant": "N/A",
       "cmake_build_type": "N/A",
-      "build_identity_receipt_hash": "76b1c26c7e35ab0f1d6d318f0bc1c47bfa8f770ee9a9529ca6d23cfd0e5c1124"
+      "build_identity_receipt_hash": "1e94dd1e106557f3757aa21d9e64112a0f0349ce8dd991fd48472995778894f6"
     }
   ],
   "excluded_observed_identities": [
@@ -95,7 +95,7 @@
         "REQ-CUBE-001"
       ],
       "test_configuration_path": "docs/06_SIL功能安全认证/02_软件架构/Decision20测试配置候选/A0-build-capture.test-configuration.json",
-      "test_configuration_sha256": "fe258311b599449e079b5ab812ad09c2ccadf164d7ce09191ff6483b818fe944",
+      "test_configuration_sha256": "5a029535cefccdeaee1a01dbf4ae9eb0143f2252d715e7ba05934b81a01591bc",
       "test_configuration_status": "unapproved_candidate_open_inputs"
     },
     {
@@ -175,5 +175,5 @@
     "generates_planned_identity_set": 0,
     "production_admitted": 0
   },
-  "proposal_hash": "cd1aba1173c367ac2665ec929e2b75d1b4cd44aba37b5826370b13d7b91518f4"
+  "proposal_hash": "e440207a6b4de49a9d7d0749ae4d37992125c4e6ef8ebde820390bcbd946083a"
 }

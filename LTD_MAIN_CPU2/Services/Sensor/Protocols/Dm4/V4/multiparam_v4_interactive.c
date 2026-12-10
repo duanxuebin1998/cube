@@ -22,7 +22,8 @@
 
 static uint32_t s_last_v4_transaction_end_tick = 0U;
 static uint8_t s_last_v4_transaction_end_valid = 0U;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 static multiparam_v4_engineering_wait_service_t s_engineering_wait_service;
 static void *s_engineering_wait_context;
 static uint32_t s_engineering_wait_error;
@@ -48,7 +49,8 @@ uint8_t MULTIPARAM_V4_SetEngineeringWaitService(
 #endif
 
 /* 原有界等待间服务既有义务，避免重入且不改变协议响应判定。 */
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 static uint32_t MULTIPARAM_V4_ServiceEngineeringWait(void)
 {
     if (s_engineering_wait_error != NO_ERROR) { return s_engineering_wait_error; }
@@ -80,7 +82,8 @@ static uint32_t MULTIPARAM_V4_ServiceEngineeringWait(void)
 }
 #endif
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /* 原普通事务切换保持；真实恢复窗口内的必要收尾逐次核原恢复资格，而非借已关闭普通准入运行。 */
 static uint8_t MULTIPARAM_V4_OrdinarySwitchRequested(void)
 {
@@ -121,7 +124,8 @@ static uint32_t MULTIPARAM_V4_WaitInterFrameGap(uint8_t check_command_switch)
                 return (uint32_t)STATE_SWITCH;
             }
         }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -181,7 +185,8 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
         return (uint32_t)SYSTEM_CALL_CONDITION_ERROR;
     }
     *active_preempted = 0U;
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if (s_engineering_handover_check != NULL) {
         result = MULTIPARAM_V4_ServiceEngineeringWait();
         if (result != NO_ERROR) { return result; }
@@ -224,7 +229,8 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
                               ? 0U
                               : (uint16_t)(MULTIPARAM_V4_WIRELESS_PADDED_FRAME_SIZE -
                                            CubeRegister_Read32(&((huart6.hdmarx)->Instance->NDTR)));
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (s_engineering_handover_check != NULL) {
             /* 原普通活动已经排空；每次以真实交接核验替代普通任务切换，仍受原截止及故障约束。 */
             result = MULTIPARAM_V4_ServiceEngineeringWait();
@@ -257,7 +263,8 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
                 receive_buffer, received_length, &candidate, canonical_frame,
                 &active_consumed_length, &wireless_padding_used, &result);
             if (candidate_state == MULTIPARAM_V4_ACTIVE_CANDIDATE_NEED_MORE) {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
                 if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -309,7 +316,8 @@ static uint32_t MULTIPARAM_V4_TransceiveStopActiveOwned(const uint8_t request[8]
             }
             return result;
         }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -445,7 +453,8 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceOwned(
             s_diagnostics.interactive_transactions++;
             return result;
         }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -492,7 +501,8 @@ static uint32_t MULTIPARAM_V4_TransceiveOnceInternal(
 
     /* 间隔等待或所有权申请失败时没有实际发包，先清除旧事务避免上层误打印旧包。 */
     MULTIPARAM_V4_BeginTransactionDiagnostic(NULL);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
 #endif
     result = MULTIPARAM_V4_WaitInterFrameGap(check_command_switch);
@@ -555,7 +565,8 @@ static uint32_t MULTIPARAM_V4_TransceiveIdempotent(const uint8_t request[8], uin
         if ((attempt + 1U) < MULTIPARAM_V4_MAX_RETRY) {
             uint32_t wait_ms;
             for (wait_ms = 0U; wait_ms < (uint32_t)DSM_BCC_DELAY; ++wait_ms) {
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
                 if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
 #endif
                 HAL_Delay(1U);
@@ -987,6 +998,22 @@ uint32_t MULTIPARAM_V4_EnsureWaterEnabled(uint8_t enabled)
     return MULTIPARAM_V4_EnsureFeature(enabled, MULTIPARAM_V4_FUNCTION_WATER);
 }
 
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
+/* 恢复普通传感器状态时，根据实读版本使用对应的磁零点指令。 */
+static uint32_t MULTIPARAM_V4_EnsureMagneticZeroForRestore(uint8_t enabled)
+{
+    uint32_t version = 0U;
+    const uint32_t result = MULTIPARAM_V4_ReadParamRaw(0U, &version);
+    if (result != NO_ERROR) { return result; }
+    /* V6.32台架的磁零点翻转使用M，仍由原流程读R02确认目标状态。 */
+    if (version == UINT32_C(0x40CA3D71)) {
+        return MULTIPARAM_V4_EnsureFeature(enabled, (uint8_t)'M');
+    }
+    return MULTIPARAM_V4_EnsureFeature(enabled, MULTIPARAM_V4_FUNCTION_MAGNETIC_ZERO);
+}
+#endif
+
 /*
  * 函数用途：把V4零点霍尔功能调整为调用方要求的明确状态。
  * 调用场景：磁零点电压读取前使能或串口调试关闭。
@@ -995,15 +1022,10 @@ uint32_t MULTIPARAM_V4_EnsureWaterEnabled(uint8_t enabled)
 uint32_t MULTIPARAM_V4_EnsureMagneticZeroEnabled(uint8_t enabled)
 {
 #if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
-    uint32_t version = 0U;
-    const uint32_t result = MULTIPARAM_V4_ReadParamRaw(0U, &version);
-    if (result != NO_ERROR) { return result; }
-    /* V6.32台架的磁零点翻转使用M，仍由原流程读R02确认目标状态。 */
-    if (version == UINT32_C(0x40CA3D71)) {
-        return MULTIPARAM_V4_EnsureFeature(enabled, (uint8_t)'M');
-    }
-#endif
+    return MULTIPARAM_V4_EnsureMagneticZeroForRestore(enabled);
+#else
     return MULTIPARAM_V4_EnsureFeature(enabled, MULTIPARAM_V4_FUNCTION_MAGNETIC_ZERO);
+#endif
 }
 
 /*
@@ -1083,7 +1105,8 @@ uint32_t MULTIPARAM_V4_EnterInteractive(void)
             /* 异常分析打印结束。 */
             return (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT;
         }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -1091,7 +1114,8 @@ uint32_t MULTIPARAM_V4_EnterInteractive(void)
         HAL_Delay(1U);
     }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
 #endif
     if (result == (uint32_t)NO_ERROR) {
@@ -1133,7 +1157,8 @@ uint32_t MULTIPARAM_V4_EnterInteractive(void)
     return result;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /*
  * 函数用途：在原交接权威逐次核验下复用R65停流事务，避免被同一次普通关门自行打断。
  * 调用场景：独立Debug协调器已持久意图、排空旧活动并取得输出维护交接后。
@@ -1196,7 +1221,8 @@ uint32_t MULTIPARAM_V4_EnterActive(void)
     result = MULTIPARAM_V4_TransceiveOnceInternal(
         request, reply, MULTIPARAM_V4_TRANSACTION_TIMEOUT_MS, 0U,
         MULTIPARAM_V4_REPLY_ADDRESS_STRICT);
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
     if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) { return (uint32_t)SENSOR_MODE_NOT_READY; }
 #endif
     start_result = MULTIPARAM_V4_StartActiveReceive();
@@ -1221,7 +1247,8 @@ uint32_t MULTIPARAM_V4_EnterActive(void)
         if (s_latest_snapshot.generation != previous_generation) {
             return (uint32_t)NO_ERROR;
         }
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
         if (MULTIPARAM_V4_ServiceEngineeringWait() != (uint32_t)NO_ERROR) {
             return (uint32_t)SENSOR_MODE_NOT_READY;
         }
@@ -1239,7 +1266,8 @@ uint32_t MULTIPARAM_V4_EnterActive(void)
     return (result == (uint32_t)NO_ERROR) ? (uint32_t)SENSOR_DEVICE_COMM_TIMEOUT : result;
 }
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1))
 /*
  * 函数用途：原恢复owner核权下重用模式/功能选择、身份及R65回读，并交回原通信模式。
  * 调用场景：安全流实际静默且UART已交回中立后，普通域仍关闭的受控退出。
@@ -1265,7 +1293,7 @@ uint32_t MULTIPARAM_V4_RestoreForEngineering(uint32_t expected_mode,
     s_engineering_restore_context = context;
     result = (expected_mode & 1U) != 0U ? MULTIPARAM_V4_SelectLevelMode() : MULTIPARAM_V4_SelectDensityMode();
     if (result == NO_ERROR) { result = MULTIPARAM_V4_EnsureWaterEnabled((uint8_t)((expected_mode >> 1U) & 1U)); }
-    if (result == NO_ERROR) { result = MULTIPARAM_V4_EnsureMagneticZeroEnabled((uint8_t)((expected_mode >> 2U) & 1U)); }
+    if (result == NO_ERROR) { result = MULTIPARAM_V4_EnsureMagneticZeroForRestore((uint8_t)((expected_mode >> 2U) & 1U)); }
     if (result == NO_ERROR) { result = MULTIPARAM_V4_ReadOperatingState(&status, &operating); }
     if (result == NO_ERROR) { result = MULTIPARAM_V4_ReadSensorID(&sensor_id); }
     if (result == NO_ERROR) { result = MULTIPARAM_V4_ReadParamRaw(0x41U, &r65); }

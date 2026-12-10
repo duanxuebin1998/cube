@@ -72,6 +72,9 @@ tools/
 # Local generated outputs. Keep the entire directory on this machine only.
 outputs/
 
+# Local VectorCAST unit-test projects and workspaces.
+/VectorCAST/
+
 # Legacy unit tests and documents stay local; the approved CPU2 safety
 # subtree is controlled. Generated build outputs remain ignored.
 LTD_MAIN_CPU2/tests/*

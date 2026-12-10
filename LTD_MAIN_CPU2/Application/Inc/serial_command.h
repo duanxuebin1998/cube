@@ -32,7 +32,13 @@ void SerialCommand_ProcessReady(SafetyOutputActivityLease activity);
 /* 在既有短临界区暂存纯查询并释放收帧槽；不切换测量，回复留到主循环，重复查询合并。 */
 uint8_t SerialCommand_DeferReadOnlyReadyLocked(void);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)
+/* 上次界位持久交接不清楚时，只保留只读诊断。 */
+void SerialCommand_ServiceInterfaceBootLock(void);
+#endif
+
+#if (defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || \
+    (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1))
 /* 仅在线程尚未持普通活动票时调用；其它命令留给原调度路径。 */
 uint8_t SerialCommand_TryProcessInterfaceReady(void);
 /* 真实安全关门的线程短临界区中标记已收/半帧为旧请求，不清STOP/查询或执行命令。 */

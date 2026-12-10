@@ -695,7 +695,7 @@ uint32_t MotorCtrl_ReadMotionObservation(
  */
 uint32_t MotorCtrl_SubmitRawVelocity(int32_t signed_raw_velocity);
 
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* 纯值复用原钢带卷筒/速度模型；缆长须取已验收编码器，不能借显示缓存。请求速度零仅反算观察原始速度，无I/O或许可。 */
 uint32_t MotorCtrl_ProjectInterfaceVelocity(uint32_t requested_speed_x100,
     uint32_t observed_raw_velocity, int32_t cable_length_01mm,

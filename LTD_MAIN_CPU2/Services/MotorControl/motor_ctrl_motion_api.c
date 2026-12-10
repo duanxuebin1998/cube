@@ -2558,7 +2558,7 @@ static uint32_t MotorMotion_CalcVelocityFromSpeedMMin(float_t speed_m_min,
  * @param vmax TMC5130 VMAX 寄存器值或待限制的速度原始值。
  * @return 返回完成边界钳位后的数值；输入低于下限时返回下限，高于上限时返回上限，区间内保持原值。
  */
-#if defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)
+#if ((defined(CPU2_INTERFACE_LEVEL_HOST) && (CPU2_INTERFACE_LEVEL_HOST == 1)) || (defined(CPU2_INTERFACE_LEVEL_ENGINEERING) && (CPU2_INTERFACE_LEVEL_ENGINEERING == 1)))
 /* Debug纯值复用原卷筒和时钟换算，请求零只反算反馈；无I/O、不授运动权。 */
 uint32_t MotorCtrl_ProjectInterfaceVelocity(uint32_t requested_speed_x100,
     uint32_t observed_raw_velocity, int32_t cable_length_01mm,

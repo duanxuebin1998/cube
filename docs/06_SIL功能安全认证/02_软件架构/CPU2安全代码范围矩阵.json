@@ -24,10 +24,34 @@
       "cmakeVariantDebug": {"cpu2BuildVariant": "debug", "cmakeBuildType": "independent_required_in_receipt", "resolvedCpu2Usart1CommandRxEnabled": 1, "init2Branch": "RX_DMA_ENABLED"},
       "cmakeVariantRelease": {"cpu2BuildVariant": "release", "cmakeBuildType": "independent_required_in_receipt", "resolvedCpu2Usart1CommandRxEnabled": 0, "init2Branch": "IDLE_DMA_NVIC_DISABLED"},
       "cubeIdeConfigurations": [
-        {"buildConfiguration": "Debug", "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503", "macroDefinition": "undefined_uses_header_default", "resolvedCpu2Usart1CommandRxEnabled": 1, "init2Branch": "RX_DMA_ENABLED"},
-        {"buildConfiguration": "Release", "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285", "macroDefinition": "undefined_uses_header_default", "resolvedCpu2Usart1CommandRxEnabled": 1, "init2Branch": "RX_DMA_ENABLED"},
-        {"buildConfiguration": "Debug", "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445", "macroDefinition": "undefined_uses_header_default", "resolvedCpu2Usart1CommandRxEnabled": 1, "init2Branch": "RX_DMA_ENABLED"},
-        {"buildConfiguration": "Release", "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827", "macroDefinition": "undefined_uses_header_default", "resolvedCpu2Usart1CommandRxEnabled": 1, "init2Branch": "RX_DMA_ENABLED"}
+        {
+          "buildConfiguration": "Debug",
+          "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
+          "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+          "resolvedCpu2Usart1CommandRxEnabled": 1,
+          "init2Branch": "RX_DMA_ENABLED"
+        },
+        {
+          "buildConfiguration": "Release",
+          "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
+          "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+          "resolvedCpu2Usart1CommandRxEnabled": 0,
+          "init2Branch": "IDLE_DMA_NVIC_DISABLED"
+        },
+        {
+          "buildConfiguration": "Debug",
+          "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
+          "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+          "resolvedCpu2Usart1CommandRxEnabled": 1,
+          "init2Branch": "RX_DMA_ENABLED"
+        },
+        {
+          "buildConfiguration": "Release",
+          "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
+          "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+          "resolvedCpu2Usart1CommandRxEnabled": 0,
+          "init2Branch": "IDLE_DMA_NVIC_DISABLED"
+        }
       ],
       "cubeIdeRecipeRule": "同名Debug/Release配置不得合并；实际compile/link命令、include path、printf-float和产物步骤差异由canonical_build_recipe_hash覆盖",
       "identityInventory": {
@@ -38,162 +62,252 @@
           {
             "buildSystem": "CMake-Ninja",
             "buildConfigurationId": "N/A",
-            "definitionFingerprintSha256": "99c5b39f8dafa7ebcdf3b8ae42d8b9de545c077b5fe6de593e54aa13a9dad55a",
-            "definitionFingerprintScope": "sha256(compact_sorted_key_json(sorted[{path,utf8TextLf}]));inputs=.github/workflows/build_cpu2.yml,LTD_MAIN_CPU2/CMakeLists.txt,tools/build_cpu2.sh;not_recipe_hash",
-            "definitionEvidencePaths": [".github/workflows/build_cpu2.yml", "LTD_MAIN_CPU2/CMakeLists.txt", "tools/build_cpu2.sh"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json"],
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+            "definitionFingerprintSha256": "2ae8166c06a2fe8a6d90c2ed9c499c2afbcb895bd5423579e4ab9cfbabfb87a2",
+            "definitionFingerprintScope": "sha256(compact_sorted_key_json(sorted[{path,utf8TextLf}]));inputs=.github/workflows/build_cpu2.yml,LTD_MAIN_CPU2/CMakeLists.txt,tools/build_cpu2.sh;plus=serial_command.h,cpu2_build_config.h_raw_sha256_bundle;not_recipe_hash",
+            "definitionEvidencePaths": [
+              ".github/workflows/build_cpu2.yml",
+              "LTD_MAIN_CPU2/CMakeLists.txt",
+              "tools/build_cpu2.sh",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"],
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ],
             "inventoryKey": "cmake:debug:Debug",
             "buildConfiguration": "Debug/debug",
             "cpu2BuildVariant": "debug",
             "cmakeBuildType": "Debug",
             "resolvedCpu2Usart1CommandRxEnabled": 1,
-            "init2Branch": "RX_DMA_ENABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c"
+            "init2Branch": "RX_DMA_ENABLED"
           },
           {
             "buildSystem": "CMake-Ninja",
             "buildConfigurationId": "N/A",
-            "definitionFingerprintSha256": "99c5b39f8dafa7ebcdf3b8ae42d8b9de545c077b5fe6de593e54aa13a9dad55a",
-            "definitionFingerprintScope": "sha256(compact_sorted_key_json(sorted[{path,utf8TextLf}]));inputs=.github/workflows/build_cpu2.yml,LTD_MAIN_CPU2/CMakeLists.txt,tools/build_cpu2.sh;not_recipe_hash",
-            "definitionEvidencePaths": [".github/workflows/build_cpu2.yml", "LTD_MAIN_CPU2/CMakeLists.txt", "tools/build_cpu2.sh"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json"],
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+            "definitionFingerprintSha256": "2ae8166c06a2fe8a6d90c2ed9c499c2afbcb895bd5423579e4ab9cfbabfb87a2",
+            "definitionFingerprintScope": "sha256(compact_sorted_key_json(sorted[{path,utf8TextLf}]));inputs=.github/workflows/build_cpu2.yml,LTD_MAIN_CPU2/CMakeLists.txt,tools/build_cpu2.sh;plus=serial_command.h,cpu2_build_config.h_raw_sha256_bundle;not_recipe_hash",
+            "definitionEvidencePaths": [
+              ".github/workflows/build_cpu2.yml",
+              "LTD_MAIN_CPU2/CMakeLists.txt",
+              "tools/build_cpu2.sh",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"],
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ],
             "inventoryKey": "cmake:release:Release",
             "buildConfiguration": "Release/release",
             "cpu2BuildVariant": "release",
             "cmakeBuildType": "Release",
             "resolvedCpu2Usart1CommandRxEnabled": 0,
-            "init2Branch": "IDLE_DMA_NVIC_DISABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c"
+            "init2Branch": "IDLE_DMA_NVIC_DISABLED"
           },
           {
             "inventoryKey": "cubeide:com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
             "buildSystem": "STM32CubeIDE",
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildConfiguration": "Debug",
             "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
             "cpu2BuildVariant": "N/A",
             "cmakeBuildType": "N/A",
-            "macroDefinition": "undefined_uses_header_default",
+            "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
             "resolvedCpu2Usart1CommandRxEnabled": 1,
             "init2Branch": "RX_DMA_ENABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildOutputPath": "${workspace_loc:/${ProjName}}/Debug",
             "managedBuildProperties": "org.eclipse.cdt.build.core.buildArtefactType=org.eclipse.cdt.build.core.buildArtefactType.exe,org.eclipse.cdt.build.core.buildType=org.eclipse.cdt.build.core.buildType.debug",
             "managedArtifactName": "${ProjName}",
             "managedBuildArtefactType": "org.eclipse.cdt.build.core.buildArtefactType.exe",
             "managedArtifactExtension": "elf",
-            "definitionFingerprintSha256": "0efd404a0c2ddf8a8c377bf38e85f2e489509686895a3fad1e8128c4f5dae08f",
-            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8));not_recipe_hash",
-            "definitionEvidencePaths": ["LTD_MAIN_CPU2/.cproject", "LTD_MAIN_CPU2/Application/Inc/serial_command.h"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json", "outputs/sensor-safety-a0-20260930/build/cubeide/debug-clean-build.log"],
+            "definitionFingerprintSha256": "868c929f3f7a0ed62be4705f9152f4f975143257b2a409e8dbae7d8c5e0e6714",
+            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8)+LF+header_bundle_sha256_ascii);not_recipe_hash",
+            "definitionEvidencePaths": [
+              "LTD_MAIN_CPU2/.cproject",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json",
+              "outputs/sensor-safety-a0-20260930/build/cubeide/debug-clean-build.log"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "perConfigurationIdArtifactBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"]
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ]
           },
           {
             "inventoryKey": "cubeide:com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
             "buildSystem": "STM32CubeIDE",
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildConfiguration": "Release",
             "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
             "cpu2BuildVariant": "N/A",
             "cmakeBuildType": "N/A",
-            "macroDefinition": "undefined_uses_header_default",
-            "resolvedCpu2Usart1CommandRxEnabled": 1,
-            "init2Branch": "RX_DMA_ENABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+            "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+            "resolvedCpu2Usart1CommandRxEnabled": 0,
+            "init2Branch": "IDLE_DMA_NVIC_DISABLED",
             "buildOutputPath": "${workspace_loc:/${ProjName}}/Release",
             "managedBuildProperties": "org.eclipse.cdt.build.core.buildArtefactType=org.eclipse.cdt.build.core.buildArtefactType.exe,org.eclipse.cdt.build.core.buildType=org.eclipse.cdt.build.core.buildType.release",
             "managedArtifactName": "${ProjName}",
             "managedBuildArtefactType": "org.eclipse.cdt.build.core.buildArtefactType.exe",
             "managedArtifactExtension": "elf",
-            "definitionFingerprintSha256": "22c608e4c2223e24f4dcc17b827d3783dd28b922a97d56d45fd148d7cc181e11",
-            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8));not_recipe_hash",
-            "definitionEvidencePaths": ["LTD_MAIN_CPU2/.cproject", "LTD_MAIN_CPU2/Application/Inc/serial_command.h"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json", "outputs/sensor-safety-a0-20260930/build/cubeide/release-clean-build.log"],
+            "definitionFingerprintSha256": "a3ef50e57c418a3cc6f376d1984050d37e7be70dc34cbb74f41c823e48309123",
+            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8)+LF+header_bundle_sha256_ascii);not_recipe_hash",
+            "definitionEvidencePaths": [
+              "LTD_MAIN_CPU2/.cproject",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json",
+              "outputs/sensor-safety-a0-20260930/build/cubeide/release-clean-build.log"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "perConfigurationIdArtifactBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"]
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ]
           },
           {
             "inventoryKey": "cubeide:com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
             "buildSystem": "STM32CubeIDE",
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildConfiguration": "Debug",
             "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
             "cpu2BuildVariant": "N/A",
             "cmakeBuildType": "N/A",
-            "macroDefinition": "undefined_uses_header_default",
+            "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
             "resolvedCpu2Usart1CommandRxEnabled": 1,
             "init2Branch": "RX_DMA_ENABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildOutputPath": "${workspace_loc:/${ProjName}}/Debug",
             "managedBuildProperties": "org.eclipse.cdt.build.core.buildArtefactType=org.eclipse.cdt.build.core.buildArtefactType.exe,org.eclipse.cdt.build.core.buildType=org.eclipse.cdt.build.core.buildType.debug",
             "managedArtifactName": "${ProjName}",
             "managedBuildArtefactType": "org.eclipse.cdt.build.core.buildArtefactType.exe",
             "managedArtifactExtension": "elf",
-            "definitionFingerprintSha256": "42c45f48d7d246d43fd6ed65d1e283e9c1c9fc9654cf84bda0590d7ab93e8b4a",
-            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8));not_recipe_hash",
-            "definitionEvidencePaths": ["LTD_MAIN_CPU2/.cproject", "LTD_MAIN_CPU2/Application/Inc/serial_command.h"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json", "outputs/sensor-safety-a0-20260930/build/cubeide/debug-clean-build.log"],
+            "definitionFingerprintSha256": "d95103d0f48480285bd69b74ef4b764a3847a5f05aac597dae3d3f9d799d0e0e",
+            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8)+LF+header_bundle_sha256_ascii);not_recipe_hash",
+            "definitionEvidencePaths": [
+              "LTD_MAIN_CPU2/.cproject",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json",
+              "outputs/sensor-safety-a0-20260930/build/cubeide/debug-clean-build.log"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "perConfigurationIdArtifactBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"]
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ]
           },
           {
             "inventoryKey": "cubeide:com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
             "buildSystem": "STM32CubeIDE",
+            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
+            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
+            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
             "buildConfiguration": "Release",
             "buildConfigurationId": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
             "cpu2BuildVariant": "N/A",
             "cmakeBuildType": "N/A",
-            "macroDefinition": "undefined_uses_header_default",
-            "resolvedCpu2Usart1CommandRxEnabled": 1,
-            "init2Branch": "RX_DMA_ENABLED",
-            "init2ImplementationFingerprintSha256": "5eb471dc4b9a359c54c2c2df8e8281ddc3c723d1ad38e6c39e4e52543b56cc7d",
-            "init2ImplementationFingerprintScope": "utf8_text_between_USART1_Init2_USER_CODE_markers;line_endings=LF;trim_outer_whitespace;final_lf",
-            "init2EvidencePath": "LTD_MAIN_CPU2/Core/Src/usart.c",
+            "macroDefinition": "debug_defined_in_managed_c_compiler_selects_shared_header",
+            "resolvedCpu2Usart1CommandRxEnabled": 0,
+            "init2Branch": "IDLE_DMA_NVIC_DISABLED",
             "buildOutputPath": "${workspace_loc:/${ProjName}}/Release",
             "managedBuildProperties": "org.eclipse.cdt.build.core.buildArtefactType=org.eclipse.cdt.build.core.buildArtefactType.exe,org.eclipse.cdt.build.core.buildType=org.eclipse.cdt.build.core.buildType.release",
             "managedArtifactName": "${ProjName}",
             "managedBuildArtefactType": "org.eclipse.cdt.build.core.buildArtefactType.exe",
             "managedArtifactExtension": "elf",
-            "definitionFingerprintSha256": "5fb848d869c2d6e72da3a13f0225f6e0fd61b29f892eef811921164f584fc24b",
-            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8));not_recipe_hash",
-            "definitionEvidencePaths": ["LTD_MAIN_CPU2/.cproject", "LTD_MAIN_CPU2/Application/Inc/serial_command.h"],
-            "historicalEvidencePaths": ["outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json", "outputs/sensor-safety-a0-20260930/build/cubeide/release-clean-build.log"],
+            "definitionFingerprintSha256": "bdd5ef8357481252fdc506cf68791f5f577532a62af8e09891b2cf41df245c78",
+            "definitionFingerprintScope": "sha256(ET.tostring(cconfiguration,encoding=utf-8)+LF+header_bundle_sha256_ascii);not_recipe_hash",
+            "definitionEvidencePaths": [
+              "LTD_MAIN_CPU2/.cproject",
+              "LTD_MAIN_CPU2/Application/Inc/serial_command.h",
+              "LTD_MAIN_CPU2/Services/cpu2_build_config.h"
+            ],
+            "historicalEvidencePaths": [
+              "outputs/sensor-safety-a0-20260930/inventory/a0-evidence-index.json",
+              "outputs/sensor-safety-a0-20260930/build/cubeide/release-clean-build.log"
+            ],
             "historicalEvidenceProductionSourceCount": 134,
-          "currentInventoryProductionSourceCount": 151,
+            "currentInventoryProductionSourceCount": 169,
             "historicalEvidenceCurrentWorktreeBinding": false,
             "perConfigurationIdArtifactBinding": false,
             "status": "inventory_only_missing_artifact",
-            "missingArtifactReasons": ["historical_134_source_evidence_does_not_bind_current_worktree", "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes", "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT", "complete_build_artifact_receipt_not_generated", "async_manifest_not_generated", "startup_uart_compatibility_set_not_generated", "target_test_evidence_index_not_generated"]
+            "missingArtifactReasons": [
+              "historical_134_source_evidence_does_not_bind_current_worktree",
+              "configuration_inventory_layer_does_not_bind_observed_source_or_canonical_recipe_hashes",
+              "observed_hash_size_freshness_is_not_complete_BUILD_ARTIFACT_RECEIPT",
+              "complete_build_artifact_receipt_not_generated",
+              "async_manifest_not_generated",
+              "startup_uart_compatibility_set_not_generated",
+              "target_test_evidence_index_not_generated"
+            ]
           }
         ],
         "unresolvedPlanMembership": [
@@ -205,7 +319,7 @@
       }
     },
     "integrationMode": "single_firmware_runtime_switch",
-  "productionSourceCount": 151,
+  "productionSourceCount": 169,
     "committedBaselineProductionSourceCount": 134
   },
   "batchOrder": ["A0", "A", "B", "C", "D", "E", "F"],
@@ -270,18 +384,18 @@
       "status": "static_inventory_gate_neutral",
       "path": "docs/06_SIL功能安全认证/02_软件架构/CPU2普通命令生命周期静态清单.json",
       "inventoryCanonicalization": "RFC8785_JCS_UTF8_SHA256",
-      "inventoryCanonicalSha256": "aecab06f7d80f4e6e4891b7947271299c0331feb84a743f91c740ae0bcbe3256",
-      "schemaVersion": 5,
+      "inventoryCanonicalSha256": "0c30c5e74b29cf34623cf30ae9c7831a7ba8cd3e84bcc7a7506763ccd7581066",
+      "schemaVersion": 6,
       "sourceCount": 12,
       "riskEvidenceSourceCount": 7,
       "routeCount": 16,
-      "scannedProductFileCount": 336,
-      "scannedProductFileManifestSha256": "7fd7292f00dc2f108e4bf7a7284956f48132fce07f8cde7804125aff291239c7",
+      "scannedProductFileCount": 386,
+      "scannedProductFileManifestSha256": "f6fe7c83018de12d0951354c92030b076596a219e9d44b16ea7d13d9e4d2a4a2",
       "queueProducerCallsiteCount": 7,
-      "privateCaptureHelperCallsiteCount": 3,
+      "privateCaptureHelperCallsiteCount": 4,
       "directCommandMemberWriteCount": 9,
       "directCurrentCommandWriteCount": 12,
-      "wholeDeviceParameterWriteCount": 9,
+      "wholeDeviceParameterWriteCount": 7,
       "wholeMeasurementResultWriteCount": 1,
       "wholeMeasurementDeviceStatusWriteCount": 0,
       "deviceParameterParentAddressEscapeCount": 5,
@@ -397,7 +511,7 @@
       "decision20ApprovalProposal": {
         "status": "proposed_unapproved_gate_neutral",
         "path": "docs/06_SIL功能安全认证/02_软件架构/CPU2决策20审批候选包.json",
-        "proposalHash": "cd1aba1173c367ac2665ec929e2b75d1b4cd44aba37b5826370b13d7b91518f4",
+        "proposalHash": "e440207a6b4de49a9d7d0749ae4d37992125c4e6ef8ebde820390bcbd946083a",
         "selectedIdentityCount": 6,
         "excludedIdentityCount": 2,
         "proposedCoverageCount": 6,
@@ -478,7 +592,7 @@
         "startupUartArtifactIndexRule": "same_evidence_entry_must_index_one_test_configuration_one_reference_build_receipt_one_reference_capture_report_one_reference_firmware_artifact_four_unique_trace_pairs_and_four_unique_comparison_reports_by_repository_path_and_sha256",
         "startupUartEvidenceResultRule": "passed_iff_all_four_replayed_reports_pass_otherwise_failed",
         "startupUartFormalBindingGateBoundary": "implementation_and_synthetic_self_test_only_no_target_trace_no_formal_package_no_gate_or_admission_change",
-        "formalBootstrapExecutionSourceClosure": {"loader": "isolated_python_windows_locked_handle_snapshot_strict_utf8_compile_exec_no_pyc", "dependencyPathsAndSha256": [{"path": "LTD_MAIN_CPU2/tests/safety/tools/build_identity_receipt_contract.py", "sha256": "86367b6febe394a35cc0e54666303127d497fd1711b42ca50208463fd9d00d63"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/build_startup_uart_trace_receipt.py", "sha256": "465cf68f68c967c0c23b4b0fa7e025032f9eb69239cf7fe89f57c1a3053a2f14"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/capture_cmake_build_identity_receipt.py", "sha256": "5aeea4c0591233f577a8be4aa57a2b32f66f8641cc2064da96f18b6a77f34fec"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/capture_cubeide_build_identity_receipt.py", "sha256": "306491a70a4065537a3aca3fa6c83f41741962e3707a451b60e603ec95ca8356"}], "trustedRuntimeBoundary": "isolated_python_interpreter_and_standard_library_outside_frozen_source_closure", "authorizationOrder": "locked_matrix_and_bootstrap_execution_sources_snapshot_verified_and_reused_before_each_closure_source_compile_exec"},
+        "formalBootstrapExecutionSourceClosure": {"loader": "isolated_python_windows_locked_handle_snapshot_strict_utf8_compile_exec_no_pyc", "dependencyPathsAndSha256": [{"path": "LTD_MAIN_CPU2/tests/safety/tools/build_identity_receipt_contract.py", "sha256": "86367b6febe394a35cc0e54666303127d497fd1711b42ca50208463fd9d00d63"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/build_startup_uart_trace_receipt.py", "sha256": "465cf68f68c967c0c23b4b0fa7e025032f9eb69239cf7fe89f57c1a3053a2f14"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/capture_cmake_build_identity_receipt.py", "sha256": "e0c759a7a0c4906064327428ae80f2adbbd57ebc76782d8edc665e40ad8ee4c7"}, {"path": "LTD_MAIN_CPU2/tests/safety/tools/capture_cubeide_build_identity_receipt.py", "sha256": "306491a70a4065537a3aca3fa6c83f41741962e3707a451b60e603ec95ca8356"}], "trustedRuntimeBoundary": "isolated_python_interpreter_and_standard_library_outside_frozen_source_closure", "authorizationOrder": "locked_matrix_and_bootstrap_execution_sources_snapshot_verified_and_reused_before_each_closure_source_compile_exec"},
         "positiveChecks": ["synthetic_only_contract_package_assembled", "synthetic_startup_uart_trace_binding_valid", "synthetic_startup_uart_raw_artifacts_indexed", "synthetic_startup_uart_reference_provenance_bound", "synthetic_startup_uart_reports_recomputed", "formal_replay_uses_frozen_builder_not_ambient_global", "formal_replay_uses_frozen_contract_not_ambient_globals", "synthetic_startup_uart_embedded_receipts_bound", "synthetic_startup_uart_test_configuration_bound", "synthetic_generic_test_configuration_bound", "shared_test_configuration_role_deduplicated_only", "synthetic_capture_report_and_artifacts_valid", "formal_capture_validators_use_frozen_sources_and_contract", "synthetic_cubeide_capture_relations_valid", "synthetic_async_manifest_contract_valid", "synthetic_elf_map_only_artifact_receipt_valid", "synthetic_expected_coverage_compared", "synthetic_post_seal_bindings_valid", "synthetic_pre_post_file_hashes_equal", "synthetic_canonical_output_deterministic", "synthetic_atomic_output_published", "formal_async_execution_sources_authorized_before_compile_exec", "formal_vector_provenance_generator_replay"],
         "negativeMutationCount": 135,
         "negativeMutations": ["reject_non_isolated_formal_cli_before_repository_imports", "reject_formal_api_without_locked_bootstrap_snapshot", "reject_self_signed_matrix_cli", "reject_non_authoritative_matrix_path", "reject_open_decision20_binding", "reject_approved_empty_selector", "reject_approved_empty_coverage", "reject_selector_receipt_mismatch", "reject_decision20_selector_field_declaration_drift", "reject_build_identity_field_declaration_drift", "reject_planned_identity_set_field_declaration_drift", "reject_startup_uart_set_field_declaration_drift", "reject_test_evidence_index_field_declaration_drift", "reject_test_evidence_entry_field_declaration_drift", "reject_build_artifact_receipt_field_declaration_drift", "reject_post_seal_binding_field_declaration_drift", "reject_startup_uart_formal_binding_rule_drift", "reject_staging_schema_v3", "reject_staging_unknown_field", "reject_evidence_missing_test_configuration_path", "reject_generic_test_configuration_not_indexed", "reject_generic_test_configuration_hash_mismatch", "reject_generic_passed_evidence_without_result_artifact", "reject_test_configuration_path_cross_evidence_reuse", "reject_uart_test_configuration_path_mismatch", "reject_uart_trace_binding_unknown_field", "reject_uart_reference_binding_field_missing", "reject_uart_trace_port_coverage_gap", "reject_uart_trace_evidence_id_missing", "reject_uart_trace_artifact_not_indexed", "reject_uart_trace_extra_artifact_indexed", "reject_uart_reference_artifact_not_indexed", "reject_uart_test_configuration_not_indexed", "reject_uart_test_configuration_hash_mismatch", "reject_uart_reference_build_axis_mismatch", "reject_uart_reference_capture_identity_mismatch", "reject_uart_reference_firmware_artifact_mismatch", "reject_uart_trace_reference_build_hash_mismatch", "reject_uart_trace_reference_capture_hash_mismatch", "reject_uart_trace_reference_firmware_hash_mismatch", "reject_uart_report_test_configuration_hash_mismatch", "reject_uart_trace_duplicate_json_key", "reject_uart_trace_report_mismatch", "reject_uart_trace_report_noncanonical_bytes", "reject_uart_trace_evidence_result_mismatch", "reject_uart_trace_tool_authority_hash_mismatch", "reject_uart_trace_contract_authority_hash_mismatch", "reject_uart_execution_closure_missing_dependency", "reject_uart_authority_before_source_execution", "reject_capture_validator_authority_before_source_execution", "reject_uart_bootstrap_write_or_retarget_during_locked_snapshot", "reject_formal_authority_retarget_between_bootstrap_and_assembly", "reject_missing_staging_artifact", "reject_empty_build_log", "reject_wrong_elf_type", "reject_cross_role_file_reuse", "reject_cross_identity_file_reuse", "reject_capture_artifact_mismatch", "reject_cmake_source_hash_mismatch", "reject_cmake_recipe_component_mismatch", "reject_async_envelope_field_declaration_drift", "reject_async_manifest_envelope_name_drift", "reject_async_manifest_envelope_canonicalization_drift", "reject_async_machine_inventory_field_declaration_drift", "reject_async_machine_inventory_canonicalization_drift", "reject_async_machine_inventory_non_text", "reject_async_machine_inventory_unsorted", "reject_async_machine_inventory_duplicate", "reject_async_machine_inventory_missing_source", "reject_async_manifest_generator_field_declaration_drift", "reject_async_manifest_generator_execution_source_hash_before_execution", "reject_async_provenance_verifier_execution_source_hash_before_execution", "reject_async_manifest_status_unknown", "reject_async_manifest_status_state_mismatch", "reject_async_manifest_generator_not_approved", "reject_formal_provenance_verifier_not_approved", "reject_async_manifest_unknown_field", "reject_async_manifest_envelope_unknown_field", "reject_async_manifest_entry_unknown_field", "reject_async_manifest_schema_mismatch", "reject_async_manifest_empty_generator_id", "reject_async_manifest_generator_hash_mismatch", "reject_async_manifest_inventory_hash_mismatch", "reject_async_manifest_entry_count_mismatch", "reject_async_manifest_unsorted_entries", "reject_async_manifest_entries_hash_mismatch", "reject_async_manifest_manifest_hash_mismatch", "reject_async_manifest_identity_mismatch", "reject_async_manifest_entry_identity_mismatch", "reject_async_execution_context_type", "reject_async_empty_priority", "reject_async_side_effects_not_array", "reject_async_callees_not_array", "reject_async_duplicate_entry_owner", "reject_async_entry_source_outside_machine_inventory", "reject_async_missing_source_file", "reject_async_empty_approved_inventory", "reject_async_minimum_coverage_gap", "reject_empty_passed_evidence_artifact", "reject_reparse_path", "reject_post_seal_lexical_retarget", "reject_async_inventory_source_post_seal_drift", "reject_async_generator_post_seal_drift", "reject_async_verifier_post_seal_drift", "reject_uart_trace_post_seal_drift", "reject_uart_trace_builder_post_seal_drift", "reject_uart_trace_contract_post_seal_drift", "reject_capture_validator_post_seal_drift", "reject_input_drift_before_publication_lock", "reject_input_write_during_atomic_publication", "reject_input_delete_during_atomic_publication", "reject_input_replace_during_atomic_publication", "reject_input_parent_replace_during_atomic_publication", "reject_input_parent_reparse_during_atomic_publication", "recover_input_lock_close_failure_after_commit", "reject_temp_write_reopen_before_atomic_rename", "reject_output_parent_replacement", "reject_output_parent_reparse", "reject_atomic_publish_existing_target", "reject_open_osfhandle_baseexception_temp_leak", "reject_fstat_baseexception_handle_leak", "reject_fdopen_baseexception_handle_leak", "recover_rename_success_then_keyboard_interrupt", "recover_close_after_commit_oserror", "reject_post_rename_payload_drift_as_committed", "recover_parent_close_after_commit_error", "reject_parent_handle_close_failure_during_unwind", "reject_competing_target_parent_close_failure_as_precommit", "reject_pre_rename_same_identity_hardlink_as_committed", "reject_temp_absence_permission_error_as_committed", "reject_keyboard_interrupt_partial_output", "reject_selector_stale_after_resigned_build_identity", "reject_formal_staged_object_capture_mismatch", "reject_formal_map_provenance_mismatch", "reject_formal_manifest_generator_replay_mismatch"],
@@ -553,16 +667,16 @@
             "captureSchemaVersion": 4,
             "captureContractCompatibility": "current_schema_4_with_compiled_object_manifest_and_link_map_object_closure",
             "workspaceConfigurationWitnessSha256": "87ac0b477b1c2c3ec8f2253beee3a487783124ba90ac37b82dcbccf3a2e408b3",
-            "buildExecutionRecipeWitnessSha256": "f1e910b96b21a8229cbac8b4a0aa593d91b1a43e139ad82fd20f32dcae9058fd",
-            "sourceConfigurationFingerprintSha256": "dad7f79e45a43d507b0e969b07130ea151ea3f661729dbcd7fe901c63c9c896e",
-            "targetTranslationUnitCount": 146,
-            "sourceManifestEntryCount": 327,
-            "generatedFileEntryCount": 42,
-            "objectEntryCount": 146,
-            "compiledObjectManifestEntryCount": 146,
-            "linkMapProjectObjectEntryCount": 146,
+            "buildExecutionRecipeWitnessSha256": "789cf5c65c71a1fc177c9473a482947f45b9720c980029c08398e2aa4a669731",
+            "sourceConfigurationFingerprintSha256": "f667b79a15638e5cfc36ce6d48574e1ff463b9956001a64473c66aac0bfe8299",
+            "targetTranslationUnitCount": 169,
+            "sourceManifestEntryCount": 395,
+            "generatedFileEntryCount": 46,
+            "objectEntryCount": 169,
+            "compiledObjectManifestEntryCount": 169,
+            "linkMapProjectObjectEntryCount": 169,
             "linkMapNonProjectLoadEntryCount": 19,
-            "linkMapArtifactSha256": "8869752498036496ccf6f7ddb42533de5da661b4a991d43144389a528e93c27d",
+            "linkMapArtifactSha256": "0c3a2ec71fde9a87390959967f4a0c6e0000ab5653f9984fc4e98fbb70f133f4",
             "linkMapProjectObjectClosure": "exact_counter_equal_to_compiled_object_manifest",
             "artifactObservationCount": 2,
             "requiredArtifactKinds": [
@@ -572,13 +686,17 @@
             "buildIdentityReceipt": {
               "build_configuration": "Debug",
               "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1464277445",
-              "build_identity_receipt_hash": "8bd790708ada223b5dae4109c7a382e64e07513e2464e52d83040724d3fe861f",
+              "build_identity_receipt_hash": "9fc182bf0028a8229328d871b71b71a1964009eef6a90adc495b9946c000d120",
               "build_system": "STM32CubeIDE",
-              "canonical_build_recipe_hash": "e3a6d684ea70a7774e7193b09ef386c7f50364eb3d1d67317b03dd64ee0f2f49",
+              "canonical_build_recipe_hash": "667be1a68afbbdab75a8368c6003ff929ea0ddbd0eaddc39123eee898f4dfeed",
               "cmake_build_type": "N/A",
               "cpu2_build_variant": "N/A",
               "init2_branch": "RX_DMA_ENABLED",
               "resolved_defines": [
+                {
+                  "name": "CPU2_INTERFACE_LEVEL_HOST",
+                  "value": "1"
+                },
                 {
                   "name": "CPU2_USART1_COMMAND_RX_ENABLED",
                   "value": "1"
@@ -596,7 +714,7 @@
                   "value": ""
                 }
               ],
-              "source_hash": "0e2e5035267660aec9062a8057f128c66d189ea987baad7a784cf1a453db1843",
+              "source_hash": "4ff65a9325a4afe438cc8f1d0c4550f2aba9f58d5bd5e43486f3f65190614ade",
               "toolchain_id": {
                 "executable_sha256": "c8fcafea64559054bbfa87917182598892f81b41706b003c5a93fa7542355908",
                 "name": "arm-none-eabi-gcc",
@@ -604,8 +722,8 @@
                 "version": "arm-none-eabi-gcc.exe (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
               }
             },
-            "captureReportHash": "87c4c8fc31a81de920e8f108bd1805395ce8c7bc4b6bf97b889ed849a8e25897",
-            "evidenceDirectory": "outputs/safety-runtime-stopping-states-20261012/cubeide-r1/debug-1464277445",
+            "captureReportHash": "43b9f5417f1ae8cd8edb4d28c2440ec4a133688d391b179b01fa32383ba37f40",
+            "evidenceDirectory": "outputs/cpu2-cubeide-gate-adoption-20261208-r1/observations/debug-1464277445",
             "evidenceRetention": "local_outputs_not_git_tracked",
             "observationSourceState": "current_worktree_at_capture_not_continuously_revalidated",
             "repeatedCaptureByteIdentical": true,
@@ -640,16 +758,16 @@
             "captureSchemaVersion": 4,
             "captureContractCompatibility": "current_schema_4_with_compiled_object_manifest_and_link_map_object_closure",
             "workspaceConfigurationWitnessSha256": "406593bd39737cbd79037f8a1b1edd9a541b8452a31a20fe92d7ccd7ba466e13",
-            "buildExecutionRecipeWitnessSha256": "ad34a946603783dcd873b676b5fb525ad85c0f78610d01e63f0ea497cc9ac0d8",
-            "sourceConfigurationFingerprintSha256": "19590188eadb8d528bdf57c439861fedecdce294647682130435a11228477159",
-            "targetTranslationUnitCount": 146,
-            "sourceManifestEntryCount": 327,
-            "generatedFileEntryCount": 42,
-            "objectEntryCount": 146,
-            "compiledObjectManifestEntryCount": 146,
-            "linkMapProjectObjectEntryCount": 146,
+            "buildExecutionRecipeWitnessSha256": "4c65a69348f31cd0b7aac657b3396707259d67efc03ae4311bc48d6352ebb09d",
+            "sourceConfigurationFingerprintSha256": "e2ba0a354dea23c1ed6b3e99fe02f746c31ee0a4111cb9392971db822c671ed2",
+            "targetTranslationUnitCount": 169,
+            "sourceManifestEntryCount": 395,
+            "generatedFileEntryCount": 46,
+            "objectEntryCount": 169,
+            "compiledObjectManifestEntryCount": 169,
+            "linkMapProjectObjectEntryCount": 169,
             "linkMapNonProjectLoadEntryCount": 19,
-            "linkMapArtifactSha256": "9a018105386b6ba531512f7117e1c3c3d4ed2c747aa07810b32de3319d059abd",
+            "linkMapArtifactSha256": "9c255b34d51e7f98398af67c1c8fefce2d87c6ebee37d7b9972a263afcafd8ee",
             "linkMapProjectObjectClosure": "exact_counter_equal_to_compiled_object_manifest",
             "artifactObservationCount": 3,
             "requiredArtifactKinds": [
@@ -660,13 +778,17 @@
             "buildIdentityReceipt": {
               "build_configuration": "Debug",
               "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.257296503",
-              "build_identity_receipt_hash": "7c4a5c9fc222464727ebd3c91e85a783efc90e3f1dfdc48f76e9e7f8b125e33a",
+              "build_identity_receipt_hash": "27058bea1397e721877986e999f06b360b9b347c414327fb665d27b98a6b5e0d",
               "build_system": "STM32CubeIDE",
-              "canonical_build_recipe_hash": "501b606a720e5135fe4d99e959e2481531f30040e8820cb971038005b8aa2554",
+              "canonical_build_recipe_hash": "f56ffb9087c171311ab40cf08c67e633f00db7264eb5daf629b8285c50f4c9a2",
               "cmake_build_type": "N/A",
               "cpu2_build_variant": "N/A",
               "init2_branch": "RX_DMA_ENABLED",
               "resolved_defines": [
+                {
+                  "name": "CPU2_INTERFACE_LEVEL_HOST",
+                  "value": "1"
+                },
                 {
                   "name": "CPU2_USART1_COMMAND_RX_ENABLED",
                   "value": "1"
@@ -684,7 +806,7 @@
                   "value": ""
                 }
               ],
-              "source_hash": "d01f023b2a773711c1f91f57152f955d768ac8a8509d02d4f3323a232ab6012a",
+              "source_hash": "1ef2daa9137941173d1182b0c32f4f0ef3338164e58c8dced882993ef55d94a3",
               "toolchain_id": {
                 "executable_sha256": "c8fcafea64559054bbfa87917182598892f81b41706b003c5a93fa7542355908",
                 "name": "arm-none-eabi-gcc",
@@ -692,8 +814,8 @@
                 "version": "arm-none-eabi-gcc.exe (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
               }
             },
-            "captureReportHash": "bba1682aac8e9cba458b7dbb1b8efde9492990a55c9ee38508feff05e3ca4fb1",
-            "evidenceDirectory": "outputs/safety-runtime-stopping-states-20261012/cubeide-r1/debug-257296503",
+            "captureReportHash": "3a10de429a8ad99469c594531cf9b51db0f22fa55a8c20929c32b666656fd9f9",
+            "evidenceDirectory": "outputs/cpu2-cubeide-gate-adoption-20261208-r1/observations/debug-257296503",
             "evidenceRetention": "local_outputs_not_git_tracked",
             "observationSourceState": "current_worktree_at_capture_not_continuously_revalidated",
             "repeatedCaptureByteIdentical": true,
@@ -728,16 +850,16 @@
             "captureSchemaVersion": 4,
             "captureContractCompatibility": "current_schema_4_with_compiled_object_manifest_and_link_map_object_closure",
             "workspaceConfigurationWitnessSha256": "6e70786aaeffbbf9c90246e7a2096b6b2c98d02fae24d053677f543c4dcfe98e",
-            "buildExecutionRecipeWitnessSha256": "777ff943d96f37e95c807473172848f2d31f6fdbe5fe32982618a4d3e38c7f54",
-            "sourceConfigurationFingerprintSha256": "b15c3b0ae7b544395cbe672db3edb6bba69f47be93dae023203bcb7dee00c3bf",
-            "targetTranslationUnitCount": 146,
-            "sourceManifestEntryCount": 327,
-            "generatedFileEntryCount": 42,
-            "objectEntryCount": 146,
-            "compiledObjectManifestEntryCount": 146,
-            "linkMapProjectObjectEntryCount": 146,
+            "buildExecutionRecipeWitnessSha256": "266c8b9085d03196d483a7b055370777401b7b351c8c2c8c39057336970548e7",
+            "sourceConfigurationFingerprintSha256": "e7231b213801262ab397e7e103ec7d343c3f6700fd6ab733044c261783a93530",
+            "targetTranslationUnitCount": 169,
+            "sourceManifestEntryCount": 395,
+            "generatedFileEntryCount": 46,
+            "objectEntryCount": 169,
+            "compiledObjectManifestEntryCount": 169,
+            "linkMapProjectObjectEntryCount": 169,
             "linkMapNonProjectLoadEntryCount": 19,
-            "linkMapArtifactSha256": "67b7f1aa7712aca75335954386d13bcf757f2c98b7459f671691627dc3eeba85",
+            "linkMapArtifactSha256": "46eadb082b66ae4af5cbbcf840f37a54789352b59c1f7d2da727d1be3ee694e6",
             "linkMapProjectObjectClosure": "exact_counter_equal_to_compiled_object_manifest",
             "artifactObservationCount": 2,
             "requiredArtifactKinds": [
@@ -747,16 +869,20 @@
             "buildIdentityReceipt": {
               "build_configuration": "Release",
               "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1582222827",
-              "build_identity_receipt_hash": "d9a8c50fd73b7e9fa99516ccadf9c6de9d406602634c50ed10f0946949f1a1e0",
+              "build_identity_receipt_hash": "659e6d23f518ec66381ca7ca4d0b4faf507f888938adf992c4d40baf32078f85",
               "build_system": "STM32CubeIDE",
-              "canonical_build_recipe_hash": "72d2da6fbe4039308b4c7b02f76c90037c2604fc77ff3a24767881572b0766f9",
+              "canonical_build_recipe_hash": "097ab74b6a6b4773a65298e977f4892d25c155446e7dd122937ce26a94944953",
               "cmake_build_type": "N/A",
               "cpu2_build_variant": "N/A",
-              "init2_branch": "RX_DMA_ENABLED",
+              "init2_branch": "IDLE_DMA_NVIC_DISABLED",
               "resolved_defines": [
                 {
-                  "name": "CPU2_USART1_COMMAND_RX_ENABLED",
+                  "name": "CPU2_INTERFACE_LEVEL_HOST",
                   "value": "1"
+                },
+                {
+                  "name": "CPU2_USART1_COMMAND_RX_ENABLED",
+                  "value": "0"
                 },
                 {
                   "name": "STM32F429xx",
@@ -767,7 +893,7 @@
                   "value": ""
                 }
               ],
-              "source_hash": "c3ba18535f72d1403b2e88b676e940659ef7af00ef85b41e5443014616660eb6",
+              "source_hash": "ae78e3f1b2a282b097e2e6352e359779d21f01b68fbee1f1414d43140e9f64f6",
               "toolchain_id": {
                 "executable_sha256": "c8fcafea64559054bbfa87917182598892f81b41706b003c5a93fa7542355908",
                 "name": "arm-none-eabi-gcc",
@@ -775,8 +901,8 @@
                 "version": "arm-none-eabi-gcc.exe (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
               }
             },
-            "captureReportHash": "60f0b40e615f0c55b7e52ec45a9d95e0ccf3f7c4c3e55251b226ae15394497a0",
-            "evidenceDirectory": "outputs/safety-runtime-stopping-states-20261012/cubeide-r1/release-1582222827",
+            "captureReportHash": "a4f99e8471e9ab5c51ee95271aff18838774c2bb22ade286b7c253a7b14e2883",
+            "evidenceDirectory": "outputs/cpu2-cubeide-gate-adoption-20261208-r1/observations/release-1582222827",
             "evidenceRetention": "local_outputs_not_git_tracked",
             "observationSourceState": "current_worktree_at_capture_not_continuously_revalidated",
             "repeatedCaptureByteIdentical": true,
@@ -811,16 +937,16 @@
             "captureSchemaVersion": 4,
             "captureContractCompatibility": "current_schema_4_with_compiled_object_manifest_and_link_map_object_closure",
             "workspaceConfigurationWitnessSha256": "180ceeb07abfd9fa037ad03a2388b527c7f28cc48241489390073d0fc8ba0717",
-            "buildExecutionRecipeWitnessSha256": "5c1e0b4498f5f290a881e43a792ed64cfdba7601af7408fd35a9dc6dc8c720d5",
-            "sourceConfigurationFingerprintSha256": "7264e7942c84fc8ef57aeb22787b6070b60243c6f39b8638ee1e1769106638fc",
-            "targetTranslationUnitCount": 146,
-            "sourceManifestEntryCount": 327,
-            "generatedFileEntryCount": 42,
-            "objectEntryCount": 146,
-            "compiledObjectManifestEntryCount": 146,
-            "linkMapProjectObjectEntryCount": 146,
+            "buildExecutionRecipeWitnessSha256": "9f2d99616c87569314be5fad40482553ca7c28f97504320b9b9e8ef7d807c56c",
+            "sourceConfigurationFingerprintSha256": "5b7bfbd864a836b77368de2d8fe4bef838c3bc59d01a9fd30a0d03bc620b66ed",
+            "targetTranslationUnitCount": 169,
+            "sourceManifestEntryCount": 395,
+            "generatedFileEntryCount": 46,
+            "objectEntryCount": 169,
+            "compiledObjectManifestEntryCount": 169,
+            "linkMapProjectObjectEntryCount": 169,
             "linkMapNonProjectLoadEntryCount": 19,
-            "linkMapArtifactSha256": "67b7f1aa7712aca75335954386d13bcf757f2c98b7459f671691627dc3eeba85",
+            "linkMapArtifactSha256": "46eadb082b66ae4af5cbbcf840f37a54789352b59c1f7d2da727d1be3ee694e6",
             "linkMapProjectObjectClosure": "exact_counter_equal_to_compiled_object_manifest",
             "artifactObservationCount": 2,
             "requiredArtifactKinds": [
@@ -830,16 +956,20 @@
             "buildIdentityReceipt": {
               "build_configuration": "Release",
               "build_configuration_id": "com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.1690720285",
-              "build_identity_receipt_hash": "76b1c26c7e35ab0f1d6d318f0bc1c47bfa8f770ee9a9529ca6d23cfd0e5c1124",
+              "build_identity_receipt_hash": "1e94dd1e106557f3757aa21d9e64112a0f0349ce8dd991fd48472995778894f6",
               "build_system": "STM32CubeIDE",
-              "canonical_build_recipe_hash": "970509e1a676cf34ad5f40726841239687798163294184f1427eb7dc675165f5",
+              "canonical_build_recipe_hash": "78cb032e25d0044c651a3a24960406dd94f86f91fe4ceb78c9569c2c5e8eb1ac",
               "cmake_build_type": "N/A",
               "cpu2_build_variant": "N/A",
-              "init2_branch": "RX_DMA_ENABLED",
+              "init2_branch": "IDLE_DMA_NVIC_DISABLED",
               "resolved_defines": [
                 {
-                  "name": "CPU2_USART1_COMMAND_RX_ENABLED",
+                  "name": "CPU2_INTERFACE_LEVEL_HOST",
                   "value": "1"
+                },
+                {
+                  "name": "CPU2_USART1_COMMAND_RX_ENABLED",
+                  "value": "0"
                 },
                 {
                   "name": "STM32F429xx",
@@ -850,7 +980,7 @@
                   "value": ""
                 }
               ],
-              "source_hash": "f60b4ee86f57f787087fa990ca3a3691d515b10dd1bdaec2fb81b07d19b41e21",
+              "source_hash": "76d2e38e70f36561249f97aef54f38b9c27fe7b8ff0cef5a30a5542fb5f9afdd",
               "toolchain_id": {
                 "executable_sha256": "c8fcafea64559054bbfa87917182598892f81b41706b003c5a93fa7542355908",
                 "name": "arm-none-eabi-gcc",
@@ -858,8 +988,8 @@
                 "version": "arm-none-eabi-gcc.exe (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
               }
             },
-            "captureReportHash": "a386985ced0d40c51e27b1eb3414eebc431625b7029a2e0671a016d2d1bbf9ce",
-            "evidenceDirectory": "outputs/safety-runtime-stopping-states-20261012/cubeide-r1/release-1690720285",
+            "captureReportHash": "709a8e713250bbe8322a0da067beca94592cb29d29e28a4b7c26bf3754f4348d",
+            "evidenceDirectory": "outputs/cpu2-cubeide-gate-adoption-20261208-r1/observations/release-1690720285",
             "evidenceRetention": "local_outputs_not_git_tracked",
             "observationSourceState": "current_worktree_at_capture_not_continuously_revalidated",
             "repeatedCaptureByteIdentical": true,
@@ -1491,11 +1621,11 @@
       "positionInputSourceCandidateBoundary": "产品Safety内部SafetyPositionSource_Project已成为安全位置冻结观察的唯一纯值校验与投影实现：要求boot/session/time-domain和actual/expected position source identity均为活动值且来源精确匹配、before/after generation稳定并排除0/终止值/全1、value receipt tag活动、显式VALIDITY_ACCEPTED、保留位为零及capture<=observed<expire全部成立，再机械映射SafetyInputPositionSource；position_raw_count保留完整int32值域，不在本层加入产品位置范围。观察与输出重叠时先于内容读写拒绝并保持，其它失败清零独立输出。host-only SafetyPositionInputSourceCandidate_Project只保留既有候选ABI的字段及结果枚举映射，并恰好一次调用产品函数，不再复制校验规则。两层都不访问编码器、位置服务、普通测量或全局状态，不签发真实receipt，也不证明双读原子性、位置source authority、生产准入或产品入口。",
       "motionInputSourceCandidateBoundary": "产品Safety内部SafetyMotionSource_Project已成为安全运动冻结观察的唯一纯值校验与投影实现：要求boot/session/time-domain和actual/expected motion source identity均为活动值且来源精确匹配、before/after generation稳定并排除0/终止值/全1、fact/accepted/applied及两项expected action receipt tag均活动且分别精确匹配、显式VALIDITY_ACCEPTED、保留位为零及capture<=observed<expire全部成立，再机械映射SafetyInputMotionSource；STOPPED只接受零速，UP/DOWN只接受非零且非全1速度，不在本层加入未批准的产品最大速度。观察与输出重叠时先于内容读写拒绝并保持，其它失败清零独立输出。host-only SafetyMotionInputSourceCandidate_Project只保留既有候选ABI的字段及结果枚举映射，并恰好一次调用产品函数，不再复制校验规则。两层都不调用MotorControl、TMC5130或硬件，不签发动作接受/应用authority，也不证明并发原子性、生产准入或产品入口。",
       "currentHostGate": "LTD_MAIN_CPU2/tests/safety/check_safety_candidate_core.py",
-      "currentHostProgramCount": 37,
-      "currentHostProgramCountScope": "37个由HOST_TESTS精确清单管理的源码主机程序，不包含检查器运行时生成的ParamStorage真实函数切片及独立BSP/S1 FRAM平台程序；总正向可执行为39（37+1+1），不计编译反例和可选旧BSP对照程序",
-      "currentGeneratedParamStorageSliceProgramCount": 1,
-      "currentHostExecutableCount": 39,
-      "currentPlatformHostProgramCount": 1,
+      "currentHostProgramCount": 0,
+      "currentHostProgramCountScope": "正式入口逐项核对已批准迁移的 VectorCAST 证据清单，覆盖原 39 项主机合同和 37 项行为故障。四项计数表示退役的独立程序及旧主机可执行程序在现行输入清单中的数量。",
+      "currentGeneratedParamStorageSliceProgramCount": 0,
+      "currentHostExecutableCount": 0,
+      "currentPlatformHostProgramCount": 0,
       "currentCompilableBehaviorNegativeMutationCount": 37,
       "runtimeOwnerCandidateBoundary": "host-only SafetyRuntimeOwnerCandidate固定以generation 1初始化；Tick在别名预检、局部复制和外层校验后唯一一次调用SafetyRuntime_TickObserved。该入口与既有SafetyRuntime_Tick共用唯一Tick内核；只有同轮实际执行并提交唯一SafetyFixedFrequency_Step时SafetyRuntimeTickObservation.transition_valid为1，无Step、重复样本和失败路径保持零观测。OK或FAULT_LOCKED时以State+Action+Observation+ActionTicket聚合提交并推进uint64 generation，其它结果不发布部分值。既有SRI1/SRO1逻辑摘要保持，SRA2票据和completion fact均绑定retry generation；新动作从1开始，后续真实物理尝试只能按1递增，并在终点失败关闭。通用完成构造仍固定拒绝RESULT_PUBLISH。对象重叠helper和四对象数组直接使用const unsigned char*，具体对象指针仅按Rule 11.3字符类型例外转换，原Rule 11.5偏离候选已消除；host-only union布局仍形成Rule 19.2 Advisory偏离候选，正式合规声明前须审批或消除。CRC及反码只用于随机损坏检测，不构成authority、receipt或capability；observation也只证明同一调用栈真实transition交接。含raw SafetyRuntime的State/Advance仅为同一构建内RAM值对象。正式准入仍须证明一次性Init、不可共同回退锚、配置同源、真实端口completion来源、Cortex-M4串行或临界区、终点不可达和独立顶层硬故障交接；候选不接产品构建、普通测量、CubeMX、真实端口或正式结果门",
       "currentStaticSourceNegativeMutationCount": 155,
@@ -2494,11 +2624,11 @@
     "candidateStaticBoundaryEvidence": {
       "status": "candidate_inventory_not_formal_header_closure",
       "evidenceScope": "current Safety headers and explicitly listed mixed boundaries only",
-      "safetyHeaderCount": 20,
-      "publicHeaderCount": 10,
-      "internalHeaderCount": 10,
+      "safetyHeaderCount": 25,
+      "publicHeaderCount": 11,
+      "internalHeaderCount": 14,
       "headerListCanonicalization": "Unicode code-point ascending kind|repository-relative-path records; LF; final LF; UTF-8 without BOM",
-      "headerListSha256": "d9cfa85572728882b9a801c221814c0a37f9aa1413b7f2f026e0c7ce3cf1350c",
+      "headerListSha256": "9bd522b526ccb46f6cbf7e5abda27c8230d5fe403d54ed2be717d4e96a42c4e3",
       "knownMixedBoundaryCount": 18,
       "knownMixedBoundaryCanonicalization": "Unicode code-point ascending repository-relative paths; LF; final LF; UTF-8 without BOM",
       "knownMixedBoundarySha256": "c698fb8a5fec7dcdf8e519e77325f32783b8cacaa3d0a6f6a376301023be79dc",
@@ -3078,13 +3208,13 @@
       },
       "unresolvedClassificationReview": {
         "status": "classified_open_gate_neutral",
-        "observationPath": "outputs/safety-comment-compliance-20261011/async_inventory_observation-v3.json",
-        "observationRawFileSha256": "c9b4db012d1935740f561b622f5e7e266524d9837403db1bca1a9dfe59ef4e98",
-        "observationReportHash": "5f9c576e3c855e54cf78b5d8a9d491892f72f8da4865df5d1742784df9a3ebd6",
-        "captureReportHash": "58edd6867ae4393b8c5c232060070fa25aa2e728abe85ddfa0b19499add9bdc4",
+        "observationPath": "outputs/cpu2-cubeide-gate-adoption-20261208-r1/cmake-discovery-candidate-binding/debug-debug/observation.json",
+        "observationRawFileSha256": "6c7f80c566e6ecadfd31ea2b12c163118c79d737bf6d1099a6cbc2ffb7946730",
+        "observationReportHash": "2419a91d780cd4a38c55e1a1f1542a0b9e9c5c9eb96dd1f79d500890ffa62b42",
+        "captureReportHash": "7aa1a376db6e56bbbc3ea49fa0c67785ed215f565ff4093f9448f807055a49b7",
         "classificationTablePath": "docs/06_SIL功能安全认证/02_软件架构/CPU2异步域12项未决分类表.json",
         "tableCanonicalization": "RFC8785_JCS_UTF8_SHA256",
-        "tableCanonicalSha256": "87092f32c916d06dc5e609a271cc3f1943e94d82db99fc27f3e9ada963820bbf",
+        "tableCanonicalSha256": "1ee848d5562b1c05d9948653de548a44645a53260a2b0f509413c987df48fafe",
         "schemaVersion": 1,
         "observedUnresolvedCount": 12,
         "mechanicallyRouteClassifiedCount": 12,
@@ -3294,9 +3424,9 @@
   "inventory": {
     "selectors": [
       {"type": "suffix", "root": "LTD_MAIN_CPU2/Core/Src", "value": ".c", "count": 15},
-      {"type": "suffix", "root": "LTD_MAIN_CPU2/Application/Src", "value": ".c", "count": 42},
-      {"type": "suffix", "root": "LTD_MAIN_CPU2/Services", "value": ".c", "count": 66},
-      {"type": "suffix", "root": "LTD_MAIN_CPU2/BSP/Peripherals/src", "value": ".c", "count": 4},
+      {"type": "suffix", "root": "LTD_MAIN_CPU2/Application/Src", "value": ".c", "count": 58},
+      {"type": "suffix", "root": "LTD_MAIN_CPU2/Services", "value": ".c", "count": 67},
+      {"type": "suffix", "root": "LTD_MAIN_CPU2/BSP/Peripherals/src", "value": ".c", "count": 5},
       {"type": "suffix", "root": "LTD_MAIN_CPU2/Drivers/STM32F4xx_HAL_Driver/Src", "value": ".c", "count": 23},
       {"type": "exact", "value": "LTD_MAIN_CPU2/Core/Startup/startup_stm32f429zgtx.s", "count": 1}
     ],
@@ -3572,6 +3702,45 @@
       "disposition": "include_all",
       "group": "startup_platform",
       "reason": "启动汇编和向量表是安全运行平台的一部分。"
+    },
+    {
+      "id": "board-safety-control-candidate",
+      "match": {
+        "exactPaths": [
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_board_coordinator.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_board_output.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_board_owner_gate.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_engineering.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_motion_port.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_output_port.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_owner.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_platform.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_restore_port.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_trip_port.c"
+        ]
+      },
+      "level": "S0",
+      "disposition": "split_before_safety",
+      "group": "board_safety_control_candidate",
+      "reason": "承担动作、停机、接管或恢复判断，并与普通或工程运行职责相连。未授予新的文件或符号准入。"
+    },
+    {
+      "id": "board-safety-support-candidate",
+      "match": {
+        "exactPaths": [
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_board_journal.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_board_persistence.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_dm4_pair.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_input_port.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/app_interface_sensor_port.c",
+          "LTD_MAIN_CPU2/Application/Src/app/interface_level/safety_output_config_candidate.c",
+          "LTD_MAIN_CPU2/Services/Sensor/Protocols/SensorSafe/Platform/sensor_safe_uart6.c"
+        ]
+      },
+      "level": "S1",
+      "disposition": "split_before_safety",
+      "group": "board_safety_support_candidate",
+      "reason": "为动作提供配置、身份、输入、持久化或传输，而且当前包含平台或工程上下文。未授予新的文件或符号准入。"
     }
   ],
   "forbiddenDependencies": [

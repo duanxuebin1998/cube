@@ -4,7 +4,7 @@
  * 权限边界：本模块不查询 registry 或参数存储，不建立正式 authority、receipt、arm 或 permit。
  */
 #include "safety_resolved_timing_envelope_candidate.h"
-#include "../../../Services/Safety/Internal/safety_value_helpers.h"
+#include "../../../Services/Safety/Internal/Core/safety_value_helpers_internal.h"
 
 #include "Core/sensor_safe_crc32c.h"
 
